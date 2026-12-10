@@ -1,0 +1,8 @@
+# Superpowers skills vendored into .agents/skills/ by scripts/update-superpowers.sh.
+# One skill directory name per line (as in obra/superpowers skills/). Blank lines and # comments are ignored.
+# Left out on purpose because OpenSpec covers them: brainstorming, writing-plans, executing-plans.
+finishing-a-development-branch
+requesting-code-review
+systematic-debugging
+test-driven-development
+verification-before-completion

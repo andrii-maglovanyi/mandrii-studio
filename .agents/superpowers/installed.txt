@@ -1,0 +1,5 @@
+finishing-a-development-branch
+requesting-code-review
+systematic-debugging
+test-driven-development
+verification-before-completion

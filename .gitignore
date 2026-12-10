@@ -1,0 +1,40 @@
+# OS and editors
+.DS_Store
+.history/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+
+# Secrets (commit .env.example instead)
+.env
+.env.*
+!.env.example
+
+# Node / TypeScript
+node_modules/
+dist/
+build/
+.next/
+*.tsbuildinfo
+coverage/
+npm-debug.log*
+pnpm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Go
+/links/bin/
+/publisher/bin/
+*.test
+*.out
+
+# Logs
+*.log

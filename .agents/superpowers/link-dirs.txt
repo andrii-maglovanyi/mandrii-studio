@@ -1,0 +1,4 @@
+# Tool-specific skill folders that get relative symlinks to each vendored skill in .agents/skills/.
+# Codex reads .agents/skills/ directly and needs no entry.
+# To add Claude Code later, add a line: .claude/skills
+.kiro/skills

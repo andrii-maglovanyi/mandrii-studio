@@ -1,0 +1,20 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Mandrii Studio (mandrii.com): personal blog plus a creator studio. Solo developer.
+  Production product that is also a learning project: when a design picks a tool or pattern, explain the choice and its trade-offs.
+  Services: web/ + api/ (TypeScript): site, blog, contact form. links/ (Go): QR redirects. publisher/ (Go): cross-posts content to social and video platforms. Studio AI service (Python, folder TBD): generates video thumbnails and metadata.
+  Services talk only through OpenAPI contracts or queue messages, never each other's database.
+  Errors use RFC 9457 problem+json. Production runs on one cheap host.
+  Only the owner signs in (studio, publishing, links). Visitor accounts undecided.
+  Queue, databases and Python folder are undecided: decide only when a change needs one, by proposing options and asking.
+rules:
+  proposal:
+    - Always state what is out of scope
+    - One change ships one working, testable thing
+  specs:
+    - Every requirement has a scenario for its main failure case, not only the happy path
+  tasks:
+    - Each task fits a 30-60 minute session
+    - Test tasks come before implementation tasks
