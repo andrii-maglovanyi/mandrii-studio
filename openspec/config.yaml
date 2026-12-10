@@ -17,4 +17,4 @@ rules:
     - Every requirement has a scenario for its main failure case, not only the happy path
   tasks:
     - Each task fits a 30-60 minute session
-    - Test tasks come before implementation tasks
+    - Each task names the failing test it starts with (TDD inside the task, no separate test-only tasks)
