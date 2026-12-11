@@ -6,7 +6,7 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Playwright: e2e tests (contact form, QR redirects) and visual checks; needed for Impeccable's rendered-page rules.
 - OpenAPI tooling: contract linter (Spectral or Redocly) and type generation (openapi-typescript).
 - CI on GitHub Actions: `npm test`, `npm run lint`, `npm run typecheck`, `impeccable detect`.
-- After CI exists: protect `main` (require PR + passing CI). GitHub blocks this for private repos on the Free plan ("Upgrade to GitHub Pro or make this repository public"). Options: GitHub Pro, make the repo public, or a local pre-push hook that refuses direct pushes to `main`.
+- After CI exists: add "Require status checks to pass" to the `main` ruleset, and in Settings → Actions → General allow only GitHub-created and selected actions.
 - Pre-commit hooks (lefthook or husky): lint, typecheck and secret scanning (gitleaks) before each commit. Platform API keys (Telegram, Meta, YouTube, TikTok) make a leaked key the likeliest costly mistake.
 - Maybe: docs MCP (e.g. Context7) for current library docs, only if agents keep getting APIs wrong; adds tool definitions to every session.
 - Group the npm/Fastify/Vitest/lint/Playwright/CI setup into one "project scaffolding" OpenSpec change.
