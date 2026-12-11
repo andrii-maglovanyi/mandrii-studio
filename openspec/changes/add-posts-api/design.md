@@ -2,7 +2,7 @@
 
 ## Context
 
-The repo has planning files only: no `package.json`, no code. AGENTS.md fixes the stack (npm workspaces, TypeScript strict, Fastify, Vitest) and the root checks (`npm test`, `npm run lint`, `npm run typecheck`). Requirements are in `specs/posts`, `specs/api-health` and `specs/api-errors`. Local Node is 25.3 with npm 11.7.
+The repo has planning files only: no `package.json`, no code. AGENTS.md fixes the stack (npm workspaces, TypeScript strict, Fastify, Vitest) and the root checks (`npm test`, `npm run lint`, `npm run typecheck`). Requirements are in `specs/posts`, `specs/api-health` and `specs/api-errors`. Local Node is 26.15 (Active LTS since 2026-10-28) with npm 11.21, selected through nvm.
 
 ## Goals / Non-Goals
 
@@ -21,7 +21,8 @@ The repo has planning files only: no `package.json`, no code. AGENTS.md fixes th
 ### 1. Layout and workspace scripts
 
 ```
-package.json            workspaces: ["api"]; scripts fan out with --workspaces --if-present
+.nvmrc                  26, so `nvm use` picks the project's Node
+package.json            engines.node >=26; workspaces: ["api"]; scripts fan out with --workspaces --if-present
 tsconfig.base.json      strict, NodeNext modules, ES2023 target, noUncheckedIndexedAccess
 eslint.config.js        flat config, typescript-eslint recommended-type-checked
 api/
@@ -104,7 +105,7 @@ Not added: supertest, Zod/TypeBox, `@fastify/sensible`, nodemon (tsx has `watch`
 
 `npm start` runs `tsx src/server.ts` as well. A compiled build is left for the deploy change.
 
-`engines.node` is set to `>=24` (current LTS). Local Node 25 satisfies it.
+`engines.node` is set to `>=26`, the Active LTS line, matching local development. Node 24 (maintenance LTS) would probably work, but nothing would test it.
 
 ## Risks / Trade-offs
 
@@ -112,4 +113,4 @@ Not added: supertest, Zod/TypeBox, `@fastify/sensible`, nodemon (tsx has `watch`
 - [Data lost on restart] → Intended; the store interface keeps the database swap contained to one file plus wiring.
 - [Hand-written types can drift from JSON Schemas] → Tests assert on the HTTP contract, so drift that matters shows up as a failing test; revisit with TypeBox when OpenAPI tooling lands.
 - [Ajv default changes are easy to forget when adding routes] → Set once in `buildApp`, and covered by the "unknown field" and "several missing fields" tests.
-- [Node 25 locally vs LTS in production] → `engines` targets 24+, and no Node 25-only APIs are used.
+- [The production host must run Node 26] → It's the Active LTS line, so hosts and images offer it; the deploy change sets it.

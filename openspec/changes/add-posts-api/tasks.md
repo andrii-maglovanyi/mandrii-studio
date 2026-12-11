@@ -2,7 +2,7 @@
 
 ## 1. Workspace and api package
 
-- [ ] 1.1 Create root `package.json` (workspaces `["api"]`, `engines.node >=24`, scripts `test`/`lint`/`typecheck` fanning out to workspaces), `tsconfig.base.json`, `eslint.config.js`, and `api/package.json` + `api/tsconfig.json`; install the approved dependencies from design §8. Verify `npm install` succeeds and `npm test` (Vitest with `--passWithNoTests`), `npm run lint` and `npm run typecheck` all exit 0 from the repo root.
+- [ ] 1.1 Create root `package.json` (workspaces `["api"]`, `engines.node >=26`, scripts `test`/`lint`/`typecheck` fanning out to workspaces), `tsconfig.base.json`, `eslint.config.js`, `.nvmrc` (`26`), and `api/package.json` + `api/tsconfig.json`; install the approved dependencies from design §8. Verify `npm install` succeeds under Node 26 and `npm test` (Vitest with `--passWithNoTests`), `npm run lint` and `npm run typecheck` all exit 0 from the repo root.
 
 ## 2. App skeleton, health and errors
 
