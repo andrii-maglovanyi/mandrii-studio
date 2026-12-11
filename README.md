@@ -16,3 +16,9 @@ Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.a
 - Specs and changes: `openspec/`. Project context for OpenSpec: `openspec/config.yaml`.
 - Ideas for later: `docs/backlog.md`.
 - Updating skills or adding another AI tool: `.agents/superpowers/README.md`.
+
+## Licence
+
+The code is MIT-licensed (see `LICENSE`). Posts, images, videos and other content, and the Mandrii name and logo, are © Andrii Maglovanyi, all rights reserved, and are not covered by the MIT licence.
+
+The vendored Superpowers skills in `.agents/skills/` are © Jesse Vincent, under their own MIT licence (`.agents/superpowers/LICENSE`).
