@@ -101,7 +101,7 @@ Fastify returns 404 (not 405) for a known path with an unsupported method; the s
 | `@types/node` | dev | Node types |
 | `tsx` | dev | runs `src/server.ts` in dev without a build step |
 
-Not added: supertest, Zod/TypeBox, `@fastify/sensible`, nodemon (tsx has `watch`). Exact versions are pinned by the lockfile at install; latest TypeScript is 7.x, so if `typescript-eslint` doesn't support it yet, use the newest TypeScript it does support.
+Not added: supertest, Zod/TypeBox, `@fastify/sensible`, nodemon (tsx has `watch`). Exact versions are pinned by the lockfile at install. TypeScript is pinned to `~6.0` (6.0.3 today): TypeScript 7 is out, but `typescript-eslint` 8.75 requires `typescript <6.1`. Move to 7 when `typescript-eslint` supports it. Vitest 5 and the other packages support Node 26.
 
 `npm start` runs `tsx src/server.ts` as well. A compiled build is left for the deploy change.
 
