@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { healthRoutes } from './health/routes.js';
+import { registerProblemHandlers } from './problem.js';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
@@ -19,6 +20,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     },
   });
 
+  registerProblemHandlers(app);
   void app.register(healthRoutes);
 
   return app;
