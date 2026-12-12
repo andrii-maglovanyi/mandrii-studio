@@ -23,6 +23,8 @@ export interface PostStore {
   /** All posts, oldest first. */
   list(): Promise<Post[]>;
   get(id: string): Promise<Post | undefined>;
+  /** Resolves false when no post has that id. */
+  remove(id: string): Promise<boolean>;
   create(input: NewPost): Promise<CreateResult>;
 }
 
@@ -45,6 +47,10 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
     get(id) {
       const post = posts.get(id);
       return Promise.resolve(post && { ...post });
+    },
+
+    remove(id) {
+      return Promise.resolve(posts.delete(id));
     },
 
     create(input) {

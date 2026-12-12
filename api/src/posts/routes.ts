@@ -82,6 +82,16 @@ export const postRoutes: FastifyPluginCallback<PostRoutesOptions> = (app, { stor
     },
   );
 
+  app.delete<{ Params: IdParams }>(
+    '/posts/:id',
+    { schema: { params: idParamsSchema } },
+    async (request, reply) => {
+      const removed = await store.remove(request.params.id);
+      if (!removed) return postNotFound(reply, request.params.id);
+      return reply.code(204).send();
+    },
+  );
+
   app.post<{ Body: NewPost }>(
     '/posts',
     { schema: { body: newPostSchema, response: { 201: postSchema } } },

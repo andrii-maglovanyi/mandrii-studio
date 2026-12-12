@@ -205,3 +205,30 @@ describe('GET /posts/{id}', () => {
     },
   );
 });
+
+describe('DELETE /posts/{id}', () => {
+  it('returns 204, then GET is 404 and the list omits it, and a repeated DELETE is 404', async () => {
+    const { app } = setup();
+    const keep = await createPost(app, { slug: 'keep' });
+    const post = await createPost(app);
+    const url = `/posts/${String(post.id)}`;
+
+    const res = await app.inject({ method: 'DELETE', url });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    expectNotFoundProblem(await app.inject({ method: 'GET', url }));
+    expect((await app.inject({ method: 'GET', url: '/posts' })).json()).toEqual({ items: [keep] });
+    expectNotFoundProblem(await app.inject({ method: 'DELETE', url }));
+  });
+
+  it('slug of a deleted post can be reused', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+    expect((await app.inject({ method: 'DELETE', url: `/posts/${String(post.id)}` })).statusCode).toBe(204);
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+
+    expect(res.statusCode).toBe(201);
+  });
+});
