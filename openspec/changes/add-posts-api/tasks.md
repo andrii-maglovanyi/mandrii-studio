@@ -29,7 +29,7 @@
 
 ## 6. Integration check
 
-- [ ] 6.1 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0), then with `npm run dev -w api` running, curl the full flow: create, duplicate create, list, get, patch, delete, repeat delete, and check status codes, `Location` and `content-type` match the specs.
+- [x] 6.1 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0), then with `npm run dev -w api` running, curl the full flow: create, duplicate create, list, get, patch, delete, repeat delete, and check status codes, `Location` and `content-type` match the specs.
 
 ## Workflow follow-up
 
