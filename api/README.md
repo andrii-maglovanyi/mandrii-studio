@@ -1,0 +1,44 @@
+# api
+
+HTTP API for mandrii.com (Fastify, TypeScript). Posts are kept in memory for now, so they are lost on restart.
+
+There is no authentication yet, so don't expose this server to a network.
+
+## Run
+
+Use the project's Node version first (`nvm use` in the repo root, Node 26).
+
+```sh
+npm run dev -w api     # restarts on file changes
+npm start -w api       # no watching
+```
+
+It listens on `http://127.0.0.1:3000`. Set `PORT` and `HOST` to change that.
+
+```sh
+curl -i http://127.0.0.1:3000/health
+```
+
+## Endpoints
+
+| Method and path | Result |
+|---|---|
+| `GET /health` | 200 `{"status":"ok"}` |
+| `POST /posts` | 201 draft post, `Location: /posts/{id}`; 409 if the slug is taken |
+| `GET /posts` | 200 `{"items": [...]}`, oldest first |
+| `GET /posts/{id}` | 200 post, or 404 |
+| `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
+| `DELETE /posts/{id}` | 204, or 404 if already deleted |
+
+Errors are `application/problem+json` (RFC 9457). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/`.
+
+## Test and check
+
+From the repo root:
+
+```sh
+npm test               # all workspaces
+npm test -w api -- src/posts/posts.test.ts   # one file
+npm run lint
+npm run typecheck
+```
