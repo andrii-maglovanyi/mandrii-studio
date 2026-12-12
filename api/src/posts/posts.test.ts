@@ -174,3 +174,34 @@ describe('GET /posts', () => {
     expect(res.json()).toEqual({ items: [a, b] });
   });
 });
+
+function expectNotFoundProblem(res: LightMyRequestResponse) {
+  expect(res.statusCode).toBe(404);
+  expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+  expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Not Found', status: 404 });
+}
+
+describe('GET /posts/{id}', () => {
+  it('returns the post', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+
+    const res = await app.inject({ method: 'GET', url: `/posts/${String(post.id)}` });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.json()).toEqual(post);
+  });
+
+  it.each(['00000000-0000-4000-8000-000000000000', 'not-a-uuid'])(
+    'returns 404 for unknown id %s',
+    async (id) => {
+      const { app } = setup();
+      await createPost(app);
+
+      const res = await app.inject({ method: 'GET', url: `/posts/${id}` });
+
+      expectNotFoundProblem(res);
+    },
+  );
+});

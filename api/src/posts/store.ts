@@ -22,6 +22,7 @@ export type CreateResult = { ok: true; post: Post } | { ok: false; reason: 'slug
 export interface PostStore {
   /** All posts, oldest first. */
   list(): Promise<Post[]>;
+  get(id: string): Promise<Post | undefined>;
   create(input: NewPost): Promise<CreateResult>;
 }
 
@@ -39,6 +40,11 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
     list() {
       // Map keeps insertion order, which is creation order.
       return Promise.resolve([...posts.values()].map((post) => ({ ...post })));
+    },
+
+    get(id) {
+      const post = posts.get(id);
+      return Promise.resolve(post && { ...post });
     },
 
     create(input) {

@@ -36,6 +36,21 @@ const newPostSchema = {
   additionalProperties: false,
 } as const;
 
+interface IdParams {
+  id: string;
+}
+
+// Ids are opaque: any string is accepted, and an unknown one is a 404.
+const idParamsSchema = {
+  type: 'object',
+  properties: { id: { type: 'string' } },
+  required: ['id'],
+} as const;
+
+function postNotFound(reply: FastifyReply, id: string): FastifyReply {
+  return sendProblem(reply, 404, `No post has the id "${id}".`);
+}
+
 function slugTaken(reply: FastifyReply, slug: string): FastifyReply {
   return sendProblem(reply, 409, `Another post already uses the slug "${slug}".`);
 }
@@ -56,6 +71,15 @@ export const postRoutes: FastifyPluginCallback<PostRoutesOptions> = (app, { stor
       },
     },
     async () => ({ items: await store.list() }),
+  );
+
+  app.get<{ Params: IdParams }>(
+    '/posts/:id',
+    { schema: { params: idParamsSchema, response: { 200: postSchema } } },
+    async (request, reply) => {
+      const post = await store.get(request.params.id);
+      return post ?? postNotFound(reply, request.params.id);
+    },
   );
 
   app.post<{ Body: NewPost }>(
