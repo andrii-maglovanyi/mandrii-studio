@@ -13,7 +13,9 @@ const postSchema = {
     title: { type: 'string' },
     slug: { type: 'string' },
     body: { type: 'string' },
-    status: { type: 'string', const: 'draft' },
+    // No `const` here: Fastify's serializer would write the const value no
+    // matter what the handler returned, hiding a wrong status.
+    status: { type: 'string' },
     createdAt: { type: 'string' },
     updatedAt: { type: 'string' },
   },

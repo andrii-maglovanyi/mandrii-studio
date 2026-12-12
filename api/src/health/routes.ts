@@ -8,7 +8,8 @@ export const healthRoutes: FastifyPluginCallback = (app, _options, done) => {
         response: {
           200: {
             type: 'object',
-            properties: { status: { type: 'string', const: 'ok' } },
+            // No `const`: the serializer would write it regardless of the handler.
+            properties: { status: { type: 'string' } },
             required: ['status'],
             additionalProperties: false,
           },
