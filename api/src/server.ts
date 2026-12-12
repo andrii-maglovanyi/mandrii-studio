@@ -1,13 +1,7 @@
 import { buildApp } from './app.js';
+import { readServerConfig } from './config.js';
 
-// `||`, not `??`: an empty PORT= would otherwise become port 0 (a random port).
-const port = Number(process.env.PORT || 3000);
-// Loopback by default: the write endpoints have no auth yet.
-const host = process.env.HOST ?? '127.0.0.1';
-
-if (!Number.isInteger(port) || port < 0 || port > 65535) {
-  throw new Error(`PORT must be an integer from 0 to 65535, got "${process.env.PORT}".`);
-}
+const { port, host } = readServerConfig(process.env);
 
 const app = buildApp({ logger: true });
 
