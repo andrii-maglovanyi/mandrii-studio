@@ -1,4 +1,5 @@
-import type { FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallback, FastifyReply } from 'fastify';
+import { sendProblem } from '../problem.js';
 import type { NewPost, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -35,12 +36,17 @@ const newPostSchema = {
   additionalProperties: false,
 } as const;
 
+function slugTaken(reply: FastifyReply, slug: string): FastifyReply {
+  return sendProblem(reply, 409, `Another post already uses the slug "${slug}".`);
+}
+
 export const postRoutes: FastifyPluginCallback<PostRoutesOptions> = (app, { store }, done) => {
   app.post<{ Body: NewPost }>(
     '/posts',
     { schema: { body: newPostSchema, response: { 201: postSchema } } },
     async (request, reply) => {
       const result = await store.create(request.body);
+      if (!result.ok) return slugTaken(reply, request.body.slug);
       return reply.code(201).header('location', `/posts/${result.post.id}`).send(result.post);
     },
   );

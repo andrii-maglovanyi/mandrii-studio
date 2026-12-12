@@ -16,7 +16,7 @@ export interface NewPost {
   body: string;
 }
 
-export type CreateResult = { ok: true; post: Post };
+export type CreateResult = { ok: true; post: Post } | { ok: false; reason: 'slug_taken' };
 
 /** Storage boundary for posts. A database implementation replaces the in-memory one. */
 export interface PostStore {
@@ -42,6 +42,10 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
     },
 
     create(input) {
+      // Slugs are lowercase by rule, so an exact match is enough.
+      if ([...posts.values()].some((post) => post.slug === input.slug)) {
+        return Promise.resolve({ ok: false, reason: 'slug_taken' });
+      }
       const timestamp = now().toISOString();
       const post: Post = {
         id: newId(),

@@ -111,6 +111,24 @@ describe('POST /posts', () => {
     });
   });
 
+  it('duplicate slug returns 409 and creates nothing', async () => {
+    const { app, store } = setup();
+    const first = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    expect(first.statusCode).toBe(201);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/posts',
+      payload: { title: 'Another', slug: validPost.slug, body: 'Different body.' },
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Conflict', status: 409 });
+    expect(res.json<ProblemBody>().detail).toContain('hello-world');
+    expect(await store.list()).toEqual([first.json()]);
+  });
+
   it('rejects malformed JSON with 400 problem+json', async () => {
     const { app, store } = setup();
 
