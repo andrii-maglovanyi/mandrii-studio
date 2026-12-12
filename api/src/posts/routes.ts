@@ -20,14 +20,19 @@ const postSchema = {
   additionalProperties: false,
 } as const;
 
+// Field rules from specs/posts "Post field rules". `pattern` messages are
+// replaced with readable ones in problem.ts.
+const postFieldSchemas = {
+  title: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
+  slug: { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+  body: { type: 'string', maxLength: 100_000 },
+} as const;
+
 const newPostSchema = {
   type: 'object',
-  properties: {
-    title: { type: 'string' },
-    slug: { type: 'string' },
-    body: { type: 'string' },
-  },
+  properties: postFieldSchemas,
   required: ['title', 'slug', 'body'],
+  additionalProperties: false,
 } as const;
 
 export const postRoutes: FastifyPluginCallback<PostRoutesOptions> = (app, { store }, done) => {

@@ -20,6 +20,8 @@ export type CreateResult = { ok: true; post: Post };
 
 /** Storage boundary for posts. A database implementation replaces the in-memory one. */
 export interface PostStore {
+  /** All posts, oldest first. */
+  list(): Promise<Post[]>;
   create(input: NewPost): Promise<CreateResult>;
 }
 
@@ -34,6 +36,11 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
   const posts = new Map<string, Post>();
 
   return {
+    list() {
+      // Map keeps insertion order, which is creation order.
+      return Promise.resolve([...posts.values()].map((post) => ({ ...post })));
+    },
+
     create(input) {
       const timestamp = now().toISOString();
       const post: Post = {

@@ -13,7 +13,7 @@
 ## 3. Create posts
 
 - [x] 3.1 Start with failing test `posts.test.ts` › "valid post returns 201 draft with Location /posts/{id}"; add the `PostStore` interface, the in-memory store (injectable `now()` and id) and `POST /posts`. Verify the test passes and the body has exactly the fields in the spec's Post representation.
-- [ ] 3.2 Start with failing tests for create validation: missing fields (one `errors` entry each for an empty object), invalid slug cases, blank title, over-long title and body, unknown field `status`, wrong type (`title: 123` not coerced), malformed JSON. Add the body schema and the validation-error mapping (`errors` with `field` and `message`). Verify the tests pass and nothing is stored after each rejected request.
+- [x] 3.2 Start with failing tests for create validation: missing fields (one `errors` entry each for an empty object), invalid slug cases, blank title, over-long title and body, unknown field `status`, wrong type (`title: 123` not coerced), malformed JSON. Add the body schema and the validation-error mapping (`errors` with `field` and `message`). Verify the tests pass and nothing is stored after each rejected request.
 - [ ] 3.3 Start with failing test "duplicate slug returns 409 and creates nothing"; add slug uniqueness to the store and the 409 mapping. Verify the test passes.
 
 ## 4. Read posts

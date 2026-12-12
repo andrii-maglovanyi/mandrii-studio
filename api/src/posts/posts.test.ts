@@ -1,3 +1,4 @@
+import type { LightMyRequestResponse } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { createInMemoryPostStore } from './store.js';
@@ -11,6 +12,28 @@ function setup() {
 }
 
 const validPost = { title: 'Hello world', slug: 'hello-world', body: 'First post.' };
+
+interface ProblemBody {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  errors?: { field: string; message: string }[];
+}
+
+/** Asserts a 400 problem+json whose `errors` name exactly `fields`, one entry each. */
+function expectValidationProblem(res: LightMyRequestResponse, fields: string[]) {
+  expect(res.statusCode).toBe(400);
+  expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+  const problem = res.json<ProblemBody>();
+  expect(problem).toMatchObject({ type: 'about:blank', title: 'Bad Request', status: 400 });
+  expect(problem.detail).toEqual(expect.any(String));
+  expect(problem.errors?.map((e) => e.field).sort()).toEqual([...fields].sort());
+  for (const error of problem.errors ?? []) {
+    expect(error.message).toEqual(expect.any(String));
+    expect(error.message.length).toBeGreaterThan(0);
+  }
+}
 
 describe('POST /posts', () => {
   it('valid post returns 201 draft with Location /posts/{id}', async () => {
@@ -32,5 +55,75 @@ describe('POST /posts', () => {
     });
     expect(post.id).toEqual(expect.any(String));
     expect(res.headers.location).toBe(`/posts/${String(post.id)}`);
+  });
+
+  it('accepts an empty body', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, body: '' } });
+
+    expect(res.statusCode).toBe(201);
+  });
+
+  describe('rejects invalid input with 400 and stores nothing', () => {
+    async function postAndExpectNothingStored(payload: unknown, fields: string[]) {
+      const { app, store } = setup();
+      const res = await app.inject({ method: 'POST', url: '/posts', payload: payload as object });
+      expectValidationProblem(res, fields);
+      expect(await store.list()).toEqual([]);
+    }
+
+    it('lists each missing field for an empty object', async () => {
+      await postAndExpectNothingStored({}, ['title', 'slug', 'body']);
+    });
+
+    it.each(['Hello World', '-hello', 'hello-', 'hello--world', 'héllo', '', 'a'.repeat(101)])(
+      'rejects slug %j',
+      async (slug) => {
+        await postAndExpectNothingStored({ ...validPost, slug }, ['slug']);
+      },
+    );
+
+    it('accepts a 100-character slug', async () => {
+      const { app } = setup();
+      const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, slug: 'a'.repeat(100) } });
+      expect(res.statusCode).toBe(201);
+    });
+
+    it.each(['', '   ', '\t\n', 'a'.repeat(201)])('rejects title %j', async (title) => {
+      await postAndExpectNothingStored({ ...validPost, title }, ['title']);
+    });
+
+    it('rejects a body over 100 000 characters', async () => {
+      await postAndExpectNothingStored({ ...validPost, body: 'a'.repeat(100_001) }, ['body']);
+    });
+
+    it.each(['status', 'id', 'createdAt'])('rejects the unknown or read-only field %s', async (field) => {
+      await postAndExpectNothingStored({ ...validPost, [field]: 'x' }, [field]);
+    });
+
+    it('does not coerce a number title to a string', async () => {
+      await postAndExpectNothingStored({ ...validPost, title: 123 }, ['title']);
+    });
+
+    it('rejects a JSON body that is not an object', async () => {
+      await postAndExpectNothingStored(['not', 'an', 'object'], ['']);
+    });
+  });
+
+  it('rejects malformed JSON with 400 problem+json', async () => {
+    const { app, store } = setup();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/posts',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"title": ',
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Bad Request', status: 400 });
+    expect(await store.list()).toEqual([]);
   });
 });
