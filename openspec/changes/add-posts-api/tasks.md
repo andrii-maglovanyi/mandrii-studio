@@ -2,11 +2,11 @@
 
 ## 1. Workspace and api package
 
-- [ ] 1.1 Create root `package.json` (workspaces `["api"]`, `engines.node >=26`, scripts `test`/`lint`/`typecheck` fanning out to workspaces), `tsconfig.base.json`, `eslint.config.js`, `.nvmrc` (`26`), and `api/package.json` + `api/tsconfig.json`; install the approved dependencies from design §8. Verify `npm install` succeeds under Node 26 and `npm test` (Vitest with `--passWithNoTests`), `npm run lint` and `npm run typecheck` all exit 0 from the repo root.
+- [x] 1.1 Create root `package.json` (workspaces `["api"]`, `engines.node >=26`, scripts `test`/`lint`/`typecheck` fanning out to workspaces), `tsconfig.base.json`, `eslint.config.js`, `.nvmrc` (`26`), and `api/package.json` + `api/tsconfig.json`; install the approved dependencies from design §8. Verify `npm install` succeeds under Node 26 and `npm test` (Vitest with `--passWithNoTests`), `npm run lint` and `npm run typecheck` all exit 0 from the repo root.
 
 ## 2. App skeleton, health and errors
 
-- [ ] 2.1 Start with failing test `health.test.ts` › "GET /health returns 200 {status: ok}"; add `buildApp()` in `src/app.ts` (with the Ajv options from design §3) and the health route. Verify the test passes.
+- [x] 2.1 Start with failing test `health.test.ts` › "GET /health returns 200 {status: ok}"; add `buildApp()` in `src/app.ts` (with the Ajv options from design §3) and the health route. Verify the test passes.
 - [ ] 2.2 Start with failing tests `problem.test.ts` › "unknown route returns 404 problem+json", "POST /health returns 404 problem+json" and "unexpected error returns 500 without the error message" (using a throwing test-only route); add the not-found and error handlers in `src/problem.ts`. Verify the tests pass.
 - [ ] 2.3 Add `src/server.ts` (PORT default 3000, HOST default 127.0.0.1) and `dev`/`start` scripts; add `api/README.md` with run and test commands and link it from the root README. Verify `npm run dev -w api` starts and `curl -i http://127.0.0.1:3000/health` returns 200 `{"status":"ok"}`.
 
