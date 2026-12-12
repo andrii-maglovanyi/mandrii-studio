@@ -24,7 +24,7 @@
 ## 5. Change and delete posts
 
 - [x] 5.1 Start with failing tests "DELETE returns 204, then GET is 404 and the list omits it, and a repeated DELETE is 404" and "slug of a deleted post can be reused"; add `DELETE /posts/{id}`. Verify both tests pass.
-- [ ] 5.2 Start with failing tests "PATCH title only leaves slug and body unchanged and moves updatedAt" (fake `now()`) and "PATCH with the post's own slug returns 200"; add `PATCH /posts/{id}`. Verify the tests pass and `id`, `status`, `createdAt` are unchanged.
+- [x] 5.2 Start with failing tests "PATCH title only leaves slug and body unchanged and moves updatedAt" (fake `now()`) and "PATCH with the post's own slug returns 200"; add `PATCH /posts/{id}`. Verify the tests pass and `id`, `status`, `createdAt` are unchanged.
 - [ ] 5.3 Start with failing tests for PATCH errors: unknown id 404, empty object 400, invalid value 400, unknown field 400, slug taken by another post 409; each also checks the post is unchanged. Verify the tests pass.
 
 ## 6. Integration check

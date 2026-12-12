@@ -6,9 +6,14 @@ import { createInMemoryPostStore } from './store.js';
 const T0 = new Date('2026-12-12T10:00:00.000Z');
 
 function setup() {
-  const store = createInMemoryPostStore({ now: () => T0 });
+  let current = T0;
+  const store = createInMemoryPostStore({ now: () => current });
   const app = buildApp({ store });
-  return { app, store };
+  const advanceClock = (ms: number) => {
+    current = new Date(current.getTime() + ms);
+    return current;
+  };
+  return { app, store, advanceClock };
 }
 
 const validPost = { title: 'Hello world', slug: 'hello-world', body: 'First post.' };
@@ -230,5 +235,50 @@ describe('DELETE /posts/{id}', () => {
     const res = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
 
     expect(res.statusCode).toBe(201);
+  });
+});
+
+describe('PATCH /posts/{id}', () => {
+  it('title only leaves slug and body unchanged and moves updatedAt', async () => {
+    const { app, advanceClock } = setup();
+    const post = await createPost(app);
+    const later = advanceClock(60_000);
+    const url = `/posts/${String(post.id)}`;
+
+    const res = await app.inject({ method: 'PATCH', url, payload: { title: 'New title' } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    const expected = { ...post, title: 'New title', updatedAt: later.toISOString() };
+    expect(res.json()).toEqual(expected);
+    expect((await app.inject({ method: 'GET', url })).json()).toEqual(expected);
+  });
+
+  it('changes slug and body together', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/posts/${String(post.id)}`,
+      payload: { slug: 'new-slug', body: '' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: post.id, title: post.title, slug: 'new-slug', body: '' });
+  });
+
+  it("with the post's own slug returns 200", async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/posts/${String(post.id)}`,
+      payload: { slug: post.slug },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: post.id, slug: post.slug });
   });
 });

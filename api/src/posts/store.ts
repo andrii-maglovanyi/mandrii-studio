@@ -18,6 +18,11 @@ export interface NewPost {
 
 export type CreateResult = { ok: true; post: Post } | { ok: false; reason: 'slug_taken' };
 
+/** The fields a client may change; only the ones present are applied. */
+export type PostChanges = Partial<NewPost>;
+
+export type UpdateResult = { ok: true; post: Post } | { ok: false; reason: 'not_found' };
+
 /** Storage boundary for posts. A database implementation replaces the in-memory one. */
 export interface PostStore {
   /** All posts, oldest first. */
@@ -26,6 +31,7 @@ export interface PostStore {
   /** Resolves false when no post has that id. */
   remove(id: string): Promise<boolean>;
   create(input: NewPost): Promise<CreateResult>;
+  update(id: string, changes: PostChanges): Promise<UpdateResult>;
 }
 
 export interface InMemoryPostStoreOptions {
@@ -47,6 +53,21 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
     get(id) {
       const post = posts.get(id);
       return Promise.resolve(post && { ...post });
+    },
+
+    update(id, changes) {
+      const existing = posts.get(id);
+      if (!existing) return Promise.resolve({ ok: false, reason: 'not_found' });
+      const updated: Post = {
+        ...existing,
+        // Pick fields one by one so nothing else (id, status, createdAt) can change.
+        ...(changes.title !== undefined && { title: changes.title }),
+        ...(changes.slug !== undefined && { slug: changes.slug }),
+        ...(changes.body !== undefined && { body: changes.body }),
+        updatedAt: now().toISOString(),
+      };
+      posts.set(id, updated);
+      return Promise.resolve({ ok: true, post: { ...updated } });
     },
 
     remove(id) {

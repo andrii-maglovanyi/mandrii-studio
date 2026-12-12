@@ -1,6 +1,6 @@
 import type { FastifyPluginCallback, FastifyReply } from 'fastify';
 import { sendProblem } from '../problem.js';
-import type { NewPost, PostStore } from './store.js';
+import type { NewPost, PostChanges, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
   store: PostStore;
@@ -33,6 +33,12 @@ const newPostSchema = {
   type: 'object',
   properties: postFieldSchemas,
   required: ['title', 'slug', 'body'],
+  additionalProperties: false,
+} as const;
+
+const postChangesSchema = {
+  type: 'object',
+  properties: postFieldSchemas,
   additionalProperties: false,
 } as const;
 
@@ -79,6 +85,16 @@ export const postRoutes: FastifyPluginCallback<PostRoutesOptions> = (app, { stor
     async (request, reply) => {
       const post = await store.get(request.params.id);
       return post ?? postNotFound(reply, request.params.id);
+    },
+  );
+
+  app.patch<{ Params: IdParams; Body: PostChanges }>(
+    '/posts/:id',
+    { schema: { params: idParamsSchema, body: postChangesSchema, response: { 200: postSchema } } },
+    async (request, reply) => {
+      const result = await store.update(request.params.id, request.body);
+      if (!result.ok) return postNotFound(reply, request.params.id);
+      return result.post;
     },
   );
 
