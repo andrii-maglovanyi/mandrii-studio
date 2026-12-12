@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 
-const port = Number(process.env.PORT ?? 3000);
+// `||`, not `??`: an empty PORT= would otherwise become port 0 (a random port).
+const port = Number(process.env.PORT || 3000);
 // Loopback by default: the write endpoints have no auth yet.
 const host = process.env.HOST ?? '127.0.0.1';
 

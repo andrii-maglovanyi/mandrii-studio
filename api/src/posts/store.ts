@@ -46,7 +46,8 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
   const newId = options.newId ?? randomUUID;
   const posts = new Map<string, Post>();
 
-  // Slugs are lowercase by rule, so an exact match is enough.
+  // Slugs are lowercase by rule, so an exact match is enough. A linear scan is
+  // fine for an in-memory store; a database enforces this with a unique index.
   const slugTakenByOther = (slug: string, exceptId?: string) =>
     [...posts.values()].some((post) => post.slug === slug && post.id !== exceptId);
 
