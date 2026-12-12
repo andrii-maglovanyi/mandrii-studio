@@ -134,6 +134,20 @@ describe('POST /posts', () => {
     expect(await store.list()).toEqual([first.json()]);
   });
 
+  it('rejects a JSON content type with an empty body with 400 problem+json', async () => {
+    const { app, store } = setup();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/posts',
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(await store.list()).toEqual([]);
+  });
+
   it('rejects malformed JSON with 400 problem+json', async () => {
     const { app, store } = setup();
 
@@ -225,6 +239,19 @@ describe('DELETE /posts/{id}', () => {
     expectNotFoundProblem(await app.inject({ method: 'GET', url }));
     expect((await app.inject({ method: 'GET', url: '/posts' })).json()).toEqual({ items: [keep] });
     expectNotFoundProblem(await app.inject({ method: 'DELETE', url }));
+  });
+
+  it('accepts a JSON content type with an empty body', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/posts/${String(post.id)}`,
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(res.statusCode).toBe(204);
   });
 
   it('slug of a deleted post can be reused', async () => {
