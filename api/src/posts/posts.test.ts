@@ -145,3 +145,32 @@ describe('POST /posts', () => {
     expect(await store.list()).toEqual([]);
   });
 });
+
+async function createPost(app: ReturnType<typeof setup>['app'], overrides: Partial<typeof validPost> = {}) {
+  const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, ...overrides } });
+  expect(res.statusCode).toBe(201);
+  return res.json<Record<string, unknown>>();
+}
+
+describe('GET /posts', () => {
+  it('returns empty items when there are no posts', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'GET', url: '/posts' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.json()).toEqual({ items: [] });
+  });
+
+  it('lists posts oldest first', async () => {
+    const { app } = setup();
+    const a = await createPost(app, { slug: 'post-a', title: 'A' });
+    const b = await createPost(app, { slug: 'post-b', title: 'B' });
+
+    const res = await app.inject({ method: 'GET', url: '/posts' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ items: [a, b] });
+  });
+});

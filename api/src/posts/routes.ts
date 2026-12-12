@@ -41,6 +41,23 @@ function slugTaken(reply: FastifyReply, slug: string): FastifyReply {
 }
 
 export const postRoutes: FastifyPluginCallback<PostRoutesOptions> = (app, { store }, done) => {
+  app.get(
+    '/posts',
+    {
+      schema: {
+        response: {
+          200: {
+            type: 'object',
+            properties: { items: { type: 'array', items: postSchema } },
+            required: ['items'],
+            additionalProperties: false,
+          },
+        },
+      },
+    },
+    async () => ({ items: await store.list() }),
+  );
+
   app.post<{ Body: NewPost }>(
     '/posts',
     { schema: { body: newPostSchema, response: { 201: postSchema } } },

@@ -18,7 +18,7 @@
 
 ## 4. Read posts
 
-- [ ] 4.1 Start with failing tests "GET /posts returns empty items" and "GET /posts lists posts oldest first"; add the list route with its response schema. Verify the tests pass.
+- [x] 4.1 Start with failing tests "GET /posts returns empty items" and "GET /posts lists posts oldest first"; add the list route with its response schema. Verify the tests pass.
 - [ ] 4.2 Start with failing tests "GET /posts/{id} returns the post" and "GET /posts/{id} returns 404 for an unknown id and for a non-UUID id"; add the route. Verify the tests pass.
 
 ## 5. Change and delete posts
