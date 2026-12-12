@@ -282,3 +282,72 @@ describe('PATCH /posts/{id}', () => {
     expect(res.json()).toMatchObject({ id: post.id, slug: post.slug });
   });
 });
+
+describe('PATCH /posts/{id} errors leave the post unchanged', () => {
+  async function setupWithPost() {
+    const ctx = setup();
+    const post = await createPost(ctx.app);
+    ctx.advanceClock(60_000);
+    const url = `/posts/${String(post.id)}`;
+    const expectUnchanged = async () => {
+      expect((await ctx.app.inject({ method: 'GET', url })).json()).toEqual(post);
+    };
+    return { ...ctx, post, url, expectUnchanged };
+  }
+
+  it('returns 404 for an unknown id', async () => {
+    const { app, expectUnchanged } = await setupWithPost();
+
+    const res = await app.inject({ method: 'PATCH', url: '/posts/not-a-post', payload: { title: 'X' } });
+
+    expectNotFoundProblem(res);
+    await expectUnchanged();
+  });
+
+  it('returns 400 for an empty object', async () => {
+    const { app, url, expectUnchanged } = await setupWithPost();
+
+    const res = await app.inject({ method: 'PATCH', url, payload: {} });
+
+    expectValidationProblem(res, ['']);
+    await expectUnchanged();
+  });
+
+  it.each([
+    [{ slug: 'Bad Slug' }, ['slug']],
+    [{ title: '   ' }, ['title']],
+    [{ title: null }, ['title']],
+    [{ body: 42 }, ['body']],
+    [{ title: 'Fine', slug: '-bad' }, ['slug']],
+  ])('returns 400 for invalid value %j', async (payload, fields) => {
+    const { app, url, expectUnchanged } = await setupWithPost();
+
+    const res = await app.inject({ method: 'PATCH', url, payload });
+
+    expectValidationProblem(res, fields);
+    await expectUnchanged();
+  });
+
+  it.each(['status', 'id', 'createdAt', 'updatedAt'])('returns 400 for the field %s', async (field) => {
+    const { app, url, expectUnchanged } = await setupWithPost();
+
+    const res = await app.inject({ method: 'PATCH', url, payload: { title: 'X', [field]: 'x' } });
+
+    expectValidationProblem(res, [field]);
+    await expectUnchanged();
+  });
+
+  it('returns 409 when another post has the slug', async () => {
+    const { app } = setup();
+    await createPost(app, { slug: 'first' });
+    const second = await createPost(app, { slug: 'second', title: 'Second' });
+    const url = `/posts/${String(second.id)}`;
+
+    const res = await app.inject({ method: 'PATCH', url, payload: { slug: 'first', title: 'Changed' } });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Conflict', status: 409 });
+    expect((await app.inject({ method: 'GET', url })).json()).toEqual(second);
+  });
+});

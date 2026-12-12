@@ -21,7 +21,9 @@ export type CreateResult = { ok: true; post: Post } | { ok: false; reason: 'slug
 /** The fields a client may change; only the ones present are applied. */
 export type PostChanges = Partial<NewPost>;
 
-export type UpdateResult = { ok: true; post: Post } | { ok: false; reason: 'not_found' };
+export type UpdateResult =
+  | { ok: true; post: Post }
+  | { ok: false; reason: 'not_found' | 'slug_taken' };
 
 /** Storage boundary for posts. A database implementation replaces the in-memory one. */
 export interface PostStore {
@@ -44,6 +46,10 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
   const newId = options.newId ?? randomUUID;
   const posts = new Map<string, Post>();
 
+  // Slugs are lowercase by rule, so an exact match is enough.
+  const slugTakenByOther = (slug: string, exceptId?: string) =>
+    [...posts.values()].some((post) => post.slug === slug && post.id !== exceptId);
+
   return {
     list() {
       // Map keeps insertion order, which is creation order.
@@ -58,6 +64,9 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
     update(id, changes) {
       const existing = posts.get(id);
       if (!existing) return Promise.resolve({ ok: false, reason: 'not_found' });
+      if (changes.slug !== undefined && slugTakenByOther(changes.slug, id)) {
+        return Promise.resolve({ ok: false, reason: 'slug_taken' });
+      }
       const updated: Post = {
         ...existing,
         // Pick fields one by one so nothing else (id, status, createdAt) can change.
@@ -75,8 +84,7 @@ export function createInMemoryPostStore(options: InMemoryPostStoreOptions = {}):
     },
 
     create(input) {
-      // Slugs are lowercase by rule, so an exact match is enough.
-      if ([...posts.values()].some((post) => post.slug === input.slug)) {
+      if (slugTakenByOther(input.slug)) {
         return Promise.resolve({ ok: false, reason: 'slug_taken' });
       }
       const timestamp = now().toISOString();

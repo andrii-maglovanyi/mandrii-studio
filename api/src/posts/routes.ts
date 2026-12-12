@@ -39,6 +39,8 @@ const newPostSchema = {
 const postChangesSchema = {
   type: 'object',
   properties: postFieldSchemas,
+  // An empty change is almost certainly a client bug (design.md §6).
+  minProperties: 1,
   additionalProperties: false,
 } as const;
 
@@ -93,8 +95,9 @@ export const postRoutes: FastifyPluginCallback<PostRoutesOptions> = (app, { stor
     { schema: { params: idParamsSchema, body: postChangesSchema, response: { 200: postSchema } } },
     async (request, reply) => {
       const result = await store.update(request.params.id, request.body);
-      if (!result.ok) return postNotFound(reply, request.params.id);
-      return result.post;
+      if (result.ok) return result.post;
+      if (result.reason === 'slug_taken') return slugTaken(reply, request.body.slug ?? '');
+      return postNotFound(reply, request.params.id);
     },
   );
 

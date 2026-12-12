@@ -52,6 +52,7 @@ function fieldOf(error: FastifySchemaValidationError): string {
 function messageOf(error: FastifySchemaValidationError, field: string): string {
   if (error.keyword === 'required') return 'is required';
   if (error.keyword === 'additionalProperties') return 'is not an allowed field';
+  if (error.keyword === 'minProperties') return 'must include at least one field to change';
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
   return error.message ?? 'is invalid';
 }
