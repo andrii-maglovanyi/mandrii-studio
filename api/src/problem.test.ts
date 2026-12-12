@@ -27,6 +27,16 @@ describe('problem+json errors', () => {
     expect(res.json()).toMatchObject({ type: 'about:blank', status: 404 });
   });
 
+  it('malformed URL escape returns 400 problem+json', async () => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'GET', url: '/posts/%E0%A4%A' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Bad Request', status: 400 });
+  });
+
   it('unexpected error returns 500 without the error message', async () => {
     const app = buildApp();
     app.get('/boom', () => {

@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
 import { createInMemoryPostStore, type PostStore } from './posts/store.js';
-import { registerProblemHandlers } from './problem.js';
+import { frameworkErrorHandler, registerProblemHandlers } from './problem.js';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
@@ -12,6 +12,7 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
+    frameworkErrors: frameworkErrorHandler,
     ajv: {
       customOptions: {
         // Fastify's defaults would silently drop unknown fields, coerce types

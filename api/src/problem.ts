@@ -1,5 +1,11 @@
 import { STATUS_CODES } from 'node:http';
-import type { FastifyError, FastifyInstance, FastifyReply, FastifySchemaValidationError } from 'fastify';
+import type {
+  FastifyError,
+  FastifyInstance,
+  FastifyReply,
+  FastifySchemaValidationError,
+  FastifyServerOptions,
+} from 'fastify';
 
 export interface FieldError {
   /** Field name, or "" when the whole body is invalid. */
@@ -66,6 +72,21 @@ export function toFieldErrors(validation: FastifySchemaValidationError[]): Field
   }
   return [...byField.values()];
 }
+
+/**
+ * For errors Fastify raises in the router, before the error handler runs
+ * (a malformed URL escape). Passed as Fastify's `frameworkErrors` option.
+ */
+export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkErrors']> = (
+  error,
+  _request,
+  reply,
+) => {
+  const status = error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500
+    ? error.statusCode
+    : 400;
+  void sendProblem(reply, status, error.message);
+};
 
 export function registerProblemHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((request, reply) =>
