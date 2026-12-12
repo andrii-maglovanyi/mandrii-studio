@@ -117,9 +117,9 @@ describe('POST /posts', () => {
   });
 
   it.each([
-    [{ ...validPost, slug: 'Bad Slug' }, 'slug'],
-    [{ ...validPost, title: '   ' }, 'title'],
-  ])('explains the %s rule in words, not as a regex', async (payload, field) => {
+    ['slug', { ...validPost, slug: 'Bad Slug' }],
+    ['title', { ...validPost, title: '   ' }],
+  ])('explains the %s rule in words, not as a regex', async (field, payload) => {
     const { app } = setup();
 
     const res = await app.inject({ method: 'POST', url: '/posts', payload });
