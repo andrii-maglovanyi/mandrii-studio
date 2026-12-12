@@ -116,6 +116,19 @@ describe('POST /posts', () => {
     });
   });
 
+  it.each([
+    [{ ...validPost, slug: 'Bad Slug' }, 'slug'],
+    [{ ...validPost, title: '   ' }, 'title'],
+  ])('explains the %s rule in words, not as a regex', async (payload, field) => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload });
+
+    const error = res.json<ProblemBody>().errors?.find((e) => e.field === field);
+    expect(error?.message).toBeDefined();
+    expect(error?.message).not.toMatch(/pattern|\\S|\^\[/);
+  });
+
   it('duplicate slug returns 409 and creates nothing', async () => {
     const { app, store } = setup();
     const first = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
