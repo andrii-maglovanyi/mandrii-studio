@@ -1,9 +1,12 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { healthRoutes } from './health/routes.js';
+import { postRoutes } from './posts/routes.js';
+import { createInMemoryPostStore, type PostStore } from './posts/store.js';
 import { registerProblemHandlers } from './problem.js';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
+  store?: PostStore;
 }
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
@@ -22,6 +25,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   registerProblemHandlers(app);
   void app.register(healthRoutes);
+  void app.register(postRoutes, { store: options.store ?? createInMemoryPostStore() });
 
   return app;
 }
