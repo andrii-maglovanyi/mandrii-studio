@@ -41,7 +41,8 @@ Requirements are in `specs/ci` and `specs/supply-chain-security`.
       npm run typecheck
       npm test
     dependency-review  (pull_request only, timeout 10 min)
-      actions/dependency-review-action (fail-on-severity: moderate)
+      actions/dependency-review-action (fail-on-severity: moderate,
+        fail-on-scopes: runtime, development; the default is runtime only)
 ```
 
 The job names `checks` and `dependency-review` are what the ruleset requires, so renaming a job later means updating the ruleset in the same PR.
