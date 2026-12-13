@@ -25,7 +25,7 @@ CI config has no unit tests, so "red first" here means: each failure scenario in
 
 ## 5. Docs and backlog
 
-- [ ] 5.1 Add a "Checks and CI" section to `README.md`: what runs on PRs and `main`, how to run the same checks locally, the GitHub settings that live outside the repo (ruleset rules, Actions restriction, CodeQL default setup, Dependabot), and that CI doesn't validate specs, so run `openspec validate --all --strict` locally when specs change. Verify each command in the section runs as written.
+- [x] 5.1 Add a "Checks and CI" section to `README.md`: what runs on PRs and `main`, how to run the same checks locally, the GitHub settings that live outside the repo (ruleset rules, Actions restriction, CodeQL default setup, Dependabot), and that CI doesn't validate specs, so run `openspec validate --all --strict` locally when specs change. Verify each command in the section runs as written.
 - [ ] 5.2 Update `docs/backlog.md`: remove the CI item (keep `impeccable detect` as a note on the Impeccable item) and the "After CI exists" item; add CD (Docker image, host, deploy, after a host is picked and the API has authentication), test coverage reports, OpenSpec validation in CI once `skills` depends on a fixed `tar` (8.0.2+), the `ci-ok` gate job for when the repo has several skippable jobs, and actionlint. Verify by reading the file.
 
 ## 6. Integration check

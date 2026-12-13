@@ -7,7 +7,7 @@ Limits what third-party code can run in CI or enter the dependency tree, finds k
 ## ADDED Requirements
 
 ### Requirement: Only pinned GitHub-created actions run
-GitHub Actions in this repository SHALL only run actions created by GitHub, and each SHALL be referenced by a full commit SHA, not a tag or branch.
+GitHub Actions in this repository SHALL only run actions created by GitHub or stored in the repository owner's own repositories, and each SHALL be referenced by a full commit SHA, not a tag or branch.
 
 #### Scenario: Allowed action
 - **WHEN** a workflow uses a GitHub-created action pinned to a full commit SHA

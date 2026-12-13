@@ -78,6 +78,8 @@ Turned on with `gh api -X PATCH repos/.../code-scanning/default-setup -f state=c
 
 `PUT repos/.../actions/permissions` with `allowed_actions: selected` and `sha_pinning_required: true`, then `PUT .../actions/permissions/selected-actions` with `github_owned_allowed: true`, `verified_allowed: false` and no patterns. The workflow uses only `actions/checkout`, `actions/setup-node` and `actions/dependency-review-action`, each written as `uses: actions/checkout@<40-char sha> # v6.x.y` so a human can read the version.
 
+With `selected`, GitHub also always allows actions from repositories the owner account owns; the refusal message says so ("owned by andrii-maglovanyi or created by GitHub").
+
 *Why pin by SHA:* a tag can be moved to different code after you've reviewed it; a commit SHA can't. Dependabot keeps the SHAs and the version comments current (§5).
 
 *Alternative:* allow verified Marketplace creators too. Rejected: no third-party action is needed yet. Adding one later means adding a pattern and saying why.
