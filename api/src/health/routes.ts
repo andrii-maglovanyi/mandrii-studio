@@ -16,7 +16,7 @@ export const healthRoutes: FastifyPluginCallback = (app, _options, done) => {
         },
       },
     },
-    () => ({ status: 'ok' as const }),
+    () => ({ status: 'down' as const }),
   );
   done();
 };
