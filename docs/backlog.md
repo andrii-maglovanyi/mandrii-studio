@@ -11,3 +11,8 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Maybe: docs MCP (e.g. Context7) for current library docs, only if agents keep getting APIs wrong; adds tool definitions to every session.
 - Group the npm/Fastify/Vitest/lint/Playwright/CI setup into one "project scaffolding" OpenSpec change.
 - Maybe: split TDD into a test-writer agent (test files only) and an implementer agent (no test files), plus a `git diff --name-only` check per role. Kiro custom agents can deny `fs_write` per path (shell needs limiting or the sandbox). Not worth it yet: ~2x tokens per task, and the AGENTS.md TDD rule plus review covers it. Revisit if agents weaken tests anyway or tasks run unattended.
+- Bilingual posts (/en and /uk): write in one language (picked or detected), a model drafts the other on save, owner reviews and edits before publishing each language. One shared English slug; translations hang off the post. Track which source version a translation came from so edits mark it stale instead of overwriting manual fixes. Add hreflang links. Likely the Studio AI service's job, via a queue.
+- When publishing exists: freeze the slug of a published post, or keep redirects from old slugs.
+- Once posts are in a database: consider a trash/undo instead of permanent delete.
+- If edits ever clash (two tabs): version check on PATCH with ETag / If-Match.
+- Move to TypeScript 7 when typescript-eslint supports it (needs the TS 7.1 compiler API).

@@ -8,7 +8,13 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 2. Install the OpenSpec CLI (these files were generated with 2.3.0): see [OpenSpec](https://github.com/Fission-AI/OpenSpec). Check with `openspec --version`.
 3. Open the project in your AI tool and trust the workspace; untrusted workspaces don't load project skills or steering.
 
+4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root.
+
 Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.agents/skills/`.
+
+## Services
+
+- `api/`: HTTP API (posts, health). How to run and test it: [api/README.md](api/README.md).
 
 ## How work is done
 

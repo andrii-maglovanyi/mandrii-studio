@@ -1,0 +1,48 @@
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { healthRoutes } from './health/routes.js';
+import { postRoutes } from './posts/routes.js';
+import { createInMemoryPostStore, type PostStore } from './posts/store.js';
+import { frameworkErrorHandler, registerProblemHandlers } from './problem.js';
+
+export interface BuildAppOptions {
+  logger?: FastifyServerOptions['logger'];
+  store?: PostStore;
+}
+
+export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
+  const app = Fastify({
+    logger: options.logger ?? false,
+    frameworkErrors: frameworkErrorHandler,
+    ajv: {
+      customOptions: {
+        // Fastify's defaults would silently drop unknown fields, coerce types
+        // (123 -> "123") and stop at the first error. See design.md §3.
+        removeAdditional: false,
+        coerceTypes: false,
+        allErrors: true,
+      },
+    },
+  });
+
+  // Some clients send `Content-Type: application/json` on every request,
+  // including a bodyless DELETE. Treat an empty body as no body; routes that
+  // need one still reject it through their schema. Everything else goes to
+  // Fastify's own parser, which guards against prototype poisoning.
+  const parseJson = app.getDefaultJsonParser('error', 'error');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    // parseAs 'string' always gives a string; the overload types it loosely.
+    const text = typeof body === 'string' ? body : body.toString('utf8');
+    if (text === '') {
+      done(null, undefined);
+      return;
+    }
+    // Fastify's default parser is callback-style; its type also allows a Promise.
+    void parseJson(request, text, done);
+  });
+
+  registerProblemHandlers(app);
+  void app.register(healthRoutes);
+  void app.register(postRoutes, { store: options.store ?? createInMemoryPostStore() });
+
+  return app;
+}
