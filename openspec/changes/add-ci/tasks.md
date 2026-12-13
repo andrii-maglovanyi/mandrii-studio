@@ -15,7 +15,7 @@ CI config has no unit tests, so "red first" here means: each failure scenario in
 
 ## 3. Dependency updates
 
-- [ ] 3.1 Write `.github/dependabot.yml` as in design §5 (npm and github-actions, weekly, grouped, ignores for `typescript` major and `@types/node` major). Verify the file against GitHub's documented `dependabot.yml` keys and that the CI run on this PR still passes. Dependabot reads it only from `main`, so the live check is in Workflow follow-up.
+- [x] 3.1 Write `.github/dependabot.yml` as in design §5 (npm and github-actions, weekly, grouped, ignores for `typescript` major and `@types/node` major). Verify the file against GitHub's documented `dependabot.yml` keys and that the CI run on this PR still passes. Dependabot reads it only from `main`, so the live check is in Workflow follow-up.
 
 ## 4. Repo settings
 

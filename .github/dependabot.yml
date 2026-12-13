@@ -13,10 +13,10 @@ updates:
     ignore:
       # TypeScript stays on 6.x until typescript-eslint supports 7.
       - dependency-name: typescript
-        update-types: [version-update:semver-major]
+        update-types: ["version-update:semver-major"]
       # @types/node follows the Node major in .nvmrc.
       - dependency-name: "@types/node"
-        update-types: [version-update:semver-major]
+        update-types: ["version-update:semver-major"]
 
   # Bumps the pinned commit SHAs (and their version comments) in .github/workflows.
   - package-ecosystem: github-actions
