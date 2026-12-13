@@ -43,7 +43,7 @@ CI doesn't validate specs (the OpenSpec CLI currently pulls in a vulnerable `tar
 
 Configured in GitHub settings, not in the repo:
 
-- Ruleset `main`: pull request required, squash merge only, linear history, no force push or deletion, no bypass. `checks` and `dependency-review` must pass, and a CodeQL alert of high or critical severity blocks the merge.
+- Ruleset `main`: pull request required with review threads resolved, squash merge only, linear history, no force push or deletion, no bypass. `checks` and `dependency-review` must pass, and a new CodeQL alert of high or critical security severity, or of error severity, blocks the merge.
 - Actions (Settings → Actions → General): only actions created by GitHub or by this account, pinned to a full commit SHA.
 - Code scanning: CodeQL default setup (JavaScript/TypeScript), on pull requests, on `main` and weekly.
 - Dependabot: alerts and security updates are on. Weekly version updates are configured in `.github/dependabot.yml`.

@@ -31,7 +31,7 @@ Requirements are in `specs/ci` and `specs/supply-chain-security`.
 .github/workflows/ci.yml
   on: pull_request (branches: main), push (branches: main)
   permissions: contents: read            # workflow-wide, least privilege
-  concurrency: ci-${{ github.ref }}, cancel-in-progress only for pull_request
+  concurrency: PRs grouped by ref (cancel in progress); pushes grouped by commit SHA
   jobs:
     checks             (timeout 10 min)
       checkout (persist-credentials: false)
