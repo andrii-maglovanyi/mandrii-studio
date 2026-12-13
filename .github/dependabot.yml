@@ -1,0 +1,28 @@
+# Weekly update PRs. Security updates are on in repo settings and arrive as soon as an advisory lands.
+# Update PRs go through the same required checks as any other PR.
+version: 2
+updates:
+  # One entry covers every npm workspace: they share the root lockfile.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript stays on 6.x until typescript-eslint supports 7.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # @types/node follows the Node major in .nvmrc.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  # Bumps the pinned commit SHAs (and their version comments) in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
