@@ -5,17 +5,17 @@ CI config has no unit tests, so "red first" here means: each failure scenario in
 ## 1. Setup
 
 - [x] 1.1 After PR #3 is merged, rebase `change/add-ci` onto `main`. Verify `npm ci`, `npm run lint`, `npm run typecheck` and `npm test` exit 0 from the repo root on Node 26.
-- [ ] 1.2 After the user approves it, add `@fission-ai/openspec` at exact version `2.3.0` as a root devDependency (design §5). Verify `npx openspec --version` prints `2.3.0` and `npx openspec validate --all --strict --no-interactive` exits 0.
+- [x] 1.2 Decide how CI validates specs. Installing `@fission-ai/openspec@2.3.0` brought in a `tar` with high-severity advisories and no upstream fix; the user chose to leave spec validation out of CI (design §5). Verify the install is reverted: `package.json` and `package-lock.json` match `main` and `npm audit` reports 0 vulnerabilities.
 
 ## 2. CI workflow
 
 - [ ] 2.1 Look up the current release commit SHAs of `actions/checkout`, `actions/setup-node` and `actions/dependency-review-action` with `gh api`, and write `.github/workflows/ci.yml` as in design §1. Push and open this change's PR as a draft. Verify on that PR: jobs `checks` and `dependency-review` both pass, the setup-node log shows Node 26, and the job's "GITHUB_TOKEN Permissions" log lists only `Contents: read`.
-- [ ] 2.2 Start with failing proofs for the `checks` job on `ci-proof/checks`, one commit each, reverting before the next: a lint error, a type error, a failing test, and an invalid spec (a requirement with no scenario). Verify each run fails at the expected step, and that the final commit (all reverted) passes.
+- [ ] 2.2 Start with failing proofs for the `checks` job on `ci-proof/checks`, one commit each, reverting before the next: a lint error, a type error, and a failing test. Verify each run fails at the expected step, and that the final commit (all reverted) passes.
 - [ ] 2.3 Start with failing proofs for install and environment on `ci-proof/env`: `package.json` changed without the lockfile (`npm ci` fails), `.nvmrc` removed (setup-node fails), a step calling `gh api -X POST .../git/refs` with `GITHUB_TOKEN` (403), and a vulnerable package such as `lodash@4.17.20` added (`dependency-review` fails and names the advisory). Then push two commits within a few seconds and verify the first run shows "cancelled". Verify `timeout-minutes: 10` is set on both jobs by reading the file (not proven live: it would take 10 minutes per run).
 
 ## 3. Dependency updates
 
-- [ ] 3.1 Write `.github/dependabot.yml` as in design §5 (npm and github-actions, weekly, grouped, ignores for `typescript` major, `@types/node` major and `@fission-ai/openspec`). Verify the file against GitHub's documented `dependabot.yml` keys and that the CI run on this PR still passes. Dependabot reads it only from `main`, so the live check is in Workflow follow-up.
+- [ ] 3.1 Write `.github/dependabot.yml` as in design §5 (npm and github-actions, weekly, grouped, ignores for `typescript` major and `@types/node` major). Verify the file against GitHub's documented `dependabot.yml` keys and that the CI run on this PR still passes. Dependabot reads it only from `main`, so the live check is in Workflow follow-up.
 
 ## 4. Repo settings
 
@@ -25,12 +25,12 @@ CI config has no unit tests, so "red first" here means: each failure scenario in
 
 ## 5. Docs and backlog
 
-- [ ] 5.1 Add a "Checks and CI" section to `README.md`: what runs on PRs and `main`, how to run the same checks locally, the GitHub settings that live outside the repo (ruleset rules, Actions restriction, CodeQL default setup, Dependabot), and that the global OpenSpec CLI must match the devDependency version. Verify each command in the section runs as written.
-- [ ] 5.2 Update `docs/backlog.md`: remove the CI item (keep `impeccable detect` as a note on the Impeccable item) and the "After CI exists" item; add CD (Docker image, host, deploy, after a host is picked and the API has authentication), test coverage reports, the `ci-ok` gate job for when the repo has several skippable jobs, and actionlint. Verify by reading the file.
+- [ ] 5.1 Add a "Checks and CI" section to `README.md`: what runs on PRs and `main`, how to run the same checks locally, the GitHub settings that live outside the repo (ruleset rules, Actions restriction, CodeQL default setup, Dependabot), and that CI doesn't validate specs, so run `openspec validate --all --strict` locally when specs change. Verify each command in the section runs as written.
+- [ ] 5.2 Update `docs/backlog.md`: remove the CI item (keep `impeccable detect` as a note on the Impeccable item) and the "After CI exists" item; add CD (Docker image, host, deploy, after a host is picked and the API has authentication), test coverage reports, OpenSpec validation in CI once `skills` depends on a fixed `tar` (8.0.2+), the `ci-ok` gate job for when the repo has several skippable jobs, and actionlint. Verify by reading the file.
 
 ## 6. Integration check
 
-- [ ] 6.1 Close and delete every `ci-proof/*` branch and PR. Read every changed setting live with `gh api` and check each spec scenario has evidence (a run link, a log line, or a read-back), listing any scenario only checked by reading config. Verify `npm test`, `npm run lint`, `npm run typecheck` and `npx openspec validate --all --strict --no-interactive` exit 0 locally and this change's PR is green.
+- [ ] 6.1 Close and delete every `ci-proof/*` branch and PR. Read every changed setting live with `gh api` and check each spec scenario has evidence (a run link, a log line, or a read-back), listing any scenario only checked by reading config. Verify `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate --all --strict --no-interactive` exit 0 locally and this change's PR is green.
 
 ## Workflow follow-up
 

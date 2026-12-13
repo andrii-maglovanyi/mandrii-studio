@@ -40,7 +40,6 @@ Requirements are in `specs/ci` and `specs/supply-chain-security`.
       npm run lint
       npm run typecheck
       npm test
-      npx openspec validate --all --strict --no-interactive
     dependency-review  (pull_request only, timeout 10 min)
       actions/dependency-review-action (fail-on-severity: moderate)
 ```
@@ -82,23 +81,23 @@ Turned on with `gh api -X PATCH repos/.../code-scanning/default-setup -f state=c
 
 *Alternative:* allow verified Marketplace creators too. Rejected: no third-party action is needed yet. Adding one later means adding a pattern and saying why.
 
-### 5. Dependabot version updates; OpenSpec CLI as a devDependency
+### 5. Dependabot version updates; no OpenSpec in CI
 
 `.github/dependabot.yml`:
 
 ```
 npm (directory /), weekly, group "npm-minor-patch" (minor + patch)
-  ignore: typescript (major), @types/node (major), @fission-ai/openspec (all)
+  ignore: typescript (major), @types/node (major)
 github-actions (directory /), weekly, group "actions" (all)
 ```
 
 One root entry covers every npm workspace, because they share one lockfile. Majors other than the ignored ones arrive as their own PRs, since they're the ones that tend to break.
 
-The ignored packages match deliberate pins: TypeScript `~6.0` waits for typescript-eslint, `@types/node` tracks Node 26, and the OpenSpec CLI must match the skills in `.agents/skills/` (upgrade by hand, then run `openspec update`, as `.agents/superpowers/README.md` says).
+The ignored packages match deliberate pins: TypeScript `~6.0` waits for typescript-eslint, and `@types/node` tracks Node 26.
 
-**New devDependency: `@fission-ai/openspec`, exact version `2.3.0`.** Why: CI must run `openspec validate`, and a locked devDependency gets lockfile integrity hashes, dependency review and Dependabot security alerts like every other package. It also makes `npx openspec` work after `npm install`.
-*Alternative:* `npx -y @fission-ai/openspec@2.3.0` in the workflow with no devDependency. No package.json change, but its transitive dependencies (about 13 direct ones) resolve fresh on every run with no lockfile, which is the exact risk this change is meant to reduce.
-*Alternative:* skip spec validation in CI. Specs are the project's contract, and an invalid spec would only be caught at the next `openspec` command.
+**OpenSpec validation is left out of CI.** At apply, installing `@fission-ai/openspec@2.3.0` as a devDependency brought in `skills 1.9.0 → tar 7.5.24`, which `npm audit` reports as high severity (`tar <=8.0.1`, about 22 advisories). `tar` is fixed from 8.0.2, but every `skills` version up to 1.10.1 requires `tar ^7.5.22`, and OpenSpec 2.4.1 has the same chain, so no upstream fix exists yet. The PR adding it would fail its own dependency review.
+What's lost is small: main specs change only when a change is archived, and `openspec archive` (and the sync step, which runs `openspec validate --specs`) rejects invalid deltas before they reach `openspec/specs/`. Change artifacts in progress aren't validated automatically, so run `openspec validate --all --strict` after editing them.
+*Alternatives considered:* an npm `overrides` entry forcing `tar ^8.1.8` (untested major bump under `skills`); allow-listing the advisories in dependency review (weakens the check); `npx` in the workflow (hides the same code from review). Revisit when `skills` moves to `tar` 8 (backlog).
 
 ### 6. How new services join
 
@@ -107,11 +106,11 @@ The ignored packages match deliberate pins: TypeScript `~6.0` waits for typescri
 
 ## Risks / Trade-offs
 
-- [The ruleset PUT replaces all rules; a mistake drops existing protection] → Read the ruleset first, send the full list, read it back and compare (task 3.1).
+- [The ruleset PUT replaces all rules; a mistake drops existing protection] → Read the ruleset first, send the full list, read it back and compare (task 4.3).
 - [`sha_pinning_required` might also block GitHub-managed CodeQL default setup] → Turn on default setup after the restriction and confirm its first run succeeds; if it's blocked, report it before changing anything else.
-- [Dependency review needs the dependency graph] → It's on by default for public repos; the proving PR in task 2.2 shows whether the check works.
+- [Dependency review needs the dependency graph] → It's on by default for public repos; the proving PR in task 2.3 shows whether the check works.
 - [Proving the checks can fail needs throwaway commits on a draft PR] → Push them to a separate `ci-proof/*` branch, never to `change/add-ci`, and delete the branch and close the PR afterwards.
-- [Two OpenSpec versions to keep in step: the global CLI the agents use and the devDependency CI uses] → README states that both must match; CI fails loudly if a newer global CLI writes something 2.3.0 rejects.
+- [An invalid spec can reach `main` because CI doesn't validate specs] → `openspec archive` validates before merging specs, and code review reads the spec diff.
 - [Node 26 install fails in CI if setup-node can't find the version] → setup-node fails the job (no silent fallback); verified by the first run.
 
 ## Migration Plan

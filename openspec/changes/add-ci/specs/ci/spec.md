@@ -7,11 +7,11 @@ Runs the project's checks automatically on every pull request and on `main`, and
 ## ADDED Requirements
 
 ### Requirement: Checks run on pull requests and on main
-The CI check SHALL run on every pull request that targets `main`, including each new push to it, and on every push to `main`. It SHALL run the same commands a developer runs locally from the repo root: a clean install from the lockfile, `npm run lint`, `npm run typecheck`, `npm test`, and strict OpenSpec validation of all specs and changes.
+The CI check SHALL run on every pull request that targets `main`, including each new push to it, and on every push to `main`. It SHALL run the same commands a developer runs locally from the repo root: a clean install from the lockfile, `npm run lint`, `npm run typecheck` and `npm test`.
 
 #### Scenario: Pull request opened
 - **WHEN** a pull request targeting `main` is opened or receives a new commit
-- **THEN** the CI check runs lint, typecheck, tests and spec validation on that commit and reports its result on the pull request
+- **THEN** the CI check runs lint, typecheck and tests on that commit and reports its result on the pull request
 
 #### Scenario: Push to main
 - **WHEN** a commit lands on `main`
@@ -25,7 +25,7 @@ The CI check SHALL run on every pull request that targets `main`, including each
 The CI check SHALL report failure when any step fails, and SHALL NOT continue to report success when a later step was skipped because an earlier one failed.
 
 #### Scenario: All steps pass
-- **WHEN** install, lint, typecheck, tests and spec validation all exit 0
+- **WHEN** install, lint, typecheck and tests all exit 0
 - **THEN** the CI check reports success
 
 #### Scenario: Lint error
@@ -38,10 +38,6 @@ The CI check SHALL report failure when any step fails, and SHALL NOT continue to
 
 #### Scenario: Failing test
 - **WHEN** a commit makes any test fail
-- **THEN** the CI check reports failure
-
-#### Scenario: Invalid spec
-- **WHEN** a commit leaves a spec or change that fails `openspec validate --all --strict`
 - **THEN** the CI check reports failure
 
 #### Scenario: Lockfile out of sync
