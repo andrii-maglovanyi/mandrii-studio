@@ -4,7 +4,7 @@ CI config has no unit tests, so "red first" here means: each failure scenario in
 
 ## 1. Setup
 
-- [ ] 1.1 After PR #3 is merged, rebase `change/add-ci` onto `main`. Verify `npm ci`, `npm run lint`, `npm run typecheck` and `npm test` exit 0 from the repo root on Node 26.
+- [x] 1.1 After PR #3 is merged, rebase `change/add-ci` onto `main`. Verify `npm ci`, `npm run lint`, `npm run typecheck` and `npm test` exit 0 from the repo root on Node 26.
 - [ ] 1.2 After the user approves it, add `@fission-ai/openspec` at exact version `2.3.0` as a root devDependency (design §5). Verify `npx openspec --version` prints `2.3.0` and `npx openspec validate --all --strict --no-interactive` exits 0.
 
 ## 2. CI workflow
