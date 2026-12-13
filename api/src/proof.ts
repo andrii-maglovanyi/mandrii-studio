@@ -1,4 +1,3 @@
 export function proof(): number {
-  debugger;
-  return 1;
+  return "one";
 }
