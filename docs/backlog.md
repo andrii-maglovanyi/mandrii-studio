@@ -16,3 +16,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Once posts are in a database: consider a trash/undo instead of permanent delete.
 - If edits ever clash (two tabs): version check on PATCH with ETag / If-Match.
 - Move to TypeScript 7 when typescript-eslint supports it (needs the TS 7.1 compiler API).
+- Next change after add-ci: `eslint-plugin-sonarjs` (4.x, supports ESLint 10, LGPL-3.0, dev only) for complexity, duplication and code-smell rules in the existing lint run. Needs dependency approval. Its own `typescript` dependency is capped below 6.1, so check it before the TypeScript 7 move. Turn off rules that overlap typescript-eslint or are noisy in tests. SonarQube Cloud (the platform) skipped for now: CodeQL covers security, and its main extra, coverage history, needs coverage reports first.
