@@ -30,7 +30,7 @@ CI config has no unit tests, so "red first" here means: each failure scenario in
 
 ## 6. Integration check
 
-- [ ] 6.1 Close and delete every `ci-proof/*` branch and PR. Read every changed setting live with `gh api` and check each spec scenario has evidence (a run link, a log line, or a read-back), listing any scenario only checked by reading config. Verify `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate --all --strict --no-interactive` exit 0 locally and this change's PR is green.
+- [x] 6.1 Close and delete every `ci-proof/*` branch and PR. Read every changed setting live with `gh api` and check each spec scenario has evidence (a run link, a log line, or a read-back), listing any scenario only checked by reading config. Verify `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate --all --strict --no-interactive` exit 0 locally and this change's PR is green.
 
 ## Workflow follow-up
 
