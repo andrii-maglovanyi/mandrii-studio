@@ -1,0 +1,100 @@
+# Spec Delta
+
+## Purpose
+
+Runs the project's checks automatically on every pull request and on `main`, and stops a change from merging into `main` until those checks pass.
+
+## ADDED Requirements
+
+### Requirement: Checks run on pull requests and on main
+The CI check SHALL run on every pull request that targets `main`, including each new push to it, and on every push to `main`. It SHALL run the same commands a developer runs locally from the repo root: a clean install from the lockfile, `npm run lint`, `npm run typecheck` and `npm test`.
+
+#### Scenario: Pull request opened
+- **WHEN** a pull request targeting `main` is opened or receives a new commit
+- **THEN** the CI check runs lint, typecheck and tests on that commit and reports its result on the pull request
+
+#### Scenario: Push to main
+- **WHEN** a commit lands on `main`
+- **THEN** the CI check runs on that commit and its result is shown on the commit
+
+#### Scenario: New workspace added
+- **WHEN** a new npm workspace with its own `test` and `typecheck` scripts is added to the root `package.json`
+- **THEN** the CI check runs its tests, type checks and lint without any change to the workflow
+
+### Requirement: Any failing step fails the check
+The CI check SHALL report failure when any step fails, and SHALL NOT continue to report success when a later step was skipped because an earlier one failed.
+
+#### Scenario: All steps pass
+- **WHEN** install, lint, typecheck and tests all exit 0
+- **THEN** the CI check reports success
+
+#### Scenario: Lint error
+- **WHEN** a commit contains a lint error
+- **THEN** the CI check reports failure
+
+#### Scenario: Type error
+- **WHEN** a commit contains a TypeScript type error
+- **THEN** the CI check reports failure
+
+#### Scenario: Failing test
+- **WHEN** a commit makes any test fail
+- **THEN** the CI check reports failure
+
+#### Scenario: Lockfile out of sync
+- **WHEN** `package.json` and `package-lock.json` disagree
+- **THEN** the install step fails and the CI check reports failure, instead of resolving new versions
+
+### Requirement: Node version comes from the repo
+The CI check SHALL use the Node version named in `.nvmrc`, so CI and local development run the same major version.
+
+#### Scenario: Version file present
+- **WHEN** `.nvmrc` names Node 26
+- **THEN** the CI check runs on Node 26
+
+#### Scenario: Version file missing
+- **WHEN** `.nvmrc` is missing or names no valid version
+- **THEN** the CI check reports failure instead of running on a default Node version
+
+### Requirement: CI runs with read-only access
+The CI check SHALL run with read-only access to repository contents, SHALL NOT receive repository secrets, and SHALL NOT leave a write-capable token in the checked-out working tree.
+
+#### Scenario: Normal run
+- **WHEN** the CI check runs
+- **THEN** its token can read the repository's contents and nothing else
+
+#### Scenario: Step tries to write
+- **WHEN** a step in the CI check tries to push to the repository
+- **THEN** GitHub refuses the write
+
+### Requirement: Merging into main needs green checks
+A pull request SHALL NOT be mergeable into `main` until the CI check and the dependency review check have passed on its latest commit. The gate SHALL apply to the repository owner as well, with no bypass.
+
+#### Scenario: Checks pass
+- **WHEN** both required checks pass on the pull request's latest commit
+- **THEN** the pull request can be merged (if the ruleset's other rules are met)
+
+#### Scenario: A check fails
+- **WHEN** either required check fails on the pull request's latest commit
+- **THEN** GitHub blocks the merge, for the owner too
+
+#### Scenario: Checks still running
+- **WHEN** a new commit is pushed and its checks have not finished
+- **THEN** GitHub blocks the merge until they pass
+
+### Requirement: Superseded pull request runs are cancelled
+When a pull request receives a new commit while its CI check is still running, the older run SHALL be cancelled. Runs on `main` SHALL NOT be cancelled by later pushes.
+
+#### Scenario: Two quick pushes to a pull request
+- **WHEN** a second commit is pushed to a pull request while the first commit's CI check is running
+- **THEN** the first run is cancelled and only the second commit's result gates the merge
+
+#### Scenario: Two quick merges to main
+- **WHEN** two commits land on `main` in quick succession
+- **THEN** both commits get a complete CI run
+
+### Requirement: Runs have a time limit
+Each CI job SHALL fail if it runs longer than 10 minutes.
+
+#### Scenario: Hung step
+- **WHEN** a step hangs (for example a test that never finishes)
+- **THEN** the job is stopped after 10 minutes and the CI check reports failure

@@ -23,6 +23,31 @@ Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.a
 - Ideas for later: `docs/backlog.md`.
 - Updating skills or adding another AI tool: `.agents/superpowers/README.md`.
 
+## Checks and CI
+
+Every pull request to `main`, and every push to `main`, runs `.github/workflows/ci.yml`:
+
+- `checks`: `npm ci`, then lint, typecheck and tests for all workspaces, on the Node version in `.nvmrc`.
+- `dependency-review` (pull requests only): fails if the PR adds a dependency with a known vulnerability of moderate severity or higher.
+
+Run the same checks locally from the repo root:
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+```
+
+CI doesn't validate specs (the OpenSpec CLI currently pulls in a vulnerable `tar`), so after editing anything in `openspec/`, run `openspec validate --all --strict`.
+
+Configured in GitHub settings, not in the repo:
+
+- Ruleset `main`: pull request required with review threads resolved, squash merge only, linear history, no force push or deletion, no bypass. `checks` and `dependency-review` must pass, and a new CodeQL alert of high or critical security severity, or of error severity, blocks the merge.
+- Actions (Settings → Actions → General): only actions created by GitHub or by this account, pinned to a full commit SHA.
+- Code scanning: CodeQL default setup (JavaScript/TypeScript), on pull requests, on `main` and weekly.
+- Dependabot: alerts and security updates are on. Weekly version updates are configured in `.github/dependabot.yml`.
+
 ## Licence
 
 The code is MIT-licensed (see `LICENSE`). Posts, images, videos and other content, and the Mandrii name and logo, are © Andrii Maglovanyi, all rights reserved, and are not covered by the MIT licence.
