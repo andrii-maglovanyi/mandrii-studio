@@ -6,8 +6,8 @@
 
 ## 2. Rules
 
-- [ ] 2.1 Start red: add `sonarjs.configs.recommended` to `eslint.config.js` (design §1), then run `npm run lint` and verify it fails with exactly the 2 `sonarjs/no-alphabetical-sort` errors at `api/src/posts/posts.test.ts:36` and `:52`. Commit and push to the change's draft PR, and verify the `checks` job fails at `npm run lint` on that run.
-- [ ] 2.2 Make it green: replace both `.sort()` calls with `.toSorted((a, b) => a.localeCompare(b))` (design §3). Verify `npm run lint` exits 0, `npm test` passes all 62 tests, `npm run typecheck` exits 0, and the PR's `checks` job passes.
+- [x] 2.1 Start red: add `sonarjs.configs.recommended` to `eslint.config.js` (design §1), then run `npm run lint` and verify it fails with exactly the 2 `sonarjs/no-alphabetical-sort` errors at `api/src/posts/posts.test.ts:36` and `:52`. Commit and push to the change's draft PR, and verify the `checks` job fails at `npm run lint` on that run.
+- [x] 2.2 Make it green: replace both `.sort()` calls with `.toSorted((a, b) => a.localeCompare(b))` (design §3). Verify `npm run lint` exits 0, `npm test` passes all 62 tests, `npm run typecheck` exits 0, and the PR's `checks` job passes.
 
 ## 3. Docs
 
