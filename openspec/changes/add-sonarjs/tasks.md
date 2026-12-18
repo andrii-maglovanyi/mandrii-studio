@@ -2,7 +2,7 @@
 
 ## 1. Dependency
 
-- [ ] 1.1 After the user approves it, install `eslint-plugin-sonarjs` at exact version `4.2.3` as a root devDependency (design §4). Verify `npm ls eslint-plugin-sonarjs` shows 4.2.3 using the existing `typescript@6.0.3`, `npm audit` reports 0 vulnerabilities, and `npm install-scripts ls` reports no unreviewed install scripts.
+- [x] 1.1 After the user approves it, install `eslint-plugin-sonarjs` at exact version `4.2.3` as a root devDependency (design §4). Verify `npm ls eslint-plugin-sonarjs` shows 4.2.3 using the existing `typescript@6.0.3`, `npm audit` reports 0 vulnerabilities, and `npm install-scripts ls` reports no unreviewed install scripts.
 
 ## 2. Rules
 
