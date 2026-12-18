@@ -11,7 +11,7 @@
 
 ## 3. Docs
 
-- [ ] 3.1 In `README.md` "Checks and CI", say that lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set) and that turning a rule off needs a comment with the reason. In `docs/backlog.md`, remove the "Next change after add-ci" sonarjs entry and add its TypeScript-range caveat to the TypeScript 7 entry. Verify by reading both files.
+- [x] 3.1 In `README.md` "Checks and CI", say that lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set) and that turning a rule off needs a comment with the reason. In `docs/backlog.md`, remove the "Next change after add-ci" sonarjs entry and add its TypeScript-range caveat to the TypeScript 7 entry. Verify by reading both files.
 
 ## 4. Integration check
 
