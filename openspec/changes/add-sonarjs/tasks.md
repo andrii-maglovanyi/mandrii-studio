@@ -15,7 +15,7 @@
 
 ## 4. Integration check
 
-- [ ] 4.1 From the repo root run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` and `openspec validate --all --strict` (all exit 0), and verify the PR shows `checks`, `dependency-review` and CodeQL passing.
+- [x] 4.1 From the repo root run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` and `openspec validate --all --strict` (all exit 0), and verify the PR shows `checks`, `dependency-review` and CodeQL passing.
 
 ## Workflow follow-up
 
