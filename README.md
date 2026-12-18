@@ -27,7 +27,7 @@ Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.a
 
 Every pull request to `main`, and every push to `main`, runs `.github/workflows/ci.yml`:
 
-- `checks`: `npm ci`, then lint, typecheck and tests for all workspaces, on the Node version in `.nvmrc`.
+- `checks`: `npm ci`, then lint, typecheck and tests for all workspaces, on the Node version in `.nvmrc`. Lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set); turning a rule off needs a comment in `eslint.config.js` saying why.
 - `dependency-review` (pull requests only): fails if the PR adds a dependency with a known vulnerability of moderate severity or higher.
 
 Run the same checks locally from the repo root:

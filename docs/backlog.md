@@ -12,8 +12,7 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - When publishing exists: freeze the slug of a published post, or keep redirects from old slugs.
 - Once posts are in a database: consider a trash/undo instead of permanent delete.
 - If edits ever clash (two tabs): version check on PATCH with ETag / If-Match.
-- Move to TypeScript 7 when typescript-eslint supports it (needs the TS 7.1 compiler API).
-- Next change after add-ci: `eslint-plugin-sonarjs` (4.x, supports ESLint 10, LGPL-3.0, dev only) for complexity, duplication and code-smell rules in the existing lint run. Needs dependency approval. Its own `typescript` dependency is capped below 6.1, so check it before the TypeScript 7 move. Turn off rules that overlap typescript-eslint or are noisy in tests. SonarQube Cloud (the platform) skipped for now: CodeQL covers security, and its main extra, coverage history, needs coverage reports first.
+- Move to TypeScript 7 when typescript-eslint supports it (needs the TS 7.1 compiler API). Also check `eslint-plugin-sonarjs`: its `typescript` range is `>=5 <6.1.0`, so it blocks TypeScript 6.1 and later until a release widens it.
 - CD, once a host is picked and the API has authentication: build a Docker image of `api/` in CI, publish it (e.g. GHCR), deploy to the host, and add a `production` environment with its secrets.
 - Test coverage report in CI (`@vitest/coverage-v8`, report only at first; a threshold later if it helps).
 - OpenSpec validation in CI (`openspec validate --all --strict`) once the CLI's `skills` dependency moves to a fixed `tar` (8.0.2+). Until then it pulls in high-severity advisories that fail dependency review.

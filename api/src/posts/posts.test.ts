@@ -33,7 +33,9 @@ function expectValidationProblem(res: LightMyRequestResponse, fields: string[]) 
   const problem = res.json<ProblemBody>();
   expect(problem).toMatchObject({ type: 'about:blank', title: 'Bad Request', status: 400 });
   expect(problem.detail).toEqual(expect.any(String));
-  expect(problem.errors?.map((e) => e.field).sort()).toEqual([...fields].sort());
+  expect(problem.errors?.map((e) => e.field).toSorted((a, b) => a.localeCompare(b))).toEqual(
+    fields.toSorted((a, b) => a.localeCompare(b)),
+  );
   for (const error of problem.errors ?? []) {
     expect(error.message).toEqual(expect.any(String));
     expect(error.message.length).toBeGreaterThan(0);
@@ -49,7 +51,7 @@ describe('POST /posts', () => {
     expect(res.statusCode).toBe(201);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
     const post = res.json<Record<string, unknown>>();
-    expect(Object.keys(post).sort()).toEqual(
+    expect(Object.keys(post).toSorted((a, b) => a.localeCompare(b))).toEqual(
       ['body', 'createdAt', 'id', 'slug', 'status', 'title', 'updatedAt'],
     );
     expect(post).toMatchObject({
