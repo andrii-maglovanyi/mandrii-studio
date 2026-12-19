@@ -40,3 +40,7 @@ When handling a request fails unexpectedly, the API SHALL write one error-level 
 #### Scenario: Client error is not logged as an error
 - **WHEN** a client sends `POST /posts` with an invalid body
 - **THEN** no error-level log entry is written
+
+#### Scenario: Logged status matches the response
+- **WHEN** handling a request fails, either unexpectedly or because the body is invalid
+- **THEN** the log entry for that error holds the same status code the response was sent with
