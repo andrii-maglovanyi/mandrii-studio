@@ -15,7 +15,7 @@
 
 ## 4. Logging in `onError`
 
-- [ ] 4.1 Write tests in `problem.test.ts` that capture log lines through `buildApp({ logger })`: "unexpected failure logs its message once at error level with its path, and the body doesn't contain it", "invalid body writes no error-level log" and "logged status matches the sent status for a 500 and a 400". Prove any test that passes before the change can fail by breaking the code. Then add `statusFor(error)`, use it in `setErrorHandler`, and move logging into an `onError` hook that logs with that status (design §4). Verify the tests pass, and that logging in both places, logging 4xx at error level, or giving the hook its own status rule each makes a test fail.
+- [x] 4.1 Write tests in `problem.test.ts` that capture log lines through `buildApp({ logger })`: "unexpected failure logs its message once at error level with its path, and the body doesn't contain it", "invalid body writes no error-level log" and "logged status matches the sent status for a 500 and a 400". Prove any test that passes before the change can fail by breaking the code. Then add `statusFor(error)`, use it in `setErrorHandler`, and move logging into an `onError` hook that logs with that status (design §4). Verify the tests pass, and that logging in both places, logging 4xx at error level, or giving the hook its own status rule each makes a test fail.
 
 ## 5. Internal fields can't leak
 
