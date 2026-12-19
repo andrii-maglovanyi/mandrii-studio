@@ -1,22 +1,9 @@
-import type { FastifyPluginCallback } from 'fastify';
+import { type FastifyPluginCallbackTypebox, Type } from '@fastify/type-provider-typebox';
 
-export const healthRoutes: FastifyPluginCallback = (app, _options, done) => {
-  app.get(
-    '/health',
-    {
-      schema: {
-        response: {
-          200: {
-            type: 'object',
-            // No `const`: the serializer would write it regardless of the handler.
-            properties: { status: { type: 'string' } },
-            required: ['status'],
-            additionalProperties: false,
-          },
-        },
-      },
-    },
-    () => ({ status: 'ok' as const }),
-  );
+// No `const` on status: the serializer would write it regardless of the handler.
+const HealthResponse = Type.Object({ status: Type.String() }, { additionalProperties: false });
+
+export const healthRoutes: FastifyPluginCallbackTypebox = (app, _options, done) => {
+  app.get('/health', { schema: { response: { 200: HealthResponse } } }, () => ({ status: 'ok' }));
   done();
 };
