@@ -1,7 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { createInMemoryPostStore } from './store.js';
+import { createInMemoryPostStore, type Post, type PostStore } from './store.js';
 
 const T0 = new Date('2026-12-12T10:00:00.000Z');
 
@@ -418,5 +418,50 @@ describe('problem bodies carry instance', () => {
     const res = await app.inject({ method: 'GET', url: '/posts/nope' });
 
     expect(res.json()).toMatchObject({ status: 404, instance: '/posts/nope' });
+  });
+});
+
+describe('internal fields never leave the server', () => {
+  // The real store, with an internal field added to every post it returns,
+  // as a database row might carry one. Only the response schema stands
+  // between that field and the client.
+  function leakyStore(): PostStore {
+    const inner = createInMemoryPostStore({ now: () => T0 });
+    const withNote = (post: Post): Post => Object.assign({ internalNote: 'do not publish' }, post);
+    return {
+      list: async () => (await inner.list()).map(withNote),
+      get: async (id) => {
+        const post = await inner.get(id);
+        return post && withNote(post);
+      },
+      create: async (input) => {
+        const result = await inner.create(input);
+        return result.ok ? { ok: true, post: withNote(result.post) } : result;
+      },
+      update: async (id, changes) => {
+        const result = await inner.update(id, changes);
+        return result.ok ? { ok: true, post: withNote(result.post) } : result;
+      },
+      remove: (id) => inner.remove(id),
+    };
+  }
+
+  it('drops a field the store adds from create, list, get and patch', async () => {
+    const app = buildApp({ store: leakyStore() });
+
+    const created = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const id = created.json<{ id: string }>().id;
+    const responses = [
+      created,
+      await app.inject({ method: 'GET', url: '/posts' }),
+      await app.inject({ method: 'GET', url: `/posts/${id}` }),
+      await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { title: 'Changed' } }),
+    ];
+
+    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200]);
+    for (const res of responses) {
+      expect(res.body).not.toContain('internalNote');
+      expect(res.body).not.toContain('do not publish');
+    }
   });
 });
