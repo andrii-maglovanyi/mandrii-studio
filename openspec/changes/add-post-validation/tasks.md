@@ -11,7 +11,7 @@
 
 ## 3. `instance` in problem bodies
 
-- [ ] 3.1 Start with failing tests in `problem.test.ts` and `posts.test.ts`: "unknown route has instance /nothing-here", "query string is left out of instance", "validation error has instance /posts", "409 has instance /posts", "malformed URL problem has an instance" and "500 has instance". Pass the request to `sendProblem` and set `instance` (design §3). Verify the tests pass and `api/README.md` lists `instance` among the error fields.
+- [x] 3.1 Start with failing tests in `problem.test.ts` and `posts.test.ts`: "unknown route has instance /nothing-here", "query string is left out of instance", "validation error has instance /posts", "409 has instance /posts", "malformed URL problem has an instance" and "500 has instance". Pass the request to `sendProblem` and set `instance` (design §3). Verify the tests pass and `api/README.md` lists `instance` among the error fields.
 
 ## 4. Logging in `onError`
 
