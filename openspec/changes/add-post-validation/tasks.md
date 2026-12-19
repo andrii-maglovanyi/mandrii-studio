@@ -6,7 +6,7 @@
 
 ## 2. Schemas to TypeBox (refactor, behaviour unchanged)
 
-- [ ] 2.1 Move the posts schemas to `api/src/posts/schemas.ts` with TypeBox (design §1, PATCH body derived with `Type.Partial`), register the routes with `FastifyPluginCallbackTypebox`, and remove the hand-written `PostChanges`, `IdParams` and HTTP `NewPost` types from `routes.ts`. Verify the existing tests pass with no assertion changes; then break one rule per schema (create, patch, params, response) and watch a test fail for each; then remove `slug` from the create schema and watch `npm run typecheck` fail in the handler, proving the types now come from the schema. Revert each break.
+- [x] 2.1 Move the posts schemas to `api/src/posts/schemas.ts` with TypeBox (design §1, PATCH body derived with `Type.Partial`), register the routes with `FastifyPluginCallbackTypebox`, and remove the hand-written `PostChanges`, `IdParams` and HTTP `NewPost` types from `routes.ts`. Verify the existing tests pass with no assertion changes; then break one rule per schema (create, patch, params, response) and watch a test fail for each; then remove `slug` from the create schema and watch `npm run typecheck` fail in the handler, proving the types now come from the schema. Revert each break.
 - [ ] 2.2 Convert `api/src/health/routes.ts` to TypeBox the same way. Verify the health test passes unchanged, and that changing the handler's value to `'down'` still makes it fail.
 
 ## 3. `instance` in problem bodies
