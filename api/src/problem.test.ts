@@ -1,6 +1,63 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 
+/** Pino writes one JSON line per log entry; level 50 is "error". */
+function captureLogs() {
+  const lines: Record<string, unknown>[] = [];
+  const stream = {
+    write: (line: string) => {
+      lines.push(JSON.parse(line) as Record<string, unknown>);
+    },
+  };
+  const errorLines = () => lines.filter((line) => Number(line.level) >= 50);
+  return { logger: { level: 'info', stream }, lines, errorLines };
+}
+
+describe('server error logging', () => {
+  it('logs an unexpected failure once at error level with its path, not in the body', async () => {
+    const { logger, errorLines } = captureLogs();
+    const app = buildApp({ logger });
+    app.get('/boom', () => {
+      throw new Error('db password wrong');
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/boom?x=1' });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.body).not.toContain('db password wrong');
+    expect(errorLines()).toHaveLength(1);
+    const [line] = errorLines();
+    expect(JSON.stringify(line)).toContain('db password wrong');
+    expect(line?.path).toBe('/boom');
+  });
+
+  it.each([
+    ['an unexpected failure', 'GET', '/boom', undefined],
+    ['an invalid body', 'POST', '/posts', {}],
+  ] as const)('logs the same status it sends for %s', async (_case, method, url, payload) => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+    app.get('/boom', () => {
+      throw new Error('db password wrong');
+    });
+
+    const res = await app.inject({ method, url, ...(payload ? { payload } : {}) });
+
+    const logged = lines.filter((line) => 'status' in line).map((line) => line.status);
+    expect(logged).toEqual([res.statusCode]);
+  });
+
+  it('writes no error-level log for an invalid body', async () => {
+    const { logger, errorLines } = captureLogs();
+    const app = buildApp({ logger });
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: {} });
+
+    expect(res.statusCode).toBe(400);
+    expect(errorLines()).toEqual([]);
+  });
+});
+
 describe('problem+json errors', () => {
   it('unknown route returns 404 problem+json', async () => {
     const app = buildApp();

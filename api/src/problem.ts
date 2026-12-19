@@ -24,6 +24,11 @@ export interface Problem {
   errors?: FieldError[];
 }
 
+/** Request path without the query string, which can hold tokens. */
+export function pathOf(url: string): string {
+  return url.split('?', 1)[0] ?? '';
+}
+
 export function sendProblem(
   reply: FastifyReply,
   status: number,
@@ -35,8 +40,7 @@ export function sendProblem(
     title: STATUS_CODES[status] ?? 'Error',
     status,
     detail,
-    // Query strings can hold tokens; the path is enough to name the request.
-    instance: reply.request.url.split('?', 1)[0] ?? '',
+    instance: pathOf(reply.request.url),
     ...(errors ? { errors } : {}),
   };
   return reply.code(status).type('application/problem+json').send(problem);
@@ -92,25 +96,44 @@ export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkE
   void sendProblem(reply, status, error.message);
 };
 
+/**
+ * The one place that maps an error to an HTTP status. setErrorHandler sends
+ * it and the onError hook logs it, so the two can't disagree. An error's own
+ * statusCode is only a suggestion: 4xx is kept, anything else becomes 500.
+ */
+export function statusFor(error: FastifyError): number {
+  if (error.validation) return 400;
+  const status = error.statusCode;
+  return status !== undefined && status >= 400 && status < 500 ? status : 500;
+}
+
 export function registerProblemHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((request, reply) =>
     sendProblem(reply, 404, `No route for ${request.method} ${request.url}.`),
   );
 
-  app.setErrorHandler((error: FastifyError, request, reply) => {
+  // onError watches: Fastify runs it before setErrorHandler, when the reply
+  // isn't built yet (reply.statusCode is still 200), and it can't change the
+  // response. It only logs, with the status setErrorHandler is about to send.
+  app.addHook('onError', (request, _reply, error, done) => {
+    const status = statusFor(error);
+    const entry = { err: error, status, path: pathOf(request.url) };
+    if (status >= 500) request.log.error(entry, 'request failed');
+    else request.log.info(entry, 'request rejected');
+    done();
+  });
+
+  // setErrorHandler decides: it picks the status and builds the body.
+  app.setErrorHandler((error: FastifyError, _request, reply) => {
+    const status = statusFor(error);
     if (error.validation) {
       const where = error.validationContext ?? 'request';
-      return sendProblem(reply, 400, `The ${where} is invalid.`, toFieldErrors(error.validation));
+      return sendProblem(reply, status, `The ${where} is invalid.`, toFieldErrors(error.validation));
     }
-
     // Fastify's own client errors (malformed JSON, wrong content type, body too
-    // large) keep their status; their messages hold no internal detail.
-    const status = error.statusCode;
-    if (status !== undefined && status >= 400 && status < 500) {
-      return sendProblem(reply, status, error.message);
-    }
-
-    request.log.error(error);
-    return sendProblem(reply, 500, 'The server failed to handle the request.');
+    // large) hold no internal detail in their messages.
+    if (status < 500) return sendProblem(reply, status, error.message);
+    // Generic detail only; the real error is in the log.
+    return sendProblem(reply, status, 'The server failed to handle the request.');
   });
 }
