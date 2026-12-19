@@ -23,7 +23,7 @@
 
 ## 6. Deliberate breaks and integration check
 
-- [ ] 6.1 With `npm run dev -w api` running: temporarily make the `GET /posts` handler throw `new Error('secret detail')`, curl it, and record the 500 body (generic `detail`, has `instance`) and the log line (holds `secret detail`). Revert. Then send `POST /posts` with an extra `status` field and record the 400 body. Verify `git status` is clean afterwards and both outputs are saved for the PR description.
+- [x] 6.1 With `npm run dev -w api` running: temporarily make the `GET /posts` handler throw `new Error('secret detail')`, curl it, and record the 500 body (generic `detail`, has `instance`) and the log line (holds `secret detail`). Revert. Then send `POST /posts` with an extra `status` field and record the 400 body. Verify `git status` is clean afterwards and both outputs are saved for the PR description.
 - [ ] 6.2 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0), then curl create, invalid create, unknown route and a malformed URL on the dev server and check every error body has `type`, `title`, `status`, `detail` and `instance`.
 
 ## Workflow follow-up
