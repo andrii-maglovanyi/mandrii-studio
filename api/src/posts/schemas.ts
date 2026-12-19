@@ -21,7 +21,7 @@ export const PostChangesBody = Type.Partial(NewPostBody, {
 });
 
 // Ids are opaque: any string is accepted, and an unknown one is a 404.
-export const IdParams = Type.Object({ id: Type.String() });
+export const IdParams = Type.Object({ id: Type.String() }, { additionalProperties: false });
 
 /**
  * The post representation. As a response schema it decides which fields

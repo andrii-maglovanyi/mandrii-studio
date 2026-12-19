@@ -26,7 +26,9 @@ export interface Problem {
 
 /** Request path without the query string, which can hold tokens. */
 export function pathOf(url: string): string {
-  return url.split('?', 1)[0] ?? '';
+  // split always returns a non-empty array, so [0] is always a string.
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+  return url.split('?', 1)[0]!;
 }
 
 export function sendProblem(
@@ -81,10 +83,11 @@ export function toFieldErrors(validation: FastifySchemaValidationError[]): Field
   return [...byField.values()];
 }
 
-/**
- * For errors Fastify raises in the router, before the error handler runs
- * (a malformed URL escape). Passed as Fastify's `frameworkErrors` option.
- */
+// frameworkErrors fires only for URL-decode failures (statusCode 400 in Fastify 5).
+// It uses its own inline rule rather than statusFor because it runs before the
+// app lifecycle and receives a different error class. If Fastify ever passes a
+// non-4xx here, we default to 400 (not 500 as statusFor would); that's acceptable
+// for a router-level decode failure.
 export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkErrors']> = (
   error,
   _request,
@@ -109,7 +112,7 @@ export function statusFor(error: FastifyError): number {
 
 export function registerProblemHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((request, reply) =>
-    sendProblem(reply, 404, `No route for ${request.method} ${request.url}.`),
+    sendProblem(reply, 404, `No route for ${request.method} ${pathOf(request.url)}.`),
   );
 
   // onError watches: Fastify runs it before setErrorHandler, when the reply
