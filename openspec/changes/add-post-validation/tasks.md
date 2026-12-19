@@ -19,7 +19,7 @@
 
 ## 5. Internal fields can't leak
 
-- [ ] 5.1 Write the test "fields the store adds never reach the client" in `posts.test.ts`, using a store wrapper that adds `internalNote` to every post (design §5) and checking create, list, get and patch. It passes today, so prove it can fail: remove the response schema from one route at a time and watch it fail, reverting each. Verify the test passes.
+- [x] 5.1 Write the test "fields the store adds never reach the client" in `posts.test.ts`, using a store wrapper that adds `internalNote` to every post (design §5) and checking create, list, get and patch. It passes today, so prove it can fail: remove the response schema from one route at a time and watch it fail, reverting each. Verify the test passes.
 
 ## 6. Deliberate breaks and integration check
 
