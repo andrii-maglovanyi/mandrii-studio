@@ -1,4 +1,5 @@
-import { type FastifyPluginCallbackTypebox, Type } from '@fastify/type-provider-typebox';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import { Type } from 'typebox';
 
 // No `const` on status: the serializer would write it regardless of the handler.
 const HealthResponse = Type.Object({ status: Type.String() }, { additionalProperties: false });
