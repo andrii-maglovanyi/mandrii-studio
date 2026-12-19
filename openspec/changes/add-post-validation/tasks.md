@@ -2,7 +2,7 @@
 
 ## 1. Dependencies
 
-- [ ] 1.1 Install `typebox` and `@fastify/type-provider-typebox` in `api/` (approved in this change). Verify `npm ls` shows both, the lockfile changes only for them and their dependencies, and `npm test`, `npm run lint` and `npm run typecheck` still exit 0.
+- [x] 1.1 Install `typebox` and `@fastify/type-provider-typebox` in `api/` (approved in this change). Verify `npm ls` shows both, the lockfile changes only for them and their dependencies, and `npm test`, `npm run lint` and `npm run typecheck` still exit 0.
 
 ## 2. Schemas to TypeBox (refactor, behaviour unchanged)
 
