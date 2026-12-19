@@ -30,7 +30,7 @@ curl -i http://127.0.0.1:3000/health
 | `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /posts/{id}` | 204, or 404 if already deleted |
 
-Errors are `application/problem+json` (RFC 9457). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`).
+Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail` and `instance` (the request path, without the query string). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`).
 
 ## Test and check
 

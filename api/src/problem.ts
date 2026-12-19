@@ -19,6 +19,8 @@ export interface Problem {
   title: string;
   status: number;
   detail: string;
+  /** Path of the request that failed, without its query string. */
+  instance: string;
   errors?: FieldError[];
 }
 
@@ -33,6 +35,8 @@ export function sendProblem(
     title: STATUS_CODES[status] ?? 'Error',
     status,
     detail,
+    // Query strings can hold tokens; the path is enough to name the request.
+    instance: reply.request.url.split('?', 1)[0] ?? '',
     ...(errors ? { errors } : {}),
   };
   return reply.code(status).type('application/problem+json').send(problem);

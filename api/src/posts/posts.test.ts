@@ -393,3 +393,30 @@ describe('PATCH /posts/{id} errors leave the post unchanged', () => {
     expect((await app.inject({ method: 'GET', url })).json()).toEqual(second);
   });
 });
+
+describe('problem bodies carry instance', () => {
+  it('validation error has instance /posts', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: {} });
+
+    expect(res.json()).toMatchObject({ status: 400, instance: '/posts' });
+  });
+
+  it('409 has instance /posts', async () => {
+    const { app } = setup();
+    await createPost(app);
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+
+    expect(res.json()).toMatchObject({ status: 409, instance: '/posts' });
+  });
+
+  it('404 for an unknown post has its path as instance', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'GET', url: '/posts/nope' });
+
+    expect(res.json()).toMatchObject({ status: 404, instance: '/posts/nope' });
+  });
+});
