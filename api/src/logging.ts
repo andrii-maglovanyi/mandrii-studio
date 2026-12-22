@@ -1,5 +1,6 @@
-import type { FastifyServerOptions } from 'fastify';
+import type { FastifyRequest, FastifyServerOptions } from 'fastify';
 import type { LogLevel, Mode } from './config.js';
+import { pathOf } from './problem.js';
 
 /** The object form of Fastify's `logger` option (pino's options). */
 type LoggerOptions = Exclude<FastifyServerOptions['logger'], boolean | undefined>;
@@ -15,12 +16,30 @@ const credentialHeaders = ['authorization', 'cookie', 'set-cookie'];
 const redactPaths = credentialHeaders.flatMap((name) => [`headers["${name}"]`, `*.headers["${name}"]`]);
 
 /**
+ * Fastify's default `req` serializer, except `url` is the path without its
+ * query string: query strings can hold tokens, emails and search terms.
+ */
+function serializeRequest(request: FastifyRequest) {
+  return {
+    method: request.method,
+    url: pathOf(request.url),
+    host: request.host,
+    remoteAddress: request.ip,
+    remotePort: request.socket.remotePort,
+  };
+}
+
+/**
  * Logger options for `buildApp`: JSON lines in production and test, short
  * readable lines in development. pino-pretty is a devDependency and is only
  * loaded here, in a worker thread, so production never needs it.
  */
 export function loggerOptions(mode: Mode, level: LogLevel): LoggerOptions {
-  const options: LoggerOptions = { level, redact: { paths: redactPaths, censor: '[Redacted]' } };
+  const options: LoggerOptions = {
+    level,
+    redact: { paths: redactPaths, censor: '[Redacted]' },
+    serializers: { req: serializeRequest },
+  };
   if (mode !== 'development') return options;
   return {
     ...options,

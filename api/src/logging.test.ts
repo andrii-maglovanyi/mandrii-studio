@@ -90,3 +90,15 @@ describe('LOG_LEVEL', () => {
     expect(messages).toEqual(['incoming request', 'request completed']);
   });
 });
+
+describe('query strings in logs', () => {
+  it('are left out, and the incoming-request line keeps the path', async () => {
+    const { app, raw } = productionApp();
+
+    await app.inject({ method: 'GET', url: '/posts?token=SECRET123' });
+
+    for (const line of raw) expect(line).not.toContain('SECRET123');
+    const incoming = raw.map((line) => JSON.parse(line) as { msg: string; req?: { url: string; method: string } }).find((line) => line.msg === 'incoming request');
+    expect(incoming?.req).toMatchObject({ method: 'GET', url: '/posts' });
+  });
+});
