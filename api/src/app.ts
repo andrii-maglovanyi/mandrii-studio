@@ -67,6 +67,16 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     }
     void sendProblem(reply, 503, 'The server is shutting down.');
   });
+  // close() only closes connections that are idle when it's called. One
+  // that was busy answers with keep-alive and then sits idle until the
+  // keep-alive timeout, so close() would wait that long. While closing,
+  // close idle connections again after every response (as Go's
+  // Server.Shutdown does). A busy connection with another request queued
+  // isn't idle, so that request still gets the 503 above.
+  app.addHook('onResponse', (_request, _reply, done) => {
+    if (closing) setImmediate(() => app.server.closeIdleConnections());
+    done();
+  });
 
   registerProblemHandlers(app);
   void app.register(healthRoutes);

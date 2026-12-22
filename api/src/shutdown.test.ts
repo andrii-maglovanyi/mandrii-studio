@@ -1,11 +1,15 @@
+import { EventEmitter } from 'node:events';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
+import type { FastifyServerOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { handleShutdown } from './shutdown.js';
+import { captureLogs } from './testing/capture-logs.js';
 
 /** An app with a `/slow` route that waits until `finish()` is called. */
-async function appWithSlowRoute() {
-  const app = buildApp();
+async function appWithSlowRoute(logger?: FastifyServerOptions['logger']) {
+  const app = buildApp({ logger });
   let finish = () => {};
   let started = () => {};
   const slowStarted = new Promise<void>((resolve) => (started = resolve));
@@ -47,5 +51,115 @@ describe('requests during shutdown', () => {
     expect(second).toMatch(/^x-request-id: late-1/im);
     expect(second).toContain('"requestId":"late-1"');
     expect(second).toContain('"status":503');
+  });
+});
+
+/** Calls `exit` would have made, and a way to wait for the first one. */
+function exitSpy() {
+  const codes: number[] = [];
+  let first: (code: number) => void = () => {};
+  const exited = new Promise<number>((resolve) => (first = resolve));
+  const exit = (code: number) => {
+    codes.push(code);
+    first(code);
+  };
+  return { exit, codes, exited };
+}
+
+const tick = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe('handleShutdown', () => {
+  it('lets the request in flight finish, then exits 0', async () => {
+    const { app, port, slowStarted, finish } = await appWithSlowRoute();
+    const signals = new EventEmitter();
+    const { exit, codes, exited } = exitSpy();
+    handleShutdown(app, { signals, exit });
+
+    const slow = fetch(`http://127.0.0.1:${port}/slow`);
+    await slowStarted;
+    signals.emit('SIGTERM');
+    await tick();
+    expect(codes).toEqual([]);
+    finish();
+
+    expect((await slow).status).toBe(200);
+    expect(await exited).toBe(0);
+  });
+
+  it('refuses new connections once SIGTERM arrives', async () => {
+    const { app, port, slowStarted, finish } = await appWithSlowRoute();
+    const signals = new EventEmitter();
+    const { exit, exited } = exitSpy();
+    handleShutdown(app, { signals, exit });
+    const slow = fetch(`http://127.0.0.1:${port}/slow`);
+    await slowStarted;
+
+    signals.emit('SIGTERM');
+    await tick();
+    const refused = await new Promise<string>((resolve) => {
+      const socket = connect(port, '127.0.0.1');
+      socket.once('connect', () => {
+        socket.destroy();
+        resolve('connected');
+      });
+      socket.once('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? 'error'));
+    });
+
+    expect(refused).toBe('ECONNREFUSED');
+    finish();
+    await slow;
+    await exited;
+  });
+
+  it('exits 0 at once when nothing is in flight, logging the signal', async () => {
+    const { logger, lines } = captureLogs();
+    const { app } = await appWithSlowRoute(logger);
+    const signals = new EventEmitter();
+    const { exit, exited } = exitSpy();
+    handleShutdown(app, { signals, exit });
+
+    signals.emit('SIGINT');
+
+    expect(await exited).toBe(0);
+    expect(lines.map((line) => line.msg)).toEqual(expect.arrayContaining(['shutting down', 'shut down']));
+    expect(lines.find((line) => line.msg === 'shutting down')).toMatchObject({ signal: 'SIGINT' });
+  });
+
+  it('logs a timeout and exits 1 when a request outlives the deadline', async () => {
+    const { logger, errorLines } = captureLogs();
+    const { app, port, slowStarted, finish } = await appWithSlowRoute(logger);
+    const signals = new EventEmitter();
+    const { exit, codes, exited } = exitSpy();
+    handleShutdown(app, { signals, exit, timeoutMs: 100 });
+    const slow = fetch(`http://127.0.0.1:${port}/slow`);
+    await slowStarted;
+
+    signals.emit('SIGTERM');
+
+    expect(await exited).toBe(1);
+    expect(errorLines()).toMatchObject([{ msg: 'shutdown timed out' }]);
+    finish();
+    await slow;
+    await tick();
+    expect(codes).toEqual([1]);
+  });
+
+  it('exits 1 at once on a second signal', async () => {
+    const { app, port, slowStarted, finish } = await appWithSlowRoute();
+    const signals = new EventEmitter();
+    const { exit, codes, exited } = exitSpy();
+    handleShutdown(app, { signals, exit });
+    const slow = fetch(`http://127.0.0.1:${port}/slow`);
+    await slowStarted;
+
+    signals.emit('SIGTERM');
+    await tick();
+    signals.emit('SIGINT');
+
+    expect(await exited).toBe(1);
+    finish();
+    await slow;
+    await tick();
+    expect(codes).toEqual([1]);
   });
 });
