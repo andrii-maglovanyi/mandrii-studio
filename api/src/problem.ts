@@ -22,6 +22,8 @@ export interface Problem {
   detail: string;
   /** Path of the request that failed, without its query string. */
   instance: string;
+  /** Same as the X-Request-Id header and the logs' `requestId` (an RFC 9457 extension member). */
+  requestId: string;
   errors?: FieldError[];
 }
 
@@ -43,6 +45,7 @@ export function sendProblem(
     status,
     detail,
     instance: pathOf(reply.request.url),
+    requestId: reply.request.id,
     ...(errors ? { errors } : {}),
   };
   return reply.code(status).type('application/problem+json').send(problem);

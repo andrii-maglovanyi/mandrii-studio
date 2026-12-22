@@ -61,6 +61,7 @@ describe('problem+json errors', () => {
       status: 404,
       detail: expect.any(String) as unknown,
       instance: '/nothing-here',
+      requestId: res.headers['x-request-id'],
     });
   });
 
@@ -117,8 +118,49 @@ describe('problem+json errors', () => {
       status: 500,
       detail: expect.any(String) as unknown,
       instance: '/boom',
+      requestId: res.headers['x-request-id'],
     });
     expect(res.body).not.toContain('secret');
     expect(res.body).not.toContain('at ');
+  });
+});
+
+describe('requestId in problem bodies', () => {
+  it('holds the client id on a 400', async () => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'POST', url: '/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ requestId: 'trace-1' });
+  });
+
+  it.each([
+    ['a 404', '/nothing-here', 404],
+    ['a malformed URL', '/posts/%E0%A4%A', 400],
+  ])('equals the response header on %s', async (_case, url, status) => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'GET', url });
+
+    expect(res.statusCode).toBe(status);
+    const header = res.headers['x-request-id'];
+    expect(header).toEqual(expect.any(String));
+    expect(res.json()).toMatchObject({ requestId: header });
+  });
+
+  it('on a 500 equals the header and the error log line', async () => {
+    const { logger, errorLines } = captureLogs();
+    const app = buildApp({ logger });
+    app.get('/boom', () => {
+      throw new Error('boom');
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/boom' });
+
+    const header = res.headers['x-request-id'];
+    expect(header).toEqual(expect.any(String));
+    expect(res.json()).toMatchObject({ requestId: header });
+    expect(errorLines()[0]?.requestId).toBe(header);
   });
 });
