@@ -465,3 +465,20 @@ describe('internal fields never leave the server', () => {
     }
   });
 });
+
+describe('a body with thousands of unknown fields', () => {
+  it('gets 20 errors, a detail with the total and a small body', async () => {
+    const app = buildApp();
+    const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
+    for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload });
+
+    expect(res.statusCode).toBe(400);
+    const problem = res.json<{ detail: string; errors: { field: string }[] }>();
+    expect(problem.errors).toHaveLength(20);
+    expect(problem.errors[0]).toMatchObject({ field: 'extra0' });
+    expect(problem.detail).toBe('The body has 10000 invalid fields; the first 20 are listed.');
+    expect(res.body.length).toBeLessThan(4_000);
+  });
+});

@@ -30,7 +30,7 @@
 
 ## 7. Audit fixes
 
-- [ ] 7.1 Start with a failing test in `posts.test.ts`: "10 000 unknown fields give 20 errors, a detail with the total and a body under 4 000 characters". Cap `errors` in `setErrorHandler` and say the total in `detail` (design §6). Verify the test passes and the existing several-missing-fields test is unchanged.
+- [x] 7.1 Start with a failing test in `posts.test.ts`: "10 000 unknown fields give 20 errors, a detail with the total and a body under 4 000 characters". Cap `errors` in `setErrorHandler` and say the total in `detail` (design §6). Verify the test passes and the existing several-missing-fields test is unchanged.
 - [ ] 7.2 Start with failing tests in `problem.test.ts`: "an invalid body logs one info line with status, path, code and 3 invalid fields and no stack" and "10 000 unknown fields keep every log line under 2 000 characters". Log 4xx without `err` in the `onError` hook, keep `err` for 5xx (design §6). Verify the tests pass, the existing 500-logging tests still pass, and remove the backlog line about 4xx stack traces.
 - [ ] 7.3 Start with a failing test in `logging.test.ts`: "GET /posts?token=SECRET123 writes no line containing SECRET123, and the incoming-request line has url /posts". Add the `req` serializer to `loggerOptions` (design §7) and pass the same options in tests that check request lines. Verify the test passes.
 - [ ] 7.4 Start with failing tests in `config.test.ts`: PORT ` `, `1e3`, `0x50`, `3000.0` and `+80` are rejected, and a HOST of spaces is rejected (design §3). Verify the tests pass.

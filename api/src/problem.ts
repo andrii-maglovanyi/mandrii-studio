@@ -76,6 +76,9 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   return error.message ?? 'is invalid';
 }
 
+/** Most entries a problem's `errors` list holds; far above what a form needs. */
+const maxFieldErrors = 20;
+
 /** One entry per invalid field: the first Ajv error for that field wins. */
 export function toFieldErrors(validation: FastifySchemaValidationError[]): FieldError[] {
   const byField = new Map<string, FieldError>();
@@ -136,7 +139,14 @@ export function registerProblemHandlers(app: FastifyInstance): void {
     const status = statusFor(error);
     if (error.validation) {
       const where = error.validationContext ?? 'request';
-      return sendProblem(reply, status, `The ${where} is invalid.`, toFieldErrors(error.validation));
+      const fieldErrors = toFieldErrors(error.validation);
+      // The client picks how many unknown fields it sends, so the list is
+      // capped: a 119 KB body could otherwise produce a 539 KB response.
+      if (fieldErrors.length <= maxFieldErrors) {
+        return sendProblem(reply, status, `The ${where} is invalid.`, fieldErrors);
+      }
+      const detail = `The ${where} has ${fieldErrors.length} invalid fields; the first ${maxFieldErrors} are listed.`;
+      return sendProblem(reply, status, detail, fieldErrors.slice(0, maxFieldErrors));
     }
     // Fastify's own client errors (malformed JSON, wrong content type, body too
     // large) hold no internal detail in their messages.
