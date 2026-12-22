@@ -38,7 +38,7 @@ PORT=abc npm start -w api
 
 ## Logs
 
-Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` headers are replaced with `[Redacted]` wherever code logs headers, and logged URLs leave out the query string. A 4xx is logged as one short info line (status, path, error code, number of invalid fields); a 5xx logs the full error with its stack. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
+Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` are replaced with `[Redacted]` when code logs Fastify's request or reply headers under a `headers` key (top level or one level down; other shapes aren't covered), and logged URLs leave out the query string. A 4xx is logged as one short info line (status, path, error code, number of invalid fields); a 5xx logs the full error with its stack. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
 
 ```sh
 NODE_ENV=production PORT=3000 HOST=127.0.0.1 npm start -w api   # JSON logs (needs dev dependencies: npm start runs tsx)
@@ -65,14 +65,14 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /posts/{id}` | 204, or 404 if already deleted |
 
-Every response has an `X-Request-Id` header, and every log line for that request carries the same value as `requestId`. To follow a request across services, send your own `X-Request-Id`: it's reused if it's 1–200 characters of ASCII letters, digits and `_ . : + / = @ -`. Any other value is replaced with a new UUID, and the value you sent is logged once at info as `clientRequestId`. The request itself still succeeds.
+Every response the API builds has an `X-Request-Id` header, and every log line for that request carries the same value as `requestId`. To follow a request across services, send your own `X-Request-Id`: it's reused if it's 1–200 characters of ASCII letters, digits and `_ . : + / = @ -`. Any other value is replaced with a new UUID, and the value you sent is logged once at info as `clientRequestId`. The request itself still succeeds.
 
 ```sh
 curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-request-id
 # x-request-id: my-trace-1
 ```
 
-Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
+Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx shows its own message only for Fastify's fixed client errors (bad JSON, body too large, unsupported media type); anything else gets a generic detail. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
 
 ## Test and check
 
