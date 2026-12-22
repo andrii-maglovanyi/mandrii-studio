@@ -1,4 +1,4 @@
-# ADR001: Use Fastify for the API
+# ADR-001: Use Fastify for the API
 
 - Status: Accepted
 - Date: 2026-12-22. Recorded after the fact: Fastify was chosen before the first API change (add-posts-api, merged 2026-12-13).
