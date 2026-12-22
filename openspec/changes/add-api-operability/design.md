@@ -1,0 +1,95 @@
+# Design
+
+## Context
+
+This builds on add-post-validation, which isn't merged yet. On that branch, `api/src/server.ts` calls `readServerConfig(process.env)` at the top level, builds the app with `logger: true` and calls `void app.close()` on SIGINT/SIGTERM. `api/src/config.ts` throws a plain `Error` for a bad `PORT`, so the process dies with a stack trace. `api/src/problem.ts` holds `sendProblem`, `statusFor`, the `onError` logging hook and `frameworkErrorHandler`. Tests capture log lines through `buildApp({ logger })`. See proposal.md for why.
+
+Fastify 5.12.9 behaviour this design relies on (checked in `node_modules/fastify`):
+- `request.id` comes from `genReqId`. The default is a counter (`req-1`, `req-2`…) that restarts with every process. The `requestIdHeader` option copies the incoming header **unchecked** (`req.headers[name] || genReqId(req)`).
+- Every request's child logger adds `reqId: request.id` to each line, including Fastify's own "incoming request" and "request completed" lines and our `request.log` calls.
+- The default `req` serializer logs method, url, host, remote address and port. It doesn't log headers.
+- `app.close()` stops the listener, closes idle keep-alive connections (`forceCloseConnections: 'idle'`) and waits for requests in flight. A request that arrives on a still-open connection during close gets Fastify's built-in 503 when `return503OnClosing` is true (the default). That body is `{"error":"Service Unavailable",…}` with `application/json`, not problem+json.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Each concern lives in one small module that can be tested without starting a process: `config.ts`, `request-id.ts`, `logging.ts`, `shutdown.ts`. `server.ts` only wires them.
+- A few tests start the real process to prove exit codes, standard error and log format.
+
+**Non-Goals:**
+- No change to routes, error bodies or status codes, except the shutdown 503 becoming problem+json.
+
+## How the pieces fit (the concepts this change teaches)
+
+**Request ids.** One id per request, put in every log line and echoed in the response header. When a user reports an error, the header value finds every log line of that request. Later, when the web app or the Go services call the API, they pass their own id in `X-Request-Id`, so one id covers the request across services. A client-chosen id proves nothing (anyone can send any value), so it's only used to group logs, never to authorize or deduplicate anything.
+
+**Fail fast at startup.** A process that starts with a bad setting fails later, at a worse time: on the first request, or by listening on the wrong port. Checking everything first and exiting with a clear message turns a bad deploy into an obvious failed start. Exit code 1 tells the process manager (systemd on the host) the start failed, so it can report or retry.
+
+**Graceful shutdown.** A deploy or restart sends SIGTERM. Exiting at once cuts off requests mid-flight, so a client sees a dropped connection even though it did nothing wrong. Graceful shutdown closes the door first (no new connections), lets the requests already inside finish, then exits. The deadline exists because the process manager eventually sends SIGKILL anyway. It's better to exit on our own terms with a log line than to be killed silently. Exit code 0 means "stopped as asked"; 1 means "stopped, but something was cut off".
+
+**Structured logs.** In production, logs are read by tools (`journalctl`, `jq`, later a log service), so each line is one JSON object with fixed fields. A person reading a terminal in development wants short coloured lines. Same entries, two renderings.
+
+## Decisions
+
+### 1. Generate and validate the request id ourselves
+
+`api/src/request-id.ts` exports a `genReqId(req)` passed to Fastify. It returns the incoming `x-request-id` if it matches `^[A-Za-z0-9._:-]{1,128}$`, otherwise `crypto.randomUUID()`. An `onRequest` hook registered first in `buildApp` sets the `X-Request-Id` response header from `request.id`. `frameworkErrorHandler` sets it too, in case that path skips `onRequest` (checked in task 3.1).
+
+- The value goes into every log line and, later, to other services, so it's checked: a 128-character limit stops a client from bloating every line with an 8 KB header, and the character set keeps quotes, spaces and control characters out of logs and dev terminals. Two `X-Request-Id` headers are joined by Node into `a, b`, which fails the check and gets a fresh id.
+- An invalid id is replaced, not rejected with 400. The id only helps with debugging, so it shouldn't make a request fail.
+- UUIDs are unique across restarts and services. Fastify's counter restarts at `req-1` on every start, so ids from two runs would collide in the logs.
+- The log field stays Fastify's `reqId`. Renaming it (`requestIdLogLabel`) gains nothing until another service's logs need to match.
+
+*Alternative:* `requestIdHeader: 'x-request-id'`. One option, but it trusts any value. Rejected for that reason.
+
+### 2. Configuration: one function, every error at once
+
+`config.ts` replaces `readServerConfig` with `readConfig(env)`, returning either `{ ok: true, config: { mode, port, host } }` or `{ ok: false, errors: string[] }`, one message per bad variable (for example `PORT must be an integer from 0 to 65535, got "abc".`). Rules are in the `api-lifecycle` spec. Empty values count as unset, as today.
+
+`server.ts` calls it first. On errors it writes `Invalid configuration:` plus one line per error to standard error and exits with code 1, before the app or logger exist.
+
+- Hand-written, because there are three variables and the messages are the point. *Alternatives:* `env-schema` or `@fastify/env` (new dependency, Ajv-style messages like `must be integer`), Zod (new dependency), or TypeBox's `Value` (already installed, but its messages and default handling need as much code as the hand-written version). Revisit when there are about ten variables.
+- A result instead of a throw, so all errors can be reported in one run instead of fixing them one restart at a time.
+- Plain text on standard error rather than a JSON log line: the logger's format depends on `NODE_ENV`, which may be the bad variable, and the reader is a person looking at a failed deploy.
+- Production has no defaults for `PORT` and `HOST`. Falling back to `127.0.0.1:3000` on the host would start a server nothing can reach. Development keeps the defaults so `npm run dev` just works.
+
+### 3. Logger options per mode
+
+`logging.ts` exports `loggerOptions(mode)`, passed to `buildApp({ logger })`:
+- `level: 'info'` in every mode.
+- `redact: { paths, censor: '[Redacted]' }` with `headers.authorization`, `headers.cookie`, `headers["set-cookie"]` and the same three under `*.headers` (so `req.headers` and `res.headers` are covered too).
+- In development only, `transport: { target: 'pino-pretty' }`, with the time shown as `HH:MM:ss` and `pid` and `hostname` hidden.
+
+Production and test write pino's default JSON lines to standard output.
+
+- Redaction is defence in depth: Fastify's default serializers don't log headers today, but a debug line like `request.log.info({ headers: request.headers })` would. pino censors the listed paths before writing, at any level.
+- *Why pino-pretty:* the pino team's own formatter, and Fastify's documented way to get readable logs. It's a devDependency, loaded only when the mode is development, so production installs (`npm ci --omit=dev`) don't need it. *Alternatives:* a hand-written formatter (no dependency, but our code to maintain for colours, levels and nested errors), or JSON in development too, piped through `jq` by hand. Needs the owner's approval.
+- A pino transport runs in a worker thread, so formatting doesn't slow the request path in development.
+
+### 4. Shutdown: our 503, our deadline
+
+**503 as problem+json.** `buildApp` sets `return503OnClosing: false` and adds a `preClose` hook that sets a `closing` flag, plus an `onRequest` hook (after the request-id hook) that, when the flag is set, sets `Connection: close` and sends `sendProblem(reply, 503, 'The server is shutting down.')`. Fastify's own 503 bypasses our error handling, which would break the `api-errors` rule that every error is problem+json.
+
+**Signals.** `shutdown.ts` exports `handleShutdown(app, { signals, exit, timeoutMs = 10_000 })`, where `signals` is anything with `once`/`on` (the real `process` in `server.ts`, an `EventEmitter` in tests) and `exit` is `process.exit` or a test spy. On the first SIGTERM or SIGINT it logs `shutting down` with the signal, starts the deadline timer, awaits `app.close()`, clears the timer, logs `shut down` and calls `exit(0)`. If the timer fires first it logs `shutdown timed out` at error level and calls `exit(1)`. A second signal calls `exit(1)` at once (pressing Ctrl+C twice in development).
+
+- `exit` is called explicitly instead of letting the event loop drain, so a stray timer or socket can't keep a "stopped" process alive. In production pino writes to stdout synchronously, and pino's transport flushes on exit in development, so the last lines are kept.
+- 10 seconds: requests here take milliseconds, and systemd waits 90 seconds before SIGKILL by default. A constant, not a variable, until a slow endpoint needs more.
+- Injecting `signals` and `exit` lets in-process tests cover in-flight requests, the 503 and the deadline with a short `timeoutMs`, using a slow route added only in the test app.
+
+**Listen failure.** `server.ts` wraps `app.listen` and on rejection logs `could not listen` with the error at error level and calls `exit(1)`. Fastify's error message for a taken port includes `EADDRINUSE`.
+
+### 5. Process-level tests
+
+`api/src/server.test.ts` starts `src/server.ts` with `tsx` as a child process, with an explicit minimal environment (`PATH` plus the variables under test, since Vitest sets `NODE_ENV=test` for itself). It waits for the "Server listening" line to learn the port. These tests cover what in-process tests can't: exit codes, standard error, the log format per mode, and the real signal wiring. They're slower (about a second each), so only a few: bad config, production JSON, development format, idle SIGTERM and port in use.
+
+## Risks / Trade-offs
+
+- [Redaction only covers the listed paths.] A header logged under another key, or a token inside an error message or a URL, isn't censored. → The paths cover the usual shapes, and the spec scenarios lock them. Fastify's request log line includes the URL with its query string, so a token in a query string would be logged. Nothing uses query tokens today; if something ever does, strip them in the `req` serializer (the same rule `instance` uses).
+- [A client can choose any valid id, including one another request used.] → Ids are for grouping logs only, never for decisions.
+- [Child-process tests are slower and can be flaky.] → Few of them, random ports (`PORT=0` or a port the test just freed), and a timeout on every wait.
+- [The dev transport runs in a worker thread.] If the process is killed hard, the last lines may be lost. → Development only.
+- [`NODE_ENV=production` is now required on the host.] Forgetting it gives development mode, which then fails to start because a production install has no `pino-pretty`. That's a loud failure, not a silent one. → The host has no deploy yet; the README says what production needs. CD (backlog) will set it.
+
+## Migration Plan
+
+Nothing is deployed, so there's nothing to migrate. Local `npm run dev` keeps working with no variables set. Rollback is reverting the merge commit.
