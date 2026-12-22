@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { type AddressInfo, createServer } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { waitFor } from './testing/wait-for.js';
 
 /**
  * Starts `src/server.ts` as its own process, the way `npm start` does, with
@@ -90,7 +91,7 @@ describe('log format', { timeout: 15_000 }, () => {
     const url = await server.listening();
     await fetch(`${url}/health`);
     // Fastify logs "request completed" just after sending the response.
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await waitFor(() => server.stdout().includes('request completed'), 'the request-completed line');
     return server.stdout().split('\n').filter((line) => line !== '');
   }
 
