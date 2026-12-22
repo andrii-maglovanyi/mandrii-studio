@@ -59,3 +59,34 @@ describe('production log lines', () => {
     }
   });
 });
+
+describe('LOG_LEVEL', () => {
+  function appAt(level: 'info' | 'warn') {
+    const raw: string[] = [];
+    const stream = { write: (line: string) => raw.push(line) };
+    const app = buildApp({ logger: { ...loggerOptions('production', level), stream } });
+    return { app, raw };
+  }
+
+  it('warn writes no line for a successful request', async () => {
+    const { app, raw } = appAt('warn');
+
+    const res = await app.inject({ method: 'GET', url: '/health' });
+
+    expect(res.statusCode).toBe(200);
+    expect(raw).toEqual([]);
+  });
+
+  it('info writes the request lines but not debug lines', async () => {
+    const { app, raw } = appAt('info');
+    app.get('/debug', (request) => {
+      request.log.debug('detail for a bug hunt');
+      return 'ok';
+    });
+
+    await app.inject({ method: 'GET', url: '/debug' });
+
+    const messages = raw.map((line) => (JSON.parse(line) as { msg: string }).msg);
+    expect(messages).toEqual(['incoming request', 'request completed']);
+  });
+});
