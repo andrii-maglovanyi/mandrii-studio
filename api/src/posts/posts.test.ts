@@ -538,3 +538,25 @@ describe('route rejections in the log', () => {
     expect(rejected(lines)).toHaveLength(1);
   });
 });
+
+describe('a very long unknown field name', () => {
+  it('comes back cut to 200 characters in a small body', async () => {
+    const name = 'a'.repeat(900_000);
+    const payload = { title: 'Hello', slug: 'hello', body: '', [name]: 'x' };
+
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ errors: { field: string }[] }>().errors).toEqual([{ field: 'a'.repeat(200), message: 'is not an allowed field' }]);
+    expect(res.body.length).toBeLessThan(2_000);
+  });
+
+  it('still counts two long names with the same start as two fields', async () => {
+    const start = 'a'.repeat(300);
+    const payload = { title: 'Hello', slug: 'hello', body: '', [`${start}1`]: 'x', [`${start}2`]: 'x' };
+
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+
+    expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(2);
+  });
+});

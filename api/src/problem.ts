@@ -80,12 +80,20 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
 /** Most entries a problem's `errors` list holds; far above what a form needs. */
 const maxFieldErrors = 20;
 
-/** One entry per invalid field: the first Ajv error for that field wins. */
+/** Longest field name an entry shows; the client chooses unknown names. */
+const maxFieldNameLength = 200;
+
+/**
+ * One entry per invalid field: the first Ajv error for that field wins.
+ * Fields are told apart by their full name, then shown cut to 200 characters.
+ */
 export function toFieldErrors(validation: FastifySchemaValidationError[]): FieldError[] {
   const byField = new Map<string, FieldError>();
   for (const error of validation) {
     const field = fieldOf(error);
-    if (!byField.has(field)) byField.set(field, { field, message: messageOf(error, field) });
+    if (!byField.has(field)) {
+      byField.set(field, { field: field.slice(0, maxFieldNameLength), message: messageOf(error, field) });
+    }
   }
   return [...byField.values()];
 }

@@ -119,3 +119,24 @@ describe('the req serializer', () => {
     expect(odd?.req).toEqual({ method: 'GET' });
   });
 });
+
+describe('the req serializer and hostile objects', () => {
+  it('logs {} when reading the object throws, and the request still answers 200', async () => {
+    const { app, raw } = productionApp();
+    app.get('/hostile', (request) => {
+      const hostile = {
+        get url(): string {
+          throw new Error('getter exploded');
+        },
+      };
+      request.log.info({ req: hostile }, 'hostile req');
+      return 'ok';
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/hostile' });
+
+    expect(res.statusCode).toBe(200);
+    const line = raw.map((entry) => JSON.parse(entry) as { msg: string; req?: unknown }).find((entry) => entry.msg === 'hostile req');
+    expect(line?.req).toEqual({});
+  });
+});

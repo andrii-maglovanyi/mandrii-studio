@@ -23,6 +23,15 @@ const redactPaths = credentialHeaders.flatMap((name) => [`headers["${name}"]`, `
  * 500. Fields that aren't there, or have the wrong type, are left out.
  */
 function serializeRequest(value: FastifyRequest) {
+  try {
+    return readRequest(value);
+  } catch {
+    // A getter or proxy threw: log nothing about it rather than fail the request.
+    return {};
+  }
+}
+
+function readRequest(value: FastifyRequest) {
   // Typed as Fastify's request for the option's signature, but checked as unknown.
   const raw: unknown = value;
   if (typeof raw !== 'object' || raw === null) return {};
