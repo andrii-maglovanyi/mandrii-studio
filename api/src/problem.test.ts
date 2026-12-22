@@ -306,7 +306,11 @@ describe('framework errors', () => {
       },
       validate: () => true,
     };
-    const app = Fastify({ logger, frameworkErrors: frameworkErrorHandler, constraints: { tenant: failingTenant as never } });
+    const app = Fastify({
+      logger,
+      frameworkErrors: frameworkErrorHandler,
+      routerOptions: { constraints: { tenant: failingTenant as never } },
+    });
     app.get('/tenant', { constraints: { tenant: 'a' } }, () => 'ok');
 
     const res = await app.inject({ method: 'GET', url: '/tenant' });
@@ -314,5 +318,18 @@ describe('framework errors', () => {
     expect(res.statusCode).toBe(500);
     expect(res.json()).toMatchObject({ status: 500, detail: 'The server failed to handle the request.' });
     expect(errorLines()).toHaveLength(1);
+  });
+});
+
+describe('error codes named like Object properties', () => {
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('%s gets the generic detail', async (code) => {
+    const app = buildApp();
+    app.get('/odd', () => {
+      throw Object.assign(new Error('odd'), { statusCode: 400, code });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/odd' });
+
+    expect(res.json()).toMatchObject({ status: 400, detail: 'The request could not be processed.' });
   });
 });

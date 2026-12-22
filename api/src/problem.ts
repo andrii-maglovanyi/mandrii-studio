@@ -122,10 +122,12 @@ export function sendRejectedProblem(reply: FastifyReply, status: number, detail:
 }
 
 /** Framework errors Fastify sends before routing, and the detail each gets. */
-const frameworkErrorDetails: Record<string, string> = {
-  FST_ERR_BAD_URL: 'The request URL is malformed.',
-  FST_ERR_MAX_PARAM_LENGTH: 'The request URL is too long.',
-};
+// Maps, not objects: an object lookup would also find inherited names such
+// as `constructor` or `__proto__` and return a function or object.
+const frameworkErrorDetails = new Map([
+  ['FST_ERR_BAD_URL', 'The request URL is malformed.'],
+  ['FST_ERR_MAX_PARAM_LENGTH', 'The request URL is too long.'],
+]);
 
 /**
  * Errors Fastify raises before routing: a URL that won't decode (400), a
@@ -148,7 +150,7 @@ export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkE
     return;
   }
   logRejected(request, status, { code: error.code });
-  void sendProblem(reply, status, frameworkErrorDetails[error.code] ?? genericClientDetail);
+  void sendProblem(reply, status, frameworkErrorDetails.get(error.code) ?? genericClientDetail);
 };
 
 /**
@@ -167,13 +169,13 @@ export function statusFor(error: FastifyError): number {
  * messages. Chosen by code, never read from the error, because any code can
  * throw an error with a borrowed `code` and its own message.
  */
-const clientErrorDetails: Record<string, string> = {
-  FST_ERR_CTP_INVALID_JSON_BODY: "Body is not valid JSON but content-type is set to 'application/json'",
-  FST_ERR_CTP_EMPTY_JSON_BODY: "Body cannot be empty when content-type is set to 'application/json'",
-  FST_ERR_CTP_BODY_TOO_LARGE: 'Request body is too large',
-  FST_ERR_CTP_INVALID_MEDIA_TYPE: 'Unsupported Media Type',
-  FST_ERR_CTP_INVALID_CONTENT_LENGTH: 'Request body size did not match Content-Length',
-};
+const clientErrorDetails = new Map([
+  ['FST_ERR_CTP_INVALID_JSON_BODY', "Body is not valid JSON but content-type is set to 'application/json'"],
+  ['FST_ERR_CTP_EMPTY_JSON_BODY', "Body cannot be empty when content-type is set to 'application/json'"],
+  ['FST_ERR_CTP_BODY_TOO_LARGE', 'Request body is too large'],
+  ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 'Unsupported Media Type'],
+  ['FST_ERR_CTP_INVALID_CONTENT_LENGTH', 'Request body size did not match Content-Length'],
+]);
 const genericClientDetail = 'The request could not be processed.';
 
 export function registerProblemHandlers(app: FastifyInstance): void {
@@ -214,7 +216,7 @@ export function registerProblemHandlers(app: FastifyInstance): void {
     }
     // Never the error's own message: a statusCode or code proves nothing.
     if (status < 500) {
-      const detail = (error.code && clientErrorDetails[error.code]) || genericClientDetail;
+      const detail = clientErrorDetails.get(error.code) ?? genericClientDetail;
       return sendProblem(reply, status, detail);
     }
     // Generic detail only; the real error is in the log.

@@ -59,6 +59,7 @@
 - [x] 10.4 Start with failing tests: "a 900 000-character unknown field name comes back cut to 200 characters in a body under 2 000 characters" and "a req whose url getter throws is logged as {} and the request still answers 200". Cut field names after de-duplicating; guard the serializer with try/catch (design §6, §8). Verify the tests pass.
 - [x] 10.5 Fix the README's list of Fastify errors with fixed details and mention 414. Verify by reading the diff.
 - [x] 10.6 Rerun `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate --all --strict`, and the live checks for a forged code, a missing post, a taken slug, an overlong id and a long field name. Save the outputs in the PR description.
+- [x] 10.7 Start with a failing test in `problem.test.ts`: "error codes constructor, toString, __proto__ and hasOwnProperty get the generic detail". Look details up in a `Map` instead of an object (design §8). Move the async-constraint test to `routerOptions` so no FSTDEP022 warning is printed, and drop the repeated malformed-URL sentence from design §8. Verify the tests pass with no warning in the output.
 
 ## Workflow follow-up
 
