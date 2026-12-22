@@ -19,7 +19,15 @@ export interface Problem {
   title: string;
   status: number;
   detail: string;
+  /** Path of the request that failed, without its query string. */
+  instance: string;
   errors?: FieldError[];
+}
+
+/** Request path without the query string, which can hold tokens. */
+export function pathOf(url: string): string {
+  // split always returns a non-empty array, so [0] is always a string.
+  return url.split('?', 1)[0]!;
 }
 
 export function sendProblem(
@@ -33,6 +41,7 @@ export function sendProblem(
     title: STATUS_CODES[status] ?? 'Error',
     status,
     detail,
+    instance: pathOf(reply.request.url),
     ...(errors ? { errors } : {}),
   };
   return reply.code(status).type('application/problem+json').send(problem);
@@ -73,10 +82,11 @@ export function toFieldErrors(validation: FastifySchemaValidationError[]): Field
   return [...byField.values()];
 }
 
-/**
- * For errors Fastify raises in the router, before the error handler runs
- * (a malformed URL escape). Passed as Fastify's `frameworkErrors` option.
- */
+// frameworkErrors fires only for URL-decode failures (statusCode 400 in Fastify 5).
+// It uses its own inline rule rather than statusFor because it runs before the
+// app lifecycle and receives a different error class. If Fastify ever passes a
+// non-4xx here, we default to 400 (not 500 as statusFor would); that's acceptable
+// for a router-level decode failure.
 export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkErrors']> = (
   error,
   _request,
@@ -88,25 +98,44 @@ export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkE
   void sendProblem(reply, status, error.message);
 };
 
+/**
+ * The one place that maps an error to an HTTP status. setErrorHandler sends
+ * it and the onError hook logs it, so the two can't disagree. An error's own
+ * statusCode is only a suggestion: 4xx is kept, anything else becomes 500.
+ */
+export function statusFor(error: FastifyError): number {
+  if (error.validation) return 400;
+  const status = error.statusCode;
+  return status !== undefined && status >= 400 && status < 500 ? status : 500;
+}
+
 export function registerProblemHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((request, reply) =>
-    sendProblem(reply, 404, `No route for ${request.method} ${request.url}.`),
+    sendProblem(reply, 404, `No route for ${request.method} ${pathOf(request.url)}.`),
   );
 
-  app.setErrorHandler((error: FastifyError, request, reply) => {
+  // onError watches: Fastify runs it before setErrorHandler, when the reply
+  // isn't built yet (reply.statusCode is still 200), and it can't change the
+  // response. It only logs, with the status setErrorHandler is about to send.
+  app.addHook('onError', (request, _reply, error, done) => {
+    const status = statusFor(error);
+    const entry = { err: error, status, path: pathOf(request.url) };
+    if (status >= 500) request.log.error(entry, 'request failed');
+    else request.log.info(entry, 'request rejected');
+    done();
+  });
+
+  // setErrorHandler decides: it picks the status and builds the body.
+  app.setErrorHandler((error: FastifyError, _request, reply) => {
+    const status = statusFor(error);
     if (error.validation) {
       const where = error.validationContext ?? 'request';
-      return sendProblem(reply, 400, `The ${where} is invalid.`, toFieldErrors(error.validation));
+      return sendProblem(reply, status, `The ${where} is invalid.`, toFieldErrors(error.validation));
     }
-
     // Fastify's own client errors (malformed JSON, wrong content type, body too
-    // large) keep their status; their messages hold no internal detail.
-    const status = error.statusCode;
-    if (status !== undefined && status >= 400 && status < 500) {
-      return sendProblem(reply, status, error.message);
-    }
-
-    request.log.error(error);
-    return sendProblem(reply, 500, 'The server failed to handle the request.');
+    // large) hold no internal detail in their messages.
+    if (status < 500) return sendProblem(reply, status, error.message);
+    // Generic detail only; the real error is in the log.
+    return sendProblem(reply, status, 'The server failed to handle the request.');
   });
 }
