@@ -72,7 +72,7 @@ curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-
 # x-request-id: my-trace-1
 ```
 
-Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`).
+Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
 
 ## Test and check
 

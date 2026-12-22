@@ -19,3 +19,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - When CI has several jobs that path filters can skip (Go, Python): add a `ci-ok` job that `needs:` all of them, and require only that check in the ruleset.
 - Maybe: actionlint for workflow files. Needs a non-GitHub action or a downloaded binary; the first CI run already catches syntax errors.
 - Maybe: Dependabot `cooldown` (wait a few days after a release before proposing it), which avoids most freshly published malicious versions.
+- The 4xx "request rejected" log line holds the full error with its stack trace (about 40 lines per bad request in dev). A client error needs only status, code and field errors; keep the stack for 5xx.
