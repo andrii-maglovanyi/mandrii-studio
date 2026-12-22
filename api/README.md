@@ -15,6 +15,10 @@ npm start -w api       # no watching
 
 It listens on `http://127.0.0.1:3000`. Set `PORT` and `HOST` to change that.
 
+```sh
+curl -i http://127.0.0.1:3000/health
+```
+
 ## Configuration
 
 Set through environment variables. Empty counts as unset. They're all checked before the server starts. If any is missing or invalid, the process prints each problem to stderr and exits with code 1.
@@ -26,6 +30,14 @@ Set through environment variables. Empty counts as unset. They're all checked be
 | `HOST` | address to listen on | `127.0.0.1` | none, required |
 | `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` (any case) | `info` | `info` |
 
+```sh
+PORT=abc npm start -w api
+# Invalid configuration:
+#   PORT must be an integer from 0 to 65535, got "abc".
+```
+
+## Logs
+
 Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` headers are replaced with `[Redacted]` wherever code logs headers. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
 
 ```sh
@@ -33,15 +45,14 @@ NODE_ENV=production PORT=3000 HOST=127.0.0.1 npm start -w api   # JSON logs
 LOG_LEVEL=debug npm run dev -w api                               # more detail
 ```
 
-```sh
-PORT=abc npm start -w api
-# Invalid configuration:
-#   PORT must be an integer from 0 to 65535, got "abc".
-```
+## Stopping
 
-```sh
-curl -i http://127.0.0.1:3000/health
-```
+On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets requests already running finish. A request that arrives on an already open connection gets a 503 problem. Exit codes:
+
+| Code | Meaning |
+|---|---|
+| `0` | Stopped cleanly after a signal. |
+| `1` | Didn't start (invalid configuration, port taken), requests were still running 10 seconds after the signal, or a second signal arrived (Ctrl+C twice). |
 
 ## Endpoints
 

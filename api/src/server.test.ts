@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { type AddressInfo, createServer } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /**
@@ -126,5 +127,43 @@ describe('LOG_LEVEL at startup', { timeout: 15_000 }, () => {
 
     expect(await server.exited).toBe(1);
     expect(server.stderr()).toContain('LOG_LEVEL must be one of');
+  });
+});
+
+describe('stopping', { timeout: 15_000 }, () => {
+  it('exits 0 on SIGTERM and logs that it shut down', async () => {
+    const server = startServer({ NODE_ENV: 'production', PORT: '0', HOST: '127.0.0.1' });
+    await server.listening();
+
+    server.child.kill('SIGTERM');
+
+    expect(await server.exited).toBe(0);
+    const messages = server
+      .stdout()
+      .split('\n')
+      .filter((line) => line !== '')
+      .map((line) => (JSON.parse(line) as { msg: string }).msg);
+    expect(messages).toEqual(expect.arrayContaining(['shutting down', 'shut down']));
+  });
+
+  it('exits 1 and logs the reason when the port is taken', async () => {
+    const taken = createServer();
+    await new Promise<void>((resolve) => taken.listen(0, '127.0.0.1', resolve));
+    const { port } = taken.address() as AddressInfo;
+    try {
+      const server = startServer({ NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1' });
+
+      expect(await server.exited).toBe(1);
+      const errors = server
+        .stdout()
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line) as { level: number; msg: string; err?: { message: string } })
+        .filter((line) => line.level === 50);
+      expect(errors).toMatchObject([{ msg: 'could not listen' }]);
+      expect(errors[0]?.err?.message).toContain('address already in use');
+    } finally {
+      taken.close();
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 import { readConfig } from './config.js';
 import { loggerOptions } from './logging.js';
+import { handleShutdown } from './shutdown.js';
 
 const result = readConfig(process.env);
 if (!result.ok) {
@@ -14,10 +15,12 @@ const { mode, port, host, logLevel } = result.config;
 
 const app = buildApp({ logger: loggerOptions(mode, logLevel) });
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    void app.close();
-  });
-}
+handleShutdown(app, { signals: process, exit: (code) => process.exit(code) });
 
-await app.listen({ port, host });
+try {
+  await app.listen({ port, host });
+} catch (error) {
+  // For example EADDRINUSE: the port is taken. Never run half-started.
+  app.log.error({ err: error }, 'could not listen');
+  process.exit(1);
+}
