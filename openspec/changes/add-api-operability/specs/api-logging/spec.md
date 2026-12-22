@@ -110,6 +110,10 @@ A 4xx caused by the request, including an unknown route and a malformed URL, SHA
 - **THEN** one info-level line holds status 400, path `/posts` and 3 invalid fields
 - **AND** no log line holds a stack trace
 
+#### Scenario: Missing post and taken slug
+- **WHEN** a client sends `GET /posts/{id}` for a post that doesn't exist, or `POST /posts` with a slug another post uses
+- **THEN** exactly one info-level line records the rejection with status 404 or 409 and the path
+
 #### Scenario: Unknown route and malformed URL
 - **WHEN** a client sends `GET /nothing-here?token=abc` or `GET /posts/%E0%A4%A?token=abc`
 - **THEN** one info-level line records the rejection with status 404 or 400 and the path

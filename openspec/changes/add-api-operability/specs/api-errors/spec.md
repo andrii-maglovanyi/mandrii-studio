@@ -22,11 +22,19 @@ Every problem+json body SHALL include `requestId`, an extension member holding t
 - **THEN** the 500 body's `requestId` equals the response's `X-Request-Id` header and the id in the error-level log line
 
 ### Requirement: Client-error details are safe to show
-A 4xx body's `detail` SHALL carry an error's own message only for Fastify's fixed client-error messages (invalid or empty JSON, body too large, unsupported media type, wrong content length). Any other 4xx, such as an error thrown by application code with a 4xx status, SHALL get a generic `detail`. A malformed URL SHALL get the fixed detail `The request URL is malformed.`, never the URL itself.
+A 4xx body's `detail` SHALL never be an error's own message. Fastify's client errors (invalid or empty JSON, body too large, unsupported media type, wrong content length) SHALL get a fixed text chosen by their error code. A malformed URL SHALL get `The request URL is malformed.` and an overlong URL parameter 414 with `The request URL is too long.`. Any other 4xx SHALL get a generic `detail`.
 
 #### Scenario: Application error with a 4xx status
 - **WHEN** handling a request throws an error with status 400 and message "secret=db-password"
 - **THEN** the API responds 400 and the body does not contain "secret=db-password"
+
+#### Scenario: Error that borrows a Fastify code
+- **WHEN** handling a request throws an error with status 400, Fastify's invalid-JSON code and message "forged-secret"
+- **THEN** the body's `detail` is the fixed invalid-JSON text and does not contain "forged-secret"
+
+#### Scenario: Overlong URL parameter
+- **WHEN** a client sends `GET /posts/` followed by an id longer than Fastify's parameter limit
+- **THEN** the API responds 414 with `detail` `The request URL is too long.`
 
 #### Scenario: Malformed JSON
 - **WHEN** a client sends `POST /posts` with a malformed JSON body
@@ -65,7 +73,7 @@ Every error response the API builds SHALL use content type `application/problem+
 
 
 ### Requirement: Validation errors list each invalid field
-A 400 response caused by invalid request input SHALL add an `errors` array to the problem body, with one entry per invalid field holding `field` (the field name, or `""` when the whole body is invalid) and `message`. The array SHALL hold at most 20 entries. When more fields are invalid, it SHALL hold the first 20 and `detail` SHALL say how many there are.
+A 400 response caused by invalid request input SHALL add an `errors` array to the problem body, with one entry per invalid field holding `field` (the field name, or `""` when the whole body is invalid) and `message`. Each `field` SHALL be cut to its first 200 characters. The array SHALL hold at most 20 entries. When more fields are invalid, it SHALL hold the first 20 and `detail` SHALL say how many there are.
 
 #### Scenario: One invalid field
 - **WHEN** a client sends `POST /posts` with a valid `title` and `body` and `slug` "Bad Slug"
@@ -74,6 +82,10 @@ A 400 response caused by invalid request input SHALL add an `errors` array to th
 #### Scenario: Several missing fields
 - **WHEN** a client sends `POST /posts` with an empty JSON object
 - **THEN** the `errors` array holds one entry each for `title`, `slug` and `body`
+
+#### Scenario: Very long field name
+- **WHEN** a client sends `POST /posts` with a valid post plus one unknown field whose name is 900 000 characters
+- **THEN** that entry's `field` holds its first 200 characters and the response body is under 2 000 characters
 
 #### Scenario: Thousands of unknown fields
 - **WHEN** a client sends `POST /posts` with a valid post plus 10 000 unknown fields

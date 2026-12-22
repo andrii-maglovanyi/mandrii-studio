@@ -51,6 +51,15 @@
 
 - [x] 9.1 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0). With `npm run dev -w api`: curl with a valid, an invalid and no `X-Request-Id`, and check the header, the error body's `requestId`, the info line for the invalid one, and that the readable log lines share the id; start with `NODE_ENV=production PORT=3000 HOST=127.0.0.1` and check the lines are JSON; start with `LOG_LEVEL=warn` and check a request writes nothing; send `kill -TERM` and check the exit code is 0; start with `PORT=abc` and check the message. Save the outputs in the PR description.
 
+## 10. Final review fixes
+
+- [ ] 10.1 Start with failing tests in `problem.test.ts`: "an error that borrows FST_ERR_CTP_INVALID_JSON_BODY with message forged-secret gets the fixed JSON detail", plus a table test that each mapped Fastify error (empty JSON, body too large, wrong Content-Length, bad JSON, media type) gets its fixed detail. Replace the code set with a code-to-detail map (design §8). Verify the tests pass.
+- [ ] 10.2 Start with failing tests in `posts.test.ts`: "a missing post logs exactly one rejection line with 404 and the path" and "a taken slug logs exactly one rejection line with 409". Add `sendRejectedProblem` and use it in the post routes (design §8). Verify the tests pass and validation errors still log one line.
+- [ ] 10.3 Start with failing tests: "an overlong post id gets 414 The request URL is too long." and "a 5xx framework error keeps its status, gets the generic detail and an error-level line" (unit test calling `frameworkErrorHandler`). Map framework errors by code (design §8) and move the stale comment. Verify the tests pass.
+- [ ] 10.4 Start with failing tests: "a 900 000-character unknown field name comes back cut to 200 characters in a body under 2 000 characters" and "a req whose url getter throws is logged as {} and the request still answers 200". Cut field names after de-duplicating; guard the serializer with try/catch (design §6, §8). Verify the tests pass.
+- [ ] 10.5 Fix the README's list of Fastify errors with fixed details and mention 414. Verify by reading the diff.
+- [ ] 10.6 Rerun `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate --all --strict`, and the live checks for a forged code, a missing post, a taken slug, an overlong id and a long field name. Save the outputs in the PR description.
+
 ## Workflow follow-up
 
 - Run `requesting-code-review` on the branch commits.
