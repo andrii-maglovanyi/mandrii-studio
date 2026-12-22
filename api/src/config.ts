@@ -40,7 +40,9 @@ export function readConfig(env: Record<string, string | undefined>): ConfigResul
   if (rawPort === undefined) {
     errors.push('PORT is required in production.');
   } else {
-    port = Number(rawPort);
+    // Plain digits only: Number() alone turns " " into 0 (a random port)
+    // and accepts 1e3, 0x50, 3000.0 and +80.
+    port = /^\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN;
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
       errors.push(`PORT must be an integer from 0 to 65535, got "${rawPort}".`);
     }
@@ -48,6 +50,7 @@ export function readConfig(env: Record<string, string | undefined>): ConfigResul
 
   const host = env.HOST || defaults?.host;
   if (host === undefined) errors.push('HOST is required in production.');
+  else if (host.trim() === '') errors.push('HOST must not be blank.');
 
   const rawLevel = env.LOG_LEVEL || 'info';
   const level = rawLevel.toLowerCase();

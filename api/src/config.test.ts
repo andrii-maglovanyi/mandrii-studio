@@ -37,7 +37,11 @@ describe('readConfig', () => {
     expect(result.ok && result.config.logLevel).toBe('warn');
   });
 
-  it.each(['abc', '70000', '-1', '3.5'])('rejects PORT %j', (PORT) => {
+  it('rejects a HOST of only spaces', () => {
+    expect(readConfig({ HOST: '  ' })).toEqual({ ok: false, errors: ['HOST must not be blank.'] });
+  });
+
+  it.each(['abc', '70000', '-1', '3.5', ' ', '1e3', '0x50', '3000.0', '+80', ' 80'])('rejects PORT %j', (PORT) => {
     expect(readConfig({ PORT })).toEqual({
       ok: false,
       errors: [`PORT must be an integer from 0 to 65535, got "${PORT}".`],
