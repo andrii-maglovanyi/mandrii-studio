@@ -94,6 +94,26 @@ In production mode the API SHALL write each log entry as one JSON object on one 
 - **WHEN** the API runs with `NODE_ENV` unset and handles a request
 - **THEN** the log lines it writes are not JSON objects
 
+### Requirement: Logged URLs leave out the query string
+Log lines SHALL record a request's path without its query string, because query strings can hold tokens and personal data.
+
+#### Scenario: Token in the query string
+- **WHEN** a client sends `GET /posts?token=SECRET123`
+- **THEN** no log line contains `SECRET123`
+- **AND** the line recording the incoming request holds the path `/posts`
+
+### Requirement: Client errors are logged briefly
+A 4xx caused by the request SHALL be logged as one info-level line holding the status, the path, the error code and, for invalid input, the number of invalid fields. It SHALL NOT hold a stack trace or the full list of invalid fields, so the line's size doesn't grow with the request.
+
+#### Scenario: Invalid body
+- **WHEN** a client sends `POST /posts` with an empty JSON object
+- **THEN** one info-level line holds status 400, path `/posts` and 3 invalid fields
+- **AND** no log line holds a stack trace
+
+#### Scenario: Thousands of unknown fields
+- **WHEN** a client sends `POST /posts` with 10 000 unknown fields
+- **THEN** every log line for that request is under 2 000 characters
+
 ### Requirement: Credential headers never reach the logs
 The values of the `Authorization`, `Cookie` and `Set-Cookie` headers SHALL NOT appear in any log line, even when code logs a request's or response's headers. The header name MAY appear with its value censored.
 

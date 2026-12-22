@@ -61,7 +61,7 @@ Our choices:
 
 ### 3. Configuration: one function, every error at once
 
-`config.ts` replaces `readServerConfig` with `readConfig(env)`, returning either `{ ok: true, config: { mode, port, host, logLevel } }` or `{ ok: false, errors: string[] }`, one message per bad variable (for example `PORT must be an integer from 0 to 65535, got "abc".`). Rules are in the `api-lifecycle` spec. Empty values count as unset, as today.
+`config.ts` replaces `readServerConfig` with `readConfig(env)`, returning either `{ ok: true, config: { mode, port, host, logLevel } }` or `{ ok: false, errors: string[] }`, one message per bad variable (for example `PORT must be an integer from 0 to 65535, got "abc".`). Rules are in the `api-lifecycle` spec. Empty values count as unset, as today. `PORT` must match `^\d+$` before it's converted: `Number()` alone turns ` ` into 0 (a random port, the very mistake the empty-value rule prevents) and accepts `1e3`, `0x50`, `3000.0` and `+80`. A `HOST` of only spaces is rejected. `PORT=0` stays allowed: with strict parsing nobody sets it by accident, and the process tests use it.
 
 `server.ts` calls it first. On errors it writes `Invalid configuration:` plus one line per error to standard error and exits with code 1, before the app or logger exist.
 
@@ -80,7 +80,7 @@ Our choices:
 Production and test write pino's default JSON lines to standard output.
 
 - Redaction is defence in depth: Fastify's default serializers don't log headers today, but a debug line like `request.log.info({ headers: request.headers })` would. pino censors the listed paths before writing, at any level.
-- *Why pino-pretty:* the pino team's own formatter, and Fastify's documented way to get readable logs. It's a devDependency, loaded only when the mode is development, so production installs (`npm ci --omit=dev`) don't need it. *Alternatives:* a hand-written formatter (no dependency, but our code to maintain for colours, levels and nested errors), or JSON in development too, piped through `jq` by hand. Approved by the owner.
+- *Why pino-pretty:* the pino team's own formatter, and Fastify's documented way to get readable logs. It's a devDependency, loaded only when the mode is development, so production never loads it. Note that a production-only install (`npm ci --omit=dev`) can't start the API yet anyway: `npm start` runs through `tsx`, also a devDependency. Compiling to `dist/` belongs to the deployment change (backlog, CD). *Alternatives:* a hand-written formatter (no dependency, but our code to maintain for colours, levels and nested errors), or JSON in development too, piped through `jq` by hand. Approved by the owner.
 - A pino transport runs in a worker thread, so formatting doesn't slow the request path in development.
 
 **Log levels.** `LOG_LEVEL` takes pino's level names: `trace`, `debug`, `info`, `warn`, `error`, `fatal` and `silent`. They're matched in any letter case and kept in lower case. Common practice for an HTTP service:
@@ -100,20 +100,35 @@ Production and test write pino's default JSON lines to standard output.
 - 10 seconds: requests here take milliseconds, and systemd waits 90 seconds before SIGKILL by default. A constant, not a variable, until a slow endpoint needs more.
 - Injecting `signals` and `exit` lets in-process tests cover in-flight requests, the 503 and the deadline with a short `timeoutMs`, using a slow route added only in the test app.
 
+**Draining keep-alive connections.** `app.close()` closes only connections that are idle at that moment. A connection that was busy answers its request with keep-alive and then sits idle until the keep-alive timeout (72 seconds in Fastify), so close() would wait that long. While closing, an `onResponse` hook calls `server.closeIdleConnections()` on the next tick, the same approach as Go's `Server.Shutdown`. A busy connection with another request already queued isn't idle, so that request still gets the 503. Fastify itself adds `Connection: close` to every response while closing.
+
 **Listen failure.** `server.ts` wraps `app.listen` and on rejection logs `could not listen` with the error at error level and calls `exit(1)`. Fastify's error message for a taken port includes `EADDRINUSE`.
 
-### 6. Process-level tests
+### 6. Bounded output for bad requests
+
+Validation keeps Ajv's `allErrors`, so a client fixing a form sees every missing field at once. But the number of unknown fields is the client's choice: 10 000 of them in a 119 KB request produced a 539 KB response and a 2.6 MB log line. Two limits:
+
+- `errors` holds at most 20 entries, and `detail` says the total (`The body has 10000 invalid fields; the first 20 are listed.`). 20 is far above what a real form needs.
+- A 4xx is logged as `{ status, path, code, invalidFields }`: no `err`, so no stack trace and no Ajv array. A 4xx is a normal event caused by the client, so the line says what happened and stays small. A 5xx keeps the full `err`, because that's the bug to fix.
+
+Ajv still checks every field, but that work is bounded by Fastify's 1 MiB body limit and takes milliseconds. *Alternative:* `maxProperties` in the body schema. It would stop the work earlier, but the error then says "too many properties" instead of naming the unknown field, and the cap above already bounds the output.
+
+### 7. Query strings stay out of logs
+
+Fastify's default `req` serializer logs `url` with its query string. `loggerOptions` replaces it with one that logs the same fields but `url: pathOf(request.url)`, the rule `instance` already uses. Query values (tokens, emails, search terms) never reach the logs. If a query parameter ever needs logging, a route logs it on purpose.
+
+### 8. Process-level tests
 
 `api/src/server.test.ts` starts `src/server.ts` with `tsx` as a child process, with an explicit minimal environment (`PATH` plus the variables under test, since Vitest sets `NODE_ENV=test` for itself). It waits for the "Server listening" line to learn the port. These tests cover what in-process tests can't: exit codes, standard error, the log format per mode, and the real signal wiring. They're slower (about a second each), so only a few: bad config, production JSON, development format, idle SIGTERM and port in use.
 
 ## Risks / Trade-offs
 
-- [Redaction only covers the listed paths.] A header logged under another key, or a token inside an error message or a URL, isn't censored. → The paths cover the usual shapes, and the spec scenarios lock them. Fastify's request log line includes the URL with its query string, so a token in a query string would be logged. Nothing uses query tokens today; if something ever does, strip them in the `req` serializer (the same rule `instance` uses).
+- [Redaction only covers the listed paths.] A header logged under another key, or a token inside an error message or a URL, isn't censored. → The paths cover the usual shapes, and the spec scenarios lock them. Query strings are kept out of logs by the `req` serializer (decision 7).
 - [A client can choose any valid id, including one another request used.] → Ids are for grouping logs only, never for decisions.
 - [The replaced value is logged as sent.] In production it's JSON-escaped. In development, pino-pretty prints it as text, so a crafted value could put terminal escape codes on your own screen. → Development only, and the value is capped at 200 characters.
 - [Child-process tests are slower and can be flaky.] → Few of them, random ports (`PORT=0` or a port the test just freed), and a timeout on every wait.
 - [The dev transport runs in a worker thread.] If the process is killed hard, the last lines may be lost. → Development only.
-- [`NODE_ENV=production` is now required on the host.] Forgetting it gives development mode, which then fails to start because a production install has no `pino-pretty`. That's a loud failure, not a silent one. → The host has no deploy yet; the README says what production needs. CD (backlog) will set it.
+- [`NODE_ENV=production` is now required on the host.] Forgetting it gives development mode, which logs readable lines instead of JSON. → The host has no deploy yet; the README says what production needs. CD (backlog) will set it, together with a compiled build.
 
 ## Migration Plan
 
