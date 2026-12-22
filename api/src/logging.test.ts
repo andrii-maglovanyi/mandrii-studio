@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { buildApp } from './app.js';
+import { loggerOptions } from './logging.js';
+
+/** The production logger options, writing to memory instead of stdout. */
+function productionApp() {
+  const raw: string[] = [];
+  const stream = { write: (line: string) => raw.push(line) };
+  const app = buildApp({ logger: { ...loggerOptions('production', 'info'), stream } });
+  return { app, raw };
+}
+
+describe('credential headers in logs', () => {
+  it('are censored when code logs request and response headers', async () => {
+    const { app, raw } = productionApp();
+    app.get('/debug', (request, reply) => {
+      void reply.header('set-cookie', 'session=s3cret');
+      // Not under `req`/`res`: Fastify's serializers for those already drop headers.
+      request.log.info({ headers: request.headers }, 'request headers');
+      request.log.info({ upstream: { headers: request.headers } }, 'nested request headers');
+      request.log.info({ response: { headers: reply.getHeaders() } }, 'response headers');
+      return 'ok';
+    });
+
+    await app.inject({
+      method: 'GET',
+      url: '/debug',
+      headers: { authorization: 'Bearer s3cret', cookie: 'session=s3cret' },
+    });
+
+    expect(raw.filter((line) => line.includes('headers'))).toHaveLength(3);
+    for (const line of raw) expect(line).not.toContain('s3cret');
+  });
+
+  it('keeps the header names, so a reader can see one was sent', async () => {
+    const { app, raw } = productionApp();
+    app.get('/debug', (request) => {
+      request.log.info({ headers: request.headers }, 'request headers');
+      return 'ok';
+    });
+
+    await app.inject({ method: 'GET', url: '/debug', headers: { authorization: 'Bearer s3cret' } });
+
+    const line = raw.find((entry) => entry.includes('request headers')) ?? '';
+    expect(JSON.parse(line)).toMatchObject({ headers: { authorization: '[Redacted]' } });
+  });
+});
+
+describe('production log lines', () => {
+  it('are each one JSON object with level, time and msg', async () => {
+    const { app, raw } = productionApp();
+
+    await app.inject({ method: 'GET', url: '/health' });
+
+    expect(raw.length).toBeGreaterThan(0);
+    for (const line of raw) {
+      expect(line.endsWith('\n')).toBe(true);
+      expect(JSON.parse(line)).toMatchObject({ level: 30, time: expect.any(Number) as unknown, msg: expect.any(String) as unknown });
+    }
+  });
+});
