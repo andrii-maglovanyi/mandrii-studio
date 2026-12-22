@@ -3,6 +3,7 @@ import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
 import { createInMemoryPostStore, type PostStore } from './posts/store.js';
 import { frameworkErrorHandler, registerProblemHandlers } from './problem.js';
+import { applyRequestId, genReqId } from './request-id.js';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
@@ -12,6 +13,7 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
+    genReqId,
     frameworkErrors: frameworkErrorHandler,
     ajv: {
       customOptions: {
@@ -38,6 +40,12 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     }
     // Fastify's default parser is callback-style; its type also allows a Promise.
     void parseJson(request, text, done);
+  });
+
+  // First hook, so every later hook and handler already has the header set.
+  app.addHook('onRequest', (request, reply, done) => {
+    applyRequestId(request, reply);
+    done();
   });
 
   registerProblemHandlers(app);

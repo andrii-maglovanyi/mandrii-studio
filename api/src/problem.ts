@@ -6,6 +6,7 @@ import type {
   FastifySchemaValidationError,
   FastifyServerOptions,
 } from 'fastify';
+import { applyRequestId } from './request-id.js';
 
 export interface FieldError {
   /** Field name, or "" when the whole body is invalid. */
@@ -89,9 +90,11 @@ export function toFieldErrors(validation: FastifySchemaValidationError[]): Field
 // for a router-level decode failure.
 export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkErrors']> = (
   error,
-  _request,
+  request,
   reply,
 ) => {
+  // onRequest hooks don't run on this path, but request.id is already set.
+  applyRequestId(request, reply);
   const status = error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500
     ? error.statusCode
     : 400;
