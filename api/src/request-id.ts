@@ -14,7 +14,9 @@ const validId = /^[\w.:+/=@-]{1,200}$/;
 
 function sentId(req: IncomingMessage): string | undefined {
   const value = req.headers[header];
-  return Array.isArray(value) ? value.join(', ') : value;
+  const sent = Array.isArray(value) ? value.join(', ') : value;
+  // An empty header means the client sent no id.
+  return sent === '' ? undefined : sent;
 }
 
 /** Fastify's `genReqId`: the client's id if valid, otherwise a new UUID. */

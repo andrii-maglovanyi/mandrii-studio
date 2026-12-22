@@ -173,3 +173,21 @@ describe('handleShutdown', () => {
     expect(codes).toEqual([1]);
   });
 });
+
+describe('handleShutdown when close() fails', () => {
+  it('logs shutdown failed and exits 1', async () => {
+    const { logger, errorLines } = captureLogs();
+    const app = buildApp({ logger });
+    await app.ready();
+    // Stand-in for a failing onClose hook or plugin.
+    Object.defineProperty(app, 'close', { value: () => Promise.reject(new Error('plugin would not close')) });
+    const signals = new EventEmitter();
+    const { exit, exited } = exitSpy();
+    handleShutdown(app, { signals, exit });
+
+    signals.emit('SIGTERM');
+
+    expect(await exited).toBe(1);
+    expect(errorLines()).toMatchObject([{ msg: 'shutdown failed', err: { message: 'plugin would not close' } }]);
+  });
+});

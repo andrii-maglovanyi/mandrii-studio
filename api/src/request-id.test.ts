@@ -135,3 +135,15 @@ describe('log lines of a request', () => {
     expect(errorLines()[0]?.requestId).toBe(res.headers['x-request-id']);
   });
 });
+
+describe('an empty X-Request-Id', () => {
+  it('is replaced like a missing one, without a log line', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    const res = await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': '' } });
+
+    expect(res.headers['x-request-id']).toMatch(uuid);
+    expect(lines.filter((line) => 'clientRequestId' in line)).toEqual([]);
+  });
+});
