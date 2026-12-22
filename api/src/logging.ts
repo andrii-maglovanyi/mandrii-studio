@@ -14,7 +14,16 @@ const credentialHeaders = ['authorization', 'cookie', 'set-cookie'];
 // Bracket notation, because a dotted path can't hold the hyphen in set-cookie.
 const redactPaths = credentialHeaders.flatMap((name) => [`headers["${name}"]`, `*.headers["${name}"]`]);
 
-/** Logger options for `buildApp`: JSON lines in production and test. */
-export function loggerOptions(_mode: Mode, level: LogLevel): LoggerOptions {
-  return { level, redact: { paths: redactPaths, censor: '[Redacted]' } };
+/**
+ * Logger options for `buildApp`: JSON lines in production and test, short
+ * readable lines in development. pino-pretty is a devDependency and is only
+ * loaded here, in a worker thread, so production never needs it.
+ */
+export function loggerOptions(mode: Mode, level: LogLevel): LoggerOptions {
+  const options: LoggerOptions = { level, redact: { paths: redactPaths, censor: '[Redacted]' } };
+  if (mode !== 'development') return options;
+  return {
+    ...options,
+    transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' } },
+  };
 }

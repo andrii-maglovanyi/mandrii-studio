@@ -26,6 +26,13 @@ Set through environment variables. Empty counts as unset. They're all checked be
 | `HOST` | address to listen on | `127.0.0.1` | none, required |
 | `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` (any case) | `info` | `info` |
 
+Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` headers are replaced with `[Redacted]` wherever code logs headers. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
+
+```sh
+NODE_ENV=production PORT=3000 HOST=127.0.0.1 npm start -w api   # JSON logs
+LOG_LEVEL=debug npm run dev -w api                               # more detail
+```
+
 ```sh
 PORT=abc npm start -w api
 # Invalid configuration:

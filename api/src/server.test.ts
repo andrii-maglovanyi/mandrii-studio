@@ -74,3 +74,49 @@ describe('startup', { timeout: 15_000 }, () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('log format', { timeout: 15_000 }, () => {
+  async function linesAfterOneRequest(env: Record<string, string>) {
+    const server = startServer({ PORT: '0', HOST: '127.0.0.1', ...env });
+    const url = await server.listening();
+    await fetch(`${url}/health`);
+    // Fastify logs "request completed" just after sending the response.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return server.stdout().split('\n').filter((line) => line !== '');
+  }
+
+  const isJsonObject = (line: string) => {
+    try {
+      const value: unknown = JSON.parse(line);
+      return typeof value === 'object' && value !== null;
+    } catch {
+      return false;
+    }
+  };
+
+  it('is one JSON object per line in production', async () => {
+    const lines = await linesAfterOneRequest({ NODE_ENV: 'production' });
+
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    for (const line of lines) {
+      expect(JSON.parse(line)).toMatchObject({ level: 30, time: expect.any(Number) as unknown, msg: expect.any(String) as unknown });
+    }
+  });
+
+  it('is readable text in development', async () => {
+    const lines = await linesAfterOneRequest({});
+
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    expect(lines.filter(isJsonObject)).toEqual([]);
+    expect(lines.join('\n')).toContain('incoming request');
+  });
+});
+
+describe('LOG_LEVEL at startup', { timeout: 15_000 }, () => {
+  it('exits 1 on an unknown level, naming LOG_LEVEL', async () => {
+    const server = startServer({ LOG_LEVEL: 'verbose' });
+
+    expect(await server.exited).toBe(1);
+    expect(server.stderr()).toContain('LOG_LEVEL must be one of');
+  });
+});

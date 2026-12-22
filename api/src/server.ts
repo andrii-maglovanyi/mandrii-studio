@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { readConfig } from './config.js';
+import { loggerOptions } from './logging.js';
 
 const result = readConfig(process.env);
 if (!result.ok) {
@@ -9,9 +10,9 @@ if (!result.ok) {
   process.stderr.write(`Invalid configuration:\n${lines}`);
   process.exit(1);
 }
-const { port, host } = result.config;
+const { mode, port, host, logLevel } = result.config;
 
-const app = buildApp({ logger: true });
+const app = buildApp({ logger: loggerOptions(mode, logLevel) });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
