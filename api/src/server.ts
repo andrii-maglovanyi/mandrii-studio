@@ -1,7 +1,9 @@
 import { buildApp } from './app.js';
-import { readServerConfig } from './config.js';
+import { readConfig } from './config.js';
 
-const { port, host } = readServerConfig(process.env);
+const result = readConfig(process.env);
+if (!result.ok) throw new Error(result.errors.join(' '));
+const { port, host } = result.config;
 
 const app = buildApp({ logger: true });
 
