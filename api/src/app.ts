@@ -14,6 +14,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
     genReqId,
+    // Same name as the error-body member, so one search finds both.
+    requestIdLogLabel: 'requestId',
     frameworkErrors: frameworkErrorHandler,
     ajv: {
       customOptions: {

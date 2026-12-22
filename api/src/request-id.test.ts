@@ -77,7 +77,7 @@ describe('a replaced client id', () => {
 
     const replaced = replacedLines(lines);
     expect(replaced).toHaveLength(1);
-    expect(replaced[0]).toMatchObject({ level: 30, reqId: res.headers['x-request-id'], clientRequestId: 'a b"c' });
+    expect(replaced[0]).toMatchObject({ level: 30, requestId: res.headers['x-request-id'], clientRequestId: 'a b"c' });
     expect(warnLines()).toEqual([]);
   });
 
@@ -108,5 +108,30 @@ describe('a replaced client id', () => {
     await app.inject({ method: 'GET', url: '/health' });
 
     expect(replacedLines(lines)).toEqual([]);
+  });
+});
+
+describe('log lines of a request', () => {
+  it('all carry the client id as requestId, including the rejection', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'POST', url: '/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
+
+    expect(lines.map((line) => line.msg)).toEqual(['incoming request', 'request rejected', 'request completed']);
+    expect(lines.map((line) => line.requestId)).toEqual(['trace-1', 'trace-1', 'trace-1']);
+  });
+
+  it('link a server failure to the id in the response header', async () => {
+    const { logger, errorLines } = captureLogs();
+    const app = buildApp({ logger });
+    app.get('/boom', () => {
+      throw new Error('boom');
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/boom' });
+
+    expect(errorLines()).toHaveLength(1);
+    expect(errorLines()[0]?.requestId).toBe(res.headers['x-request-id']);
   });
 });

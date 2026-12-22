@@ -47,6 +47,13 @@ curl -i http://127.0.0.1:3000/health
 | `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /posts/{id}` | 204, or 404 if already deleted |
 
+Every response has an `X-Request-Id` header, and every log line for that request carries the same value as `requestId`. To follow a request across services, send your own `X-Request-Id`: it's reused if it's 1–200 characters of ASCII letters, digits and `_ . : + / = @ -`. Any other value is replaced with a new UUID, and the value you sent is logged once at info as `clientRequestId`. The request itself still succeeds.
+
+```sh
+curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-request-id
+# x-request-id: my-trace-1
+```
+
 Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail` and `instance` (the request path, without the query string). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`).
 
 ## Test and check
