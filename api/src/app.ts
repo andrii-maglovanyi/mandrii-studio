@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController
 import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
 import { createInMemoryPostStore, type PostStore } from './posts/store.js';
-import { frameworkErrorHandler, registerProblemHandlers } from './problem.js';
+import { frameworkErrorHandler, registerProblemHandlers, sendProblem } from './problem.js';
 import { applyRequestId, genReqId } from './request-id.js';
 
 export interface BuildAppOptions {
@@ -13,6 +13,7 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
+    return503OnClosing: false,
     genReqId,
     // Same name as the error-body member, so one search finds both.
     logController: new LogController({ requestIdLogLabel: 'requestId' }),
@@ -48,6 +49,23 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.addHook('onRequest', (request, reply, done) => {
     applyRequestId(request, reply);
     done();
+  });
+
+  // During close(), requests already running finish, but a new one arriving
+  // on a still-open connection gets a 503 problem. Fastify itself adds
+  // `Connection: close` to every response while closing.
+  // Fastify's own 503 (return503OnClosing) isn't problem+json, so it's off.
+  let closing = false;
+  app.addHook('preClose', (done) => {
+    closing = true;
+    done();
+  });
+  app.addHook('onRequest', (_request, reply, done) => {
+    if (!closing) {
+      done();
+      return;
+    }
+    void sendProblem(reply, 503, 'The server is shutting down.');
   });
 
   registerProblemHandlers(app);
