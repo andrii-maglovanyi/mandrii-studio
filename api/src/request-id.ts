@@ -23,7 +23,16 @@ export function genReqId(req: IncomingMessage): string {
   return sent !== undefined && validId.test(sent) ? sent : randomUUID();
 }
 
-/** Sends the request's id back in the `X-Request-Id` response header. */
+/**
+ * Sends the request's id back in the `X-Request-Id` response header. If the
+ * client's id was replaced, logs what it sent (cut to 200 characters), so
+ * the original isn't lost. Info, not warn: the client caused it, and anyone
+ * can, so at warn it would bury real warnings.
+ */
 export function applyRequestId(request: FastifyRequest, reply: FastifyReply): void {
   void reply.header(header, request.id);
+  const sent = sentId(request.raw);
+  if (sent !== undefined && sent !== request.id) {
+    request.log.info({ clientRequestId: sent.slice(0, 200) }, 'replaced invalid X-Request-Id');
+  }
 }

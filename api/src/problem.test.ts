@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
-
-/** Pino writes one JSON line per log entry; level 50 is "error". */
-function captureLogs() {
-  const lines: Record<string, unknown>[] = [];
-  const stream = {
-    write: (line: string) => {
-      lines.push(JSON.parse(line) as Record<string, unknown>);
-    },
-  };
-  const errorLines = () => lines.filter((line) => Number(line.level) >= 50);
-  return { logger: { level: 'info', stream }, lines, errorLines };
-}
+import { captureLogs } from './testing/capture-logs.js';
 
 describe('server error logging', () => {
   it('logs an unexpected failure once at error level with its path, not in the body', async () => {

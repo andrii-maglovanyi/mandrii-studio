@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { captureLogs } from './testing/capture-logs.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -61,5 +62,51 @@ describe('X-Request-Id', () => {
 
     expect(status).toBe(400);
     expect(id).toBe('abc-123');
+  });
+});
+
+describe('a replaced client id', () => {
+  /** Lines about a replaced id are the ones that carry the client's value. */
+  const replacedLines = (lines: Record<string, unknown>[]) => lines.filter((line) => 'clientRequestId' in line);
+
+  it('is logged once at info with the new id and the value sent, and nothing at warn or above', async () => {
+    const { logger, lines, warnLines } = captureLogs();
+    const app = buildApp({ logger });
+
+    const res = await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': 'a b"c' } });
+
+    const replaced = replacedLines(lines);
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0]).toMatchObject({ level: 30, reqId: res.headers['x-request-id'], clientRequestId: 'a b"c' });
+    expect(warnLines()).toEqual([]);
+  });
+
+  it('is logged cut to its first 200 characters', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+    const sent = 'x'.repeat(200) + 'y'.repeat(4800);
+
+    await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': sent } });
+
+    expect(replacedLines(lines)[0]?.clientRequestId).toBe('x'.repeat(200));
+  });
+
+  it('is logged on a malformed URL too', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'GET', url: '/posts/%E0%A4%A', headers: { 'x-request-id': 'a b' } });
+
+    expect(replacedLines(lines)).toMatchObject([{ clientRequestId: 'a b' }]);
+  });
+
+  it('is not logged when the id is valid or absent', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': 'abc-123' } });
+    await app.inject({ method: 'GET', url: '/health' });
+
+    expect(replacedLines(lines)).toEqual([]);
   });
 });
