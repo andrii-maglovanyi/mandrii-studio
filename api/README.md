@@ -15,6 +15,23 @@ npm start -w api       # no watching
 
 It listens on `http://127.0.0.1:3000`. Set `PORT` and `HOST` to change that.
 
+## Configuration
+
+Set through environment variables. Empty counts as unset. They're all checked before the server starts. If any is missing or invalid, the process prints each problem to stderr and exits with code 1.
+
+| Variable | Allowed values | Default in development and test | Default in production |
+|---|---|---|---|
+| `NODE_ENV` | `development`, `production`, `test` | `development` | (set it to `production`) |
+| `PORT` | integer 0–65535 | `3000` | none, required |
+| `HOST` | address to listen on | `127.0.0.1` | none, required |
+| `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` (any case) | `info` | `info` |
+
+```sh
+PORT=abc npm start -w api
+# Invalid configuration:
+#   PORT must be an integer from 0 to 65535, got "abc".
+```
+
 ```sh
 curl -i http://127.0.0.1:3000/health
 ```
