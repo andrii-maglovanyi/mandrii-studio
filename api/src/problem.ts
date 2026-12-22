@@ -27,7 +27,6 @@ export interface Problem {
 /** Request path without the query string, which can hold tokens. */
 export function pathOf(url: string): string {
   // split always returns a non-empty array, so [0] is always a string.
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   return url.split('?', 1)[0]!;
 }
 

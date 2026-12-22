@@ -83,6 +83,14 @@ describe('problem+json errors', () => {
     expect(res.json()).toMatchObject({ status: 404, instance: '/nothing-here' });
   });
 
+  it('leaves the query string out of the not-found detail', async () => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'GET', url: '/nothing-here?token=abc' });
+
+    expect(res.json()).toMatchObject({ detail: 'No route for GET /nothing-here.' });
+  });
+
   it('POST /health returns 404 problem+json', async () => {
     const app = buildApp();
 
