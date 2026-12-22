@@ -118,6 +118,15 @@ export function statusFor(error: FastifyError): number {
   return status !== undefined && status >= 400 && status < 500 ? status : 500;
 }
 
+/** Fastify errors whose messages are constants with no request or internal data. */
+const safeClientErrorCodes = new Set([
+  'FST_ERR_CTP_INVALID_JSON_BODY',
+  'FST_ERR_CTP_EMPTY_JSON_BODY',
+  'FST_ERR_CTP_BODY_TOO_LARGE',
+  'FST_ERR_CTP_INVALID_MEDIA_TYPE',
+  'FST_ERR_CTP_INVALID_CONTENT_LENGTH',
+]);
+
 export function registerProblemHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((request, reply) =>
     sendProblem(reply, 404, `No route for ${request.method} ${pathOf(request.url)}.`),
@@ -155,9 +164,12 @@ export function registerProblemHandlers(app: FastifyInstance): void {
       const detail = `The ${where} has ${fieldErrors.length} invalid fields; the first ${maxFieldErrors} are listed.`;
       return sendProblem(reply, status, detail, fieldErrors.slice(0, maxFieldErrors));
     }
-    // Fastify's own client errors (malformed JSON, wrong content type, body too
-    // large) hold no internal detail in their messages.
-    if (status < 500) return sendProblem(reply, status, error.message);
+    // A statusCode says how to answer, not that the message is safe: only
+    // Fastify's fixed client-error messages are shown.
+    if (status < 500) {
+      const detail = error.code && safeClientErrorCodes.has(error.code) ? error.message : 'The request could not be processed.';
+      return sendProblem(reply, status, detail);
+    }
     // Generic detail only; the real error is in the log.
     return sendProblem(reply, status, 'The server failed to handle the request.');
   });

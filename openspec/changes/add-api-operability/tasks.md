@@ -40,7 +40,7 @@
 
 ## 8. Review fixes
 
-- [ ] 8.1 Start with a failing test in `problem.test.ts`: "a thrown error with status 400 and message secret=db-password gets a generic detail". Allow only Fastify's fixed client-error messages through (design §8). Verify the test passes and the malformed-JSON and 415 tests still show Fastify's message.
+- [x] 8.1 Start with a failing test in `problem.test.ts`: "a thrown error with status 400 and message secret=db-password gets a generic detail". Allow only Fastify's fixed client-error messages through (design §8). Verify the test passes and the malformed-JSON and 415 tests still show Fastify's message.
 - [ ] 8.2 Start with a failing test in `logging.test.ts`: "a route that logs { req: {} } still answers 200". Make the `req` serializer total (design §8). Verify the test passes.
 - [ ] 8.3 Start with failing tests in `problem.test.ts`: "an unknown route logs one rejection line with status 404 and the path", "a malformed URL logs one rejection line with status 400", "a malformed URL with ?token=abc has detail The request URL is malformed. and token=abc appears in neither body nor logs". Add `logRejected` and call it from the three paths (design §8). Verify the tests pass.
 - [ ] 8.4 Tests for the edges: exactly 20 invalid fields keep the plain detail and 21 get the total (prove by changing `<=` to `<`); PORT 0, 65535 and 65536; a padded HOST is rejected (failing first). Verify the tests pass.

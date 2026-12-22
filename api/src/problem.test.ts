@@ -191,3 +191,30 @@ describe('client error log lines', () => {
     expect(Math.max(...raw.map((line) => line.length))).toBeLessThan(2_000);
   });
 });
+
+describe('4xx details', () => {
+  it('hide the message of an application error that carries a 4xx status', async () => {
+    const app = buildApp();
+    app.get('/custom', () => {
+      throw Object.assign(new Error('secret=db-password'), { statusCode: 400 });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/custom' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain('secret=db-password');
+    expect(res.json()).toMatchObject({ detail: 'The request could not be processed.' });
+  });
+
+  it.each([
+    ['malformed JSON', '{bad', 'application/json', 400, "Body is not valid JSON but content-type is set to 'application/json'"],
+    ['an unsupported media type', '<a/>', 'text/xml', 415, 'Unsupported Media Type'],
+  ])("keep Fastify's own message for %s", async (_case, payload, type, status, detail) => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload, headers: { 'content-type': type } });
+
+    expect(res.statusCode).toBe(status);
+    expect(res.json()).toMatchObject({ detail });
+  });
+});
