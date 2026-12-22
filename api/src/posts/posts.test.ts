@@ -1,6 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { captureLogs } from '../testing/capture-logs.js';
 import { createInMemoryPostStore, type Post, type PostStore } from './store.js';
 
 const T0 = new Date('2026-12-12T10:00:00.000Z');
@@ -502,5 +503,38 @@ describe('the errors cap at its edge', () => {
 
     expect(res.json()).toMatchObject({ detail: 'The body has 21 invalid fields; the first 20 are listed.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
+  });
+});
+
+describe('route rejections in the log', () => {
+  const rejected = (lines: Record<string, unknown>[]) => lines.filter((line) => line.msg === 'request rejected');
+  const post = { title: 'Hello', slug: 'hello', body: '' };
+
+  it('a missing post logs exactly one rejection line with 404 and the path', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'GET', url: '/posts/not-there' });
+
+    expect(rejected(lines)).toMatchObject([{ status: 404, path: '/posts/not-there' }]);
+  });
+
+  it('a taken slug logs exactly one rejection line with 409', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+    await app.inject({ method: 'POST', url: '/posts', payload: post });
+
+    await app.inject({ method: 'POST', url: '/posts', payload: post });
+
+    expect(rejected(lines)).toMatchObject([{ status: 409, path: '/posts' }]);
+  });
+
+  it('a validation error still logs exactly one rejection line', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'POST', url: '/posts', payload: {} });
+
+    expect(rejected(lines)).toHaveLength(1);
   });
 });

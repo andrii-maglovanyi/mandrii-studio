@@ -108,6 +108,16 @@ function logRejected(
   request.log.info({ status, path: pathOf(request.url), ...details }, 'request rejected');
 }
 
+/**
+ * For a 4xx a route decides itself (a missing post, a taken slug): logs the
+ * rejection, then sends the problem. `sendProblem` doesn't log, because
+ * validation and Fastify's own errors are already logged by `onError`.
+ */
+export function sendRejectedProblem(reply: FastifyReply, status: number, detail: string): FastifyReply {
+  logRejected(reply.request, status);
+  return sendProblem(reply, status, detail);
+}
+
 export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkErrors']> = (
   error,
   request,
