@@ -42,26 +42,27 @@ When a request carries an `X-Request-Id` of 1 to 200 characters, each an ASCII l
 - **THEN** the response's `X-Request-Id` is a generated id, not the value sent
 
 ### Requirement: A replaced client id is logged
-When the API replaces a client's `X-Request-Id`, it SHALL write one warning-level log line, carrying the new id, that holds the value the client sent, cut to its first 200 characters.
+When the API replaces a client's `X-Request-Id`, it SHALL write one info-level log line, carrying the new id, that holds the value the client sent, cut to its first 200 characters. It SHALL NOT log it at warning level or above, because the cause is the client, not the service.
 
 #### Scenario: Original value can be found
 - **WHEN** a client sends `GET /health` with `X-Request-Id: a b"c`
-- **THEN** one warning-level log line holds the new id and the original value `a b"c`
+- **THEN** one info-level log line holds the new id and the original value `a b"c`
+- **AND** no line is written at warning level or above
 
 #### Scenario: Huge value is cut
 - **WHEN** a client sends an `X-Request-Id` of 5000 characters
-- **THEN** the warning-level log line holds only the first 200 of them
+- **THEN** that log line holds only the first 200 of them
 
 #### Scenario: Valid id is not logged as replaced
 - **WHEN** a client sends `GET /health` with `X-Request-Id: abc-123`
-- **THEN** no warning-level log line is written
+- **THEN** no line about a replaced id is written
 
 ### Requirement: Log lines carry the request id
-Every log line the API writes while handling a request SHALL include that request's id, the same value sent in the `X-Request-Id` response header.
+Every log line the API writes while handling a request SHALL include that request's id in a `requestId` field, the same value sent in the `X-Request-Id` response header and in error bodies.
 
 #### Scenario: All lines of a request share its id
 - **WHEN** a client sends `POST /posts` with `X-Request-Id: trace-1` and an invalid body
-- **THEN** every log line written for that request, including the line that records the rejection, holds the id `trace-1`
+- **THEN** every log line written for that request, including the line that records the rejection, has `requestId` `trace-1`
 
 #### Scenario: Server failure is traceable
 - **WHEN** handling a request throws an unexpected error

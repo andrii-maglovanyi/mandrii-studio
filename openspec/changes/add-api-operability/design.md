@@ -6,7 +6,7 @@ This builds on add-post-validation (merged in PR #13). On `main`, `api/src/serve
 
 Fastify 5.12.9 behaviour this design relies on (checked in `node_modules/fastify`):
 - `request.id` comes from `genReqId`. The default is a counter (`req-1`, `req-2`…) that restarts with every process. The `requestIdHeader` option copies the incoming header **unchecked** (`req.headers[name] || genReqId(req)`).
-- Every request's child logger adds `reqId: request.id` to each line, including Fastify's own "incoming request" and "request completed" lines and our `request.log` calls.
+- Every request's child logger adds `reqId: request.id` to each line (the field name is set by `requestIdLogLabel`), including Fastify's own "incoming request" and "request completed" lines and our `request.log` calls.
 - The default `req` serializer logs method, url, host, remote address and port. It doesn't log headers.
 - `app.close()` stops the listener, closes idle keep-alive connections (`forceCloseConnections: 'idle'`) and waits for requests in flight. A request that arrives on a still-open connection during close gets Fastify's built-in 503 when `return503OnClosing` is true (the default). That body is `{"error":"Service Unavailable",…}` with `application/json`, not problem+json.
 
@@ -33,7 +33,7 @@ Fastify 5.12.9 behaviour this design relies on (checked in `node_modules/fastify
 
 ### 1. Generate and validate the request id ourselves
 
-`api/src/request-id.ts` exports a `genReqId(req)` passed to Fastify. It returns the incoming `x-request-id` if it matches `^[A-Za-z0-9._:+/=@-]{1,200}$`, otherwise `crypto.randomUUID()`. One helper, `applyRequestId(request, reply)`, sets the `X-Request-Id` response header and, when the client's value was replaced, logs one warning with `clientRequestId` (the sent value, cut to 200 characters). An `onRequest` hook registered first in `buildApp` calls it. `frameworkErrorHandler` calls it too, because a probe showed `onRequest` doesn't run on that path, while `request.id` is already set there.
+`api/src/request-id.ts` exports a `genReqId(req)` passed to Fastify. It returns the incoming `x-request-id` if it matches `^[A-Za-z0-9._:+/=@-]{1,200}$`, otherwise `crypto.randomUUID()`. One helper, `applyRequestId(request, reply)`, sets the `X-Request-Id` response header and, when the client's value was replaced, logs one info line with `clientRequestId` (the sent value, cut to 200 characters). An `onRequest` hook registered first in `buildApp` calls it. `frameworkErrorHandler` calls it too, because a probe showed `onRequest` doesn't run on that path, while `request.id` is already set there.
 
 How others do it:
 - Heroku's router accepts a client id of 20 to 200 characters of letters, digits, `+ / = -`, and replaces anything else with a generated one ([Heroku: HTTP Request IDs](https://devcenter.heroku.com/articles/http-request-id)).
@@ -42,11 +42,11 @@ How others do it:
 
 Our choices:
 - **Replace, don't sanitise.** Stripping characters (the Rails way) turns `a b` and `ab` into the same id, so the result can match another request's id and still isn't what the client sent. Replacing gives a clean, unique id.
-- **Log what was replaced.** The warning line holds the new id and the original value, so "what did the client actually send?" has an answer in the logs. pino writes it JSON-escaped, so quotes and control characters can't break the line. The 200-character cut keeps a hostile 8 KB header from bloating the log.
+- **Log what was replaced, at info.** The line holds the new id and the original value, so "what did the client actually send?" has an answer in the logs. pino writes it JSON-escaped, so quotes and control characters can't break the line. The 200-character cut keeps a hostile 8 KB header from bloating the log.
 - **The rule is wide enough for real ids.** 200 characters and `+ / =` (from Heroku) let base64 ids through. `. : _ @` let ids such as `web:abc.1` through. UUIDs, ULIDs, nginx's `$request_id` and Cloudflare's `CF-Ray` all pass. Spaces, quotes, commas and anything outside ASCII don't. Two `X-Request-Id` headers are joined by Node into `a, b`, which fails the check.
 - **Don't reject the request.** The id only helps with debugging, so a bad one shouldn't make a real request fail.
 - **UUIDs for generated ids.** They're unique across restarts and services. Fastify's counter restarts at `req-1` on every start, so ids from two runs would collide in the logs.
-- **The log field stays Fastify's `reqId`.** Renaming it (`requestIdLogLabel`) gains nothing until another service's logs need to match.
+- **One name everywhere: `requestId`.** `requestIdLogLabel: 'requestId'` renames Fastify's `reqId`, so the log field and the error-body member match. Searching the logs for `"requestId":"abc-123"` then finds the same text a user copied from an error body. It's one option, and doing it before any logs exist costs nothing; renaming later would break saved log searches.
 
 *Alternative:* `requestIdHeader: 'x-request-id'`. One option, but it trusts any value. Rejected for that reason.
 
@@ -85,7 +85,7 @@ Production and test write pino's default JSON lines to standard output.
 
 **Log levels.** `LOG_LEVEL` takes pino's level names: `trace`, `debug`, `info`, `warn`, `error`, `fatal` and `silent`. They're matched in any letter case and kept in lower case. Common practice for an HTTP service:
 - `info` for normal events: a request came in and completed, the server started or stopped. This is the production default almost everywhere, and the right one here.
-- `warn` for something odd that the service handled (a replaced request id); `error` for a failed request (the 500 log line); `fatal` for "the process can't continue".
+- `warn` for something the operator should look at but the service survived; `error` for a failed request (the 500 log line); `fatal` for "the process can't continue". Problems caused by the client (a 4xx, a replaced request id) are logged at `info`: anyone on the internet can trigger them, so at `warn` they'd bury real warnings and let a stranger flood that level.
 - `debug` and `trace` for detail you switch on while chasing a bug, then off again. Our code has no such lines yet.
 - The level is configuration, so it comes from the environment ([The Twelve-Factor App: Config](https://12factor.net/config)), and the same build runs at any level. Development defaults to `info` too, so what you see locally matches production. Run `LOG_LEVEL=debug npm run dev -w api` for more.
 - An unknown value stops startup like any other bad variable. OpenTelemetry's SDKs instead warn and ignore a bad setting ([OTel SDK configuration](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/)), because a tracing library must never crash the app that hosts it. Here the API is the app, and a typo like `LOG_LEVEL=wran` should fail loudly at deploy time, not silently log at the wrong level.
