@@ -90,11 +90,6 @@ export function toFieldErrors(validation: FastifySchemaValidationError[]): Field
   return [...byField.values()];
 }
 
-// frameworkErrors fires only for URL-decode failures (statusCode 400 in Fastify 5).
-// It uses its own inline rule rather than statusFor because it runs before the
-// app lifecycle and receives a different error class. If Fastify ever passes a
-// non-4xx here, we default to 400 (not 500 as statusFor would); that's acceptable
-// for a router-level decode failure.
 /**
  * The one log line for a 4xx: the client's mistake, a normal event. It's
  * short, and its size doesn't grow with the request (no stack, no list of
@@ -118,6 +113,18 @@ export function sendRejectedProblem(reply: FastifyReply, status: number, detail:
   return sendProblem(reply, status, detail);
 }
 
+/** Framework errors Fastify sends before routing, and the detail each gets. */
+const frameworkErrorDetails: Record<string, string> = {
+  FST_ERR_BAD_URL: 'The request URL is malformed.',
+  FST_ERR_MAX_PARAM_LENGTH: 'The request URL is too long.',
+};
+
+/**
+ * Errors Fastify raises before routing: a URL that won't decode (400), a
+ * parameter over the length limit (414), a failing async route constraint
+ * (500). They never reach `onError`, so this handler logs them. The detail
+ * comes from the code, because Fastify's messages quote the raw URL.
+ */
 export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkErrors']> = (
   error,
   request,
@@ -125,12 +132,15 @@ export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkE
 ) => {
   // onRequest hooks don't run on this path, but request.id is already set.
   applyRequestId(request, reply);
-  const status = error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500
-    ? error.statusCode
-    : 400;
+  const given = error.statusCode;
+  const status = given !== undefined && given >= 400 && given < 600 ? given : 500;
+  if (status >= 500) {
+    request.log.error({ err: error, status, path: pathOf(request.url) }, 'request failed');
+    void sendProblem(reply, status, 'The server failed to handle the request.');
+    return;
+  }
   logRejected(request, status, { code: error.code });
-  // Fastify's message quotes the raw URL, query string included.
-  void sendProblem(reply, status, 'The request URL is malformed.');
+  void sendProblem(reply, status, frameworkErrorDetails[error.code] ?? genericClientDetail);
 };
 
 /**

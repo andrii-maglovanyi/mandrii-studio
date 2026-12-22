@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import Fastify from 'fastify';
 import { buildApp } from './app.js';
+import { frameworkErrorHandler } from './problem.js';
 import { captureLogs } from './testing/capture-logs.js';
 
 describe('server error logging', () => {
@@ -276,5 +278,41 @@ describe('fixed details for Fastify client errors', () => {
     const res = await app.inject({ method: 'GET', url: '/thrown' });
 
     expect(res.json()).toMatchObject({ status: statusCode, detail });
+  });
+});
+
+describe('framework errors', () => {
+  it('an overlong URL parameter gets 414 with its own detail', async () => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'GET', url: `/posts/${'a'.repeat(101)}` });
+
+    expect(res.statusCode).toBe(414);
+    expect(res.json()).toMatchObject({ status: 414, detail: 'The request URL is too long.' });
+  });
+
+  it('a 5xx keeps its status, gets the generic detail and an error-level line', async () => {
+    const { logger, errorLines } = captureLogs();
+    // An async route constraint that fails is how Fastify sends a 500 to frameworkErrors.
+    const failingTenant = {
+      name: 'tenant',
+      storage: () => {
+        const handlers = new Map<unknown, unknown>();
+        return { get: (key: unknown) => handlers.get(key) ?? null, set: (key: unknown, handler: unknown) => handlers.set(key, handler) };
+      },
+      // The async form (a third `done` argument) isn't in find-my-way's types.
+      deriveConstraint: (_req: unknown, _ctx: unknown, done: (error: Error | null, value?: string) => void) => {
+        done(new Error('constraint store is down'));
+      },
+      validate: () => true,
+    };
+    const app = Fastify({ logger, frameworkErrors: frameworkErrorHandler, constraints: { tenant: failingTenant as never } });
+    app.get('/tenant', { constraints: { tenant: 'a' } }, () => 'ok');
+
+    const res = await app.inject({ method: 'GET', url: '/tenant' });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toMatchObject({ status: 500, detail: 'The server failed to handle the request.' });
+    expect(errorLines()).toHaveLength(1);
   });
 });
