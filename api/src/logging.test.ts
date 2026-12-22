@@ -102,3 +102,20 @@ describe('query strings in logs', () => {
     expect(incoming?.req).toMatchObject({ method: 'GET', url: '/posts' });
   });
 });
+
+describe('the req serializer', () => {
+  it('accepts any value logged as req, so logging never fails a request', async () => {
+    const { app, raw } = productionApp();
+    app.get('/foreign', (request) => {
+      request.log.info({ req: {} }, 'empty req');
+      request.log.info({ req: { url: 42, method: 'GET' } }, 'odd req');
+      return 'ok';
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/foreign' });
+
+    expect(res.statusCode).toBe(200);
+    const odd = raw.map((line) => JSON.parse(line) as { msg: string; req?: unknown }).find((line) => line.msg === 'odd req');
+    expect(odd?.req).toEqual({ method: 'GET' });
+  });
+});
