@@ -38,10 +38,10 @@ PORT=abc npm start -w api
 
 ## Logs
 
-Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` headers are replaced with `[Redacted]` wherever code logs headers. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
+Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` headers are replaced with `[Redacted]` wherever code logs headers, and logged URLs leave out the query string. A 4xx is logged as one short info line (status, path, error code, number of invalid fields); a 5xx logs the full error with its stack. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
 
 ```sh
-NODE_ENV=production PORT=3000 HOST=127.0.0.1 npm start -w api   # JSON logs
+NODE_ENV=production PORT=3000 HOST=127.0.0.1 npm start -w api   # JSON logs (needs dev dependencies: npm start runs tsx)
 LOG_LEVEL=debug npm run dev -w api                               # more detail
 ```
 
@@ -72,7 +72,7 @@ curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-
 # x-request-id: my-trace-1
 ```
 
-Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
+Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
 
 ## Test and check
 
