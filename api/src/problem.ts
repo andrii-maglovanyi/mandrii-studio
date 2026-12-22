@@ -134,14 +134,19 @@ export function statusFor(error: FastifyError): number {
   return status !== undefined && status >= 400 && status < 500 ? status : 500;
 }
 
-/** Fastify errors whose messages are constants with no request or internal data. */
-const safeClientErrorCodes = new Set([
-  'FST_ERR_CTP_INVALID_JSON_BODY',
-  'FST_ERR_CTP_EMPTY_JSON_BODY',
-  'FST_ERR_CTP_BODY_TOO_LARGE',
-  'FST_ERR_CTP_INVALID_MEDIA_TYPE',
-  'FST_ERR_CTP_INVALID_CONTENT_LENGTH',
-]);
+/**
+ * The detail each Fastify client error gets: copies of Fastify's own fixed
+ * messages. Chosen by code, never read from the error, because any code can
+ * throw an error with a borrowed `code` and its own message.
+ */
+const clientErrorDetails: Record<string, string> = {
+  FST_ERR_CTP_INVALID_JSON_BODY: "Body is not valid JSON but content-type is set to 'application/json'",
+  FST_ERR_CTP_EMPTY_JSON_BODY: "Body cannot be empty when content-type is set to 'application/json'",
+  FST_ERR_CTP_BODY_TOO_LARGE: 'Request body is too large',
+  FST_ERR_CTP_INVALID_MEDIA_TYPE: 'Unsupported Media Type',
+  FST_ERR_CTP_INVALID_CONTENT_LENGTH: 'Request body size did not match Content-Length',
+};
+const genericClientDetail = 'The request could not be processed.';
 
 export function registerProblemHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((request, reply) => {
@@ -179,10 +184,9 @@ export function registerProblemHandlers(app: FastifyInstance): void {
       const detail = `The ${where} has ${fieldErrors.length} invalid fields; the first ${maxFieldErrors} are listed.`;
       return sendProblem(reply, status, detail, fieldErrors.slice(0, maxFieldErrors));
     }
-    // A statusCode says how to answer, not that the message is safe: only
-    // Fastify's fixed client-error messages are shown.
+    // Never the error's own message: a statusCode or code proves nothing.
     if (status < 500) {
-      const detail = error.code && safeClientErrorCodes.has(error.code) ? error.message : 'The request could not be processed.';
+      const detail = (error.code && clientErrorDetails[error.code]) || genericClientDetail;
       return sendProblem(reply, status, detail);
     }
     // Generic detail only; the real error is in the log.

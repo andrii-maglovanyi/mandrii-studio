@@ -245,3 +245,36 @@ describe('rejections outside onError', () => {
     expect(JSON.stringify(lines)).not.toContain('token=abc');
   });
 });
+
+describe('fixed details for Fastify client errors', () => {
+  const jsonDetail = "Body is not valid JSON but content-type is set to 'application/json'";
+
+  it('ignore the message of an error that borrows a Fastify code', async () => {
+    const app = buildApp();
+    app.get('/forged', () => {
+      throw Object.assign(new Error('forged-secret'), { statusCode: 400, code: 'FST_ERR_CTP_INVALID_JSON_BODY' });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/forged' });
+
+    expect(res.body).not.toContain('forged-secret');
+    expect(res.json()).toMatchObject({ status: 400, detail: jsonDetail });
+  });
+
+  it.each([
+    ['FST_ERR_CTP_INVALID_JSON_BODY', 400, jsonDetail],
+    ['FST_ERR_CTP_EMPTY_JSON_BODY', 400, "Body cannot be empty when content-type is set to 'application/json'"],
+    ['FST_ERR_CTP_BODY_TOO_LARGE', 413, 'Request body is too large'],
+    ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 415, 'Unsupported Media Type'],
+    ['FST_ERR_CTP_INVALID_CONTENT_LENGTH', 400, 'Request body size did not match Content-Length'],
+  ])('%s gets its fixed detail', async (code, statusCode, detail) => {
+    const app = buildApp();
+    app.get('/thrown', () => {
+      throw Object.assign(new Error('anything'), { statusCode, code });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/thrown' });
+
+    expect(res.json()).toMatchObject({ status: statusCode, detail });
+  });
+});
