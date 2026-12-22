@@ -164,3 +164,30 @@ describe('requestId in problem bodies', () => {
     expect(errorLines()[0]?.requestId).toBe(header);
   });
 });
+
+describe('client error log lines', () => {
+  it('are one short info line with status, path, code and the number of invalid fields', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'POST', url: '/posts?x=1', payload: {} });
+
+    const rejected = lines.filter((line) => line.msg === 'request rejected');
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toMatchObject({ level: 30, status: 400, path: '/posts', code: 'FST_ERR_VALIDATION', invalidFields: 3 });
+    expect(rejected[0]).not.toHaveProperty('err');
+    expect(JSON.stringify(lines)).not.toContain('    at ');
+  });
+
+  it('stay small when the body has thousands of unknown fields', async () => {
+    const raw: string[] = [];
+    const app = buildApp({ logger: { level: 'info', stream: { write: (line: string) => raw.push(line) } } });
+    const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
+    for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
+
+    await app.inject({ method: 'POST', url: '/posts', payload });
+
+    expect(raw.length).toBeGreaterThan(0);
+    expect(Math.max(...raw.map((line) => line.length))).toBeLessThan(2_000);
+  });
+});

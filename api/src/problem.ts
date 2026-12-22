@@ -128,9 +128,16 @@ export function registerProblemHandlers(app: FastifyInstance): void {
   // response. It only logs, with the status setErrorHandler is about to send.
   app.addHook('onError', (request, _reply, error, done) => {
     const status = statusFor(error);
-    const entry = { err: error, status, path: pathOf(request.url) };
-    if (status >= 500) request.log.error(entry, 'request failed');
-    else request.log.info(entry, 'request rejected');
+    const path = pathOf(request.url);
+    if (status >= 500) {
+      // A bug: keep the whole error, stack included.
+      request.log.error({ err: error, status, path }, 'request failed');
+    } else {
+      // The client's mistake, a normal event: a short line whose size doesn't
+      // grow with the request (no stack, no list of every invalid field).
+      const invalidFields = error.validation ? toFieldErrors(error.validation).length : undefined;
+      request.log.info({ status, path, code: error.code, invalidFields }, 'request rejected');
+    }
     done();
   });
 
