@@ -1,10 +1,8 @@
 # Tasks
 
-Apply starts after add-post-validation is merged and this branch is rebased on `main`.
-
 ## 1. Dependency
 
-- [ ] 1.1 Install `pino-pretty` 13.2.0 as a devDependency of `api/` (only once the owner has approved it). Verify `npm ls pino-pretty -w api` shows it, the lockfile changes only for it and its dependencies, and `npm test`, `npm run lint` and `npm run typecheck` still exit 0.
+- [ ] 1.1 Install `pino-pretty` 13.2.0 as a devDependency of `api/` (approved). Verify `npm ls pino-pretty -w api` shows it, the lockfile changes only for it and its dependencies, and `npm test`, `npm run lint` and `npm run typecheck` still exit 0.
 
 ## 2. Configuration checked at startup
 

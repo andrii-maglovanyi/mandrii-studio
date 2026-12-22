@@ -32,6 +32,6 @@ None. The 503 during shutdown follows the existing `api-errors` rule that every 
 ## Impact
 
 - `api/src/config.ts`, `api/src/server.ts`, `api/src/app.ts`, `api/src/problem.ts`, new `api/src/logging.ts`, `api/src/request-id.ts` and `api/src/shutdown.ts`, with their tests, and `api/README.md`.
-- Builds on add-post-validation (`statusFor` and the `onError` hook in `problem.ts`). Apply starts only after that branch is merged and this one is rebased on `main`.
-- New devDependency, **needs approval**: `pino-pretty` 13.2.0 (MIT, maintained by the pino team), for readable development logs. It's loaded only in development, so production never needs it. Alternative: a small hand-written formatter (no dependency, but code to maintain and fewer features), or plain JSON in development too.
+- Builds on add-post-validation (merged in PR #13): `statusFor` and the `onError` hook in `problem.ts`.
+- New devDependency (approved): `pino-pretty` 13.2.0 (MIT, maintained by the pino team), for readable development logs. It's loaded only in development, so production never needs it. Alternative: a small hand-written formatter (no dependency, but code to maintain and fewer features), or plain JSON in development too.
 - Behaviour clients can see: a new `X-Request-Id` response header (additive). Operators will see that production now requires `NODE_ENV=production`, `PORT` and `HOST`.

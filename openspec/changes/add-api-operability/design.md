@@ -2,7 +2,7 @@
 
 ## Context
 
-This builds on add-post-validation, which isn't merged yet. On that branch, `api/src/server.ts` calls `readServerConfig(process.env)` at the top level, builds the app with `logger: true` and calls `void app.close()` on SIGINT/SIGTERM. `api/src/config.ts` throws a plain `Error` for a bad `PORT`, so the process dies with a stack trace. `api/src/problem.ts` holds `sendProblem`, `statusFor`, the `onError` logging hook and `frameworkErrorHandler`. Tests capture log lines through `buildApp({ logger })`. See proposal.md for why.
+This builds on add-post-validation (merged in PR #13). On `main`, `api/src/server.ts` calls `readServerConfig(process.env)` at the top level, builds the app with `logger: true` and calls `void app.close()` on SIGINT/SIGTERM. `api/src/config.ts` throws a plain `Error` for a bad `PORT`, so the process dies with a stack trace. `api/src/problem.ts` holds `sendProblem`, `statusFor`, the `onError` logging hook and `frameworkErrorHandler`. Tests capture log lines through `buildApp({ logger })`. See proposal.md for why.
 
 Fastify 5.12.9 behaviour this design relies on (checked in `node_modules/fastify`):
 - `request.id` comes from `genReqId`. The default is a counter (`req-1`, `req-2`…) that restarts with every process. The `requestIdHeader` option copies the incoming header **unchecked** (`req.headers[name] || genReqId(req)`).
@@ -63,7 +63,7 @@ Fastify 5.12.9 behaviour this design relies on (checked in `node_modules/fastify
 Production and test write pino's default JSON lines to standard output.
 
 - Redaction is defence in depth: Fastify's default serializers don't log headers today, but a debug line like `request.log.info({ headers: request.headers })` would. pino censors the listed paths before writing, at any level.
-- *Why pino-pretty:* the pino team's own formatter, and Fastify's documented way to get readable logs. It's a devDependency, loaded only when the mode is development, so production installs (`npm ci --omit=dev`) don't need it. *Alternatives:* a hand-written formatter (no dependency, but our code to maintain for colours, levels and nested errors), or JSON in development too, piped through `jq` by hand. Needs the owner's approval.
+- *Why pino-pretty:* the pino team's own formatter, and Fastify's documented way to get readable logs. It's a devDependency, loaded only when the mode is development, so production installs (`npm ci --omit=dev`) don't need it. *Alternatives:* a hand-written formatter (no dependency, but our code to maintain for colours, levels and nested errors), or JSON in development too, piped through `jq` by hand. Approved by the owner.
 - A pino transport runs in a worker thread, so formatting doesn't slow the request path in development.
 
 ### 4. Shutdown: our 503, our deadline
