@@ -5,6 +5,7 @@ import type {
   FastifyReply,
   FastifySchemaValidationError,
   FastifyServerOptions,
+  FastifyRequest,
 } from 'fastify';
 import { applyRequestId } from './request-id.js';
 
@@ -94,6 +95,19 @@ export function toFieldErrors(validation: FastifySchemaValidationError[]): Field
 // app lifecycle and receives a different error class. If Fastify ever passes a
 // non-4xx here, we default to 400 (not 500 as statusFor would); that's acceptable
 // for a router-level decode failure.
+/**
+ * The one log line for a 4xx: the client's mistake, a normal event. It's
+ * short, and its size doesn't grow with the request (no stack, no list of
+ * invalid fields). Called from every path that answers with a 4xx.
+ */
+function logRejected(
+  request: FastifyRequest,
+  status: number,
+  details: { code?: string; invalidFields?: number } = {},
+): void {
+  request.log.info({ status, path: pathOf(request.url), ...details }, 'request rejected');
+}
+
 export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkErrors']> = (
   error,
   request,
@@ -104,7 +118,9 @@ export const frameworkErrorHandler: NonNullable<FastifyServerOptions['frameworkE
   const status = error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500
     ? error.statusCode
     : 400;
-  void sendProblem(reply, status, error.message);
+  logRejected(request, status, { code: error.code });
+  // Fastify's message quotes the raw URL, query string included.
+  void sendProblem(reply, status, 'The request URL is malformed.');
 };
 
 /**
@@ -128,9 +144,10 @@ const safeClientErrorCodes = new Set([
 ]);
 
 export function registerProblemHandlers(app: FastifyInstance): void {
-  app.setNotFoundHandler((request, reply) =>
-    sendProblem(reply, 404, `No route for ${request.method} ${pathOf(request.url)}.`),
-  );
+  app.setNotFoundHandler((request, reply) => {
+    logRejected(request, 404);
+    return sendProblem(reply, 404, `No route for ${request.method} ${pathOf(request.url)}.`);
+  });
 
   // onError watches: Fastify runs it before setErrorHandler, when the reply
   // isn't built yet (reply.statusCode is still 200), and it can't change the
@@ -142,10 +159,8 @@ export function registerProblemHandlers(app: FastifyInstance): void {
       // A bug: keep the whole error, stack included.
       request.log.error({ err: error, status, path }, 'request failed');
     } else {
-      // The client's mistake, a normal event: a short line whose size doesn't
-      // grow with the request (no stack, no list of every invalid field).
       const invalidFields = error.validation ? toFieldErrors(error.validation).length : undefined;
-      request.log.info({ status, path, code: error.code, invalidFields }, 'request rejected');
+      logRejected(request, status, { code: error.code, invalidFields });
     }
     done();
   });

@@ -218,3 +218,30 @@ describe('4xx details', () => {
     expect(res.json()).toMatchObject({ detail });
   });
 });
+
+describe('rejections outside onError', () => {
+  const rejected = (lines: Record<string, unknown>[]) => lines.filter((line) => line.msg === 'request rejected');
+
+  it('an unknown route logs one rejection line with status 404 and the path', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'GET', url: '/nothing-here?token=abc' });
+
+    expect(rejected(lines)).toMatchObject([{ level: 30, status: 404, path: '/nothing-here' }]);
+    expect(JSON.stringify(lines)).not.toContain('token=abc');
+  });
+
+  it('a malformed URL logs one rejection line and shows neither the URL nor its query', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    const res = await app.inject({ method: 'GET', url: '/posts/%E0%A4%A?token=abc' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ detail: 'The request URL is malformed.' });
+    expect(res.body).not.toContain('token=abc');
+    expect(rejected(lines)).toMatchObject([{ level: 30, status: 400, path: '/posts/%E0%A4%A' }]);
+    expect(JSON.stringify(lines)).not.toContain('token=abc');
+  });
+});
