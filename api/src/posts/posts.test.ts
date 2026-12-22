@@ -482,3 +482,25 @@ describe('a body with thousands of unknown fields', () => {
     expect(res.body.length).toBeLessThan(4_000);
   });
 });
+
+describe('the errors cap at its edge', () => {
+  function withUnknownFields(count: number) {
+    const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
+    for (let i = 0; i < count; i++) payload[`extra${i}`] = 'x';
+    return payload;
+  }
+
+  it('lists all 20 with the plain detail when exactly 20 fields are invalid', async () => {
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(20) });
+
+    expect(res.json()).toMatchObject({ detail: 'The body is invalid.' });
+    expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
+  });
+
+  it('lists 20 and gives the total when 21 fields are invalid', async () => {
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(21) });
+
+    expect(res.json()).toMatchObject({ detail: 'The body has 21 invalid fields; the first 20 are listed.' });
+    expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
+  });
+});

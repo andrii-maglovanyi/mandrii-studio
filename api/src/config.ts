@@ -51,6 +51,7 @@ export function readConfig(env: Record<string, string | undefined>): ConfigResul
   const host = env.HOST || defaults?.host;
   if (host === undefined) errors.push('HOST is required in production.');
   else if (host.trim() === '') errors.push('HOST must not be blank.');
+  else if (host.trim() !== host) errors.push(`HOST must not have spaces around it, got "${host}".`);
 
   const rawLevel = env.LOG_LEVEL || 'info';
   const level = rawLevel.toLowerCase();
