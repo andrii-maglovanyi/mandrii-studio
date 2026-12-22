@@ -22,20 +22,39 @@ The API SHALL send an `X-Request-Id` header on every response, including errors,
 - **THEN** the 404 response has an `X-Request-Id` header
 
 ### Requirement: A valid client id is reused
-When a request carries an `X-Request-Id` of 1 to 128 characters, each a letter, digit, `-`, `_`, `.` or `:`, the API SHALL use that value as the request's id. Any other value SHALL be ignored and replaced with a generated id; the request itself SHALL NOT be rejected because of it.
+When a request carries an `X-Request-Id` of 1 to 200 characters, each an ASCII letter, digit or one of `- _ . : + / = @`, the API SHALL use that value as the request's id. Any other value SHALL be replaced with a generated id; the request itself SHALL NOT be rejected because of it.
 
 #### Scenario: Valid id is reused
 - **WHEN** a client sends `GET /health` with `X-Request-Id: abc-123`
 - **THEN** the response's `X-Request-Id` is `abc-123`
 
+#### Scenario: Base64-style id is reused
+- **WHEN** a client sends `GET /health` with `X-Request-Id: aGVsbG8+d29ybGQ/IQ==`
+- **THEN** the response's `X-Request-Id` is `aGVsbG8+d29ybGQ/IQ==`
+
 #### Scenario: Too long id is replaced
-- **WHEN** a client sends `GET /health` with an `X-Request-Id` of 129 characters
+- **WHEN** a client sends `GET /health` with an `X-Request-Id` of 201 characters
 - **THEN** the API responds 200
 - **AND** the response's `X-Request-Id` is a generated id, not the value sent
 
 #### Scenario: Id with unsafe characters is replaced
 - **WHEN** a client sends `GET /health` with `X-Request-Id: a b"c`
 - **THEN** the response's `X-Request-Id` is a generated id, not the value sent
+
+### Requirement: A replaced client id is logged
+When the API replaces a client's `X-Request-Id`, it SHALL write one warning-level log line, carrying the new id, that holds the value the client sent, cut to its first 200 characters.
+
+#### Scenario: Original value can be found
+- **WHEN** a client sends `GET /health` with `X-Request-Id: a b"c`
+- **THEN** one warning-level log line holds the new id and the original value `a b"c`
+
+#### Scenario: Huge value is cut
+- **WHEN** a client sends an `X-Request-Id` of 5000 characters
+- **THEN** the warning-level log line holds only the first 200 of them
+
+#### Scenario: Valid id is not logged as replaced
+- **WHEN** a client sends `GET /health` with `X-Request-Id: abc-123`
+- **THEN** no warning-level log line is written
 
 ### Requirement: Log lines carry the request id
 Every log line the API writes while handling a request SHALL include that request's id, the same value sent in the `X-Request-Id` response header.
@@ -47,6 +66,21 @@ Every log line the API writes while handling a request SHALL include that reques
 #### Scenario: Server failure is traceable
 - **WHEN** handling a request throws an unexpected error
 - **THEN** the error-level log line holds the same id as the response's `X-Request-Id` header
+
+### Requirement: The log level is set by LOG_LEVEL
+`LOG_LEVEL` SHALL accept `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`, in any letter case, and SHALL default to `info` in every mode. The API SHALL write only entries at or above that level. Any other value SHALL stop startup like any invalid variable.
+
+#### Scenario: Default level
+- **WHEN** the API runs with `LOG_LEVEL` unset and handles a request
+- **THEN** it writes info-level lines and no debug-level lines
+
+#### Scenario: Quieter level
+- **WHEN** the API runs with `LOG_LEVEL=warn` and handles a successful request
+- **THEN** it writes no log line for that request
+
+#### Scenario: Unknown level
+- **WHEN** the API is started with `LOG_LEVEL=verbose`
+- **THEN** the process exits with code 1 and standard error names `LOG_LEVEL` and the allowed values
 
 ### Requirement: Log format depends on the mode
 In production mode the API SHALL write each log entry as one JSON object on one line to standard output. In development mode it SHALL write human-readable lines. Test mode SHALL use the production format.

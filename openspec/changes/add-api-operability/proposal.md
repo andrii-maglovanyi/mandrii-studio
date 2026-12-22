@@ -6,11 +6,12 @@ The API can serve requests but isn't ready to run unattended on a host. Log line
 
 ## What Changes
 
-- Every response carries an `X-Request-Id` header, and every log line written while handling that request carries the same id. If the client sends a valid `X-Request-Id`, the API reuses it. An invalid one is replaced with a new id.
-- Configuration is read and checked before anything starts. A missing or invalid variable (`PORT`, `HOST`, `NODE_ENV`) makes the process exit with code 1 and a message naming each bad variable. It never starts half-configured. A failed listen (for example, the port is taken) also exits with code 1.
+- Every response carries an `X-Request-Id` header, and every log line written while handling that request carries the same id. If the client sends a valid `X-Request-Id`, the API reuses it. An invalid one is replaced with a new id, and the value the client sent is logged as a warning so it isn't lost. Error bodies carry the same id as `requestId`.
+- Configuration is read and checked before anything starts. A missing or invalid variable (`PORT`, `HOST`, `NODE_ENV`, `LOG_LEVEL`) makes the process exit with code 1 and a message naming each bad variable. It never starts half-configured. A failed listen (for example, the port is taken) also exits with code 1.
 - `NODE_ENV` picks the mode: `development` (the default), `production` or `test`. In production, `PORT` and `HOST` have no defaults and must be set.
 - On SIGTERM or SIGINT, the API stops accepting connections and lets requests in flight finish. A request that arrives on an open connection during shutdown gets 503 problem+json. Then the process exits with code 0. If requests haven't finished within 10 seconds, it exits with code 1. A second signal exits at once.
 - Logs are one JSON object per line in production and readable, coloured lines in development. The values of `Authorization`, `Cookie` and `Set-Cookie` headers never appear in logs, even if code logs headers.
+- `LOG_LEVEL` sets how much is logged (`info` by default, in every mode).
 
 ## Capabilities
 
@@ -19,19 +20,18 @@ The API can serve requests but isn't ready to run unattended on a host. Log line
 - `api-lifecycle`: checking configuration at startup, and graceful shutdown on a signal.
 
 ### Modified Capabilities
-None. The 503 during shutdown follows the existing `api-errors` rule that every error is problem+json, so that spec needs no change.
+- `api-errors`: every problem body gains a `requestId` member. The 503 during shutdown already falls under the existing rule that every error is problem+json.
 
 ## Out of scope
 
 - Metrics, tracing (OpenTelemetry, W3C `traceparent`) and Docker.
-- Request ids inside problem+json bodies. The header is enough for now.
-- Shipping logs anywhere, log rotation, and a `LOG_LEVEL` setting (the level stays `info`).
+- Shipping logs anywhere, log rotation, and changing the log level while the process runs.
 - Stripping query strings from logged URLs (see design, Risks).
 - A readiness endpoint separate from `/health`.
 
 ## Impact
 
-- `api/src/config.ts`, `api/src/server.ts`, `api/src/app.ts`, `api/src/problem.ts`, new `api/src/logging.ts`, `api/src/request-id.ts` and `api/src/shutdown.ts`, with their tests, and `api/README.md`.
+- `api/src/config.ts`, `api/src/server.ts`, `api/src/app.ts`, `api/src/problem.ts` (`requestId` in bodies), new `api/src/logging.ts`, `api/src/request-id.ts` and `api/src/shutdown.ts`, with their tests, and `api/README.md`.
 - Builds on add-post-validation (merged in PR #13): `statusFor` and the `onError` hook in `problem.ts`.
 - New devDependency (approved): `pino-pretty` 13.2.0 (MIT, maintained by the pino team), for readable development logs. It's loaded only in development, so production never needs it. Alternative: a small hand-written formatter (no dependency, but code to maintain and fewer features), or plain JSON in development too.
-- Behaviour clients can see: a new `X-Request-Id` response header (additive). Operators will see that production now requires `NODE_ENV=production`, `PORT` and `HOST`.
+- Behaviour clients can see: a new `X-Request-Id` response header and a new `requestId` field in error bodies (both additive). Operators will see that production now requires `NODE_ENV=production`, `PORT` and `HOST`.

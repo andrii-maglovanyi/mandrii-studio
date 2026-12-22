@@ -17,7 +17,7 @@ Fastify 5.12.9 behaviour this design relies on (checked in `node_modules/fastify
 - A few tests start the real process to prove exit codes, standard error and log format.
 
 **Non-Goals:**
-- No change to routes, error bodies or status codes, except the shutdown 503 becoming problem+json.
+- No change to routes or status codes, except the shutdown 503 becoming problem+json. Error bodies change only by gaining `requestId`.
 
 ## How the pieces fit (the concepts this change teaches)
 
@@ -33,30 +33,47 @@ Fastify 5.12.9 behaviour this design relies on (checked in `node_modules/fastify
 
 ### 1. Generate and validate the request id ourselves
 
-`api/src/request-id.ts` exports a `genReqId(req)` passed to Fastify. It returns the incoming `x-request-id` if it matches `^[A-Za-z0-9._:-]{1,128}$`, otherwise `crypto.randomUUID()`. An `onRequest` hook registered first in `buildApp` sets the `X-Request-Id` response header from `request.id`. `frameworkErrorHandler` sets it too, in case that path skips `onRequest` (checked in task 3.1).
+`api/src/request-id.ts` exports a `genReqId(req)` passed to Fastify. It returns the incoming `x-request-id` if it matches `^[A-Za-z0-9._:+/=@-]{1,200}$`, otherwise `crypto.randomUUID()`. One helper, `applyRequestId(request, reply)`, sets the `X-Request-Id` response header and, when the client's value was replaced, logs one warning with `clientRequestId` (the sent value, cut to 200 characters). An `onRequest` hook registered first in `buildApp` calls it. `frameworkErrorHandler` calls it too, because a probe showed `onRequest` doesn't run on that path, while `request.id` is already set there.
 
-- The value goes into every log line and, later, to other services, so it's checked: a 128-character limit stops a client from bloating every line with an 8 KB header, and the character set keeps quotes, spaces and control characters out of logs and dev terminals. Two `X-Request-Id` headers are joined by Node into `a, b`, which fails the check and gets a fresh id.
-- An invalid id is replaced, not rejected with 400. The id only helps with debugging, so it shouldn't make a request fail.
-- UUIDs are unique across restarts and services. Fastify's counter restarts at `req-1` on every start, so ids from two runs would collide in the logs.
-- The log field stays Fastify's `reqId`. Renaming it (`requestIdLogLabel`) gains nothing until another service's logs need to match.
+How others do it:
+- Heroku's router accepts a client id of 20 to 200 characters of letters, digits, `+ / = -`, and replaces anything else with a generated one ([Heroku: HTTP Request IDs](https://devcenter.heroku.com/articles/http-request-id)).
+- Rails keeps the client's id but strips every character outside letters, digits, `_ - @` and cuts it to 255 ([ActionDispatch::RequestId](https://github.com/rails/rails/blob/main/actionpack/lib/action_dispatch/middleware/request_id.rb)).
+- Proxies at the edge often ignore client ids altogether and always generate their own.
+
+Our choices:
+- **Replace, don't sanitise.** Stripping characters (the Rails way) turns `a b` and `ab` into the same id, so the result can match another request's id and still isn't what the client sent. Replacing gives a clean, unique id.
+- **Log what was replaced.** The warning line holds the new id and the original value, so "what did the client actually send?" has an answer in the logs. pino writes it JSON-escaped, so quotes and control characters can't break the line. The 200-character cut keeps a hostile 8 KB header from bloating the log.
+- **The rule is wide enough for real ids.** 200 characters and `+ / =` (from Heroku) let base64 ids through. `. : _ @` let ids such as `web:abc.1` through. UUIDs, ULIDs, nginx's `$request_id` and Cloudflare's `CF-Ray` all pass. Spaces, quotes, commas and anything outside ASCII don't. Two `X-Request-Id` headers are joined by Node into `a, b`, which fails the check.
+- **Don't reject the request.** The id only helps with debugging, so a bad one shouldn't make a real request fail.
+- **UUIDs for generated ids.** They're unique across restarts and services. Fastify's counter restarts at `req-1` on every start, so ids from two runs would collide in the logs.
+- **The log field stays Fastify's `reqId`.** Renaming it (`requestIdLogLabel`) gains nothing until another service's logs need to match.
 
 *Alternative:* `requestIdHeader: 'x-request-id'`. One option, but it trusts any value. Rejected for that reason.
 
-### 2. Configuration: one function, every error at once
+### 2. The request id in error bodies
 
-`config.ts` replaces `readServerConfig` with `readConfig(env)`, returning either `{ ok: true, config: { mode, port, host } }` or `{ ok: false, errors: string[] }`, one message per bad variable (for example `PORT must be an integer from 0 to 65535, got "abc".`). Rules are in the `api-lifecycle` spec. Empty values count as unset, as today.
+`sendProblem` adds `requestId: reply.request.id` to every problem body. RFC 9457 allows extension members next to the standard fields, and clients that don't know a member must ignore it, so the change is additive.
+
+- The header is the standard place for the id, and programs read it from there. People see bodies, not headers: an error page, a screenshot, a copied JSON response. The body copy lets them quote the id without opening dev tools.
+- Common practice: ASP.NET Core adds a `traceId` member to every problem body by default ([DefaultProblemDetailsWriter](https://github.com/dotnet/aspnetcore/blob/main/src/Http/Http.Extensions/src/DefaultProblemDetailsWriter.cs)). Stripe's error objects carry `request_log_url`, a link to that request's log ([Stripe: Errors](https://docs.stripe.com/api/errors)).
+- Named `requestId`, not `traceId`: in OpenTelemetry a trace id is a 32-hex W3C id, which this isn't. If tracing arrives later, `traceId` can be added next to it.
+- Success bodies don't get it: they're the posts contract, and the header already covers programs.
+
+### 3. Configuration: one function, every error at once
+
+`config.ts` replaces `readServerConfig` with `readConfig(env)`, returning either `{ ok: true, config: { mode, port, host, logLevel } }` or `{ ok: false, errors: string[] }`, one message per bad variable (for example `PORT must be an integer from 0 to 65535, got "abc".`). Rules are in the `api-lifecycle` spec. Empty values count as unset, as today.
 
 `server.ts` calls it first. On errors it writes `Invalid configuration:` plus one line per error to standard error and exits with code 1, before the app or logger exist.
 
-- Hand-written, because there are three variables and the messages are the point. *Alternatives:* `env-schema` or `@fastify/env` (new dependency, Ajv-style messages like `must be integer`), Zod (new dependency), or TypeBox's `Value` (already installed, but its messages and default handling need as much code as the hand-written version). Revisit when there are about ten variables.
+- Hand-written, because there are four variables and the messages are the point. *Alternatives:* `env-schema` or `@fastify/env` (new dependency, Ajv-style messages like `must be integer`), Zod (new dependency), or TypeBox's `Value` (already installed, but its messages and default handling need as much code as the hand-written version). Revisit when there are about ten variables.
 - A result instead of a throw, so all errors can be reported in one run instead of fixing them one restart at a time.
 - Plain text on standard error rather than a JSON log line: the logger's format depends on `NODE_ENV`, which may be the bad variable, and the reader is a person looking at a failed deploy.
 - Production has no defaults for `PORT` and `HOST`. Falling back to `127.0.0.1:3000` on the host would start a server nothing can reach. Development keeps the defaults so `npm run dev` just works.
 
-### 3. Logger options per mode
+### 4. Logger options per mode
 
-`logging.ts` exports `loggerOptions(mode)`, passed to `buildApp({ logger })`:
-- `level: 'info'` in every mode.
+`logging.ts` exports `loggerOptions(mode, level)`, passed to `buildApp({ logger })`:
+- `level` from `LOG_LEVEL`, `info` by default in every mode.
 - `redact: { paths, censor: '[Redacted]' }` with `headers.authorization`, `headers.cookie`, `headers["set-cookie"]` and the same three under `*.headers` (so `req.headers` and `res.headers` are covered too).
 - In development only, `transport: { target: 'pino-pretty' }`, with the time shown as `HH:MM:ss` and `pid` and `hostname` hidden.
 
@@ -66,7 +83,14 @@ Production and test write pino's default JSON lines to standard output.
 - *Why pino-pretty:* the pino team's own formatter, and Fastify's documented way to get readable logs. It's a devDependency, loaded only when the mode is development, so production installs (`npm ci --omit=dev`) don't need it. *Alternatives:* a hand-written formatter (no dependency, but our code to maintain for colours, levels and nested errors), or JSON in development too, piped through `jq` by hand. Approved by the owner.
 - A pino transport runs in a worker thread, so formatting doesn't slow the request path in development.
 
-### 4. Shutdown: our 503, our deadline
+**Log levels.** `LOG_LEVEL` takes pino's level names: `trace`, `debug`, `info`, `warn`, `error`, `fatal` and `silent`. They're matched in any letter case and kept in lower case. Common practice for an HTTP service:
+- `info` for normal events: a request came in and completed, the server started or stopped. This is the production default almost everywhere, and the right one here.
+- `warn` for something odd that the service handled (a replaced request id); `error` for a failed request (the 500 log line); `fatal` for "the process can't continue".
+- `debug` and `trace` for detail you switch on while chasing a bug, then off again. Our code has no such lines yet.
+- The level is configuration, so it comes from the environment ([The Twelve-Factor App: Config](https://12factor.net/config)), and the same build runs at any level. Development defaults to `info` too, so what you see locally matches production. Run `LOG_LEVEL=debug npm run dev -w api` for more.
+- An unknown value stops startup like any other bad variable. OpenTelemetry's SDKs instead warn and ignore a bad setting ([OTel SDK configuration](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/)), because a tracing library must never crash the app that hosts it. Here the API is the app, and a typo like `LOG_LEVEL=wran` should fail loudly at deploy time, not silently log at the wrong level.
+
+### 5. Shutdown: our 503, our deadline
 
 **503 as problem+json.** `buildApp` sets `return503OnClosing: false` and adds a `preClose` hook that sets a `closing` flag, plus an `onRequest` hook (after the request-id hook) that, when the flag is set, sets `Connection: close` and sends `sendProblem(reply, 503, 'The server is shutting down.')`. Fastify's own 503 bypasses our error handling, which would break the `api-errors` rule that every error is problem+json.
 
@@ -78,7 +102,7 @@ Production and test write pino's default JSON lines to standard output.
 
 **Listen failure.** `server.ts` wraps `app.listen` and on rejection logs `could not listen` with the error at error level and calls `exit(1)`. Fastify's error message for a taken port includes `EADDRINUSE`.
 
-### 5. Process-level tests
+### 6. Process-level tests
 
 `api/src/server.test.ts` starts `src/server.ts` with `tsx` as a child process, with an explicit minimal environment (`PATH` plus the variables under test, since Vitest sets `NODE_ENV=test` for itself). It waits for the "Server listening" line to learn the port. These tests cover what in-process tests can't: exit codes, standard error, the log format per mode, and the real signal wiring. They're slower (about a second each), so only a few: bad config, production JSON, development format, idle SIGTERM and port in use.
 
@@ -86,6 +110,7 @@ Production and test write pino's default JSON lines to standard output.
 
 - [Redaction only covers the listed paths.] A header logged under another key, or a token inside an error message or a URL, isn't censored. → The paths cover the usual shapes, and the spec scenarios lock them. Fastify's request log line includes the URL with its query string, so a token in a query string would be logged. Nothing uses query tokens today; if something ever does, strip them in the `req` serializer (the same rule `instance` uses).
 - [A client can choose any valid id, including one another request used.] → Ids are for grouping logs only, never for decisions.
+- [The replaced value is logged as sent.] In production it's JSON-escaped. In development, pino-pretty prints it as text, so a crafted value could put terminal escape codes on your own screen. → Development only, and the value is capped at 200 characters.
 - [Child-process tests are slower and can be flaky.] → Few of them, random ports (`PORT=0` or a port the test just freed), and a timeout on every wait.
 - [The dev transport runs in a worker thread.] If the process is killed hard, the last lines may be lost. → Development only.
 - [`NODE_ENV=production` is now required on the host.] Forgetting it gives development mode, which then fails to start because a production install has no `pino-pretty`. That's a loud failure, not a silent one. → The host has no deploy yet; the README says what production needs. CD (backlog) will set it.
