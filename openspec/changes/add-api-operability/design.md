@@ -74,7 +74,7 @@ Our choices:
 
 `logging.ts` exports `loggerOptions(mode, level)`, passed to `buildApp({ logger })`:
 - `level` from `LOG_LEVEL`, `info` by default in every mode.
-- `redact: { paths, censor: '[Redacted]' }` with `headers.authorization`, `headers.cookie`, `headers["set-cookie"]` and the same three under `*.headers` (so `req.headers` and `res.headers` are covered too).
+- `redact: { paths, censor: '[Redacted]' }` with `headers["authorization"]`, `headers["cookie"]`, `headers["set-cookie"]` and the same three under `*.headers`. pino paths are exact and case-sensitive, so this covers Fastify's lower-case header objects at the top level or one level down, not every shape (see Risks).
 - In development only, `transport: { target: 'pino-pretty' }`, with the time shown as `HH:MM:ss` and `pid` and `hostname` hidden.
 
 Production and test write pino's default JSON lines to standard output.
@@ -92,9 +92,9 @@ Production and test write pino's default JSON lines to standard output.
 
 ### 5. Shutdown: our 503, our deadline
 
-**503 as problem+json.** `buildApp` sets `return503OnClosing: false` and adds a `preClose` hook that sets a `closing` flag, plus an `onRequest` hook (after the request-id hook) that, when the flag is set, sets `Connection: close` and sends `sendProblem(reply, 503, 'The server is shutting down.')`. Fastify's own 503 bypasses our error handling, which would break the `api-errors` rule that every error is problem+json.
+**503 as problem+json.** `buildApp` sets `return503OnClosing: false` and adds a `preClose` hook that sets a `closing` flag, plus an `onRequest` hook (after the request-id hook) that, when the flag is set, sends `sendProblem(reply, 503, 'The server is shutting down.')` (Fastify itself adds `Connection: close` while closing). Fastify's own 503 bypasses our error handling, which would break the `api-errors` rule that every error is problem+json.
 
-**Signals.** `shutdown.ts` exports `handleShutdown(app, { signals, exit, timeoutMs = 10_000 })`, where `signals` is anything with `once`/`on` (the real `process` in `server.ts`, an `EventEmitter` in tests) and `exit` is `process.exit` or a test spy. On the first SIGTERM or SIGINT it logs `shutting down` with the signal, starts the deadline timer, awaits `app.close()`, clears the timer, logs `shut down` and calls `exit(0)`. If the timer fires first it logs `shutdown timed out` at error level and calls `exit(1)`. A second signal calls `exit(1)` at once (pressing Ctrl+C twice in development).
+**Signals.** `shutdown.ts` exports `handleShutdown(app, { signals, exit, timeoutMs = 10_000 })`, where `signals` is anything with `on` (the real `process` in `server.ts`, an `EventEmitter` in tests) and `exit` is `process.exit` or a test spy. On the first SIGTERM or SIGINT it logs `shutting down` with the signal, starts the deadline timer, awaits `app.close()`, clears the timer, logs `shut down` and calls `exit(0)`. If the timer fires first it logs `shutdown timed out` at error level and calls `exit(1)`. A second signal calls `exit(1)` at once (pressing Ctrl+C twice in development).
 
 - `exit` is called explicitly instead of letting the event loop drain, so a stray timer or socket can't keep a "stopped" process alive. In production pino writes to stdout synchronously, and pino's transport flushes on exit in development, so the last lines are kept.
 - 10 seconds: requests here take milliseconds, and systemd waits 90 seconds before SIGKILL by default. A constant, not a variable, until a slow endpoint needs more.
@@ -117,7 +117,17 @@ Ajv still checks every field, but that work is bounded by Fastify's 1 MiB body l
 
 Fastify's default `req` serializer logs `url` with its query string. `loggerOptions` replaces it with one that logs the same fields but `url: pathOf(request.url)`, the rule `instance` already uses. Query values (tokens, emails, search terms) never reach the logs. If a query parameter ever needs logging, a route logs it on purpose.
 
-### 8. Process-level tests
+### 8. Errors that don't come from the request
+
+The error handler and the logging paths are the boundary between internals and the client, so they assume nothing about an error:
+
+- **Only Fastify's fixed messages are shown.** An error's `statusCode` says how to answer, not that its message is safe: a library or future code can throw `{ statusCode: 400, message: 'secret=…' }`. A 4xx shows its message only for an allow-list of Fastify codes (`FST_ERR_CTP_INVALID_JSON_BODY`, `_EMPTY_JSON_BODY`, `_BODY_TOO_LARGE`, `_INVALID_MEDIA_TYPE`, `_INVALID_CONTENT_LENGTH`), whose messages are constants. Anything else gets `The request could not be processed.` and its real message stays in the log line's `code`.
+- **One rejection log line for every 4xx path.** `logRejected(request, status, details)` is called from `onError`, the not-found handler and `frameworkErrorHandler`, because the last two never reach `onError`. A malformed URL gets the fixed detail `The request URL is malformed.`: Fastify's own message quotes the raw URL, query string included.
+- **The `req` serializer is total.** pino applies it to any logged property named `req`, not only Fastify's request, so it reads every field defensively and keeps `url` only when it is a string. A throwing serializer would turn a log call into a 500.
+- **An empty `X-Request-Id` counts as absent**, so it's replaced without a log line.
+- **Raw parser errors stay Node's.** Malformed HTTP or oversized headers are answered by Node's HTTP parser before a request exists (`{"error":"Bad Request",…}` with no id). Replacing them means writing raw bytes to the socket from `clientError`, which isn't worth it; the specs name the exception.
+
+### 9. Process-level tests
 
 `api/src/server.test.ts` starts `src/server.ts` with `tsx` as a child process, with an explicit minimal environment (`PATH` plus the variables under test, since Vitest sets `NODE_ENV=test` for itself). It waits for the "Server listening" line to learn the port. These tests cover what in-process tests can't: exit codes, standard error, the log format per mode, and the real signal wiring. They're slower (about a second each), so only a few: bad config, production JSON, development format, idle SIGTERM and port in use.
 
@@ -125,6 +135,8 @@ Fastify's default `req` serializer logs `url` with its query string. `loggerOpti
 
 - [Redaction only covers the listed paths.] A header logged under another key, or a token inside an error message or a URL, isn't censored. → The paths cover the usual shapes, and the spec scenarios lock them. Query strings are kept out of logs by the `req` serializer (decision 7).
 - [A client can choose any valid id, including one another request used.] → Ids are for grouping logs only, never for decisions.
+- [Redaction is path-based.] Mixed-case names (`Authorization` as an object key) or headers nested two levels deep aren't censored. → Fastify's header objects use lower-case names, and the spec names the covered shapes. An outbound HTTP client gets its own header sanitiser when one is added.
+- [Validation errors are mapped twice.] `onError` and the error handler each build the field list, so a near-1 MiB body with ~100 000 unknown fields is scanned twice. → Milliseconds today; compute one bounded summary before public exposure (backlog).
 - [The replaced value is logged as sent.] In production it's JSON-escaped. In development, pino-pretty prints it as text, so a crafted value could put terminal escape codes on your own screen. → Development only, and the value is capped at 200 characters.
 - [Child-process tests are slower and can be flaky.] → Few of them, random ports (`PORT=0` or a port the test just freed), and a timeout on every wait.
 - [The dev transport runs in a worker thread.] If the process is killed hard, the last lines may be lost. → Development only.

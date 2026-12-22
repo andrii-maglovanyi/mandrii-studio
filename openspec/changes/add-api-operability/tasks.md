@@ -7,7 +7,7 @@
 ## 2. Configuration checked at startup
 
 - [x] 2.1 Start with failing tests in `config.test.ts` for `readConfig` (design §3): "NODE_ENV=staging is rejected naming the allowed values", "PORT=abc and NODE_ENV=prod are both reported", "production requires PORT and HOST", "test and development default to 127.0.0.1:3000", "LOG_LEVEL defaults to info", "LOG_LEVEL=WARN is read as warn", "LOG_LEVEL=verbose is rejected naming the allowed values", "empty values count as unset". Replace `readServerConfig` with `readConfig`, and move the existing `readServerConfig` tests to it (their assertions change because the spec changes the return shape). Verify all config tests pass.
-- [x] 2.2 Start with a failing test in a new `server.test.ts` (design §8, child-process helper): "PORT=abc exits 1, stderr names PORT, holds no stack trace". Today it exits 1 with a stack trace, so the stack-trace assertion fails. Make `server.ts` print the errors and exit 1 before building the app. Add "PORT=abc and NODE_ENV=prod are both named on stderr" and "PORT=0 starts and GET /health responds 200"; the last one passes from the start, so prove it can fail by making `server.ts` exit before listening, then revert. Verify the tests pass and `api/README.md` has a table of `NODE_ENV`, `PORT`, `HOST` and `LOG_LEVEL` with defaults per mode.
+- [x] 2.2 Start with a failing test in a new `server.test.ts` (design §9, child-process helper): "PORT=abc exits 1, stderr names PORT, holds no stack trace". Today it exits 1 with a stack trace, so the stack-trace assertion fails. Make `server.ts` print the errors and exit 1 before building the app. Add "PORT=abc and NODE_ENV=prod are both named on stderr" and "PORT=0 starts and GET /health responds 200"; the last one passes from the start, so prove it can fail by making `server.ts` exit before listening, then revert. Verify the tests pass and `api/README.md` has a table of `NODE_ENV`, `PORT`, `HOST` and `LOG_LEVEL` with defaults per mode.
 
 ## 3. Request ids
 
@@ -38,9 +38,18 @@
 - [x] 7.6 Remove `--passWithNoTests` from `api/package.json`. Verify `npm test` passes, and that Vitest now exits 1 when it finds no test files (`npx vitest run --dir src/none -w api` or similar).
 - [x] 7.7 Fix the docs: ADR-001 names the log field `requestId` and says the no-leak test covers the posts routes; the README says a production-only install can't start yet. Add backlog lines for a production build, invisible-character titles, `GET /posts/`, the 400-vs-415 content types and a response-schema guard for every route. Verify by reading the diffs.
 
-## 6. Integration check
+## 8. Review fixes
 
-- [x] 6.1 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0). With `npm run dev -w api`: curl with a valid, an invalid and no `X-Request-Id`, and check the header, the error body's `requestId`, the info line for the invalid one, and that the readable log lines share the id; start with `NODE_ENV=production PORT=3000 HOST=127.0.0.1` and check the lines are JSON; start with `LOG_LEVEL=warn` and check a request writes nothing; send `kill -TERM` and check the exit code is 0; start with `PORT=abc` and check the message. Save the outputs in the PR description.
+- [ ] 8.1 Start with a failing test in `problem.test.ts`: "a thrown error with status 400 and message secret=db-password gets a generic detail". Allow only Fastify's fixed client-error messages through (design §8). Verify the test passes and the malformed-JSON and 415 tests still show Fastify's message.
+- [ ] 8.2 Start with a failing test in `logging.test.ts`: "a route that logs { req: {} } still answers 200". Make the `req` serializer total (design §8). Verify the test passes.
+- [ ] 8.3 Start with failing tests in `problem.test.ts`: "an unknown route logs one rejection line with status 404 and the path", "a malformed URL logs one rejection line with status 400", "a malformed URL with ?token=abc has detail The request URL is malformed. and token=abc appears in neither body nor logs". Add `logRejected` and call it from the three paths (design §8). Verify the tests pass.
+- [ ] 8.4 Tests for the edges: exactly 20 invalid fields keep the plain detail and 21 get the total (prove by changing `<=` to `<`); PORT 0, 65535 and 65536; a padded HOST is rejected (failing first). Verify the tests pass.
+- [ ] 8.5 Start with a failing test in `request-id.test.ts`: "an empty X-Request-Id is replaced without a log line". Treat empty as absent (design §8). Then add a `shutdown.test.ts` test "close() rejecting logs shutdown failed and exits 1" and prove it can fail. Verify the tests pass.
+- [ ] 8.6 Fix the README: the request-id and problem+json guarantees exclude raw parser errors, and header redaction covers Fastify's header objects. Add a backlog line for computing the validation summary once. Verify by reading the diff.
+
+## 9. Integration check
+
+- [ ] 9.1 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0). With `npm run dev -w api`: curl with a valid, an invalid and no `X-Request-Id`, and check the header, the error body's `requestId`, the info line for the invalid one, and that the readable log lines share the id; start with `NODE_ENV=production PORT=3000 HOST=127.0.0.1` and check the lines are JSON; start with `LOG_LEVEL=warn` and check a request writes nothing; send `kill -TERM` and check the exit code is 0; start with `PORT=abc` and check the message. Save the outputs in the PR description.
 
 ## Workflow follow-up
 

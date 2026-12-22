@@ -7,7 +7,7 @@ Makes the API's logs usable for finding out what happened to a request: one id t
 ## ADDED Requirements
 
 ### Requirement: Every response has a request id
-The API SHALL send an `X-Request-Id` header on every response, including errors, 404s and the 503 sent during shutdown. When the request carries no valid `X-Request-Id`, the API SHALL generate a new id that is unique per request.
+The API SHALL send an `X-Request-Id` header on every response it builds, including errors, 404s and the 503 sent during shutdown. Responses Node's HTTP parser sends before a request exists (malformed HTTP, oversized headers) are outside the API's control and carry no id. When the request carries no valid `X-Request-Id`, the API SHALL generate a new id that is unique per request.
 
 #### Scenario: No id sent
 - **WHEN** a client sends `GET /health` without an `X-Request-Id` header
@@ -42,7 +42,7 @@ When a request carries an `X-Request-Id` of 1 to 200 characters, each an ASCII l
 - **THEN** the response's `X-Request-Id` is a generated id, not the value sent
 
 ### Requirement: A replaced client id is logged
-When the API replaces a client's `X-Request-Id`, it SHALL write one info-level log line, carrying the new id, that holds the value the client sent, cut to its first 200 characters. It SHALL NOT log it at warning level or above, because the cause is the client, not the service.
+An empty `X-Request-Id` SHALL count as absent. When the API replaces a client's `X-Request-Id`, it SHALL write one info-level log line, carrying the new id, that holds the value the client sent, cut to its first 200 characters. It SHALL NOT log it at warning level or above, because the cause is the client, not the service.
 
 #### Scenario: Original value can be found
 - **WHEN** a client sends `GET /health` with `X-Request-Id: a b"c`
@@ -103,19 +103,24 @@ Log lines SHALL record a request's path without its query string, because query 
 - **AND** the line recording the incoming request holds the path `/posts`
 
 ### Requirement: Client errors are logged briefly
-A 4xx caused by the request SHALL be logged as one info-level line holding the status, the path, the error code and, for invalid input, the number of invalid fields. It SHALL NOT hold a stack trace or the full list of invalid fields, so the line's size doesn't grow with the request.
+A 4xx caused by the request, including an unknown route and a malformed URL, SHALL be logged as one info-level line holding the status, the path, the error code when there is one and, for invalid input, the number of invalid fields. It SHALL NOT hold a stack trace or the full list of invalid fields, so the line's size doesn't grow with the request.
 
 #### Scenario: Invalid body
 - **WHEN** a client sends `POST /posts` with an empty JSON object
 - **THEN** one info-level line holds status 400, path `/posts` and 3 invalid fields
 - **AND** no log line holds a stack trace
 
+#### Scenario: Unknown route and malformed URL
+- **WHEN** a client sends `GET /nothing-here?token=abc` or `GET /posts/%E0%A4%A?token=abc`
+- **THEN** one info-level line records the rejection with status 404 or 400 and the path
+- **AND** no log line contains `token=abc`
+
 #### Scenario: Thousands of unknown fields
 - **WHEN** a client sends `POST /posts` with 10 000 unknown fields
 - **THEN** every log line for that request is under 2 000 characters
 
 ### Requirement: Credential headers never reach the logs
-The values of the `Authorization`, `Cookie` and `Set-Cookie` headers SHALL NOT appear in any log line, even when code logs a request's or response's headers. The header name MAY appear with its value censored.
+The values of the `Authorization`, `Cookie` and `Set-Cookie` headers SHALL NOT appear in a log line when code logs a request's or response's headers in the shape Fastify gives them (lower-case names) under a `headers` key, at the top level or one level down. The header name MAY appear with its value censored. Other shapes, such as an outbound client's headers, need their own sanitising.
 
 #### Scenario: Logged request headers are censored
 - **WHEN** code logs the headers of a request sent with `Authorization: Bearer s3cret` and `Cookie: session=s3cret`

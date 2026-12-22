@@ -7,7 +7,7 @@ Defines how the API process starts and stops, so it never runs with broken confi
 ## ADDED Requirements
 
 ### Requirement: Configuration is checked before startup
-The API SHALL read and check all its environment variables before it listens or does any other startup work. If any variable is missing or invalid, the process SHALL write a message to standard error naming every bad variable and what it expects, and SHALL exit with code 1 without listening. An empty value SHALL count as unset. A value made only of spaces SHALL be invalid, and `PORT` SHALL be plain decimal digits.
+The API SHALL read and check all its environment variables before it listens or does any other startup work. If any variable is missing or invalid, the process SHALL write a message to standard error naming every bad variable and what it expects, and SHALL exit with code 1 without listening. An empty value SHALL count as unset. A value made only of spaces SHALL be invalid, `HOST` SHALL have no leading or trailing spaces, and `PORT` SHALL be plain decimal digits.
 
 #### Scenario: Invalid port
 - **WHEN** the API is started with `PORT=abc`
@@ -20,8 +20,8 @@ The API SHALL read and check all its environment variables before it listens or 
 - **WHEN** the API is started with `PORT` set to ` ` (a space), `1e3`, `0x50`, `3000.0` or `+80`
 - **THEN** the process exits with code 1 and standard error names `PORT`
 
-#### Scenario: Blank host
-- **WHEN** the API is started with `HOST` set to ` ` (a space)
+#### Scenario: Blank or padded host
+- **WHEN** the API is started with `HOST` set to ` ` (a space) or ` 127.0.0.1`
 - **THEN** the process exits with code 1 and standard error names `HOST`
 
 #### Scenario: Several bad variables are reported together
