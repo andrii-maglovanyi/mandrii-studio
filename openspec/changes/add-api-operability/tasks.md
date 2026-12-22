@@ -49,7 +49,7 @@
 
 ## 9. Integration check
 
-- [ ] 9.1 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0). With `npm run dev -w api`: curl with a valid, an invalid and no `X-Request-Id`, and check the header, the error body's `requestId`, the info line for the invalid one, and that the readable log lines share the id; start with `NODE_ENV=production PORT=3000 HOST=127.0.0.1` and check the lines are JSON; start with `LOG_LEVEL=warn` and check a request writes nothing; send `kill -TERM` and check the exit code is 0; start with `PORT=abc` and check the message. Save the outputs in the PR description.
+- [x] 9.1 From the repo root run `npm test`, `npm run lint` and `npm run typecheck` (all exit 0). With `npm run dev -w api`: curl with a valid, an invalid and no `X-Request-Id`, and check the header, the error body's `requestId`, the info line for the invalid one, and that the readable log lines share the id; start with `NODE_ENV=production PORT=3000 HOST=127.0.0.1` and check the lines are JSON; start with `LOG_LEVEL=warn` and check a request writes nothing; send `kill -TERM` and check the exit code is 0; start with `PORT=abc` and check the message. Save the outputs in the PR description.
 
 ## Workflow follow-up
 
