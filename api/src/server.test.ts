@@ -73,6 +73,14 @@ describe('startup', { timeout: 15_000 }, () => {
 
     expect(res.status).toBe(200);
   });
+
+  it('starts without warnings on stderr, such as a deprecated option', async () => {
+    const server = startServer({ PORT: '0' });
+
+    await server.listening();
+
+    expect(server.stderr()).toBe('');
+  });
 });
 
 describe('log format', { timeout: 15_000 }, () => {

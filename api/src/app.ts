@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
 import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
 import { createInMemoryPostStore, type PostStore } from './posts/store.js';
@@ -15,7 +15,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     logger: options.logger ?? false,
     genReqId,
     // Same name as the error-body member, so one search finds both.
-    requestIdLogLabel: 'requestId',
+    logController: new LogController({ requestIdLogLabel: 'requestId' }),
     frameworkErrors: frameworkErrorHandler,
     ajv: {
       customOptions: {
