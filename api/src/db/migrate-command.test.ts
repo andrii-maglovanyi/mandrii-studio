@@ -74,6 +74,19 @@ describe('npm run migrate', () => {
     expect(stdout).toContain('No pending migrations');
   });
 
+  it('exits 1 for a DATABASE_URL that is not a postgres URL, naming it without quoting it', async () => {
+    const failure = await run('npm', ['run', '--silent', 'migrate'], {
+      cwd: repoRoot,
+      env: env('mysql://mandrii:s3cret-pw@127.0.0.1/mandrii'),
+    }).then(
+      () => undefined,
+      (error: unknown) => error as { code: number; stdout: string; stderr: string },
+    );
+    expect(failure?.code).toBe(1);
+    expect(failure?.stderr).toContain('DATABASE_URL must be a postgres:// or postgresql:// URL.');
+    expect(`${failure?.stdout}${failure?.stderr}`).not.toContain('s3cret-pw');
+  });
+
   it('exits 1 for an unreachable database without printing the password', async () => {
     const failure = await run('npm', ['run', '--silent', 'migrate'], {
       cwd: repoRoot,

@@ -1,17 +1,19 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { type AddressInfo, createServer } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { testDatabaseUrl } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
 
 /**
  * Starts `src/server.ts` as its own process, the way `npm start` does, with
  * only the variables given (Vitest sets NODE_ENV=test for itself, so nothing
- * is inherited but PATH).
+ * is inherited but PATH). DATABASE_URL defaults to the test database, which
+ * a valid configuration now needs (api-lifecycle spec).
  */
 function startServer(env: Record<string, string>) {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
     cwd: new URL('..', import.meta.url),
-    env: { PATH: process.env.PATH ?? '', ...env },
+    env: { PATH: process.env.PATH ?? '', DATABASE_URL: testDatabaseUrl(), ...env },
   });
   running.add(child);
   let stdout = '';

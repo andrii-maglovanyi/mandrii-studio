@@ -123,7 +123,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 6. Configuration, startup and shutdown
 
-- [ ] 6.1 Start with failing tests in `config.test.ts`:
+- [x] 6.1 Start with failing tests in `config.test.ts`:
   - "DATABASE_URL is required in development, test and production";
   - "mysql://mandrii:s3cret@… is rejected naming DATABASE_URL, without s3cret in the message";
   - "a value that isn't a URL is rejected without being quoted";

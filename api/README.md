@@ -29,6 +29,9 @@ Set through environment variables. Empty counts as unset. They're all checked be
 | `PORT` | integer 0–65535 | `3000` | none, required |
 | `HOST` | address to listen on | `127.0.0.1` | none, required |
 | `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` (any case) | `info` | `info` |
+| `DATABASE_URL` | a `postgres://` or `postgresql://` URL | none, required (locally from `.env`) | none, required |
+
+`DATABASE_URL` holds the database password, so error messages name it but never show its value.
 
 ```sh
 PORT=abc npm start -w api
