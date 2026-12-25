@@ -4,7 +4,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 1. Local database and dependencies
 
-- [ ] 1.1 Add `compose.yaml`, `db/init/01-test-db.sql` and `.env.example` (design §11). This is configuration with no unit test. Verify each scenario of the `database` spec's "Local database runs from Compose" by command, and paste the output into the commit message:
+- [x] 1.1 Add `compose.yaml`, `db/init/01-test-db.sql` and `.env.example` (design §11). This is configuration with no unit test. Verify each scenario of the `database` spec's "Local database runs from Compose" by command, and paste the output into the commit message:
   - With a fresh volume, `docker compose up -d --wait` returns once the database is healthy.
   - `docker compose exec postgres psql -U mandrii -c '\l'` lists `mandrii` and `mandrii_test`, both owned by `mandrii`.
   - `lsof -nP -iTCP:5432 -sTCP:LISTEN` shows `127.0.0.1` only.

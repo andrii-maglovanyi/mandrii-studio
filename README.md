@@ -9,6 +9,7 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 3. Open the project in your AI tool and trust the workspace; untrusted workspaces don't load project skills or steering.
 
 4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root.
+5. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
 
 Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.agents/skills/`.
 

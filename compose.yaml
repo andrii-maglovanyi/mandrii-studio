@@ -1,0 +1,31 @@
+# Local PostgreSQL for development and tests (design: openspec add-database §11).
+# Start: docker compose up -d --wait. Needs POSTGRES_PASSWORD in .env (see .env.example).
+name: mandrii-studio
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: mandrii
+      POSTGRES_DB: mandrii
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+    ports:
+      # Loopback only: a bare "5432:5432" listens on every interface, past the firewall.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/18/docker and
+      # declare the volume at /var/lib/postgresql. Don't mount .../data.
+      - pgdata:/var/lib/postgresql
+      # Runs only when the volume is empty: creates mandrii_test.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Healthy = a password login over TCP to mandrii_test works. The init-time
+      # server listens only on the socket, and pg_isready can't see databases.
+      # $$ leaves the variable for the container's shell.
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U mandrii -d mandrii_test -tAc 'SELECT 1'"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  pgdata:

@@ -74,6 +74,43 @@ curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-
 
 Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx `detail` is never an error's own message. Fastify's client errors (bad or empty JSON, body too large, unsupported media type, wrong `Content-Length`) get a fixed text chosen by their code, a malformed URL gets `The request URL is malformed.` and an overlong URL parameter gets 414 `The request URL is too long.`; anything else gets a generic detail. Field names in `errors` are cut to 200 characters. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
 
+## Database
+
+PostgreSQL 18 runs in Docker from `compose.yaml` in the repo root, with two databases owned by the `mandrii` role: `mandrii` for development and `mandrii_test` for tests.
+
+First time:
+
+```sh
+cp .env.example .env    # then replace change-me (all three places) with a password
+docker compose up -d --wait
+```
+
+The password is in `.env` three times (`POSTGRES_PASSWORD` and the two URLs); keep them the same. Letters and digits are simplest. Other characters work if you percent-encode `@ : / # ? %` in the URLs (for example `@` becomes `%40`).
+
+`--wait` returns once a login to `mandrii_test` works. The port is published on `127.0.0.1:5432` only. If another Postgres already uses 5432, change the left-hand port in `compose.yaml` and in both URLs.
+
+```sh
+docker compose stop          # stop; data is kept
+docker compose up -d --wait  # start again
+docker compose down          # remove the container; data is kept (volume mandrii-studio_pgdata)
+docker compose down -v       # DELETES all local data, including the volume
+```
+
+### Looking at the data
+
+From the terminal, no install needed:
+
+```sh
+docker compose exec postgres psql -U mandrii -d mandrii
+# \dt lists tables, \d posts describes one, \q quits
+```
+
+With a GUI (for example DBeaver, TablePlus or Postico): host `127.0.0.1`, port `5432`, user `mandrii`, password from `.env`, database `mandrii` (or `mandrii_test` for what tests leave behind).
+
+### Resetting
+
+`mandrii_test` is created by `db/init/01-test-db.sql`, which Postgres runs only when the volume is first created. If the volume is older than that script, `mandrii_test` is missing and `docker compose up --wait` never reports healthy. Reset with `docker compose down -v` (this deletes local data), then `docker compose up -d --wait`.
+
 ## Test and check
 
 From the repo root:
