@@ -13,7 +13,17 @@ type LoggerOptions = Exclude<FastifyServerOptions['logger'], boolean | undefined
  */
 const credentialHeaders = ['authorization', 'cookie', 'set-cookie'];
 // Bracket notation, because a dotted path can't hold the hyphen in set-cookie.
-const redactPaths = credentialHeaders.flatMap((name) => [`headers["${name}"]`, `*.headers["${name}"]`]);
+/**
+ * Fields of pg's DatabaseError that can hold stored values or SQL text:
+ * `detail` ("Key (slug)=(hello) already exists.", "Failing row contains
+ * (…, ann@example.com, …)"), `where` and `internalQuery`. The message, code,
+ * constraint, table and column stay; they're enough to debug.
+ */
+const databaseErrorFields = ['detail', 'where', 'internalQuery'];
+const redactPaths = [
+  ...credentialHeaders.flatMap((name) => [`headers["${name}"]`, `*.headers["${name}"]`]),
+  ...databaseErrorFields.map((field) => `err.${field}`),
+];
 
 /**
  * Fastify's default `req` serializer, except `url` is the path without its

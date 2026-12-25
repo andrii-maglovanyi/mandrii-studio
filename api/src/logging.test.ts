@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { loggerOptions } from './logging.js';
-import { resetDatabase, testStore } from './testing/database.js';
+import { resetDatabase, testDatabase, testStore } from './testing/database.js';
 
 beforeEach(resetDatabase);
 
@@ -141,5 +141,48 @@ describe('the req serializer and hostile objects', () => {
     expect(res.statusCode).toBe(200);
     const line = raw.map((entry) => JSON.parse(entry) as { msg: string; req?: unknown }).find((entry) => entry.msg === 'hostile req');
     expect(line?.req).toEqual({});
+  });
+});
+
+describe('database errors in the logs', () => {
+  function capture() {
+    const lines: string[] = [];
+    const stream = { write: (line: string) => lines.push(line) };
+    return { logger: { ...loggerOptions('production', 'info'), stream }, lines };
+  }
+
+  it('keep the code and constraint, but not the row values Postgres puts in the detail', async () => {
+    const { logger, lines } = capture();
+    // A store whose query the database rejects, with a row holding an email.
+    const failing = {
+      ...testStore(),
+      list: async () => {
+        await testDatabase()
+          .insertInto('contact_messages')
+          .values({ name: 'Ann', email: 'ann@example.com', message: '   ' })
+          .execute();
+        return [];
+      },
+    };
+    const app = buildApp({ logger, store: failing });
+
+    const res = await app.inject({ method: 'GET', url: '/posts' });
+
+    expect(res.statusCode).toBe(500);
+    const errorLine = lines.map((line) => JSON.parse(line) as { level: number; err?: Record<string, unknown> }).find((line) => line.level === 50);
+    expect(errorLine?.err).toMatchObject({ code: '23514', constraint: 'contact_messages_message_format' });
+    expect(lines.join('\n')).not.toContain('ann@example.com');
+  });
+
+  it('a 409 slug clash writes no database detail', async () => {
+    const { logger, lines } = capture();
+    const app = buildApp({ logger, store: testStore() });
+    const post = { title: 'Hello', slug: 'hello', body: '' };
+    await app.inject({ method: 'POST', url: '/posts', payload: post });
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: post });
+
+    expect(res.statusCode).toBe(409);
+    expect(lines.join('\n')).not.toContain('Key (slug)=');
   });
 });

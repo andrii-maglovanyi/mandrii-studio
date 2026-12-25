@@ -160,7 +160,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 8. Logs
 
-- [ ] 8.1 Start with failing tests in `logging.test.ts`:
+- [x] 8.1 Start with failing tests in `logging.test.ts`:
   - "a 500 caused by a rejected contact_messages row holding ann@example.com logs code 23514 and the constraint name, and no line contains ann@example.com", using a stub store whose method runs that insert;
   - "a 409 slug clash writes no line containing Key (slug)=".
 
