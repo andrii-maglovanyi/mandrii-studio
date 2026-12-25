@@ -37,7 +37,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - "a value that isn't a URL is rejected, and no message contains either value".
 
   Verify the tests pass.
-- [ ] 2.2 Start with failing tests in `api/src/db/database.test.ts` (design §5). Begin with constructors that pass only the URL to the pool, so the settings tests fail by assertion.
+- [x] 2.2 Start with failing tests in `api/src/db/database.test.ts` (design §5). Begin with constructors that pass only the URL to the pool, so the settings tests fail by assertion.
 
   For `createDatabase`:
   - "SELECT 1 works on the test database";

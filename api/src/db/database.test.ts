@@ -1,0 +1,86 @@
+import { randomUUID } from 'node:crypto';
+import net from 'node:net';
+import { sql } from 'kysely';
+import { afterEach, describe, expect, it } from 'vitest';
+import { waitFor } from '../testing/wait-for.js';
+import { separateTestDatabase, testDatabase, testDatabaseUrl } from '../testing/database.js';
+import { createDatabase, createMigrationDatabase } from './database.js';
+
+const toClose: { destroy(): Promise<void> }[] = [];
+afterEach(async () => {
+  await Promise.all(toClose.splice(0).map((db) => db.destroy()));
+});
+
+describe('createDatabase', () => {
+  it('runs queries on the test database', async () => {
+    const { rows } = await sql<{ one: number }>`SELECT 1 AS one`.execute(testDatabase());
+    expect(rows).toEqual([{ one: 1 }]);
+  });
+
+  it('cancels a query that runs longer than the statement timeout, with code 57014', async () => {
+    const db = separateTestDatabase({ statementTimeoutMs: 200 });
+    toClose.push(db);
+    const started = Date.now();
+    await expect(sql`SELECT pg_sleep(1)`.execute(db)).rejects.toMatchObject({ code: '57014' });
+    expect(Date.now() - started).toBeLessThan(900);
+  });
+
+  it('gives up connecting to a server that never answers within the connection timeout', async () => {
+    const silent = net.createServer(() => {
+      // Accept and say nothing, like a firewall that drops replies.
+    });
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const { port } = silent.address() as net.AddressInfo;
+    const db = createDatabase(`postgres://mandrii:pw@127.0.0.1:${port}/never_test`, { connectionTimeoutMs: 300 });
+    try {
+      const started = Date.now();
+      await expect(sql`SELECT 1`.execute(db)).rejects.toThrow(/timeout/i);
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      await db.destroy();
+      silent.close();
+    }
+  });
+
+  it('names its sessions mandrii-api in pg_stat_activity', async () => {
+    const db = createDatabase(testDatabaseUrl());
+    toClose.push(db);
+    const { rows } = await sql<{ name: string }>`SELECT current_setting('application_name') AS name`.execute(db);
+    expect(rows).toEqual([{ name: 'mandrii-api' }]);
+  });
+
+  it('reports an idle connection the server ended, and the next query still works', async () => {
+    const applicationName = `pool-error-${randomUUID()}`;
+    const errors: Error[] = [];
+    const db = separateTestDatabase({ applicationName, onPoolError: (error) => errors.push(error) });
+    toClose.push(db);
+    await sql`SELECT 1`.execute(db); // leaves one idle connection in the pool
+
+    await sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = ${applicationName}`.execute(
+      testDatabase(),
+    );
+
+    await waitFor(() => errors.length > 0, 'the pool to report the ended connection');
+    expect(errors[0]?.message).toMatch(/terminat/i);
+    const { rows } = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
+    expect(rows).toEqual([{ one: 1 }]);
+  });
+});
+
+describe('createMigrationDatabase', () => {
+  it('has no statement timeout, a 5 s lock timeout and its own application name', async () => {
+    const db = createMigrationDatabase(testDatabaseUrl());
+    toClose.push(db);
+    const { rows } = await sql<{ statement: string; lock: string; name: string }>`
+      SELECT current_setting('statement_timeout') AS statement,
+             current_setting('lock_timeout') AS lock,
+             current_setting('application_name') AS name`.execute(db);
+    expect(rows).toEqual([{ statement: '0', lock: '5s', name: 'mandrii-migrate' }]);
+  });
+});
+
+describe('test environment', () => {
+  it('hides DATABASE_URL from tests', () => {
+    expect(process.env.DATABASE_URL).toBeUndefined();
+  });
+});
