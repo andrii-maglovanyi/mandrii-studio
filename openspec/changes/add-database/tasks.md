@@ -175,7 +175,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 10. Integration check
 
-- [ ] 10.1 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate add-database --strict`. Then do a live run on a fresh volume:
+- [x] 10.1 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate add-database --strict`. Then do a live run on a fresh volume:
   1. `docker compose down -v`, then `docker compose up -d --wait`.
   2. `npm run migrate` prints the four migrations.
   3. Start `npm run dev`, create a post with `curl`, stop the server with Ctrl+C and check it exits 0, then start it again. `GET /posts/{id}` still returns the post.
