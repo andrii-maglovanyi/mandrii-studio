@@ -65,6 +65,8 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /posts/{id}` | 204, or 404 if already deleted |
 
+Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`; the API only creates drafts.
+
 Every response the API builds has an `X-Request-Id` header, and every log line for that request carries the same value as `requestId`. To follow a request across services, send your own `X-Request-Id`: it's reused if it's 1–200 characters of ASCII letters, digits and `_ . : + / = @ -`. Any other value is replaced with a new UUID, and the value you sent is logged once at info as `clientRequestId`. The request itself still succeeds.
 
 ```sh

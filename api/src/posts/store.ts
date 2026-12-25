@@ -5,7 +5,8 @@ export interface Post {
   title: string;
   slug: string;
   body: string;
-  status: 'draft';
+  /** The API only creates drafts; a post published elsewhere reads as published. */
+  status: 'draft' | 'published';
   createdAt: string;
   updatedAt: string;
 }

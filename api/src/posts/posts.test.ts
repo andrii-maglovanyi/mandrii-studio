@@ -560,3 +560,45 @@ describe('a very long unknown field name', () => {
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(2);
   });
 });
+
+// Postgres can't store U+0000 in text, so it's rejected at validation rather
+// than failing in the database as a 500 (posts spec, "Post field rules").
+describe('the NUL character', () => {
+  const nul = '\u0000';
+
+  function messageFor(res: LightMyRequestResponse, field: string): string | undefined {
+    return res.json<ProblemBody>().errors?.find((e) => e.field === field)?.message;
+  }
+
+  it('POST with a title containing NUL gives 400 naming title, and no post is created', async () => {
+    const { app } = setup();
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: `Hello${nul}` } });
+    expectValidationProblem(res, ['title']);
+    expect(messageFor(res, 'title')).toContain('NUL');
+    const list = await app.inject({ method: 'GET', url: '/posts' });
+    expect(list.json()).toEqual({ items: [] });
+  });
+
+  it('PATCH with a body containing NUL gives 400 naming body, and the post is unchanged', async () => {
+    const { app } = setup();
+    const created = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const { id } = created.json<Post>();
+    const res = await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { body: `a${nul}b` } });
+    expectValidationProblem(res, ['body']);
+    expect(messageFor(res, 'body')).toContain('NUL');
+    const after = await app.inject({ method: 'GET', url: `/posts/${id}` });
+    expect(after.json()).toEqual(created.json());
+  });
+
+  it('a slug containing NUL gives 400 naming slug', async () => {
+    const { app } = setup();
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, slug: `hello${nul}` } });
+    expectValidationProblem(res, ['slug']);
+  });
+
+  it('still accepts a title with a visible character and no NUL', async () => {
+    const { app } = setup();
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: ' x ' } });
+    expect(res.statusCode).toBe(201);
+  });
+});

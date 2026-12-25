@@ -98,7 +98,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 4. Posts API rules
 
-- [ ] 4.1 Start with failing tests in `posts.test.ts`, still on today's in-memory store:
+- [x] 4.1 Start with failing tests in `posts.test.ts`, still on today's in-memory store:
   - "POST with a title containing U+0000 gives 400 naming title, and no post is created";
   - "PATCH with a body containing U+0000 gives 400 naming body, and the post is unchanged";
   - "a slug containing U+0000 gives 400 naming slug".
