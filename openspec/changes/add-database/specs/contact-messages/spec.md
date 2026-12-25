@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Stores messages visitors send through the contact form, records whether the owner has been notified of each one, and marks when each must be deleted. The form endpoint, notifications and cleanup come in later changes; this capability starts with the rules the database enforces.
+Stores messages visitors send through the contact form, records whether the owner has been notified of each one, and marks when each must be deleted. The form endpoint, notifications and cleanup come in later changes; this capability starts with the rules the database enforces. Nothing deletes messages yet: `delete_after` only records the date.
 
 ## ADDED Requirements
 
@@ -22,11 +22,11 @@ The database SHALL store each message with an `id`, `name`, `email`, `message` a
 - **THEN** the database rejects it
 
 ### Requirement: Messages carry a deletion date
-Each message SHALL have a `delete_after` time, which SHALL default to 180 days after `created_at` and MAY be set explicitly. It SHALL never be empty.
+Each message SHALL have a `delete_after` time, which SHALL default to exactly 4320 hours (180 days of 24 hours) after `created_at` and MAY be set explicitly. It SHALL never be empty.
 
 #### Scenario: Default deletion date
 - **WHEN** a message is inserted without `delete_after`
-- **THEN** its `delete_after` is exactly 180 days after its `created_at`
+- **THEN** its `delete_after` is exactly 4320 hours after its `created_at`, whatever the session time zone
 
 #### Scenario: Empty deletion date
 - **WHEN** a message is inserted with `delete_after` set to NULL

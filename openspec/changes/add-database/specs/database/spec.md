@@ -7,7 +7,7 @@ Runs the PostgreSQL database the API stores its data in, changes its schema only
 ## ADDED Requirements
 
 ### Requirement: Local database runs from Compose
-`docker compose up` SHALL start PostgreSQL 18 with a `mandrii` database for development and a `mandrii_test` database for tests, both owned by the `mandrii` role. Its port SHALL be published on the loopback address only. Its data SHALL survive the container being removed and created again. A health check SHALL report it healthy only once both databases accept connections.
+`docker compose up` SHALL start PostgreSQL 18 with a `mandrii` database for development and a `mandrii_test` database for tests, both owned by the `mandrii` role. Its port SHALL be published on the loopback address only. Its data SHALL survive the container being removed and created again. A health check SHALL report it healthy only once a password login to `mandrii_test` succeeds.
 
 #### Scenario: First start
 - **WHEN** a developer runs `docker compose up -d --wait` with no database volume yet
@@ -25,6 +25,10 @@ Runs the PostgreSQL database the API stores its data in, changes its schema only
 #### Scenario: Password missing
 - **WHEN** `docker compose up` runs without `POSTGRES_PASSWORD` set in the environment or in `.env`
 - **THEN** Compose refuses to start and names `POSTGRES_PASSWORD`
+
+#### Scenario: Test database missing
+- **WHEN** the volume was created without `mandrii_test`, for example before the init script existed
+- **THEN** the health check never reports healthy, and `docker compose up -d --wait` fails
 
 ### Requirement: Migrations are applied by one command
 `npm run migrate` SHALL apply every migration not yet applied to the database named by `DATABASE_URL`, in the order of their names. It SHALL print the name of each applied migration and exit 0. If any migration in the run fails, it SHALL apply none of that run's migrations, name the failed one, and exit 1.
@@ -46,8 +50,12 @@ Runs the PostgreSQL database the API stores its data in, changes its schema only
 - **WHEN** `npm run migrate` runs while no database answers at `DATABASE_URL`
 - **THEN** the command exits 1 with a message that doesn't contain the password
 
-### Requirement: Applied migrations are never changed
-`npm run migrate` SHALL refuse to run, applying nothing and exiting 1, when a migration recorded as applied is missing from the migrations folder, or when a pending migration sorts before one already applied.
+#### Scenario: Long migration
+- **WHEN** a migration runs for longer than the API's 5-second query limit
+- **THEN** it is not cancelled for that reason
+
+### Requirement: Migrations run in a fixed order
+`npm run migrate` SHALL refuse to run, applying nothing and exiting 1, when a migration recorded as applied is missing from the migrations folder, or when a pending migration sorts before one already applied. Editing an applied migration isn't detected; the rule against it is documented for developers.
 
 #### Scenario: Applied migration removed
 - **WHEN** a migration that was applied has been deleted or renamed
@@ -58,29 +66,37 @@ Runs the PostgreSQL database the API stores its data in, changes its schema only
 - **THEN** `npm run migrate` exits 1 and applies nothing
 
 ### Requirement: Tests use only a test database
-The test run SHALL connect only to the database named by `TEST_DATABASE_URL`, and SHALL refuse to start, changing nothing, unless that variable is set and the database name ends in `_test`. Before the tests run, that database SHALL be migrated to the latest migration.
+The test run SHALL connect only to the database named by `TEST_DATABASE_URL`. It SHALL refuse to start, changing nothing, unless that URL names a database ending in `_test` on a loopback host, and differs from `DATABASE_URL` when that is set. Each test run SHALL rebuild the test database's schema from empty by applying every migration.
 
 #### Scenario: Test database
-- **WHEN** `TEST_DATABASE_URL` names `mandrii_test`
-- **THEN** the test run migrates it and the tests run against it
+- **WHEN** `TEST_DATABASE_URL` names `mandrii_test` on `127.0.0.1`
+- **THEN** the test run rebuilds its schema with every migration and the tests run against it
 
 #### Scenario: Development database named
 - **WHEN** `TEST_DATABASE_URL` names `mandrii`
 - **THEN** the test run stops before any test, says the database name must end in `_test`, and no table in `mandrii` changes
+
+#### Scenario: Same URL as the app
+- **WHEN** `TEST_DATABASE_URL` and `DATABASE_URL` name the same database
+- **THEN** the test run stops before any test and names both variables
+
+#### Scenario: Remote host
+- **WHEN** `TEST_DATABASE_URL` names a host other than `127.0.0.1`, `::1` or `localhost`
+- **THEN** the test run stops before any test
 
 #### Scenario: Variable missing
 - **WHEN** `TEST_DATABASE_URL` is unset
 - **THEN** the test run stops before any test and names `TEST_DATABASE_URL`
 
 ### Requirement: Ids are assigned by the database
-Every table with an `id` column SHALL have the database assign it as a version 7 UUID when a row is inserted without one, so ids are unique, not guessable from other ids, and in creation order.
+Every table with an `id` column SHALL have the database assign it as a version 7 UUID when a row is inserted without one. Such ids are unique, can't be guessed from other ids, and are roughly in creation order. Ordering of rows SHALL NOT rely on ids alone.
 
 #### Scenario: Row inserted without an id
 - **WHEN** a row is inserted into `posts`, `tags` or `contact_messages` without an `id`
 - **THEN** its `id` is a version 7 UUID
 
-#### Scenario: Later rows sort later
-- **WHEN** two rows are inserted into the same table one after the other
+#### Scenario: Rows from one connection
+- **WHEN** two rows are inserted into the same table one after the other on the same connection
 - **THEN** the second row's `id` sorts after the first row's
 
 #### Scenario: Duplicate id

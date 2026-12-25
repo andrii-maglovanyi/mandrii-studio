@@ -22,7 +22,11 @@ Behaviour this design relies on, checked in this session:
 - **Kysely 0.29.10** (read from its source):
   - `Migrator` takes a database lock. On Postgres it runs a whole `migrateToLatest` batch in one transaction, unless `disableTransactions` is set.
   - It fails when an applied migration is missing, or when a pending one sorts before an applied one (`allowUnorderedMigrations` defaults to false).
+  - It records migration names only, not file contents. An edited migration that was already applied is never run again.
   - `down` is optional.
+  - The `sql` tag builds the query from the template's cooked strings. So `` sql`title ~ '\S'` `` sends `title ~ 'S'` to Postgres: JavaScript turns the unknown escape `\S` into `S` (checked with Node). Migration source must write `\\S`.
+- **Postgres `text` can't store the NUL character (U+0000)** ([character types](https://www.postgresql.org/docs/18/datatype-character.html)). The API's schemas allow it today, so a title with `\u0000` would pass validation and fail in the database with a 500.
+- **`pg_isready` reports whether the server accepts connections.** It doesn't need valid credentials or an existing database ([docs](https://www.postgresql.org/docs/18/app-pg-isready.html)), so it can't show that `mandrii_test` exists.
 - **`pg-pool`:**
   - It emits `'error'` when an idle connection fails, and Node crashes on an unhandled `'error'` event.
   - With `connectionTimeoutMillis` unset, it waits for a connection forever.
@@ -73,6 +77,7 @@ The SQL below is what the migrations run.
 
 - **Constraints are named** so the store can recognise them in errors (decision 6).
 - **Rules the app also has are copied into the migration, not imported.** Kysely's docs say migrations must be "frozen in time": a migration that imports `schemas.ts` would change meaning when `schemas.ts` changes.
+- **In the TypeScript migration files, every `\S` is written `\\S`** (see Context). The SQL below shows what Postgres receives. Positive tests store values with no letter S (title "Hello", tag name "Go", message "Hi"). Without them, a constraint corrupted to "contains an S" would pass every rejection test and still reject real input.
 
 ```sql
 -- 0001-create-posts
@@ -121,7 +126,7 @@ CREATE TABLE contact_messages (
   email            text NOT NULL,
   message          text NOT NULL,
   created_at       timestamptz NOT NULL DEFAULT now(),
-  delete_after     timestamptz NOT NULL DEFAULT now() + interval '180 days',
+  delete_after     timestamptz NOT NULL DEFAULT now() + interval '4320 hours',
   emailed_at       timestamptz,
   telegram_sent_at timestamptz,
   CONSTRAINT contact_messages_name_format CHECK (char_length(name) <= 100 AND name ~ '\S'),
@@ -138,7 +143,11 @@ Why each choice:
 
 - **`uuid` with `DEFAULT uuidv7()`.** Ids are unique and can't be guessed from each other. They don't reveal how many rows exist, and they're time-ordered, so new rows go at the end of the primary-key index like a sequence. The timestamp inside is readable, but `createdAt` is already public. `bigint` identity was rejected: sequential ids let anyone guess the next draft's URL and count the posts. UUIDv4 was rejected because random ids scatter inserts across the index. The API already returns UUIDs, so clients see the same id format.
 - **`text` with `CHECK`, not `varchar(n)`.** A length limit is a rule, and a named `CHECK` says which rule failed. Changing it is a quick constraint swap, while changing a column type can rewrite the table. This is the Postgres wiki's advice ([Don't Do This](https://wiki.postgresql.org/wiki/Don't_Do_This#Don.27t_use_varchar.28n.29_by_default)).
-- **`char_length` counts characters, as the API's validation does.** Fastify's Ajv counts code points too, so the API and the database agree on what "200 characters" means.
+- **The database must never reject what the API accepts.** If it did, a valid request would get a 500. Three places where they could disagree:
+  - **Length.** `char_length` counts code points, and Fastify's Ajv does too, so "200 characters" means the same in both.
+  - **Whitespace.** JavaScript's `\S` and Postgres's `\S` use different lists of space characters. Postgres asks the C library for the database's locale (`en_US.utf8` in the image). A schema test inserts a title made of each character in a list of Unicode space-like characters (U+0085, U+00A0, U+1680, U+180E, U+2000–U+200B, U+2028, U+2029, U+202F, U+205F, U+3000, U+FEFF). It checks that the database never rejects a title that the API's pattern accepts. If the test finds one, the database check is loosened to match. The app is the precise check, and the database is the backstop.
+  - **NUL.** The API's patterns now reject U+0000 in `title`, `slug` and `body`, with a 400 naming the field (posts spec, "Post field rules"). This is checked at validation, rather than by mapping Postgres error `22021` after the request has reached storage. The title pattern becomes `^[^\u0000]*[^\s\u0000][^\u0000]*$`: at least one visible character and no NUL. The body pattern becomes `^[^\u0000]*$`. The slug pattern already excludes NUL. The readable messages in `problem.ts` gain the NUL case. The tag and contact endpoints will need the same rule when they're built.
+- **`delete_after` defaults to `now() + interval '4320 hours'`, not `'180 days'`.** Adding days to a `timestamptz` follows the session time zone's calendar, so across a daylight-saving change "180 days" is an hour more or less than 4320 hours. Hours are exact whatever the time zone. Nothing deletes messages yet; the column only records the date for the cleanup job.
 - **`status` as `text` with a `CHECK`, not a Postgres enum.** You can't remove a value from an enum without recreating the type. Replacing a `CHECK` is a one-line migration.
 - **`timestamptz` everywhere.** It stores an absolute instant. Plain `timestamp` drops the time zone and breaks when the server's zone changes (also from Don't Do This).
 - **The database clock sets every timestamp.** `created_at` and `updated_at` default to `now()`, and `update` sets `updated_at = now()`. `now()` is fixed for the whole transaction, so a new post has `createdAt` equal to `updatedAt`, as the posts spec requires. One clock means no skew between API instances. The in-memory store's injectable `now` goes away; tests check order and equality, not exact times.
@@ -157,28 +166,59 @@ Why each choice:
 
 ### 4. Migration runner and `npm run migrate`
 
-- `api/src/db/migrate.ts` exports `migrateToLatest(db, folder)`. It wraps Kysely's `Migrator` and `FileMigrationProvider`, and returns the applied names or the error.
-- `api/src/db/migrate-cli.ts` reads `DATABASE_URL` (`--env-file-if-exists=../.env`, so locally it comes from `.env`). It prints each applied name, or "No pending migrations", and exits 0, or 1 on any error. It closes the pool either way.
-- `npm run migrate -w api` runs it, and the root `npm run migrate` delegates to it.
+- **`api/src/db/migrate.ts`** exports `migrateToLatest(db, { folder, migrationTableSchema })`. It wraps Kysely's `Migrator` and `FileMigrationProvider`, and returns the applied names or the error. `folder` defaults to `api/src/db/migrations`, and `migrationTableSchema` defaults to `public`.
+- **`api/src/db/migrate-command.ts`** exports `runMigrateCommand({ databaseUrl, folder?, migrationTableSchema?, write })`, which resolves to an exit code (0 or 1). It:
+  - opens a migration connection (decision 5), not the API's;
+  - runs `migrateToLatest`;
+  - writes each applied name, or "No pending migrations", through `write`;
+  - on failure, writes the failed migration's name and the error message;
+  - always closes the connection.
+
+  `folder` and `migrationTableSchema` exist for tests only. The command line has no flags for them, so production always uses the defaults.
+- **`api/src/db/migrate-main.ts`** is the whole entry point: it reads `DATABASE_URL`, calls `runMigrateCommand` with `process.stdout.write`, and sets `process.exitCode`. A missing or invalid `DATABASE_URL` uses the same message as the API's config check, and never prints the value. `npm run migrate -w api` runs `tsx --env-file-if-exists=../.env src/db/migrate-main.ts`, so locally the URL comes from `.env`. The root `npm run migrate` delegates to it.
+- **Tests:**
+  - `migrate.test.ts` and `migrate-command.test.ts` call the functions in-process with fixture folders and a throwaway `migrator_test` schema. That keeps fixture names out of the real `kysely_migration` table, so the "applied migration missing" check can't misfire.
+  - One spawned smoke test runs `npm run migrate` against the test database and expects "No pending migrations", since global setup has just migrated it. A second spawned test points it at a closed port and checks exit code 1 and that the password is absent.
+- **When "never edit" applies.** A migration is frozen once it has been applied to a database other than the throwaway test database, or merged to `main`. The test database is rebuilt from empty on every run (decision 8), so editing a migration that's still on your branch is safe until then. The rule is documented, not enforced: Kysely doesn't store checksums. Adding checksum checks would mean more code for a mistake that one developer is unlikely to make.
 - **Forward-only, no `down`.** A `down` that's never run in production is untested code that drops tables. Production fixes are new migrations. Locally, start over with `docker compose down -v`. Rails, Django and Flyway all work forward-only in practice. Flyway's free edition has no undo at all.
 - **A separate step, never at API startup.** Twelve-Factor calls this an admin process ([XII](https://12factor.net/admin-processes)). Heroku's release phase and Fly's `release_command` do the same thing: the migration runs once, before the new version starts. Kysely's lock makes concurrent runs safe, but a slow migration at startup would also delay every instance's health check.
 - **Atomic.** The whole batch is one transaction (see Context). If migration 3 of 4 fails, 1 and 2 are rolled back too. Later operations that can't run in a transaction, such as `CREATE INDEX CONCURRENTLY`, will need `disableTransactions` for that run. That's for a future change on a large table.
-- **Tests of the runner** use fixture migrations in a throwaway schema (`migrator_test`, also passed as `migrationTableSchema`). They check order, the "nothing pending" case, rollback of a failed batch, and refusal on a missing or out-of-order migration. Then they drop the schema. The real migrations are tested by the schema tests (decision 8).
+- **Tests of the runner** check order, the "nothing pending" case, rollback of a failed batch, and refusal on a missing or out-of-order migration. Then they drop the `migrator_test` schema. The real migrations are tested by the schema tests (decision 8).
 
 ### 5. Connection settings
 
-`api/src/db/database.ts` exports `createDatabase(url, { onPoolError, ...timeouts })`, which returns a `Kysely<Database>` over a `pg.Pool`:
+`api/src/db/database.ts` exports two constructors over a `pg.Pool`. Both return a `Kysely<Database>`. The API and migrations need different limits, so neither borrows the other's settings.
+
+**`createDatabase(url, { onPoolError, ...overrides })`, for the API:**
 
 | Setting | Value | Why |
 |---|---|---|
 | `max` | 10 (pg's default) | Plenty for one instance. Managed Postgres plans often allow only 20 to 100 connections in total. |
-| `connectionTimeoutMillis` | 5000 | pg's default is to wait forever, so an unreachable database would hang every request. |
+| `connectionTimeoutMillis` | 3000 | pg's default is to wait forever, so an unreachable database would hang every request. |
 | `statement_timeout` | 5000 | The server cancels a runaway query. It stays below the 10 s shutdown deadline, so a slow query can't hold up shutdown. |
 | `query_timeout` | 6000 | Client-side timer for a connection that died silently, where the server can't cancel anything. |
 | `application_name` | `mandrii-api` | Shows in `pg_stat_activity`, so you can tell the API's sessions from your GUI's. |
 
-- **Pool errors are logged, not fatal.** The pool's `'error'` event goes to `onPoolError`, which `server.ts` points at `app.log.error`. An idle connection dropped by a database restart then becomes a log line, and the pool opens a new connection on the next query.
+How the limits add up to the posts spec's 10-second bound:
+- Unreachable database: about 3 s (the connection wait).
+- Slow query: about 5 s (statement timeout).
+- Worst case, a slow connection followed by a dead one: 3 + 6 = 9 s.
+
+Each case leaves a margin under 10 s.
+
+**`createMigrationDatabase(url)`, for `npm run migrate`:**
+
+| Setting | Value | Why |
+|---|---|---|
+| `max` | 1 | Migrations run one at a time. |
+| `connectionTimeoutMillis` | 3000 | Fail fast when the database is unreachable. |
+| `statement_timeout` | 0 (none) | A large index build or table rewrite can legitimately take minutes. |
+| `lock_timeout` | 5000 | Waiting for a lock the API holds would queue every API query behind the migration. Failing after 5 s and retrying later is safer. This is common migration practice, for example GitLab's and the strong_migrations gem's. |
+| `application_name` | `mandrii-migrate` | Distinguishes it from API sessions. |
+
+- **Pool errors are logged, not fatal.** The API pool's `'error'` event goes to `onPoolError`, which `server.ts` points at `app.log.error`. An idle connection dropped by a database restart then becomes a log line, and the pool opens a new connection on the next query. The posts spec's "Database comes back" scenario tests this end to end: restart through `pg_terminate_backend` of every API session, then the next `GET /posts` gets 200.
 - **Timeouts are options** so tests can use short ones.
+- **The migration limits are tested** with a fixture migration that stores `current_setting('statement_timeout')` and `current_setting('lock_timeout')` in a table. The test expects `0` and `5s`. That proves the database spec's "Long migration" scenario without a test that sleeps for 5 seconds.
 
 ### 6. Postgres post store
 
@@ -188,7 +228,10 @@ Why each choice:
 - **Slug clashes come from the database, not a lookup first.** `create` and `update` catch error `23505` with constraint `posts_slug_key` and return `slug_taken`. A lookup-then-insert can race: two requests both see the slug free and one then fails with a 500. Mapping the unique violation makes the posts spec's "two creates at once" scenario hold. Other errors are rethrown and become 500.
 - **Every write is a single statement with `RETURNING`.** `update` sets only the fields sent, plus `updated_at = now()`. No row returned means `not_found`. `remove` uses `DELETE … RETURNING id`.
 - **List order is `ORDER BY created_at, id`.** `id` breaks ties between posts created in the same transaction or microsecond.
-- **`Post.status` becomes `'draft' | 'published'`.** The column allows both, and only the API's create path is limited to drafts. The posts spec still says every post the API creates is a draft, and nothing in this change publishes.
+- **`Post.status` becomes `'draft' | 'published'`.** The column allows both, so a published row (written by a later change or by `psql`) is returned as `"published"`. The posts spec's "Post representation" is updated to match, and `POST /posts` still only creates drafts.
+  - **The response schema lists the two values:** `{ type: 'string', enum: ['draft', 'published'] }`, written with TypeBox. It documents the contract for the future OpenAPI file. It doesn't change what's sent: Fastify's serializer writes a string field as given and doesn't check `enum`. The database `CHECK` is what guarantees the value.
+  - **`const` and a union of literals stay out.** The note in `schemas.ts` explains why for `const`: the serializer writes the constant whatever the handler returned. A union of literals compiles to `anyOf` with `const` branches, which brings the same risk back.
+  - **A route test reads one stored draft and one stored published post,** and checks that each comes back with its own status.
 
 ### 7. One store, real database in tests
 
@@ -207,12 +250,19 @@ Why each choice:
 ### 8. Test database setup
 
 - **`api/src/testing/global-setup.ts`** is Vitest's `globalSetup`:
-  1. It loads `../.env` with `process.loadEnvFile` if the file exists.
-  2. It reads `TEST_DATABASE_URL`. It fails if the variable is unset, or if the URL's database name doesn't end in `_test`. That rule is a pure function with its own unit tests.
-  3. It runs `migrateToLatest` against that database.
-  4. It hands the URL to the tests with Vitest's `provide`, and tests read it with `inject`.
+  1. **It reads only `TEST_DATABASE_URL`.** The value comes from the real environment (CI), or failing that from `../.env`, parsed with Node's `util.parseEnv`. It doesn't use `process.loadEnvFile`, which would put every `.env` variable, `DATABASE_URL` included, into the environment the test workers inherit.
+  2. **It checks the URL** with `checkTestDatabaseUrl(testUrl, appUrl)`, a pure function with its own unit tests. The check fails when:
+     - the URL is unset or isn't a URL;
+     - the database name doesn't end in `_test`;
+     - the host isn't loopback (`127.0.0.1`, `::1` or `localhost`);
+     - it names the same host, port and database as `DATABASE_URL`, when that is set in the environment.
 
-  If the database is unreachable, it fails with "start it with `docker compose up -d --wait`".
+     Messages never quote either value.
+  3. **It deletes `process.env.DATABASE_URL`,** so no test code can read it by accident. The only code that reads `DATABASE_URL` is `server.ts` and `migrate-main.ts`. Tests spawn those with an explicit environment.
+  4. **It rebuilds the schema:** `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`, then `migrateToLatest`. Every run migrates from empty, which proves the migrations work from zero. It also makes a migration you're still editing on your branch take effect. This is how Rails prepares its test database (`db:test:prepare`).
+  5. **It hands the URL to the tests** with Vitest's `provide`, and tests read it with `inject`.
+
+  If the database is unreachable, it fails with "start it with `docker compose up -d --wait`". If `mandrii_test` doesn't exist, it says so, and that the volume predates the init script.
 - **Schema tests** (`api/src/db/schema.test.ts`) insert rows with SQL. They assert the error code and constraint name for each rule in the `database`, `posts`, `tags` and `contact-messages` specs, for example `23514` and `posts_published_has_date`. They also check that each index exists in `pg_indexes` with its definition, since an index has no visible behaviour to test otherwise.
 - **`server.test.ts`** passes the test URL as `DATABASE_URL` to spawned servers.
 
@@ -252,10 +302,12 @@ services:
       - pgdata:/var/lib/postgresql
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mandrii"]
+      # Healthy = a password login over TCP to mandrii_test works, so both the
+      # final server (not the init-time one) and the test database are there.
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U mandrii -d mandrii_test -tAc 'SELECT 1'"]
       interval: 2s
       timeout: 3s
-      retries: 30
+      retries: 60
 volumes:
   pgdata:
 ```
@@ -263,8 +315,10 @@ volumes:
 - **`name:`** fixes the project name, so the volume stays `mandrii-studio_pgdata` even if the folder is renamed.
 - **The volume is mounted at `/var/lib/postgresql`**, where the 18 image declares it. A mount at `…/data` (the 17-and-older path) would leave the data in an anonymous volume that's lost when the container is recreated.
 - **The port is published on loopback only.** A bare `5432:5432` listens on every interface, and Docker's port rules bypass the macOS and Linux firewalls.
-- **`${POSTGRES_PASSWORD:?…}`** makes Compose refuse to start without a password, rather than run with an empty one. Compose reads it from `.env` next to `compose.yaml`. The password must be URL-safe (letters and digits), because it also appears in `DATABASE_URL`.
-- **The health check uses TCP (`-h 127.0.0.1`).** While init scripts run, the temporary server listens only on the socket, so a socket check would say "ready" before `mandrii_test` exists. `pg_isready` checks the server, not a database, so the user and database flags only affect what it reports.
+- **The host port is fixed at 5432.** You have no local Postgres, so nothing will clash. A `POSTGRES_PORT` variable would be one more value to keep in step with both URLs. If a clash ever happens, the README says to change the port in both places.
+- **`${POSTGRES_PASSWORD:?…}`** makes Compose refuse to start without a password, rather than run with an empty one. Compose reads it from `.env` next to `compose.yaml`.
+- **The password appears in three variables** in `.env.example`: `POSTGRES_PASSWORD`, `DATABASE_URL` and `TEST_DATABASE_URL`, on adjacent lines with a comment to change all three together. Building the URLs from parts in code was rejected. `DATABASE_URL` is the one value a host gives you, so the API reads it as is everywhere. Any password works, but characters such as `@`, `:`, `/` or `#` must be percent-encoded in the two URLs. `.env.example` says so and suggests a letters-and-digits password to avoid it.
+- **The health check runs a real login with `psql` over TCP to `mandrii_test`.** `pg_isready` can't prove a database exists (see Context), and the init-time server listens only on the socket. So a TCP login to `mandrii_test` succeeds only once the final server runs and the test database is there. A volume without `mandrii_test` never turns healthy, so `--wait` fails instead of the tests failing later. `$$` stops Compose from substituting the variable, so the shell inside the container reads its own `POSTGRES_PASSWORD`. `retries: 60` at a 2 s interval gives about 2 minutes before "unhealthy", which matches CI's `--wait-timeout 120`.
 - **`db/init/01-test-db.sql`** holds `CREATE DATABASE mandrii_test;`. It runs as `POSTGRES_USER`, so `mandrii` owns it. It runs only on an empty volume, and the README says to `docker compose down -v` (which deletes local data) if `mandrii_test` is missing.
 - **One role for both databases is fine locally.** It's a superuser, as the image always creates. Production gets an owner role for migrations and an app role limited to reading and writing rows, with the deploy change.
 - **`.env.example`** (committed) lists `POSTGRES_PASSWORD`, `DATABASE_URL` and `TEST_DATABASE_URL`, with a placeholder password. `.gitignore` already ignores `.env` and keeps `.env.example`.
@@ -277,7 +331,7 @@ volumes:
   - and service containers can't mount repo files, so the init script wouldn't run there.
 
   The image pull adds roughly 10 to 20 s per run.
-- **`dependabot.yml`** gets a `docker-compose` entry (directory `/`, weekly, minor and patch grouped). It ignores semver-major updates of `postgres`, since a major needs a data migration.
+- **`dependabot.yml`** gets a `docker-compose` entry: directory `/`, weekly, and a `compose-minor-patch` group with `update-types: [minor, patch]`, as the npm entry has. It ignores semver-major updates of `postgres`, since a major needs a data migration.
 
 ### 13. Docs
 
@@ -297,11 +351,13 @@ volumes:
 - **`npm test` now needs Docker running.** → `globalSetup` fails with one clear line saying how to start the database, instead of 165 connection errors.
 - **Test files run one at a time (+2 s).** → Measured and acceptable. A per-worker database is the next step if the suite gets slow.
 - **Hand-written table types can drift from the schema.** → Store and schema tests run against the migrated database. A drift that matters fails a test or the typecheck.
-- **Tag and contact tables are designed before their APIs**, and may need changes when those APIs arrive. → While the tables are empty, a change is a cheap new migration.
+- **Tag and contact tables are designed before their APIs** (the owner's decision, so the whole schema is reviewed at once), and may need changes when those APIs arrive. Their five indexes serve no query yet. → While the tables are empty, a change is a cheap new migration, and an index on an empty table costs nothing.
+- **The test database is dropped and rebuilt on every run.** → It only ever holds test data. The guard (decision 8) makes sure the URL can't point anywhere else.
 - **The `18.7` tag is rebuilt in place for OS patches**, so it's not byte-for-byte reproducible. → Accepted; a digest pin costs weekly update noise (decision 1).
 - **`docker compose down -v` deletes local data.** → The README says so next to the command.
-- **A 5 s statement timeout could cancel a legitimate long query.** → None exist. It's an option on `createDatabase` if one ever does.
-- **The init script runs only once.** If the volume was created before the script existed, `mandrii_test` is missing. → The README covers it, and `globalSetup` reports the missing database by name.
+- **A 5 s statement timeout could cancel a legitimate long API query.** → None exist. It's an option on `createDatabase` if one ever does. Migrations have no statement timeout (decision 5).
+- **The init script runs only once.** If the volume was created before the script existed, `mandrii_test` is missing. → The health check fails, the README covers it, and `globalSetup` reports the missing database by name.
+- **A future migration might be edited after it has been applied to the development database.** Nothing detects that. → The README states when a migration is frozen (decision 4), and every test run rebuilds from empty, so the edited version is what gets tested.
 
 ## Migration Plan
 
