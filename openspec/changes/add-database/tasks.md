@@ -130,7 +130,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - "postgres:// and postgresql:// are accepted".
 
   Add `databaseUrl` to `readConfig` (design §9). In the same task, pass the test database URL as `DATABASE_URL` in every spawned environment in `server.test.ts`, and update the config tests whose valid-config assertions change, because the spec now requires `DATABASE_URL`. Verify all tests pass, including the existing server tests, and the README's configuration table lists `DATABASE_URL`.
-- [ ] 6.2 Start with failing tests in `server.test.ts`:
+- [x] 6.2 Start with failing tests in `server.test.ts`:
   - "DATABASE_URL naming a closed port exits 1 within 10 s, logs database unreachable, and nothing listens";
   - "a wrong password wrong-s3cret exits 1, and neither stdout nor stderr contains wrong-s3cret";
   - "with a valid DATABASE_URL, a post created through the spawned server is in the test database".

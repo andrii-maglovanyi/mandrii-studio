@@ -1,7 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { type AddressInfo, createServer } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { testDatabaseUrl } from './testing/database.js';
+import { testDatabase, testDatabaseUrl } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
 
 /**
@@ -84,6 +85,57 @@ describe('startup', { timeout: 15_000 }, () => {
     await server.listening();
 
     expect(server.stderr()).toBe('');
+  });
+});
+
+describe('the database at startup', { timeout: 15_000 }, () => {
+  const jsonLines = (stdout: string) =>
+    stdout
+      .split('\n')
+      .filter((line) => line !== '')
+      .map((line) => JSON.parse(line) as { level: number; msg: string });
+
+  it('exits 1 within 10 s when nothing answers at DATABASE_URL, without listening', async () => {
+    const started = Date.now();
+    const server = startServer({
+      NODE_ENV: 'production',
+      PORT: '0',
+      HOST: '127.0.0.1',
+      DATABASE_URL: 'postgres://mandrii:pw@127.0.0.1:1/mandrii_test',
+    });
+
+    expect(await server.exited).toBe(1);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(jsonLines(server.stdout())).toEqual(expect.arrayContaining([expect.objectContaining({ level: 50, msg: 'database unreachable' })]));
+    expect(server.stdout()).not.toContain('listening');
+  });
+
+  it('exits 1 on a wrong password, and never prints it', async () => {
+    const url = new URL(testDatabaseUrl());
+    // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- a deliberately wrong password, to check it's never printed
+    url.password = 'wrong-s3cret';
+    const server = startServer({ NODE_ENV: 'production', PORT: '0', HOST: '127.0.0.1', DATABASE_URL: url.href });
+
+    expect(await server.exited).toBe(1);
+    expect(jsonLines(server.stdout()).map((line) => line.msg)).toContain('database unreachable');
+    expect(server.stdout() + server.stderr()).not.toContain('wrong-s3cret');
+  });
+
+  it('stores a post created through the started server in the database', async () => {
+    const server = startServer({ PORT: '0' });
+    const url = await server.listening();
+    const slug = `spawned-${randomUUID()}`;
+
+    const res = await fetch(`${url}/posts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'From a process', slug, body: '' }),
+    });
+
+    expect(res.status).toBe(201);
+    const row = await testDatabase().selectFrom('posts').select('title').where('slug', '=', slug).executeTakeFirst();
+    expect(row).toEqual({ title: 'From a process' });
+    await testDatabase().deleteFrom('posts').where('slug', '=', slug).execute();
   });
 });
 
