@@ -58,7 +58,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 3. Migrations and schema
 
-- [ ] 3.1 Start with failing tests in `api/src/db/migrate.test.ts` for `migrateToLatest(db, { folder, migrationTableSchema })`, using fixture folders and the throwaway `migrator_test` schema (design §4). Begin with a stub that returns an empty list.
+- [x] 3.1 Start with failing tests in `api/src/db/migrate.test.ts` for `migrateToLatest(db, { folder, migrationTableSchema })`, using fixture folders and the throwaway `migrator_test` schema (design §4). Begin with a stub that returns an empty list.
   - "applies pending migrations in name order and returns their names";
   - "a second run applies none";
   - "when the second of two fails, neither is applied and the error names it";
