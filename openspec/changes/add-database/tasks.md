@@ -19,7 +19,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - resetting, with a warning about `down -v`.
 
   Update the database line in `openspec/config.yaml`. Add the backlog entries for production roles, a readiness endpoint, and retry columns.
-- [ ] 1.2 Install `kysely`, `pg` and `@types/pg` (dev) in `api/` (approved). Verify:
+- [x] 1.2 Install `kysely`, `pg` and `@types/pg` (dev) in `api/` (approved). Verify:
   - `npm ls kysely pg @types/pg -w api` shows them;
   - the lockfile changes only for them and their dependencies;
   - `npm audit` reports 0 vulnerabilities;
