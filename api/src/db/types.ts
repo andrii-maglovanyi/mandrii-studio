@@ -34,8 +34,24 @@ export interface PostTagsTable {
   tag_id: string;
 }
 
+export interface ContactMessagesTable {
+  id: Generated<string>;
+  name: string;
+  /** Stored as typed; look it up with lower(email). */
+  email: string;
+  message: string;
+  created_at: DefaultedTimestamp;
+  /** Nothing deletes messages yet; the cleanup job will use this. */
+  delete_after: DefaultedTimestamp;
+  /** NULL: the email notification hasn't been sent yet. */
+  emailed_at: OptionalTimestamp;
+  /** NULL: the Telegram notification hasn't been sent yet. */
+  telegram_sent_at: OptionalTimestamp;
+}
+
 export interface Database {
   posts: PostsTable;
   tags: TagsTable;
   post_tags: PostTagsTable;
+  contact_messages: ContactMessagesTable;
 }

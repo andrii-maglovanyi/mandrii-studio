@@ -210,10 +210,99 @@ describe('post_tags table', () => {
   });
 });
 
+const insertMessage = (values: Record<string, unknown>) =>
+  db
+    .insertInto('contact_messages')
+    .values({ name: 'Ann', email: 'Ann@Example.com', message: 'Hi', ...values })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+
+describe('contact_messages table', () => {
+  it('stores a message, keeping the email exactly as typed', async () => {
+    // "Hi" and "Ann" have no letter S (see the posts test).
+    const stored = await insertMessage({ message: 'Hello' });
+    expect(stored).toMatchObject({ name: 'Ann', email: 'Ann@Example.com', message: 'Hello' });
+    expect(stored.created_at).toBeInstanceOf(Date);
+  });
+
+  it.each([
+    ['a blank name', 'name', '   ', 'contact_messages_name_format'],
+    ['a 101-character name', 'name', 'x'.repeat(101), 'contact_messages_name_format'],
+    ['an empty email', 'email', '', 'contact_messages_email_length'],
+    ['a 255-character email', 'email', `${'x'.repeat(243)}@example.com`, 'contact_messages_email_length'],
+    ['an empty message', 'message', '', 'contact_messages_message_format'],
+    ['a blank message', 'message', ' \n ', 'contact_messages_message_format'],
+    ['a 5001-character message', 'message', 'x'.repeat(5001), 'contact_messages_message_format'],
+  ])('rejects %s', async (_label, field, value, constraint) => {
+    await rejected(insertMessage({ [field]: value }), '23514', constraint);
+  });
+
+  it('accepts the longest allowed values', async () => {
+    const values = { name: 'x'.repeat(100), email: `${'x'.repeat(242)}@example.com`, message: 'x'.repeat(5000) };
+    await expect(insertMessage(values)).resolves.toMatchObject({ name: values.name });
+  });
+
+  it.each(['name', 'email', 'message', 'delete_after'])('rejects a message with %s set to NULL', async (field) => {
+    await expect(insertMessage({ [field]: null })).rejects.toMatchObject({ code: '23502', column: field });
+  });
+
+  it('sets delete_after to exactly 4320 hours after created_at, whatever the session time zone', async () => {
+    // Europe/London changes clocks twice a year, so "180 days" in that zone is
+    // sometimes 4319 or 4321 hours. The default must be exact.
+    const hours = await db.connection().execute(async (connection) => {
+      await sql`SET TIME ZONE 'Europe/London'`.execute(connection);
+      const { id } = await connection.insertInto('contact_messages').values({ name: 'Ann', email: 'a@b.c', message: 'Hi' }).returning('id').executeTakeFirstOrThrow();
+      const { rows } = await sql<{ hours: string }>`
+        SELECT extract(epoch FROM delete_after - created_at) / 3600 AS hours
+        FROM contact_messages WHERE id = ${id}`.execute(connection);
+      await sql`RESET TIME ZONE`.execute(connection);
+      return Number(rows[0]?.hours);
+    });
+    expect(hours).toBe(4320);
+  });
+
+  it('starts with both notifications unsent', async () => {
+    const stored = await insertMessage({});
+    expect(stored).toMatchObject({ emailed_at: null, telegram_sent_at: null });
+  });
+
+  it('keeps a message waiting until both notifications are sent', async () => {
+    const { id } = await insertMessage({ emailed_at: '2026-12-25T10:00:00Z' });
+    const waiting = () =>
+      db
+        .selectFrom('contact_messages')
+        .select('id')
+        .where((eb) => eb.or([eb('emailed_at', 'is', null), eb('telegram_sent_at', 'is', null)]))
+        .execute();
+    expect(await waiting()).toEqual([{ id }]);
+    await db.updateTable('contact_messages').set({ telegram_sent_at: '2026-12-25T10:01:00Z' }).where('id', '=', id).execute();
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('finds messages by email regardless of case, and not other addresses', async () => {
+    await insertMessage({ email: 'Ann@Example.com' });
+    await insertMessage({ email: 'ann@example.com' });
+    const byEmail = (email: string) =>
+      db.selectFrom('contact_messages').select('email').where(sql<string>`lower(email)`, '=', sql<string>`lower(${email})`).execute();
+    expect(await byEmail('ANN@example.COM')).toHaveLength(2);
+    expect(await byEmail('anna@example.com')).toEqual([]);
+  });
+
+  it('indexes lower(email), delete_after, and the messages still waiting for a notification', async () => {
+    expect(await indexDefinition('contact_messages_email_lower_idx')).toContain('(lower(email))');
+    expect(await indexDefinition('contact_messages_delete_after_idx')).toContain('(delete_after)');
+    const unsent = await indexDefinition('contact_messages_unsent_idx');
+    expect(unsent).toContain('(created_at)');
+    expect(unsent).toContain('WHERE ((emailed_at IS NULL) OR (telegram_sent_at IS NULL))');
+  });
+});
+
 describe('ids', () => {
   it('assigns a version 7 UUID when a row has no id', async () => {
-    const { id } = await insertPost({});
-    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const v7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    expect((await insertPost({})).id).toMatch(v7);
+    expect((await insertTag({})).id).toMatch(v7);
+    expect((await insertMessage({})).id).toMatch(v7);
   });
 
   it('gives a later row on the same connection a larger id', async () => {

@@ -87,7 +87,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
   Then add the constraints, writing `\\S` in the TypeScript source, and the index (design §3). Verify the tests pass. Change one `\\S` to `\S`, watch the "Hello" test fail, then revert.
 - [x] 3.4 Start with failing tests in `schema.test.ts` for each scenario of the `tags` spec, plus a stored tag named "Go" (no S). First add `0002-create-tags.ts` and `0003-create-post-tags.ts` without constraints, the case-insensitive name index, foreign keys or `post_tags_tag_id_idx`. Then add them (design §3). Verify the tests pass, including that `post_tags_tag_id_idx` exists.
-- [ ] 3.5 Start with failing tests in `schema.test.ts`:
+- [x] 3.5 Start with failing tests in `schema.test.ts`:
   - each scenario of the `contact-messages` spec, plus a stored message "Hi";
   - "`delete_after` is 4320 hours after `created_at` with the session time zone set to Europe/London across a daylight-saving change", using `SET TIME ZONE` and a `created_at` in March;
   - "one notification sent", as a query using the unsent index's condition;
