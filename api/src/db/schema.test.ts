@@ -117,6 +117,99 @@ describe('posts table', () => {
   });
 });
 
+const insertTag = (values: Record<string, unknown>) =>
+  db
+    .insertInto('tags')
+    .values({ slug: 'go', name: 'Go', ...values })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+
+const link = (postId: string, tagId: string) => db.insertInto('post_tags').values({ post_id: postId, tag_id: tagId }).execute();
+
+async function linkCount(): Promise<number> {
+  const { count } = await db.selectFrom('post_tags').select((eb) => eb.fn.countAll<string>().as('count')).executeTakeFirstOrThrow();
+  return Number(count);
+}
+
+describe('tags table', () => {
+  it('stores a tag, setting created_at', async () => {
+    // "Go" has no letter S (see the posts test).
+    const tag = await insertTag({ slug: 'machine-learning', name: 'Machine Learning' });
+    expect(tag).toMatchObject({ slug: 'machine-learning', name: 'Machine Learning' });
+    expect(tag.created_at).toBeInstanceOf(Date);
+    await expect(insertTag({})).resolves.toMatchObject({ name: 'Go' });
+  });
+
+  it.each(['Machine Learning', '-ml', 'ml-', 'a'.repeat(101)])('rejects slug %j', async (slug) => {
+    await rejected(insertTag({ slug }), '23514', 'tags_slug_format');
+  });
+
+  it('rejects a second tag with the same slug', async () => {
+    await insertTag({ slug: 'machine-learning', name: 'Machine Learning' });
+    await rejected(insertTag({ slug: 'machine-learning', name: 'ML' }), '23505', 'tags_slug_key');
+  });
+
+  it('rejects a name that differs only in case', async () => {
+    await insertTag({ slug: 'machine-learning', name: 'Machine Learning' });
+    await rejected(insertTag({ slug: 'ml', name: 'machine learning' }), '23505', 'tags_name_lower_key');
+  });
+
+  it.each(['', '   ', 'x'.repeat(51)])('rejects name %j', async (name) => {
+    await rejected(insertTag({ name }), '23514', 'tags_name_format');
+  });
+
+  it('accepts a 50-character name', async () => {
+    await expect(insertTag({ name: 'x'.repeat(50) })).resolves.toBeDefined();
+  });
+});
+
+describe('post_tags table', () => {
+  it('links a post to two tags', async () => {
+    const post = await insertPost({});
+    const [a, b] = [await insertTag({ slug: 'a', name: 'A' }), await insertTag({ slug: 'b', name: 'B' })];
+    await link(post.id, a.id);
+    await link(post.id, b.id);
+    expect(await linkCount()).toBe(2);
+  });
+
+  it('rejects the same link twice', async () => {
+    const post = await insertPost({});
+    const tag = await insertTag({});
+    await link(post.id, tag.id);
+    await rejected(link(post.id, tag.id), '23505', 'post_tags_pkey');
+  });
+
+  it('rejects a link to a post or tag that does not exist', async () => {
+    const post = await insertPost({});
+    const tag = await insertTag({});
+    const missing = '01900000-0000-7000-8000-000000000000';
+    await rejected(link(missing, tag.id), '23503', 'post_tags_post_id_fkey');
+    await rejected(link(post.id, missing), '23503', 'post_tags_tag_id_fkey');
+  });
+
+  it('deletes the links of a deleted post, and keeps the tag', async () => {
+    const post = await insertPost({});
+    const tag = await insertTag({});
+    await link(post.id, tag.id);
+    await db.deleteFrom('posts').where('id', '=', post.id).execute();
+    expect(await linkCount()).toBe(0);
+    expect(await db.selectFrom('tags').select('id').execute()).toEqual([{ id: tag.id }]);
+  });
+
+  it('deletes the links of a deleted tag, and keeps the post', async () => {
+    const post = await insertPost({});
+    const tag = await insertTag({});
+    await link(post.id, tag.id);
+    await db.deleteFrom('tags').where('id', '=', tag.id).execute();
+    expect(await linkCount()).toBe(0);
+    expect(await db.selectFrom('posts').select('id').execute()).toEqual([{ id: post.id }]);
+  });
+
+  it('indexes links by tag, for "posts with this tag"', async () => {
+    expect(await indexDefinition('post_tags_tag_id_idx')).toContain('(tag_id)');
+  });
+});
+
 describe('ids', () => {
   it('assigns a version 7 UUID when a row has no id', async () => {
     const { id } = await insertPost({});

@@ -22,6 +22,20 @@ export interface PostsTable {
   updated_at: DefaultedTimestamp;
 }
 
+export interface TagsTable {
+  id: Generated<string>;
+  slug: string;
+  name: string;
+  created_at: DefaultedTimestamp;
+}
+
+export interface PostTagsTable {
+  post_id: string;
+  tag_id: string;
+}
+
 export interface Database {
   posts: PostsTable;
+  tags: TagsTable;
+  post_tags: PostTagsTable;
 }
