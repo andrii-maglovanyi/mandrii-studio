@@ -2,19 +2,19 @@ import { EventEmitter } from 'node:events';
 import { connect } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import type { FastifyServerOptions } from 'fastify';
+import { sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
-import { sql } from 'kysely';
 import { closeDatabaseOnClose } from './db/database.js';
 import { createPostgresPostStore } from './posts/postgres-store.js';
 import { handleShutdown } from './shutdown.js';
 import { captureLogs } from './testing/capture-logs.js';
-import { separateTestDatabase } from './testing/database.js';
+import { separateTestDatabase, testStore } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
 
 /** An app with a `/slow` route that waits until `finish()` is called. */
 async function appWithSlowRoute(logger?: FastifyServerOptions['logger']) {
-  const app = buildApp({ logger });
+  const app = buildApp({ logger, store: testStore() });
   let finish = () => {};
   let started = () => {};
   const slowStarted = new Promise<void>((resolve) => (started = resolve));
@@ -181,7 +181,7 @@ describe('handleShutdown', () => {
 describe('handleShutdown when close() fails', () => {
   it('logs shutdown failed and exits 1', async () => {
     const { logger, errorLines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     await app.ready();
     // Stand-in for a failing onClose hook or plugin.
     Object.defineProperty(app, 'close', { value: () => Promise.reject(new Error('plugin would not close')) });

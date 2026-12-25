@@ -2,6 +2,8 @@ import { type Kysely, sql } from 'kysely';
 import { afterAll, inject } from 'vitest';
 import { createDatabase, type DatabaseOptions } from '../db/database.js';
 import type { Database } from '../db/types.js';
+import { createPostgresPostStore } from '../posts/postgres-store.js';
+import type { PostStore } from '../posts/store.js';
 
 /** The URL global-setup checked: a loopback database ending in _test. */
 export function testDatabaseUrl(): string {
@@ -40,4 +42,9 @@ export async function resetDatabase(): Promise<void> {
 /** A pool of its own, for example with short timeouts. The caller destroys it. */
 export function separateTestDatabase(options: DatabaseOptions): Kysely<Database> {
   return createDatabase(testDatabaseUrl(), options);
+}
+
+/** The Postgres post store on this file's test pool. */
+export function testStore(): PostStore {
+  return createPostgresPostStore(testDatabase());
 }

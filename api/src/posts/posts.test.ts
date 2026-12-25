@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { captureLogs } from '../testing/capture-logs.js';
-import { resetDatabase, separateTestDatabase, testDatabase } from '../testing/database.js';
+import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post, PostStore } from './store.js';
 
@@ -472,7 +472,7 @@ describe('internal fields never leave the server', () => {
 
 describe('a body with thousands of unknown fields', () => {
   it('gets 20 errors, a detail with the total and a small body', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
     for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
 
@@ -495,14 +495,14 @@ describe('the errors cap at its edge', () => {
   }
 
   it('lists all 20 with the plain detail when exactly 20 fields are invalid', async () => {
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(20) });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload: withUnknownFields(20) });
 
     expect(res.json()).toMatchObject({ detail: 'The body is invalid.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
   });
 
   it('lists 20 and gives the total when 21 fields are invalid', async () => {
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(21) });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload: withUnknownFields(21) });
 
     expect(res.json()).toMatchObject({ detail: 'The body has 21 invalid fields; the first 20 are listed.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
@@ -515,7 +515,7 @@ describe('route rejections in the log', () => {
 
   it('a missing post logs exactly one rejection line with 404 and the path', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'GET', url: '/posts/not-there' });
 
@@ -524,7 +524,7 @@ describe('route rejections in the log', () => {
 
   it('a taken slug logs exactly one rejection line with 409', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     await app.inject({ method: 'POST', url: '/posts', payload: post });
 
     await app.inject({ method: 'POST', url: '/posts', payload: post });
@@ -534,7 +534,7 @@ describe('route rejections in the log', () => {
 
   it('a validation error still logs exactly one rejection line', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'POST', url: '/posts', payload: {} });
 
@@ -547,7 +547,7 @@ describe('a very long unknown field name', () => {
     const name = 'a'.repeat(900_000);
     const payload = { title: 'Hello', slug: 'hello', body: '', [name]: 'x' };
 
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload });
 
     expect(res.statusCode).toBe(400);
     expect(res.json<{ errors: { field: string }[] }>().errors).toEqual([{ field: 'a'.repeat(200), message: 'is not an allowed field' }]);
@@ -558,7 +558,7 @@ describe('a very long unknown field name', () => {
     const start = 'a'.repeat(300);
     const payload = { title: 'Hello', slug: 'hello', body: '', [`${start}1`]: 'x', [`${start}2`]: 'x' };
 
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload });
 
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(2);
   });

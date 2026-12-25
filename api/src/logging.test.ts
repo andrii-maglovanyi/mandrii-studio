@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { loggerOptions } from './logging.js';
+import { resetDatabase, testStore } from './testing/database.js';
+
+beforeEach(resetDatabase);
 
 /** The production logger options, writing to memory instead of stdout. */
 function productionApp() {
   const raw: string[] = [];
   const stream = { write: (line: string) => raw.push(line) };
-  const app = buildApp({ logger: { ...loggerOptions('production', 'info'), stream } });
+  const app = buildApp({ logger: { ...loggerOptions('production', 'info'), stream }, store: testStore() });
   return { app, raw };
 }
 
@@ -64,7 +67,7 @@ describe('LOG_LEVEL', () => {
   function appAt(level: 'info' | 'warn') {
     const raw: string[] = [];
     const stream = { write: (line: string) => raw.push(line) };
-    const app = buildApp({ logger: { ...loggerOptions('production', level), stream } });
+    const app = buildApp({ logger: { ...loggerOptions('production', level), stream }, store: testStore() });
     return { app, raw };
   }
 

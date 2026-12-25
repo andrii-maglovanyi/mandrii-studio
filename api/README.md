@@ -1,6 +1,6 @@
 # api
 
-HTTP API for mandrii.com (Fastify, TypeScript). Posts are kept in memory for now, so they are lost on restart.
+HTTP API for mandrii.com (Fastify, TypeScript). Posts are stored in PostgreSQL (see [Database](#database)); the API needs it running to start.
 
 There is no authentication yet, so don't expose this server to a network.
 

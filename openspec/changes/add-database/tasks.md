@@ -146,7 +146,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 7. One store
 
-- [ ] 7.1 Refactor, keeping assertions: delete the in-memory store and its options, and make `store` required in `buildApp`. Switch the `problem`, `request-id`, `logging` and `health` tests to the test store, keeping the stubs (`leakyStore`, a throwing store) where a test needs a misbehaving store. Verify:
+- [x] 7.1 Refactor, keeping assertions: delete the in-memory store and its options, and make `store` required in `buildApp`. Switch the `problem`, `request-id`, `logging` and `health` tests to the test store, keeping the stubs (`leakyStore`, a throwing store) where a test needs a misbehaving store. Verify:
   - the checks pass;
   - `grep -rniE "in-?memory|createInMemoryPostStore|InMemoryPostStoreOptions"` over `api/`, `README.md`, `docs/` and `openspec/specs/` finds nothing stale;
   - the first line of `api/README.md` no longer says posts live in memory.
