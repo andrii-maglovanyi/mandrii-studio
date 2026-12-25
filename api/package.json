@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@fastify/type-provider-typebox": "^6.3.1",
-    "fastify": "^5.12.9",
-    "typebox": "^1.4.10"
+    "fastify": "^5.12.10",
+    "typebox": "^1.4.11"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
