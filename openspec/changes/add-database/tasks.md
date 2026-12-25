@@ -27,7 +27,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 2. Test database and connections
 
-- [ ] 2.1 Start with failing tests in `api/src/testing/test-database-url.test.ts` for the pure `checkTestDatabaseUrl(testUrl, appUrl)` (design §8). Begin with a stub that accepts everything, so the failures are assertion failures:
+- [x] 2.1 Start with failing tests in `api/src/testing/test-database-url.test.ts` for the pure `checkTestDatabaseUrl(testUrl, appUrl)` (design §8). Begin with a stub that accepts everything, so the failures are assertion failures:
   - "unset is rejected naming TEST_DATABASE_URL";
   - "a URL naming mandrii is rejected, saying the name must end in _test";
   - "mandrii_test on 127.0.0.1, ::1 or localhost is accepted";
