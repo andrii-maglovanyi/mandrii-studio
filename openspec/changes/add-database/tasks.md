@@ -78,7 +78,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - "npm run migrate with DATABASE_URL on a closed port exits 1 without the password".
 
   Verify the tests pass. Document in `api/README.md` how to add a migration and when a migration is frozen (design §4).
-- [ ] 3.3 Start with failing tests in `api/src/db/schema.test.ts` for the posts table. First add `0001-create-posts.ts` with the columns only. Global setup rebuilds the test schema every run, so the full migration replaces this first version on the next run (design §8). Don't run `npm run migrate` against `mandrii` until 3.5. Tests:
+- [x] 3.3 Start with failing tests in `api/src/db/schema.test.ts` for the posts table. First add `0001-create-posts.ts` with the columns only. Global setup rebuilds the test schema every run, so the full migration replaces this first version on the next run (design §8). Don't run `npm run migrate` against `mandrii` until 3.5. Tests:
   - Each scenario of the posts spec's "Stored post rules", including "Valid values pass the database rules" with the S-free title "Hello". Each rejection asserts its constraint name.
   - A duplicate slug fails with `23505` and `posts_slug_key`.
   - Each scenario of the `database` spec's "Ids are assigned by the database".

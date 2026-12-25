@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import { afterAll, inject } from 'vitest';
 import { createDatabase, type DatabaseOptions } from '../db/database.js';
 import type { Database } from '../db/types.js';
@@ -21,6 +21,20 @@ export function testDatabase(): Kysely<Database> {
     });
   }
   return shared;
+}
+
+/**
+ * Empties every table the migrations created, so each test starts clean.
+ * Reads the table list from the database, so new tables need no change here.
+ */
+export async function resetDatabase(): Promise<void> {
+  const db = testDatabase();
+  const { rows } = await sql<{ name: string }>`
+    SELECT tablename AS name FROM pg_tables
+    WHERE schemaname = 'public' AND tablename NOT LIKE 'kysely_%'`.execute(db);
+  if (rows.length === 0) return;
+  const tables = sql.join(rows.map((row) => sql.id(row.name)));
+  await sql`TRUNCATE ${tables} CASCADE`.execute(db);
 }
 
 /** A pool of its own, for example with short timeouts. The caller destroys it. */
