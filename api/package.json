@@ -10,7 +10,8 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "migrate": "tsx --env-file-if-exists=../.env src/db/migrate-main.ts"
   },
   "dependencies": {
     "@fastify/type-provider-typebox": "^6.3.1",

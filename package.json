@@ -11,7 +11,8 @@
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "lint": "eslint .",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "migrate": "npm run migrate -w api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

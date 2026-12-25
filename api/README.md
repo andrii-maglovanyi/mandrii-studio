@@ -96,6 +96,23 @@ docker compose down          # remove the container; data is kept (volume mandri
 docker compose down -v       # DELETES all local data, including the volume
 ```
 
+### Migrations
+
+The schema changes only through migrations in `src/db/migrations/`, applied in name order:
+
+```sh
+npm run migrate    # from the repo root; applies every pending migration to DATABASE_URL
+```
+
+It prints each migration it applies, or `No pending migrations`. The whole run is one transaction: if one migration fails, nothing from that run is applied, and it exits 1. It also refuses to run if an applied migration has been deleted or renamed, or a new one sorts before one already applied. Migrations have no query time limit, but give up after waiting 5 s for a lock, so they can't stall the API.
+
+To add one, create the next numbered file, for example `src/db/migrations/0005-add-content-hash.ts`, exporting `async function up(db: Kysely<unknown>)`. Write plain SQL with Kysely's `sql` tag, one statement per call. Rules:
+
+- **Forward only.** There are no down migrations. To undo something, write a new migration.
+- **Frozen once shared.** Once a migration is merged to `main`, or applied to any database other than the test database, never edit it: databases that already ran it won't run it again. Fix it with a new migration. Tests rebuild `mandrii_test` from empty on every run, so editing a migration that's only on your branch is fine. Nothing checks this rule automatically.
+- **Self-contained.** Don't import app code: a migration must mean the same thing forever, whatever the app becomes.
+- **Escape backslashes.** In a template string, `\S` becomes `S`. Write `\\S` to send `\S` to Postgres.
+
 ### Looking at the data
 
 From the terminal, no install needed:

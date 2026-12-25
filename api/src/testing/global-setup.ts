@@ -3,6 +3,7 @@ import { parseEnv } from 'node:util';
 import { sql } from 'kysely';
 import type { TestProject } from 'vitest/node';
 import { createMigrationDatabase } from '../db/database.js';
+import { migrateToLatest } from '../db/migrate.js';
 import { checkTestDatabaseUrl } from './test-database-url.js';
 
 declare module 'vitest' {
@@ -47,12 +48,21 @@ export default async function setup(project: TestProject): Promise<void> {
   // Nothing in a test may reach the app's database by accident.
   delete process.env.DATABASE_URL;
 
+  // Every run starts from an empty schema and applies every migration, so the
+  // migrations are proven from zero and an edited branch migration takes effect.
   const db = createMigrationDatabase(checked.url);
   try {
-    await sql`DROP SCHEMA IF EXISTS public CASCADE`.execute(db);
-    await sql`CREATE SCHEMA public`.execute(db);
-  } catch (error) {
-    throw new Error(describeConnectionError(error), { cause: error });
+    try {
+      await sql`DROP SCHEMA IF EXISTS public CASCADE`.execute(db);
+      await sql`CREATE SCHEMA public`.execute(db);
+    } catch (error) {
+      throw new Error(describeConnectionError(error), { cause: error });
+    }
+    const migrated = await migrateToLatest(db);
+    if (!migrated.ok) {
+      const where = migrated.failed === undefined ? '' : ' at ' + migrated.failed;
+      throw new Error(`Migrating the test database failed${where}.`, { cause: migrated.error });
+    }
   } finally {
     await db.destroy();
   }

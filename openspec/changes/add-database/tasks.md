@@ -66,7 +66,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - "a new migration sorting before an applied one makes it fail and apply nothing".
 
   Verify the tests pass. Then set `allowUnorderedMigrations: true`, watch the out-of-order test fail, and revert.
-- [ ] 3.2 Start with failing tests in `api/src/db/migrate-command.test.ts`. They call `runMigrateCommand` in-process with a fixture folder and `migrator_test`:
+- [x] 3.2 Start with failing tests in `api/src/db/migrate-command.test.ts`. They call `runMigrateCommand` in-process with a fixture folder and `migrator_test`:
   - "writes each applied name and resolves 0";
   - "writes No pending migrations on a second run";
   - "a failing migration resolves 1 and writes its name";
