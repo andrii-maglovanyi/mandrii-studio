@@ -150,7 +150,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - the checks pass;
   - `grep -rniE "in-?memory|createInMemoryPostStore|InMemoryPostStoreOptions"` over `api/`, `README.md`, `docs/` and `openspec/specs/` finds nothing stale;
   - the first line of `api/README.md` no longer says posts live in memory.
-- [ ] 7.2 Start with failing tests in `posts.test.ts` and `health.test.ts`:
+- [x] 7.2 Start with failing tests in `posts.test.ts` and `health.test.ts`:
   - "GET /posts with a database that never answers gives 500 problem+json within 10 s";
   - "GET /posts while another connection holds an ACCESS EXCLUSIVE lock on posts gives 500 once statementTimeout passes", using a short timeout;
   - "after pg_terminate_backend ends every mandrii-api session, the next GET /posts gives 200";

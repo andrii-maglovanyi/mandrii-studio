@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto';
+import net from 'node:net';
 import type { LightMyRequestResponse } from 'fastify';
 import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { createDatabase } from '../db/database.js';
 import { captureLogs } from '../testing/capture-logs.js';
+import { waitFor } from '../testing/wait-for.js';
 import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post, PostStore } from './store.js';
@@ -702,5 +706,85 @@ describe('posts in Postgres', () => {
     ]);
 
     expect(results.map((res) => res.statusCode).toSorted((x, y) => x - y)).toEqual([200, 409]);
+  });
+});
+
+describe('when the database misbehaves', { timeout: 15_000 }, () => {
+  /** A TCP server that accepts connections and never answers. */
+  async function silentServer() {
+    const server = net.createServer(() => {});
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as net.AddressInfo;
+    return { url: `postgres://mandrii:pw@127.0.0.1:${port}/silent_test`, close: () => server.close() };
+  }
+
+  it('GET /posts with a database that never answers gives 500 problem+json within 10 s', async () => {
+    const silent = await silentServer();
+    const db = createDatabase(silent.url);
+    try {
+      const app = buildApp({ store: createPostgresPostStore(db) });
+      const started = Date.now();
+
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+
+      expect(res.statusCode).toBe(500);
+      expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(Date.now() - started).toBeLessThan(10_000);
+    } finally {
+      await db.destroy();
+      silent.close();
+    }
+  });
+
+  it('GET /posts while posts is locked gives 500 once the statement timeout passes', async () => {
+    const db = separateTestDatabase({ statementTimeoutMs: 300 });
+    const app = buildApp({ store: createPostgresPostStore(db) });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    const lock = testDatabase()
+      .transaction()
+      .execute(async (trx) => {
+        await sql`LOCK TABLE posts IN ACCESS EXCLUSIVE MODE`.execute(trx);
+        locked();
+        await held;
+      });
+    try {
+      await isLocked;
+      const started = Date.now();
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+      expect(res.statusCode).toBe(500);
+      // The server cancels at 300 ms; without that, only the 6 s client timer would.
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      release();
+      await lock;
+      await db.destroy();
+    }
+  });
+
+  it('recovers after the database ends every API connection', async () => {
+    const applicationName = `recover-${randomUUID()}`;
+    let dropped = 0;
+    const db = separateTestDatabase({ applicationName, onPoolError: () => (dropped += 1) });
+    try {
+      const app = buildApp({ store: createPostgresPostStore(db) });
+      // Open two connections at once, so two sit idle in the pool afterwards.
+      await Promise.all([1, 2].map(() => sql`SELECT pg_sleep(0.05)`.execute(db)));
+
+      const { rows } = await sql<{ ended: boolean }>`
+        SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity
+        WHERE application_name = ${applicationName}`.execute(testDatabase());
+      expect(rows).toHaveLength(2);
+      // As in a real restart, the request comes after the pool has heard that
+      // its connections are gone (the database is back by then).
+      await waitFor(() => dropped === 2, 'the pool to drop both connections');
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+
+      expect(res.statusCode).toBe(200);
+    } finally {
+      await db.destroy();
+    }
   });
 });
