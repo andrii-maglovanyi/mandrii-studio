@@ -1,6 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { captureLogs } from '../testing/capture-logs.js';
 import { createInMemoryPostStore, type Post, type PostStore } from './store.js';
 
 const T0 = new Date('2026-12-12T10:00:00.000Z');
@@ -463,5 +464,99 @@ describe('internal fields never leave the server', () => {
       expect(res.body).not.toContain('internalNote');
       expect(res.body).not.toContain('do not publish');
     }
+  });
+});
+
+describe('a body with thousands of unknown fields', () => {
+  it('gets 20 errors, a detail with the total and a small body', async () => {
+    const app = buildApp();
+    const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
+    for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload });
+
+    expect(res.statusCode).toBe(400);
+    const problem = res.json<{ detail: string; errors: { field: string }[] }>();
+    expect(problem.errors).toHaveLength(20);
+    expect(problem.errors[0]).toMatchObject({ field: 'extra0' });
+    expect(problem.detail).toBe('The body has 10000 invalid fields; the first 20 are listed.');
+    expect(res.body.length).toBeLessThan(4_000);
+  });
+});
+
+describe('the errors cap at its edge', () => {
+  function withUnknownFields(count: number) {
+    const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
+    for (let i = 0; i < count; i++) payload[`extra${i}`] = 'x';
+    return payload;
+  }
+
+  it('lists all 20 with the plain detail when exactly 20 fields are invalid', async () => {
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(20) });
+
+    expect(res.json()).toMatchObject({ detail: 'The body is invalid.' });
+    expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
+  });
+
+  it('lists 20 and gives the total when 21 fields are invalid', async () => {
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(21) });
+
+    expect(res.json()).toMatchObject({ detail: 'The body has 21 invalid fields; the first 20 are listed.' });
+    expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
+  });
+});
+
+describe('route rejections in the log', () => {
+  const rejected = (lines: Record<string, unknown>[]) => lines.filter((line) => line.msg === 'request rejected');
+  const post = { title: 'Hello', slug: 'hello', body: '' };
+
+  it('a missing post logs exactly one rejection line with 404 and the path', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'GET', url: '/posts/not-there' });
+
+    expect(rejected(lines)).toMatchObject([{ status: 404, path: '/posts/not-there' }]);
+  });
+
+  it('a taken slug logs exactly one rejection line with 409', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+    await app.inject({ method: 'POST', url: '/posts', payload: post });
+
+    await app.inject({ method: 'POST', url: '/posts', payload: post });
+
+    expect(rejected(lines)).toMatchObject([{ status: 409, path: '/posts' }]);
+  });
+
+  it('a validation error still logs exactly one rejection line', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'POST', url: '/posts', payload: {} });
+
+    expect(rejected(lines)).toHaveLength(1);
+  });
+});
+
+describe('a very long unknown field name', () => {
+  it('comes back cut to 200 characters in a small body', async () => {
+    const name = 'a'.repeat(900_000);
+    const payload = { title: 'Hello', slug: 'hello', body: '', [name]: 'x' };
+
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ errors: { field: string }[] }>().errors).toEqual([{ field: 'a'.repeat(200), message: 'is not an allowed field' }]);
+    expect(res.body.length).toBeLessThan(2_000);
+  });
+
+  it('still counts two long names with the same start as two fields', async () => {
+    const start = 'a'.repeat(300);
+    const payload = { title: 'Hello', slug: 'hello', body: '', [`${start}1`]: 'x', [`${start}2`]: 'x' };
+
+    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+
+    expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(2);
   });
 });

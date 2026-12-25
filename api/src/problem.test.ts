@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import Fastify from 'fastify';
 import { buildApp } from './app.js';
-
-/** Pino writes one JSON line per log entry; level 50 is "error". */
-function captureLogs() {
-  const lines: Record<string, unknown>[] = [];
-  const stream = {
-    write: (line: string) => {
-      lines.push(JSON.parse(line) as Record<string, unknown>);
-    },
-  };
-  const errorLines = () => lines.filter((line) => Number(line.level) >= 50);
-  return { logger: { level: 'info', stream }, lines, errorLines };
-}
+import { frameworkErrorHandler } from './problem.js';
+import { captureLogs } from './testing/capture-logs.js';
 
 describe('server error logging', () => {
   it('logs an unexpected failure once at error level with its path, not in the body', async () => {
@@ -72,6 +63,7 @@ describe('problem+json errors', () => {
       status: 404,
       detail: expect.any(String) as unknown,
       instance: '/nothing-here',
+      requestId: res.headers['x-request-id'],
     });
   });
 
@@ -128,8 +120,216 @@ describe('problem+json errors', () => {
       status: 500,
       detail: expect.any(String) as unknown,
       instance: '/boom',
+      requestId: res.headers['x-request-id'],
     });
     expect(res.body).not.toContain('secret');
     expect(res.body).not.toContain('at ');
+  });
+});
+
+describe('requestId in problem bodies', () => {
+  it('holds the client id on a 400', async () => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'POST', url: '/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ requestId: 'trace-1' });
+  });
+
+  it.each([
+    ['a 404', '/nothing-here', 404],
+    ['a malformed URL', '/posts/%E0%A4%A', 400],
+  ])('equals the response header on %s', async (_case, url, status) => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'GET', url });
+
+    expect(res.statusCode).toBe(status);
+    const header = res.headers['x-request-id'];
+    expect(header).toEqual(expect.any(String));
+    expect(res.json()).toMatchObject({ requestId: header });
+  });
+
+  it('on a 500 equals the header and the error log line', async () => {
+    const { logger, errorLines } = captureLogs();
+    const app = buildApp({ logger });
+    app.get('/boom', () => {
+      throw new Error('boom');
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/boom' });
+
+    const header = res.headers['x-request-id'];
+    expect(header).toEqual(expect.any(String));
+    expect(res.json()).toMatchObject({ requestId: header });
+    expect(errorLines()[0]?.requestId).toBe(header);
+  });
+});
+
+describe('client error log lines', () => {
+  it('are one short info line with status, path, code and the number of invalid fields', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'POST', url: '/posts?x=1', payload: {} });
+
+    const rejected = lines.filter((line) => line.msg === 'request rejected');
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toMatchObject({ level: 30, status: 400, path: '/posts', code: 'FST_ERR_VALIDATION', invalidFields: 3 });
+    expect(rejected[0]).not.toHaveProperty('err');
+    expect(JSON.stringify(lines)).not.toContain('    at ');
+  });
+
+  it('stay small when the body has thousands of unknown fields', async () => {
+    const raw: string[] = [];
+    const app = buildApp({ logger: { level: 'info', stream: { write: (line: string) => raw.push(line) } } });
+    const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
+    for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
+
+    await app.inject({ method: 'POST', url: '/posts', payload });
+
+    expect(raw.length).toBeGreaterThan(0);
+    expect(Math.max(...raw.map((line) => line.length))).toBeLessThan(2_000);
+  });
+});
+
+describe('4xx details', () => {
+  it('hide the message of an application error that carries a 4xx status', async () => {
+    const app = buildApp();
+    app.get('/custom', () => {
+      throw Object.assign(new Error('secret=db-password'), { statusCode: 400 });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/custom' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain('secret=db-password');
+    expect(res.json()).toMatchObject({ detail: 'The request could not be processed.' });
+  });
+
+  it.each([
+    ['malformed JSON', '{bad', 'application/json', 400, "Body is not valid JSON but content-type is set to 'application/json'"],
+    ['an unsupported media type', '<a/>', 'text/xml', 415, 'Unsupported Media Type'],
+  ])("keep Fastify's own message for %s", async (_case, payload, type, status, detail) => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'POST', url: '/posts', payload, headers: { 'content-type': type } });
+
+    expect(res.statusCode).toBe(status);
+    expect(res.json()).toMatchObject({ detail });
+  });
+});
+
+describe('rejections outside onError', () => {
+  const rejected = (lines: Record<string, unknown>[]) => lines.filter((line) => line.msg === 'request rejected');
+
+  it('an unknown route logs one rejection line with status 404 and the path', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    await app.inject({ method: 'GET', url: '/nothing-here?token=abc' });
+
+    expect(rejected(lines)).toMatchObject([{ level: 30, status: 404, path: '/nothing-here' }]);
+    expect(JSON.stringify(lines)).not.toContain('token=abc');
+  });
+
+  it('a malformed URL logs one rejection line and shows neither the URL nor its query', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger });
+
+    const res = await app.inject({ method: 'GET', url: '/posts/%E0%A4%A?token=abc' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ detail: 'The request URL is malformed.' });
+    expect(res.body).not.toContain('token=abc');
+    expect(rejected(lines)).toMatchObject([{ level: 30, status: 400, path: '/posts/%E0%A4%A' }]);
+    expect(JSON.stringify(lines)).not.toContain('token=abc');
+  });
+});
+
+describe('fixed details for Fastify client errors', () => {
+  const jsonDetail = "Body is not valid JSON but content-type is set to 'application/json'";
+
+  it('ignore the message of an error that borrows a Fastify code', async () => {
+    const app = buildApp();
+    app.get('/forged', () => {
+      throw Object.assign(new Error('forged-secret'), { statusCode: 400, code: 'FST_ERR_CTP_INVALID_JSON_BODY' });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/forged' });
+
+    expect(res.body).not.toContain('forged-secret');
+    expect(res.json()).toMatchObject({ status: 400, detail: jsonDetail });
+  });
+
+  it.each([
+    ['FST_ERR_CTP_INVALID_JSON_BODY', 400, jsonDetail],
+    ['FST_ERR_CTP_EMPTY_JSON_BODY', 400, "Body cannot be empty when content-type is set to 'application/json'"],
+    ['FST_ERR_CTP_BODY_TOO_LARGE', 413, 'Request body is too large'],
+    ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 415, 'Unsupported Media Type'],
+    ['FST_ERR_CTP_INVALID_CONTENT_LENGTH', 400, 'Request body size did not match Content-Length'],
+  ])('%s gets its fixed detail', async (code, statusCode, detail) => {
+    const app = buildApp();
+    app.get('/thrown', () => {
+      throw Object.assign(new Error('anything'), { statusCode, code });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/thrown' });
+
+    expect(res.json()).toMatchObject({ status: statusCode, detail });
+  });
+});
+
+describe('framework errors', () => {
+  it('an overlong URL parameter gets 414 with its own detail', async () => {
+    const app = buildApp();
+
+    const res = await app.inject({ method: 'GET', url: `/posts/${'a'.repeat(101)}` });
+
+    expect(res.statusCode).toBe(414);
+    expect(res.json()).toMatchObject({ status: 414, detail: 'The request URL is too long.' });
+  });
+
+  it('a 5xx keeps its status, gets the generic detail and an error-level line', async () => {
+    const { logger, errorLines } = captureLogs();
+    // An async route constraint that fails is how Fastify sends a 500 to frameworkErrors.
+    const failingTenant = {
+      name: 'tenant',
+      storage: () => {
+        const handlers = new Map<unknown, unknown>();
+        return { get: (key: unknown) => handlers.get(key) ?? null, set: (key: unknown, handler: unknown) => handlers.set(key, handler) };
+      },
+      // The async form (a third `done` argument) isn't in find-my-way's types.
+      deriveConstraint: (_req: unknown, _ctx: unknown, done: (error: Error | null, value?: string) => void) => {
+        done(new Error('constraint store is down'));
+      },
+      validate: () => true,
+    };
+    const app = Fastify({
+      logger,
+      frameworkErrors: frameworkErrorHandler,
+      routerOptions: { constraints: { tenant: failingTenant as never } },
+    });
+    app.get('/tenant', { constraints: { tenant: 'a' } }, () => 'ok');
+
+    const res = await app.inject({ method: 'GET', url: '/tenant' });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toMatchObject({ status: 500, detail: 'The server failed to handle the request.' });
+    expect(errorLines()).toHaveLength(1);
+  });
+});
+
+describe('error codes named like Object properties', () => {
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('%s gets the generic detail', async (code) => {
+    const app = buildApp();
+    app.get('/odd', () => {
+      throw Object.assign(new Error('odd'), { statusCode: 400, code });
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/odd' });
+
+    expect(res.json()).toMatchObject({ status: 400, detail: 'The request could not be processed.' });
   });
 });

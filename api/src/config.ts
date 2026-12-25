@@ -1,18 +1,66 @@
-export interface ServerConfig {
+const modes = ['development', 'production', 'test'] as const;
+const logLevels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+
+export type Mode = (typeof modes)[number];
+export type LogLevel = (typeof logLevels)[number];
+
+export interface Config {
+  mode: Mode;
   port: number;
   host: string;
+  logLevel: LogLevel;
+}
+
+export type ConfigResult = { ok: true; config: Config } | { ok: false; errors: string[] };
+
+function oneOf<T extends string>(allowed: readonly T[], value: string): value is T {
+  return (allowed as readonly string[]).includes(value);
 }
 
 /**
- * Reads PORT and HOST. Empty values count as unset: `PORT=` would otherwise
- * become port 0 (a random port) and `HOST=` would listen on all interfaces.
- * Loopback is the default because the write endpoints have no auth yet.
+ * Reads and checks every environment variable the API uses, and reports all
+ * problems at once so a bad deploy is fixed in one go. Empty values count as
+ * unset: `PORT=` would otherwise become port 0 (a random port) and `HOST=`
+ * would listen on all interfaces. Outside production, loopback:3000 is the
+ * default, because the write endpoints have no auth yet. Production has no
+ * defaults: a server on a default nobody configured is one nothing can reach.
  */
-export function readServerConfig(env: Record<string, string | undefined>): ServerConfig {
-  const rawPort = env.PORT || '3000';
-  const port = Number(rawPort);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`PORT must be an integer from 0 to 65535, got "${rawPort}".`);
+export function readConfig(env: Record<string, string | undefined>): ConfigResult {
+  const errors: string[] = [];
+
+  const rawMode = env.NODE_ENV || 'development';
+  const mode: Mode = oneOf(modes, rawMode) ? rawMode : 'development';
+  if (!oneOf(modes, rawMode)) {
+    errors.push(`NODE_ENV must be one of ${modes.join(', ')}, got "${rawMode}".`);
   }
-  return { port, host: env.HOST || '127.0.0.1' };
+  const defaults = mode === 'production' ? undefined : { port: '3000', host: '127.0.0.1' };
+
+  const rawPort = env.PORT || defaults?.port;
+  let port = 0;
+  if (rawPort === undefined) {
+    errors.push('PORT is required in production.');
+  } else {
+    // Plain digits only: Number() alone turns " " into 0 (a random port)
+    // and accepts 1e3, 0x50, 3000.0 and +80.
+    port = /^\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN;
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      errors.push(`PORT must be an integer from 0 to 65535, got "${rawPort}".`);
+    }
+  }
+
+  const host = env.HOST || defaults?.host;
+  if (host === undefined) errors.push('HOST is required in production.');
+  else if (host.trim() === '') errors.push('HOST must not be blank.');
+  else if (host.trim() !== host) errors.push(`HOST must not have spaces around it, got "${host}".`);
+
+  const rawLevel = env.LOG_LEVEL || 'info';
+  const level = rawLevel.toLowerCase();
+  if (!oneOf(logLevels, level)) {
+    errors.push(`LOG_LEVEL must be one of ${logLevels.join(', ')}, got "${rawLevel}".`);
+  }
+
+  if (errors.length > 0 || host === undefined || !oneOf(logLevels, level)) {
+    return { ok: false, errors };
+  }
+  return { ok: true, config: { mode, port, host, logLevel: level } };
 }

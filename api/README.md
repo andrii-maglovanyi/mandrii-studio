@@ -19,6 +19,41 @@ It listens on `http://127.0.0.1:3000`. Set `PORT` and `HOST` to change that.
 curl -i http://127.0.0.1:3000/health
 ```
 
+## Configuration
+
+Set through environment variables. Empty counts as unset. They're all checked before the server starts. If any is missing or invalid, the process prints each problem to stderr and exits with code 1.
+
+| Variable | Allowed values | Default in development and test | Default in production |
+|---|---|---|---|
+| `NODE_ENV` | `development`, `production`, `test` | `development` | (set it to `production`) |
+| `PORT` | integer 0–65535 | `3000` | none, required |
+| `HOST` | address to listen on | `127.0.0.1` | none, required |
+| `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` (any case) | `info` | `info` |
+
+```sh
+PORT=abc npm start -w api
+# Invalid configuration:
+#   PORT must be an integer from 0 to 65535, got "abc".
+```
+
+## Logs
+
+Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` are replaced with `[Redacted]` when code logs Fastify's request or reply headers under a `headers` key (top level or one level down; other shapes aren't covered), and logged URLs leave out the query string. A 4xx is logged as one short info line (status, path, error code, number of invalid fields); a 5xx logs the full error with its stack. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
+
+```sh
+NODE_ENV=production PORT=3000 HOST=127.0.0.1 npm start -w api   # JSON logs (needs dev dependencies: npm start runs tsx)
+LOG_LEVEL=debug npm run dev -w api                               # more detail
+```
+
+## Stopping
+
+On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets requests already running finish. A request that arrives on an already open connection gets a 503 problem. Exit codes:
+
+| Code | Meaning |
+|---|---|
+| `0` | Stopped cleanly after a signal. |
+| `1` | Didn't start (invalid configuration, port taken), requests were still running 10 seconds after the signal, or a second signal arrived (Ctrl+C twice). |
+
 ## Endpoints
 
 | Method and path | Result |
@@ -30,7 +65,14 @@ curl -i http://127.0.0.1:3000/health
 | `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /posts/{id}` | 204, or 404 if already deleted |
 
-Errors are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail` and `instance` (the request path, without the query string). Invalid input returns 400 with an `errors` list of `{field, message}`. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`).
+Every response the API builds has an `X-Request-Id` header, and every log line for that request carries the same value as `requestId`. To follow a request across services, send your own `X-Request-Id`: it's reused if it's 1–200 characters of ASCII letters, digits and `_ . : + / = @ -`. Any other value is replaced with a new UUID, and the value you sent is logged once at info as `clientRequestId`. The request itself still succeeds.
+
+```sh
+curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-request-id
+# x-request-id: my-trace-1
+```
+
+Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx `detail` is never an error's own message. Fastify's client errors (bad or empty JSON, body too large, unsupported media type, wrong `Content-Length`) get a fixed text chosen by their code, a malformed URL gets `The request URL is malformed.` and an overlong URL parameter gets 414 `The request URL is too long.`; anything else gets a generic detail. Field names in `errors` are cut to 200 characters. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
 
 ## Test and check
 

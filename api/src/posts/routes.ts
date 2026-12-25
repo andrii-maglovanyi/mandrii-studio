@@ -1,6 +1,6 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
-import { sendProblem } from '../problem.js';
+import { sendRejectedProblem } from '../problem.js';
 import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse } from './schemas.js';
 import type { PostStore } from './store.js';
 
@@ -9,11 +9,11 @@ export interface PostRoutesOptions {
 }
 
 function postNotFound(reply: FastifyReply, id: string): FastifyReply {
-  return sendProblem(reply, 404, `No post has the id "${id}".`);
+  return sendRejectedProblem(reply, 404, `No post has the id "${id}".`);
 }
 
 function slugTaken(reply: FastifyReply, slug: string): FastifyReply {
-  return sendProblem(reply, 409, `Another post already uses the slug "${slug}".`);
+  return sendRejectedProblem(reply, 409, `Another post already uses the slug "${slug}".`);
 }
 
 // Request types come from the schemas through the TypeBox type provider.

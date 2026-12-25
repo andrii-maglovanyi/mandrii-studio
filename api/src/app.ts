@@ -1,8 +1,9 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
 import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
 import { createInMemoryPostStore, type PostStore } from './posts/store.js';
-import { frameworkErrorHandler, registerProblemHandlers } from './problem.js';
+import { frameworkErrorHandler, registerProblemHandlers, sendProblem } from './problem.js';
+import { applyRequestId, genReqId } from './request-id.js';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
@@ -12,6 +13,10 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
+    return503OnClosing: false,
+    genReqId,
+    // Same name as the error-body member, so one search finds both.
+    logController: new LogController({ requestIdLogLabel: 'requestId' }),
     frameworkErrors: frameworkErrorHandler,
     ajv: {
       customOptions: {
@@ -38,6 +43,39 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     }
     // Fastify's default parser is callback-style; its type also allows a Promise.
     void parseJson(request, text, done);
+  });
+
+  // First hook, so every later hook and handler already has the header set.
+  app.addHook('onRequest', (request, reply, done) => {
+    applyRequestId(request, reply);
+    done();
+  });
+
+  // During close(), requests already running finish, but a new one arriving
+  // on a still-open connection gets a 503 problem. Fastify itself adds
+  // `Connection: close` to every response while closing.
+  // Fastify's own 503 (return503OnClosing) isn't problem+json, so it's off.
+  let closing = false;
+  app.addHook('preClose', (done) => {
+    closing = true;
+    done();
+  });
+  app.addHook('onRequest', (_request, reply, done) => {
+    if (!closing) {
+      done();
+      return;
+    }
+    void sendProblem(reply, 503, 'The server is shutting down.');
+  });
+  // close() only closes connections that are idle when it's called. One
+  // that was busy answers with keep-alive and then sits idle until the
+  // keep-alive timeout, so close() would wait that long. While closing,
+  // close idle connections again after every response (as Go's
+  // Server.Shutdown does). A busy connection with another request queued
+  // isn't idle, so that request still gets the 503 above.
+  app.addHook('onResponse', (_request, _reply, done) => {
+    if (closing) setImmediate(() => app.server.closeIdleConnections());
+    done();
   });
 
   registerProblemHandlers(app);
