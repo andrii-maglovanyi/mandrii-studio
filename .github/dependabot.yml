@@ -18,6 +18,19 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
+  # The postgres image tag in compose.yaml (also what CI runs).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # A PostgreSQL major upgrade needs a data migration, so it's done by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
   # Bumps the pinned commit SHAs (and their version comments) in .github/workflows.
   - package-ecosystem: github-actions
     directory: /

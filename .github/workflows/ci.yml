@@ -21,6 +21,11 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Not a secret: the database exists only for this run, on the runner's
+      # loopback. Tests rebuild mandrii_test from empty with every migration.
+      POSTGRES_PASSWORD: ci-throwaway
+      TEST_DATABASE_URL: postgres://mandrii:ci-throwaway@127.0.0.1:5432/mandrii_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,6 +37,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # The same compose.yaml as development: same image tag, same init
+      # script (service containers can't mount repo files). Fails if the
+      # database isn't healthy within 2 minutes.
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait --wait-timeout 120 postgres
       - run: npm test
 
   dependency-review:
