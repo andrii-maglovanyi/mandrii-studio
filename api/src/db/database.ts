@@ -1,3 +1,4 @@
+import type { FastifyInstance } from 'fastify';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { Database } from './types.js';
@@ -57,4 +58,15 @@ export function createMigrationDatabase(url: string): Kysely<Database> {
       application_name: 'mandrii-migrate',
     }),
   );
+}
+
+/**
+ * Closes the pool when the app closes. Fastify runs onClose hooks after the
+ * listener has stopped and requests in flight have finished, so no request
+ * loses its connection. The shutdown deadline still applies if this hangs.
+ */
+export function closeDatabaseOnClose(app: FastifyInstance, db: Kysely<Database>): void {
+  app.addHook('onClose', async () => {
+    await db.destroy();
+  });
 }

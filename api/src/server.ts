@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { buildApp } from './app.js';
 import { readConfig } from './config.js';
-import { createDatabase } from './db/database.js';
+import { closeDatabaseOnClose, createDatabase } from './db/database.js';
 import { loggerOptions } from './logging.js';
 import { createPostgresPostStore } from './posts/postgres-store.js';
 import { handleShutdown } from './shutdown.js';
@@ -24,6 +24,7 @@ const db = createDatabase(databaseUrl, {
   onPoolError: (error) => app.log.error({ err: error }, 'database connection lost'),
 });
 const app = buildApp({ logger: loggerOptions(mode, logLevel), store: createPostgresPostStore(db) });
+closeDatabaseOnClose(app, db);
 
 handleShutdown(app, { signals: process, exit: (code) => process.exit(code) });
 

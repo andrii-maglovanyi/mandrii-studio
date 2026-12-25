@@ -142,7 +142,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - the Postgres store.
 
   Add `--env-file-if-exists=../.env` to the `dev` script. Verify the tests pass, and that `npm run dev` with `.env` serves `GET /posts`.
-- [ ] 6.3 Start with a failing test in `shutdown.test.ts`: "during close a slow request still queries the database, and after close the pool is ended". Use a test app with a slow route that queries after a delay, the `server.ts` hook extracted as `closeDatabaseOnClose(app, db)`, and a check that a query after close rejects. Begin with the hook doing nothing. Verify the test passes and the README's Stopping section mentions closing database connections.
+- [x] 6.3 Start with a failing test in `shutdown.test.ts`: "during close a slow request still queries the database, and after close the pool is ended". Use a test app with a slow route that queries after a delay, the `server.ts` hook extracted as `closeDatabaseOnClose(app, db)`, and a check that a query after close rejects. Begin with the hook doing nothing. Verify the test passes and the README's Stopping section mentions closing database connections.
 
 ## 7. One store
 

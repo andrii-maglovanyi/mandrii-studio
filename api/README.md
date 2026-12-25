@@ -50,7 +50,7 @@ LOG_LEVEL=debug npm run dev -w api                               # more detail
 
 ## Stopping
 
-On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets requests already running finish. A request that arrives on an already open connection gets a 503 problem. Exit codes:
+On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets requests already running finish. Then it closes its database connections. A request that arrives on an already open connection gets a 503 problem. Exit codes:
 
 | Code | Meaning |
 |---|---|
