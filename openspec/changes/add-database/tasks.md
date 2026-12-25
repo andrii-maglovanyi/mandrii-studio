@@ -107,14 +107,14 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 5. Posts in Postgres
 
-- [ ] 5.1 Add `createPostgresPostStore(db)` (design §6) with methods that return empty or wrong results. Switch `posts.test.ts` from the in-memory store to the test store, with `resetDatabase()` in `beforeEach`. The existing create, read and list tests now fail by assertion. Add failing tests:
+- [x] 5.1 Add `createPostgresPostStore(db)` (design §6) with methods that return empty or wrong results. Switch `posts.test.ts` from the in-memory store to the test store, with `resetDatabase()` in `beforeEach`. The existing create, read and list tests now fail by assertion. Add failing tests:
   - "GET with ids abc, an uppercase UUID and a 37-character string gives 404 and writes no error-level log";
   - "a post created through one app is returned by a second app on the same database" (restart);
   - "list orders by creation even for posts created in one transaction";
   - "a stored published post is returned with status published, and a draft with status draft".
 
   Implement `create`, `get` and `list`. Verify the tests pass. Prove that tests which passed before the implementation can fail, by breaking `get`, then revert.
-- [ ] 5.2 With the PATCH and DELETE tests from `posts.test.ts` now on the test store (failing by assertion), add failing tests:
+- [x] 5.2 With the PATCH and DELETE tests from `posts.test.ts` now on the test store (failing by assertion), add failing tests:
   - "two creates with the same slug at once: one 201, one 409, one post stored";
   - "two PATCHes giving two posts the same slug at once: one 409";
   - "PATCH keeps the post's own slug: 200".
