@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
-import { sql } from 'kysely';
 import type { TestProject } from 'vitest/node';
 import { createMigrationDatabase } from '../db/database.js';
-import { migrateToLatest } from '../db/migrate.js';
+import { describeSetupError, rebuildTestSchema, SetupError } from './rebuild-test-schema.js';
 import { checkTestDatabaseUrl } from './test-database-url.js';
 
 declare module 'vitest' {
@@ -27,15 +26,6 @@ function readEnv(): { testUrl: string | undefined; appUrl: string | undefined } 
   };
 }
 
-function describeConnectionError(error: unknown): string {
-  const code = (error as { code?: unknown }).code;
-  if (code === '3D000') {
-    return 'The test database does not exist. The Docker volume is probably older than db/init/01-test-db.sql: reset it with `docker compose down -v` (deletes local data), then `docker compose up -d --wait`.';
-  }
-  const reason = error instanceof Error ? error.message : String(error);
-  return `Can't reach the test database (${reason}). Start it with \`docker compose up -d --wait\`.`;
-}
-
 /**
  * Vitest globalSetup: checks the test database URL, hides DATABASE_URL from
  * tests, and rebuilds the test schema from empty (design.md §8).
@@ -52,17 +42,10 @@ export default async function setup(project: TestProject): Promise<void> {
   // migrations are proven from zero and an edited branch migration takes effect.
   const db = createMigrationDatabase(checked.url);
   try {
-    try {
-      await sql`DROP SCHEMA IF EXISTS public CASCADE`.execute(db);
-      await sql`CREATE SCHEMA public`.execute(db);
-    } catch (error) {
-      throw new Error(describeConnectionError(error), { cause: error });
-    }
-    const migrated = await migrateToLatest(db);
-    if (!migrated.ok) {
-      const where = migrated.failed === undefined ? '' : ' at ' + migrated.failed;
-      throw new Error(`Migrating the test database failed${where}.`, { cause: migrated.error });
-    }
+    await rebuildTestSchema(db, checked.database);
+  } catch (error) {
+    if (error instanceof SetupError) throw error;
+    throw new Error(describeSetupError(error), { cause: error });
   } finally {
     await db.destroy();
   }

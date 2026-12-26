@@ -24,7 +24,7 @@ describe('checkTestDatabaseUrl', () => {
     'postgresql://mandrii:pw@[::1]:5432/mandrii_test',
     'postgres://mandrii:pw@localhost/mandrii_test',
   ])('accepts a test database on a loopback host: %s', (url) => {
-    expect(checkTestDatabaseUrl(url, undefined)).toEqual({ ok: true, url });
+    expect(checkTestDatabaseUrl(url, undefined)).toEqual({ ok: true, url, database: 'mandrii_test' });
   });
 
   it('rejects a host that is not loopback', () => {
@@ -56,6 +56,32 @@ describe('checkTestDatabaseUrl', () => {
       expect(error).toContain('TEST_DATABASE_URL');
       expect(error).not.toContain('s3cret');
     }
+  });
+
+  // pg reads connection settings from the query string too, and they win over
+  // the URL's own host and port: ?host=prod.example.com would connect there.
+  it.each([
+    'postgres://u:p@127.0.0.1/mandrii_test?host=prod.example.com',
+    'postgres://u:p@127.0.0.1/mandrii_test?host=/var/run/postgresql',
+    'postgres://u:p@127.0.0.1/mandrii_test?port=6543',
+    'postgres://u:p@127.0.0.1/mandrii_test?database=mandrii',
+    'postgres://u:p@127.0.0.1/mandrii_test?options=-c%20search_path%3Dprod',
+    'postgres://u:p@127.0.0.1/mandrii_test?sslmode=disable&host=prod.example.com',
+  ])('rejects connection settings in the query string: %s', (url) => {
+    expect(errorOf(url)).toContain('sslmode');
+  });
+
+  it.each(['postgres://u:p@%2Fvar%2Frun%2Fpostgresql/mandrii_test', 'postgres:///mandrii_test'])(
+    'rejects a Unix socket or empty host: %s',
+    (url) => {
+      expect(errorOf(url)).toContain('loopback');
+    },
+  );
+
+  it('rejects malformed percent-encoding without throwing or quoting the value', () => {
+    const error = errorOf('postgres://u:s3cret@127.0.0.1/mandrii%E0%A4%A_test');
+    expect(error).toContain('TEST_DATABASE_URL');
+    expect(error).not.toContain('s3cret');
   });
 
   it('never quotes either URL in any rejection', () => {

@@ -1,34 +1,44 @@
-export type TestDatabaseUrlResult = { ok: true; url: string } | { ok: false; error: string };
+export type TestDatabaseUrlResult = { ok: true; url: string; database: string } | { ok: false; error: string };
 
 const loopbackHosts = new Set(['127.0.0.1', '[::1]', 'localhost']);
+
+/**
+ * Query parameters a test URL may carry. pg reads every other one as a
+ * connection setting, and `host`, `port` and `options` win over the URL's
+ * own: `…@127.0.0.1/x_test?host=prod.example.com` would connect to prod.
+ */
+const allowedParams = new Set(['sslmode']);
 
 interface Target {
   host: string;
   port: string;
   database: string;
+  params: string[];
 }
 
 function parse(value: string): Target | undefined {
-  let url: URL;
   try {
-    url = new URL(value);
+    const url = new URL(value);
+    if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') return undefined;
+    return {
+      // All loopback names reach the same server, so compare them as one.
+      host: loopbackHosts.has(url.hostname) ? 'loopback' : url.hostname,
+      port: url.port || '5432',
+      // Decoded the way pg decodes it (decodeURI), so the name checked is
+      // the name pg connects to. Throws URIError on malformed encoding.
+      database: decodeURI(url.pathname.slice(1)),
+      params: [...url.searchParams.keys()],
+    };
   } catch {
     return undefined;
   }
-  if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') return undefined;
-  return {
-    // All loopback names reach the same server, so compare them as one.
-    host: loopbackHosts.has(url.hostname) ? 'loopback' : url.hostname,
-    port: url.port || '5432',
-    database: decodeURIComponent(url.pathname.slice(1)),
-  };
 }
 
 /**
  * Tests empty and rebuild the database they're given, so they must only ever
- * get a test database: named `*_test`, on this machine, and not the one the
- * app is configured with. Messages never quote either URL: both hold a
- * password.
+ * get a test database: named `*_test`, on this machine, with no query
+ * parameter that could redirect the connection, and not the one the app is
+ * configured with. Messages never quote either URL: both hold a password.
  */
 export function checkTestDatabaseUrl(testUrl: string | undefined, appUrl: string | undefined): TestDatabaseUrlResult {
   if (!testUrl) {
@@ -44,6 +54,9 @@ export function checkTestDatabaseUrl(testUrl: string | undefined, appUrl: string
   if (target.host !== 'loopback') {
     return { ok: false, error: 'TEST_DATABASE_URL must point at a loopback host (127.0.0.1, ::1 or localhost).' };
   }
+  if (target.params.some((name) => !allowedParams.has(name))) {
+    return { ok: false, error: 'TEST_DATABASE_URL may only have sslmode in its query string.' };
+  }
   const app = appUrl ? parse(appUrl) : undefined;
   if (app && app.host === target.host && app.port === target.port && app.database === target.database) {
     return {
@@ -51,5 +64,5 @@ export function checkTestDatabaseUrl(testUrl: string | undefined, appUrl: string
       error: 'DATABASE_URL and TEST_DATABASE_URL name the same database; tests would empty its tables.',
     };
   }
-  return { ok: true, url: testUrl };
+  return { ok: true, url: testUrl, database: target.database };
 }
