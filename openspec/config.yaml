@@ -8,7 +8,7 @@ context: |
   Services talk only through OpenAPI contracts or queue messages, never each other's database.
   Errors use RFC 9457 problem+json. Production runs on one cheap host.
   Only the owner signs in (studio, publishing, links). Visitor accounts undecided.
-  Queue, databases and Python folder are undecided: decide only when a change needs one, by proposing options and asking.
+  api/ stores data in PostgreSQL 18 (Kysely, forward-only migrations). Queue, other services' databases and Python folder are undecided: decide only when a change needs one, by proposing options and asking.
 rules:
   proposal:
     - Always state what is out of scope

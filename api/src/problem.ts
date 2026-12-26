@@ -54,7 +54,8 @@ export function sendProblem(
 
 // Ajv reports a failed `pattern` with the regex itself; say what it means instead.
 const patternMessages: Record<string, string> = {
-  title: 'must not be only whitespace',
+  title: 'must have a visible character and no NUL (U+0000) character',
+  body: 'must not contain the NUL (U+0000) character',
   slug: 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen',
 };
 

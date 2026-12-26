@@ -9,6 +9,26 @@ export interface Config {
   port: number;
   host: string;
   logLevel: LogLevel;
+  databaseUrl: string;
+}
+
+/**
+ * DATABASE_URL holds the database password, so its messages never quote it,
+ * unlike the other variables. Required in every mode: a default would put a
+ * password in the code. Exported for `npm run migrate`, which reads only it.
+ */
+export function checkDatabaseUrl(value: string | undefined): { ok: true; url: string } | { ok: false; error: string } {
+  if (!value) return { ok: false, error: 'DATABASE_URL is required.' };
+  let protocol: string;
+  try {
+    protocol = new URL(value).protocol;
+  } catch {
+    protocol = '';
+  }
+  if (protocol !== 'postgres:' && protocol !== 'postgresql:') {
+    return { ok: false, error: 'DATABASE_URL must be a postgres:// or postgresql:// URL.' };
+  }
+  return { ok: true, url: value };
 }
 
 export type ConfigResult = { ok: true; config: Config } | { ok: false; errors: string[] };
@@ -59,8 +79,11 @@ export function readConfig(env: Record<string, string | undefined>): ConfigResul
     errors.push(`LOG_LEVEL must be one of ${logLevels.join(', ')}, got "${rawLevel}".`);
   }
 
-  if (errors.length > 0 || host === undefined || !oneOf(logLevels, level)) {
+  const database = checkDatabaseUrl(env.DATABASE_URL);
+  if (!database.ok) errors.push(database.error);
+
+  if (errors.length > 0 || host === undefined || !oneOf(logLevels, level) || !database.ok) {
     return { ok: false, errors };
   }
-  return { ok: true, config: { mode, port, host, logLevel: level } };
+  return { ok: true, config: { mode, port, host, logLevel: level, databaseUrl: database.url } };
 }

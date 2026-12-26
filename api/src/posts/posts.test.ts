@@ -1,21 +1,25 @@
+import { randomUUID } from 'node:crypto';
+import net from 'node:net';
 import type { LightMyRequestResponse } from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { sql } from 'kysely';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { createDatabase } from '../db/database.js';
 import { captureLogs } from '../testing/capture-logs.js';
-import { createInMemoryPostStore, type Post, type PostStore } from './store.js';
+import { waitFor } from '../testing/wait-for.js';
+import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
+import { createPostgresPostStore } from './postgres-store.js';
+import type { Post, PostStore } from './store.js';
 
-const T0 = new Date('2026-12-12T10:00:00.000Z');
+beforeEach(resetDatabase);
 
 function setup() {
-  let current = T0;
-  const store = createInMemoryPostStore({ now: () => current });
+  const store = createPostgresPostStore(testDatabase());
   const app = buildApp({ store });
-  const advanceClock = (ms: number) => {
-    current = new Date(current.getTime() + ms);
-    return current;
-  };
-  return { app, store, advanceClock };
+  return { app, store };
 }
+
+const isoTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 const validPost = { title: 'Hello world', slug: 'hello-world', body: 'First post.' };
 
@@ -46,6 +50,8 @@ function expectValidationProblem(res: LightMyRequestResponse, fields: string[]) 
 describe('POST /posts', () => {
   it('valid post returns 201 draft with Location /posts/{id}', async () => {
     const { app } = setup();
+    // The database clock sets the times (whole milliseconds once in JSON).
+    const before = Date.now() - 1;
 
     const res = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
 
@@ -55,12 +61,12 @@ describe('POST /posts', () => {
     expect(Object.keys(post).toSorted((a, b) => a.localeCompare(b))).toEqual(
       ['body', 'createdAt', 'id', 'slug', 'status', 'title', 'updatedAt'],
     );
-    expect(post).toMatchObject({
-      ...validPost,
-      status: 'draft',
-      createdAt: T0.toISOString(),
-      updatedAt: T0.toISOString(),
-    });
+    expect(post).toMatchObject({ ...validPost, status: 'draft' });
+    expect(post.createdAt).toMatch(isoTimestamp);
+    expect(post.updatedAt).toBe(post.createdAt);
+    const created = Date.parse(String(post.createdAt));
+    expect(created).toBeGreaterThanOrEqual(before);
+    expect(created).toBeLessThanOrEqual(Date.now());
     expect(post.id).toEqual(expect.any(String));
     expect(res.headers.location).toBe(`/posts/${String(post.id)}`);
   });
@@ -283,18 +289,20 @@ describe('DELETE /posts/{id}', () => {
 
 describe('PATCH /posts/{id}', () => {
   it('title only leaves slug and body unchanged and moves updatedAt', async () => {
-    const { app, advanceClock } = setup();
+    const { app } = setup();
     const post = await createPost(app);
-    const later = advanceClock(60_000);
     const url = `/posts/${String(post.id)}`;
+    // Make sure the change happens in a later millisecond than the create.
+    await new Promise((resolve) => setTimeout(resolve, 5));
 
     const res = await app.inject({ method: 'PATCH', url, payload: { title: 'New title' } });
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
-    const expected = { ...post, title: 'New title', updatedAt: later.toISOString() };
-    expect(res.json()).toEqual(expected);
-    expect((await app.inject({ method: 'GET', url })).json()).toEqual(expected);
+    const changed = res.json<Record<string, unknown>>();
+    expect(changed).toEqual({ ...post, title: 'New title', updatedAt: changed.updatedAt });
+    expect(Date.parse(String(changed.updatedAt))).toBeGreaterThan(Date.parse(String(post.updatedAt)));
+    expect((await app.inject({ method: 'GET', url })).json()).toEqual(changed);
   });
 
   it('changes slug and body together', async () => {
@@ -330,7 +338,6 @@ describe('PATCH /posts/{id} errors leave the post unchanged', () => {
   async function setupWithPost() {
     const ctx = setup();
     const post = await createPost(ctx.app);
-    ctx.advanceClock(60_000);
     const url = `/posts/${String(post.id)}`;
     const expectUnchanged = async () => {
       expect((await ctx.app.inject({ method: 'GET', url })).json()).toEqual(post);
@@ -427,7 +434,7 @@ describe('internal fields never leave the server', () => {
   // as a database row might carry one. Only the response schema stands
   // between that field and the client.
   function leakyStore(): PostStore {
-    const inner = createInMemoryPostStore({ now: () => T0 });
+    const inner = createPostgresPostStore(testDatabase());
     const withNote = (post: Post): Post => Object.assign({ internalNote: 'do not publish' }, post);
     return {
       list: async () => (await inner.list()).map(withNote),
@@ -469,7 +476,7 @@ describe('internal fields never leave the server', () => {
 
 describe('a body with thousands of unknown fields', () => {
   it('gets 20 errors, a detail with the total and a small body', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
     for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
 
@@ -492,14 +499,14 @@ describe('the errors cap at its edge', () => {
   }
 
   it('lists all 20 with the plain detail when exactly 20 fields are invalid', async () => {
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(20) });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload: withUnknownFields(20) });
 
     expect(res.json()).toMatchObject({ detail: 'The body is invalid.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
   });
 
   it('lists 20 and gives the total when 21 fields are invalid', async () => {
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload: withUnknownFields(21) });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload: withUnknownFields(21) });
 
     expect(res.json()).toMatchObject({ detail: 'The body has 21 invalid fields; the first 20 are listed.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
@@ -512,7 +519,7 @@ describe('route rejections in the log', () => {
 
   it('a missing post logs exactly one rejection line with 404 and the path', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'GET', url: '/posts/not-there' });
 
@@ -521,7 +528,7 @@ describe('route rejections in the log', () => {
 
   it('a taken slug logs exactly one rejection line with 409', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     await app.inject({ method: 'POST', url: '/posts', payload: post });
 
     await app.inject({ method: 'POST', url: '/posts', payload: post });
@@ -531,7 +538,7 @@ describe('route rejections in the log', () => {
 
   it('a validation error still logs exactly one rejection line', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'POST', url: '/posts', payload: {} });
 
@@ -544,7 +551,7 @@ describe('a very long unknown field name', () => {
     const name = 'a'.repeat(900_000);
     const payload = { title: 'Hello', slug: 'hello', body: '', [name]: 'x' };
 
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload });
 
     expect(res.statusCode).toBe(400);
     expect(res.json<{ errors: { field: string }[] }>().errors).toEqual([{ field: 'a'.repeat(200), message: 'is not an allowed field' }]);
@@ -555,8 +562,229 @@ describe('a very long unknown field name', () => {
     const start = 'a'.repeat(300);
     const payload = { title: 'Hello', slug: 'hello', body: '', [`${start}1`]: 'x', [`${start}2`]: 'x' };
 
-    const res = await buildApp().inject({ method: 'POST', url: '/posts', payload });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload });
 
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(2);
+  });
+});
+
+// Postgres can't store U+0000 in text, so it's rejected at validation rather
+// than failing in the database as a 500 (posts spec, "Post field rules").
+describe('the NUL character', () => {
+  const nul = '\u0000';
+
+  function messageFor(res: LightMyRequestResponse, field: string): string | undefined {
+    return res.json<ProblemBody>().errors?.find((e) => e.field === field)?.message;
+  }
+
+  it('POST with a title containing NUL gives 400 naming title, and no post is created', async () => {
+    const { app } = setup();
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: `Hello${nul}` } });
+    expectValidationProblem(res, ['title']);
+    expect(messageFor(res, 'title')).toContain('NUL');
+    const list = await app.inject({ method: 'GET', url: '/posts' });
+    expect(list.json()).toEqual({ items: [] });
+  });
+
+  it('PATCH with a body containing NUL gives 400 naming body, and the post is unchanged', async () => {
+    const { app } = setup();
+    const created = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const { id } = created.json<Post>();
+    const res = await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { body: `a${nul}b` } });
+    expectValidationProblem(res, ['body']);
+    expect(messageFor(res, 'body')).toContain('NUL');
+    const after = await app.inject({ method: 'GET', url: `/posts/${id}` });
+    expect(after.json()).toEqual(created.json());
+  });
+
+  it('a slug containing NUL gives 400 naming slug', async () => {
+    const { app } = setup();
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, slug: `hello${nul}` } });
+    expectValidationProblem(res, ['slug']);
+  });
+
+  it('still accepts a title with a visible character and no NUL', async () => {
+    const { app } = setup();
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: ' x ' } });
+    expect(res.statusCode).toBe(201);
+  });
+});
+
+describe('posts in Postgres', () => {
+  it.each(['abc', '0190A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B', '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5bc'])(
+    'GET with id %s gives 404 and logs no error',
+    async (id) => {
+      const { logger, errorLines } = captureLogs();
+      const app = buildApp({ logger, store: createPostgresPostStore(testDatabase()) });
+
+      const res = await app.inject({ method: 'GET', url: `/posts/${id}` });
+
+      expectNotFoundProblem(res);
+      expect(errorLines()).toEqual([]);
+    },
+  );
+
+  it('a post created through one app is returned by another on the same database', async () => {
+    const first = setup();
+    const post = await createPost(first.app);
+    await first.app.close();
+
+    const otherPool = separateTestDatabase({});
+    try {
+      const second = buildApp({ store: createPostgresPostStore(otherPool) });
+      const res = await second.inject({ method: 'GET', url: `/posts/${String(post.id)}` });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(post);
+    } finally {
+      await otherPool.destroy();
+    }
+  });
+
+  it('orders posts with the same created_at by id', async () => {
+    // One transaction gives both rows the same created_at. Ids from one
+    // connection ascend with creation, so the id decides the order; here the
+    // rows are written larger id first, so storage order alone would be wrong.
+    const later = '01900000-0000-7000-8000-000000000002';
+    const earlier = '01900000-0000-7000-8000-000000000001';
+    await testDatabase()
+      .transaction()
+      .execute(async (trx) => {
+        await trx.insertInto('posts').values({ id: later, slug: 'b', title: 'B' }).execute();
+        await trx.insertInto('posts').values({ id: earlier, slug: 'a', title: 'A' }).execute();
+      });
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'GET', url: '/posts' });
+
+    expect(res.json<{ items: Post[] }>().items.map((post) => post.id)).toEqual([earlier, later]);
+  });
+
+  it('returns each post with its stored status', async () => {
+    const db = testDatabase();
+    const published = await db
+      .insertInto('posts')
+      .values({ slug: 'out', title: 'Out', status: 'published', published_at: sql<Date>`now()` })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const draft = await db.insertInto('posts').values({ slug: 'wip', title: 'Wip' }).returning('id').executeTakeFirstOrThrow();
+    const { app } = setup();
+
+    const one = await app.inject({ method: 'GET', url: `/posts/${published.id}` });
+    const other = await app.inject({ method: 'GET', url: `/posts/${draft.id}` });
+
+    expect(one.json()).toMatchObject({ status: 'published' });
+    expect(other.json()).toMatchObject({ status: 'draft' });
+  });
+
+  it('creates with the same slug at once: one 201, the rest 409, one post stored', async () => {
+    const { app } = setup();
+    // Open all ten pooled connections first (each held 50 ms, so the pool
+    // can't reuse one). Otherwise the first request finishes while the pool
+    // is still connecting for the others, and nothing actually overlaps.
+    await Promise.all(Array.from({ length: 10 }, () => sql`SELECT pg_sleep(0.05)`.execute(testDatabase())));
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: `Title ${i}` } }),
+      ),
+    );
+
+    const codes = results.map((res) => res.statusCode);
+    expect(codes.filter((code) => code === 201)).toHaveLength(1);
+    expect(codes.filter((code) => code === 409)).toHaveLength(9);
+    expect((await app.inject({ method: 'GET', url: '/posts' })).json<{ items: Post[] }>().items).toHaveLength(1);
+  });
+
+  it('two PATCHes giving two posts the same slug at once: one 409', async () => {
+    const { app } = setup();
+    const a = await createPost(app, { slug: 'a' });
+    const b = await createPost(app, { slug: 'b' });
+    await Promise.all(Array.from({ length: 2 }, () => sql`SELECT pg_sleep(0.05)`.execute(testDatabase())));
+
+    const results = await Promise.all([
+      app.inject({ method: 'PATCH', url: `/posts/${String(a.id)}`, payload: { slug: 'same' } }),
+      app.inject({ method: 'PATCH', url: `/posts/${String(b.id)}`, payload: { slug: 'same' } }),
+    ]);
+
+    expect(results.map((res) => res.statusCode).toSorted((x, y) => x - y)).toEqual([200, 409]);
+  });
+});
+
+describe('when the database misbehaves', { timeout: 15_000 }, () => {
+  /** A TCP server that accepts connections and never answers. */
+  async function silentServer() {
+    const server = net.createServer(() => {});
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as net.AddressInfo;
+    return { url: `postgres://mandrii:pw@127.0.0.1:${port}/silent_test`, close: () => server.close() };
+  }
+
+  it('GET /posts with a database that never answers gives 500 problem+json within 10 s', async () => {
+    const silent = await silentServer();
+    const db = createDatabase(silent.url);
+    try {
+      const app = buildApp({ store: createPostgresPostStore(db) });
+      const started = Date.now();
+
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+
+      expect(res.statusCode).toBe(500);
+      expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(Date.now() - started).toBeLessThan(10_000);
+    } finally {
+      await db.destroy();
+      silent.close();
+    }
+  });
+
+  it('GET /posts while posts is locked gives 500 once the statement timeout passes', async () => {
+    const db = separateTestDatabase({ statementTimeoutMs: 300 });
+    const app = buildApp({ store: createPostgresPostStore(db) });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    const lock = testDatabase()
+      .transaction()
+      .execute(async (trx) => {
+        await sql`LOCK TABLE posts IN ACCESS EXCLUSIVE MODE`.execute(trx);
+        locked();
+        await held;
+      });
+    try {
+      await isLocked;
+      const started = Date.now();
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+      expect(res.statusCode).toBe(500);
+      // The server cancels at 300 ms; without that, only the 6 s client timer would.
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      release();
+      await lock;
+      await db.destroy();
+    }
+  });
+
+  it('recovers after the database ends every API connection', async () => {
+    const applicationName = `recover-${randomUUID()}`;
+    let dropped = 0;
+    const db = separateTestDatabase({ applicationName, onPoolError: () => (dropped += 1) });
+    try {
+      const app = buildApp({ store: createPostgresPostStore(db) });
+      // Open two connections at once, so two sit idle in the pool afterwards.
+      await Promise.all([1, 2].map(() => sql`SELECT pg_sleep(0.05)`.execute(db)));
+
+      const { rows } = await sql<{ ended: boolean }>`
+        SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity
+        WHERE application_name = ${applicationName}`.execute(testDatabase());
+      expect(rows).toHaveLength(2);
+      // As in a real restart, the request comes after the pool has heard that
+      // its connections are gone (the database is back by then).
+      await waitFor(() => dropped === 2, 'the pool to drop both connections');
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+
+      expect(res.statusCode).toBe(200);
+    } finally {
+      await db.destroy();
+    }
   });
 });

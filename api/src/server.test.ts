@@ -1,17 +1,20 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { type AddressInfo, createServer } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { testDatabase, testDatabaseUrl } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
 
 /**
  * Starts `src/server.ts` as its own process, the way `npm start` does, with
  * only the variables given (Vitest sets NODE_ENV=test for itself, so nothing
- * is inherited but PATH).
+ * is inherited but PATH). DATABASE_URL defaults to the test database, which
+ * a valid configuration now needs (api-lifecycle spec).
  */
 function startServer(env: Record<string, string>) {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
     cwd: new URL('..', import.meta.url),
-    env: { PATH: process.env.PATH ?? '', ...env },
+    env: { PATH: process.env.PATH ?? '', DATABASE_URL: testDatabaseUrl(), ...env },
   });
   running.add(child);
   let stdout = '';
@@ -82,6 +85,85 @@ describe('startup', { timeout: 15_000 }, () => {
     await server.listening();
 
     expect(server.stderr()).toBe('');
+  });
+});
+
+describe('the database at startup', { timeout: 15_000 }, () => {
+  const jsonLines = (stdout: string) =>
+    stdout
+      .split('\n')
+      .filter((line) => line !== '')
+      .map((line) => JSON.parse(line) as { level: number; msg: string });
+
+  it('exits 1 within 10 s when nothing answers at DATABASE_URL, without listening', async () => {
+    const started = Date.now();
+    const server = startServer({
+      NODE_ENV: 'production',
+      PORT: '0',
+      HOST: '127.0.0.1',
+      DATABASE_URL: 'postgres://mandrii:pw@127.0.0.1:1/mandrii_test',
+    });
+
+    expect(await server.exited).toBe(1);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(jsonLines(server.stdout())).toEqual(expect.arrayContaining([expect.objectContaining({ level: 50, msg: 'database unreachable' })]));
+    expect(server.stdout()).not.toContain('listening');
+  });
+
+  it('exits 1 on a wrong password, and never prints it', async () => {
+    const url = new URL(testDatabaseUrl());
+    // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- a deliberately wrong password, to check it's never printed
+    url.password = 'wrong-s3cret';
+    const server = startServer({ NODE_ENV: 'production', PORT: '0', HOST: '127.0.0.1', DATABASE_URL: url.href });
+
+    expect(await server.exited).toBe(1);
+    expect(jsonLines(server.stdout()).map((line) => line.msg)).toContain('database unreachable');
+    expect(server.stdout() + server.stderr()).not.toContain('wrong-s3cret');
+  });
+
+  it('exits 0 on SIGTERM during the startup database check, without calling the database unreachable', async () => {
+    // A database that accepts the connection and never answers, so the
+    // startup check is still waiting when the signal arrives.
+    let connected = false;
+    const silent = createServer(() => (connected = true));
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const { port } = silent.address() as AddressInfo;
+    try {
+      const server = startServer({
+        NODE_ENV: 'production',
+        PORT: '0',
+        HOST: '127.0.0.1',
+        DATABASE_URL: `postgres://mandrii:pw@127.0.0.1:${port}/mandrii_test`,
+      });
+      await waitFor(() => connected, 'the server to start its database check');
+
+      server.child.kill('SIGTERM');
+
+      expect(await server.exited).toBe(0);
+      const messages = jsonLines(server.stdout()).map((line) => line.msg);
+      expect(messages).toContain('shutting down');
+      expect(messages).not.toContain('database unreachable');
+      expect(messages).not.toContain('could not listen');
+    } finally {
+      silent.close();
+    }
+  });
+
+  it('stores a post created through the started server in the database', async () => {
+    const server = startServer({ PORT: '0' });
+    const url = await server.listening();
+    const slug = `spawned-${randomUUID()}`;
+
+    const res = await fetch(`${url}/posts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'From a process', slug, body: '' }),
+    });
+
+    expect(res.status).toBe(201);
+    const row = await testDatabase().selectFrom('posts').select('title').where('slug', '=', slug).executeTakeFirst();
+    expect(row).toEqual({ title: 'From a process' });
+    await testDatabase().deleteFrom('posts').where('slug', '=', slug).execute();
   });
 });
 

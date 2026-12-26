@@ -9,6 +9,7 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 3. Open the project in your AI tool and trust the workspace; untrusted workspaces don't load project skills or steering.
 
 4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root.
+5. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
 
 Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.agents/skills/`.
 
@@ -27,7 +28,7 @@ Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.a
 
 Every pull request to `main`, and every push to `main`, runs `.github/workflows/ci.yml`:
 
-- `checks`: `npm ci`, then lint, typecheck and tests for all workspaces, on the Node version in `.nvmrc`. Lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set); turning a rule off needs a comment in `eslint.config.js` saying why.
+- `checks`: `npm ci`, then lint and typecheck, then PostgreSQL from `compose.yaml` (`docker compose up -d --wait`, with a throwaway password), then tests for all workspaces, on the Node version in `.nvmrc`. Lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set); turning a rule off needs a comment in `eslint.config.js` saying why.
 - `dependency-review` (pull requests only): fails if the PR adds a dependency with a known vulnerability of moderate severity or higher.
 
 Run the same checks locally from the repo root:
@@ -46,7 +47,7 @@ Configured in GitHub settings, not in the repo:
 - Ruleset `main`: pull request required with review threads resolved, squash merge only, linear history, no force push or deletion, no bypass. `checks` and `dependency-review` must pass, and a new CodeQL alert of high or critical security severity, or of error severity, blocks the merge.
 - Actions (Settings → Actions → General): only actions created by GitHub or by this account, pinned to a full commit SHA.
 - Code scanning: CodeQL default setup (JavaScript/TypeScript), on pull requests, on `main` and weekly.
-- Dependabot: alerts and security updates are on. Weekly version updates are configured in `.github/dependabot.yml`.
+- Dependabot: alerts and security updates are on. Weekly version updates (npm, the Postgres image in `compose.yaml`, workflow actions) are configured in `.github/dependabot.yml`.
 
 ## Licence
 

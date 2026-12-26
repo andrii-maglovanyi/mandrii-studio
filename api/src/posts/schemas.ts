@@ -3,9 +3,13 @@ import { Type } from 'typebox';
 // Field rules from specs/posts "Post field rules". `pattern` messages are
 // replaced with readable ones in problem.ts. TypeBox output is plain JSON
 // Schema, so Fastify's Ajv (with our options in app.ts) still validates it.
-const Title = Type.String({ minLength: 1, maxLength: 200, pattern: '\\S' });
+// No field may hold NUL (U+0000): Postgres can't store it in text, so it's
+// rejected here as a 400 instead of failing in the database as a 500.
+// Title: at least one visible character, and no NUL anywhere.
+const Title = Type.String({ minLength: 1, maxLength: 200, pattern: '^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$' });
+// The slug's character set already excludes NUL.
 const Slug = Type.String({ minLength: 1, maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' });
-const Body = Type.String({ maxLength: 100_000 });
+const Body = Type.String({ maxLength: 100_000, pattern: '^[^\\u0000]*$' });
 
 /** POST /posts body. Unknown fields are rejected, not stripped (design.md §2). */
 export const NewPostBody = Type.Object(
@@ -26,8 +30,11 @@ export const IdParams = Type.Object({ id: Type.String() }, { additionalPropertie
 /**
  * The post representation. As a response schema it decides which fields
  * leave the server: anything not listed here is dropped by the serializer.
- * No `const` on `status`: the serializer would write it whatever the
- * handler returned.
+ * `status` lists its two values for the contract, as a plain `enum`: the
+ * serializer writes the value as given and doesn't check it (the database
+ * does). Not `const`, and not a union of literals (which compiles to `anyOf`
+ * of `const`): the serializer would write the constant whatever the handler
+ * returned.
  */
 export const PostResponse = Type.Object(
   {
@@ -35,7 +42,7 @@ export const PostResponse = Type.Object(
     title: Type.String(),
     slug: Type.String(),
     body: Type.String(),
-    status: Type.String(),
+    status: Type.Enum(['draft', 'published']),
     createdAt: Type.String(),
     updatedAt: Type.String(),
   },

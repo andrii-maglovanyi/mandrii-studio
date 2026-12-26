@@ -1,6 +1,6 @@
 # api
 
-HTTP API for mandrii.com (Fastify, TypeScript). Posts are kept in memory for now, so they are lost on restart.
+HTTP API for mandrii.com (Fastify, TypeScript). Posts are stored in PostgreSQL (see [Database](#database)); the API needs it running to start.
 
 There is no authentication yet, so don't expose this server to a network.
 
@@ -29,6 +29,9 @@ Set through environment variables. Empty counts as unset. They're all checked be
 | `PORT` | integer 0–65535 | `3000` | none, required |
 | `HOST` | address to listen on | `127.0.0.1` | none, required |
 | `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` (any case) | `info` | `info` |
+| `DATABASE_URL` | a `postgres://` or `postgresql://` URL | none, required (locally from `.env`) | none, required |
+
+`DATABASE_URL` holds the database password, so error messages name it but never show its value.
 
 ```sh
 PORT=abc npm start -w api
@@ -38,7 +41,7 @@ PORT=abc npm start -w api
 
 ## Logs
 
-Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). The values of `Authorization`, `Cookie` and `Set-Cookie` are replaced with `[Redacted]` when code logs Fastify's request or reply headers under a `headers` key (top level or one level down; other shapes aren't covered), and logged URLs leave out the query string. A 4xx is logged as one short info line (status, path, error code, number of invalid fields); a 5xx logs the full error with its stack. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
+Logs go to stdout. In production and test, each line is one JSON object (`level`, `time`, `msg`, …) for tools like `jq` and `journalctl`. In development, they're short readable lines (pino-pretty). Database errors keep their message, code and constraint, but the parts of a Postgres error that can hold stored values or SQL (`detail`, `where`, `internalQuery`) are replaced with `[Redacted]`. The values of `Authorization`, `Cookie` and `Set-Cookie` are replaced with `[Redacted]` when code logs Fastify's request or reply headers under a `headers` key (top level or one level down; other shapes aren't covered), and logged URLs leave out the query string. A 4xx is logged as one short info line (status, path, error code, number of invalid fields); a 5xx logs the full error with its stack. `info` shows each request's start and end plus warnings and errors; use `LOG_LEVEL=debug` while chasing a bug, or `warn` for quieter logs.
 
 ```sh
 NODE_ENV=production PORT=3000 HOST=127.0.0.1 npm start -w api   # JSON logs (needs dev dependencies: npm start runs tsx)
@@ -47,7 +50,7 @@ LOG_LEVEL=debug npm run dev -w api                               # more detail
 
 ## Stopping
 
-On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets requests already running finish. A request that arrives on an already open connection gets a 503 problem. Exit codes:
+On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets requests already running finish. Then it closes its database connections. A request that arrives on an already open connection gets a 503 problem. Exit codes:
 
 | Code | Meaning |
 |---|---|
@@ -65,6 +68,8 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /posts/{id}` | 204, or 404 if already deleted |
 
+Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`; the API only creates drafts.
+
 Every response the API builds has an `X-Request-Id` header, and every log line for that request carries the same value as `requestId`. To follow a request across services, send your own `X-Request-Id`: it's reused if it's 1–200 characters of ASCII letters, digits and `_ . : + / = @ -`. Any other value is replaced with a new UUID, and the value you sent is logged once at info as `clientRequestId`. The request itself still succeeds.
 
 ```sh
@@ -73,6 +78,60 @@ curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-
 ```
 
 Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx `detail` is never an error's own message. Fastify's client errors (bad or empty JSON, body too large, unsupported media type, wrong `Content-Length`) get a fixed text chosen by their code, a malformed URL gets `The request URL is malformed.` and an overlong URL parameter gets 414 `The request URL is too long.`; anything else gets a generic detail. Field names in `errors` are cut to 200 characters. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The full contract is in `openspec/specs/` (`posts`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
+
+## Database
+
+PostgreSQL 18 runs in Docker from `compose.yaml` in the repo root, with two databases owned by the `mandrii` role: `mandrii` for development and `mandrii_test` for tests.
+
+First time:
+
+```sh
+cp .env.example .env    # then replace change-me (all three places) with a password
+docker compose up -d --wait
+```
+
+The password is in `.env` three times (`POSTGRES_PASSWORD` and the two URLs); keep them the same. Use only letters and digits. Other characters need care twice over: in the URLs anything outside `A-Z a-z 0-9 - . _ ~` must be percent-encoded (`@` becomes `%40`), and Compose reads `$` in `.env` as the start of a variable unless it is written `$$`.
+
+`--wait` returns once a login to `mandrii_test` works. The port is published on `127.0.0.1:5432` only. If another Postgres already uses 5432, change the left-hand port in `compose.yaml` and in both URLs.
+
+```sh
+docker compose stop          # stop; data is kept
+docker compose up -d --wait  # start again
+docker compose down          # remove the container; data is kept (volume mandrii-studio_pgdata)
+docker compose down -v       # DELETES all local data, including the volume
+```
+
+### Migrations
+
+The schema changes only through migrations in `src/db/migrations/`, applied in name order:
+
+```sh
+npm run migrate    # from the repo root; applies every pending migration to DATABASE_URL
+```
+
+It prints each migration it applies, or `No pending migrations`. The whole run is one transaction: if one migration fails, nothing from that run is applied, and it exits 1. It also refuses to run if an applied migration has been deleted or renamed, or a new one sorts before one already applied. Migrations have no query time limit, but give up after waiting 5 s for a lock, so they can't stall the API.
+
+To add one, create the next numbered file, for example `src/db/migrations/0005-add-content-hash.ts`, exporting `async function up(db: Kysely<unknown>)`. Write plain SQL with Kysely's `sql` tag, one statement per call. Rules:
+
+- **Forward only.** There are no down migrations. To undo something, write a new migration.
+- **Frozen once shared.** Once a migration is merged to `main`, or applied to any database other than the test database, never edit it: databases that already ran it won't run it again. Fix it with a new migration. Tests rebuild `mandrii_test` from empty on every run, so editing a migration that's only on your branch is fine. Nothing checks this rule automatically.
+- **Self-contained.** Don't import app code: a migration must mean the same thing forever, whatever the app becomes.
+- **Escape backslashes.** In a template string, `\S` becomes `S`. Write `\\S` to send `\S` to Postgres.
+
+### Looking at the data
+
+From the terminal, no install needed:
+
+```sh
+docker compose exec postgres psql -U mandrii -d mandrii
+# \dt lists tables, \d posts describes one, \q quits
+```
+
+With a GUI (for example DBeaver, TablePlus or Postico): host `127.0.0.1`, port `5432`, user `mandrii`, password from `.env`, database `mandrii` (or `mandrii_test` for what tests leave behind).
+
+### Resetting
+
+`mandrii_test` is created by `db/init/01-test-db.sql`, which Postgres runs only when the volume is first created. If the volume is older than that script, `mandrii_test` is missing and `docker compose up --wait` never reports healthy. Reset with `docker compose down -v` (this deletes local data), then `docker compose up -d --wait`.
 
 ## Test and check
 

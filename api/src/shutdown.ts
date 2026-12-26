@@ -16,7 +16,12 @@ export interface ShutdownOptions {
  * once (Ctrl+C twice). `exit` is called explicitly so a stray timer or
  * socket can't keep a stopped process alive.
  */
-export function handleShutdown(app: FastifyInstance, { signals, exit, timeoutMs = 10_000 }: ShutdownOptions): void {
+export interface Shutdown {
+  /** True once a signal has started shutdown; startup checks it before each step. */
+  started(): boolean;
+}
+
+export function handleShutdown(app: FastifyInstance, { signals, exit, timeoutMs = 10_000 }: ShutdownOptions): Shutdown {
   let shuttingDown = false;
   let deadline: NodeJS.Timeout | undefined;
   let exited = false;
@@ -56,4 +61,5 @@ export function handleShutdown(app: FastifyInstance, { signals, exit, timeoutMs 
 
   signals.on('SIGTERM', () => onSignal('SIGTERM'));
   signals.on('SIGINT', () => onSignal('SIGINT'));
+  return { started: () => shuttingDown };
 }

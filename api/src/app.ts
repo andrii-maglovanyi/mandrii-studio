@@ -1,16 +1,16 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
 import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
-import { createInMemoryPostStore, type PostStore } from './posts/store.js';
+import type { PostStore } from './posts/store.js';
 import { frameworkErrorHandler, registerProblemHandlers, sendProblem } from './problem.js';
 import { applyRequestId, genReqId } from './request-id.js';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
-  store?: PostStore;
+  store: PostStore;
 }
 
-export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
+export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
     return503OnClosing: false,
@@ -80,7 +80,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   registerProblemHandlers(app);
   void app.register(healthRoutes);
-  void app.register(postRoutes, { store: options.store ?? createInMemoryPostStore() });
+  void app.register(postRoutes, { store: options.store });
 
   return app;
 }

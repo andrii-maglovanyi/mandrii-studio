@@ -2,15 +2,19 @@ import { EventEmitter } from 'node:events';
 import { connect } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import type { FastifyServerOptions } from 'fastify';
+import { sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { closeDatabaseOnClose } from './db/database.js';
+import { createPostgresPostStore } from './posts/postgres-store.js';
 import { handleShutdown } from './shutdown.js';
 import { captureLogs } from './testing/capture-logs.js';
+import { separateTestDatabase, testStore } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
 
 /** An app with a `/slow` route that waits until `finish()` is called. */
 async function appWithSlowRoute(logger?: FastifyServerOptions['logger']) {
-  const app = buildApp({ logger });
+  const app = buildApp({ logger, store: testStore() });
   let finish = () => {};
   let started = () => {};
   const slowStarted = new Promise<void>((resolve) => (started = resolve));
@@ -177,7 +181,7 @@ describe('handleShutdown', () => {
 describe('handleShutdown when close() fails', () => {
   it('logs shutdown failed and exits 1', async () => {
     const { logger, errorLines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     await app.ready();
     // Stand-in for a failing onClose hook or plugin.
     Object.defineProperty(app, 'close', { value: () => Promise.reject(new Error('plugin would not close')) });
@@ -189,5 +193,35 @@ describe('handleShutdown when close() fails', () => {
 
     expect(await exited).toBe(1);
     expect(errorLines()).toMatchObject([{ msg: 'shutdown failed', err: { message: 'plugin would not close' } }]);
+  });
+});
+
+describe('database connections at shutdown', () => {
+  it('lets a request in flight still query the database during close, then ends the pool', async () => {
+    const db = separateTestDatabase({});
+    const app = buildApp({ store: createPostgresPostStore(db) });
+    closeDatabaseOnClose(app, db);
+    let started = () => {};
+    let finish = () => {};
+    const slowStarted = new Promise<void>((resolve) => (started = resolve));
+    app.get('/slow-query', async () => {
+      started();
+      await new Promise<void>((resolve) => (finish = resolve));
+      const { rows } = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
+      return rows[0];
+    });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = app.server.address() as AddressInfo;
+
+    const response = fetch(`http://127.0.0.1:${port}/slow-query`);
+    await slowStarted;
+    const closed = app.close();
+    finish();
+
+    const res = await response;
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ one: 1 });
+    await closed;
+    await expect(sql`SELECT 1`.execute(db)).rejects.toThrow();
   });
 });

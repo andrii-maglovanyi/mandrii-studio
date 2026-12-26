@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { buildApp } from './app.js';
 import { frameworkErrorHandler } from './problem.js';
 import { captureLogs } from './testing/capture-logs.js';
+import { resetDatabase, testStore } from './testing/database.js';
+
+beforeEach(resetDatabase);
 
 describe('server error logging', () => {
   it('logs an unexpected failure once at error level with its path, not in the body', async () => {
     const { logger, errorLines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     app.get('/boom', () => {
       throw new Error('db password wrong');
     });
@@ -27,7 +30,7 @@ describe('server error logging', () => {
     ['an invalid body', 'POST', '/posts', {}],
   ] as const)('logs the same status it sends for %s', async (_case, method, url, payload) => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     app.get('/boom', () => {
       throw new Error('db password wrong');
     });
@@ -40,7 +43,7 @@ describe('server error logging', () => {
 
   it('writes no error-level log for an invalid body', async () => {
     const { logger, errorLines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     const res = await app.inject({ method: 'POST', url: '/posts', payload: {} });
 
@@ -51,7 +54,7 @@ describe('server error logging', () => {
 
 describe('problem+json errors', () => {
   it('unknown route returns 404 problem+json', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: '/nothing-here' });
 
@@ -68,7 +71,7 @@ describe('problem+json errors', () => {
   });
 
   it('leaves the query string out of instance', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: '/nothing-here?token=abc' });
 
@@ -76,7 +79,7 @@ describe('problem+json errors', () => {
   });
 
   it('leaves the query string out of the not-found detail', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: '/nothing-here?token=abc' });
 
@@ -84,7 +87,7 @@ describe('problem+json errors', () => {
   });
 
   it('POST /health returns 404 problem+json', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'POST', url: '/health' });
 
@@ -94,7 +97,7 @@ describe('problem+json errors', () => {
   });
 
   it('malformed URL escape returns 400 problem+json', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: '/posts/%E0%A4%A' });
 
@@ -105,7 +108,7 @@ describe('problem+json errors', () => {
   });
 
   it('unexpected error returns 500 without the error message', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     app.get('/boom', () => {
       throw new Error('secret database password in message');
     });
@@ -129,7 +132,7 @@ describe('problem+json errors', () => {
 
 describe('requestId in problem bodies', () => {
   it('holds the client id on a 400', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'POST', url: '/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
 
@@ -141,7 +144,7 @@ describe('requestId in problem bodies', () => {
     ['a 404', '/nothing-here', 404],
     ['a malformed URL', '/posts/%E0%A4%A', 400],
   ])('equals the response header on %s', async (_case, url, status) => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'GET', url });
 
@@ -153,7 +156,7 @@ describe('requestId in problem bodies', () => {
 
   it('on a 500 equals the header and the error log line', async () => {
     const { logger, errorLines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     app.get('/boom', () => {
       throw new Error('boom');
     });
@@ -170,7 +173,7 @@ describe('requestId in problem bodies', () => {
 describe('client error log lines', () => {
   it('are one short info line with status, path, code and the number of invalid fields', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'POST', url: '/posts?x=1', payload: {} });
 
@@ -183,7 +186,7 @@ describe('client error log lines', () => {
 
   it('stay small when the body has thousands of unknown fields', async () => {
     const raw: string[] = [];
-    const app = buildApp({ logger: { level: 'info', stream: { write: (line: string) => raw.push(line) } } });
+    const app = buildApp({ logger: { level: 'info', stream: { write: (line: string) => raw.push(line) } }, store: testStore() });
     const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
     for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
 
@@ -196,7 +199,7 @@ describe('client error log lines', () => {
 
 describe('4xx details', () => {
   it('hide the message of an application error that carries a 4xx status', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     app.get('/custom', () => {
       throw Object.assign(new Error('secret=db-password'), { statusCode: 400 });
     });
@@ -212,7 +215,7 @@ describe('4xx details', () => {
     ['malformed JSON', '{bad', 'application/json', 400, "Body is not valid JSON but content-type is set to 'application/json'"],
     ['an unsupported media type', '<a/>', 'text/xml', 415, 'Unsupported Media Type'],
   ])("keep Fastify's own message for %s", async (_case, payload, type, status, detail) => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'POST', url: '/posts', payload, headers: { 'content-type': type } });
 
@@ -226,7 +229,7 @@ describe('rejections outside onError', () => {
 
   it('an unknown route logs one rejection line with status 404 and the path', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'GET', url: '/nothing-here?token=abc' });
 
@@ -236,7 +239,7 @@ describe('rejections outside onError', () => {
 
   it('a malformed URL logs one rejection line and shows neither the URL nor its query', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: '/posts/%E0%A4%A?token=abc' });
 
@@ -252,7 +255,7 @@ describe('fixed details for Fastify client errors', () => {
   const jsonDetail = "Body is not valid JSON but content-type is set to 'application/json'";
 
   it('ignore the message of an error that borrows a Fastify code', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     app.get('/forged', () => {
       throw Object.assign(new Error('forged-secret'), { statusCode: 400, code: 'FST_ERR_CTP_INVALID_JSON_BODY' });
     });
@@ -270,7 +273,7 @@ describe('fixed details for Fastify client errors', () => {
     ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 415, 'Unsupported Media Type'],
     ['FST_ERR_CTP_INVALID_CONTENT_LENGTH', 400, 'Request body size did not match Content-Length'],
   ])('%s gets its fixed detail', async (code, statusCode, detail) => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     app.get('/thrown', () => {
       throw Object.assign(new Error('anything'), { statusCode, code });
     });
@@ -283,7 +286,7 @@ describe('fixed details for Fastify client errors', () => {
 
 describe('framework errors', () => {
   it('an overlong URL parameter gets 414 with its own detail', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: `/posts/${'a'.repeat(101)}` });
 
@@ -323,7 +326,7 @@ describe('framework errors', () => {
 
 describe('error codes named like Object properties', () => {
   it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('%s gets the generic detail', async (code) => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     app.get('/odd', () => {
       throw Object.assign(new Error('odd'), { statusCode: 400, code });
     });

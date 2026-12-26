@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { captureLogs } from './testing/capture-logs.js';
+import { resetDatabase, testStore } from './testing/database.js';
+
+beforeEach(resetDatabase);
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 async function requestId(headers: Record<string, string | string[]> = {}, url = '/health') {
-  const app = buildApp();
+  const app = buildApp({ store: testStore() });
   const res = await app.inject({ method: 'GET', url, headers });
   return { status: res.statusCode, id: res.headers['x-request-id'] };
 }
@@ -16,7 +19,7 @@ describe('X-Request-Id', () => {
   });
 
   it('differs between requests', async () => {
-    const app = buildApp();
+    const app = buildApp({ store: testStore() });
     const first = await app.inject({ method: 'GET', url: '/health' });
     const second = await app.inject({ method: 'GET', url: '/health' });
 
@@ -71,7 +74,7 @@ describe('a replaced client id', () => {
 
   it('is logged once at info with the new id and the value sent, and nothing at warn or above', async () => {
     const { logger, lines, warnLines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': 'a b"c' } });
 
@@ -83,7 +86,7 @@ describe('a replaced client id', () => {
 
   it('is logged cut to its first 200 characters', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     const sent = 'x'.repeat(200) + 'y'.repeat(4800);
 
     await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': sent } });
@@ -93,7 +96,7 @@ describe('a replaced client id', () => {
 
   it('is logged on a malformed URL too', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'GET', url: '/posts/%E0%A4%A', headers: { 'x-request-id': 'a b' } });
 
@@ -102,7 +105,7 @@ describe('a replaced client id', () => {
 
   it('is not logged when the id is valid or absent', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': 'abc-123' } });
     await app.inject({ method: 'GET', url: '/health' });
@@ -114,7 +117,7 @@ describe('a replaced client id', () => {
 describe('log lines of a request', () => {
   it('all carry the client id as requestId, including the rejection', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     await app.inject({ method: 'POST', url: '/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
 
@@ -124,7 +127,7 @@ describe('log lines of a request', () => {
 
   it('link a server failure to the id in the response header', async () => {
     const { logger, errorLines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
     app.get('/boom', () => {
       throw new Error('boom');
     });
@@ -139,7 +142,7 @@ describe('log lines of a request', () => {
 describe('an empty X-Request-Id', () => {
   it('is replaced like a missing one, without a log line', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger });
+    const app = buildApp({ logger, store: testStore() });
 
     const res = await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': '' } });
 
