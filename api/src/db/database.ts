@@ -10,6 +10,35 @@ export interface DatabaseOptions {
   statementTimeoutMs?: number;
   queryTimeoutMs?: number;
   applicationName?: string;
+  /** Pool size; tests use 1 to force connection reuse. */
+  max?: number;
+}
+
+/**
+ * A pg client that ends its connection when a query times out client side
+ * (`query_timeout`). pg reports the timeout but leaves the hung query active
+ * on the connection, and the pool would hand that connection out again, so
+ * every later query would queue behind the hung one. `end()` with a query
+ * still active destroys the socket and marks the client as ending, which
+ * makes the pool discard it on release (pg-pool checks `_ending`).
+ */
+class DropOnTimeoutClient extends pg.Client {
+  constructor(config?: string | pg.ClientConfig) {
+    super(config);
+    const query = this.query.bind(this) as (...args: unknown[]) => unknown;
+    this.query = ((...args: unknown[]) => {
+      const result = query(...args);
+      // Kysely uses the promise form; anything else passes through untouched.
+      if (!(result instanceof Promise)) return result;
+      return result.catch((error: unknown) => {
+        if (error instanceof Error && error.message === 'Query read timeout') {
+          // Errors from closing a dead socket don't matter: it's gone either way.
+          this.end().catch(() => {});
+        }
+        throw error;
+      });
+    }) as typeof this.query;
+  }
 }
 
 function kysely(pool: pg.Pool): Kysely<Database> {
@@ -25,7 +54,8 @@ function kysely(pool: pg.Pool): Kysely<Database> {
 export function createDatabase(url: string, options: DatabaseOptions = {}): Kysely<Database> {
   const pool = new pg.Pool({
     connectionString: url,
-    max: 10,
+    Client: DropOnTimeoutClient,
+    max: options.max ?? 10,
     connectionTimeoutMillis: options.connectionTimeoutMs ?? 3_000,
     // Server side: cancels a runaway query. Below the 10 s shutdown deadline.
     statement_timeout: options.statementTimeoutMs ?? 5_000,

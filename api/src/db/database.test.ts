@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
 import { waitFor } from '../testing/wait-for.js';
 import { separateTestDatabase, testDatabase, testDatabaseUrl } from '../testing/database.js';
+import { freezableProxy } from '../testing/freezable-proxy.js';
 import { createDatabase, createMigrationDatabase } from './database.js';
 
 const toClose: { destroy(): Promise<void> }[] = [];
@@ -64,6 +65,28 @@ describe('createDatabase', () => {
     expect(errors[0]?.message).toMatch(/terminat/i);
     const { rows } = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
     expect(rows).toEqual([{ one: 1 }]);
+  });
+});
+
+describe('a connection that stops answering mid-query', () => {
+  it('is discarded after the query timeout, so the next query gets a new connection', async () => {
+    const proxy = await freezableProxy(testDatabaseUrl());
+    // One connection, so a stuck one would be handed out again.
+    const db = createDatabase(proxy.url, { queryTimeoutMs: 300, max: 1 });
+    try {
+      await sql`SELECT 1`.execute(db);
+      proxy.freeze();
+      await expect(sql`SELECT 1`.execute(db)).rejects.toThrow('Query read timeout');
+      proxy.thaw();
+
+      const { rows } = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
+
+      expect(rows).toEqual([{ one: 1 }]);
+      expect(proxy.connections()).toBe(2);
+    } finally {
+      await db.destroy();
+      await proxy.close();
+    }
   });
 });
 
