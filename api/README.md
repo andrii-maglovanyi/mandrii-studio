@@ -90,7 +90,7 @@ cp .env.example .env    # then replace change-me (all three places) with a passw
 docker compose up -d --wait
 ```
 
-The password is in `.env` three times (`POSTGRES_PASSWORD` and the two URLs); keep them the same. Letters and digits are simplest. Other characters work if you percent-encode `@ : / # ? %` in the URLs (for example `@` becomes `%40`).
+The password is in `.env` three times (`POSTGRES_PASSWORD` and the two URLs); keep them the same. Use only letters and digits. Other characters need care twice over: in the URLs anything outside `A-Z a-z 0-9 - . _ ~` must be percent-encoded (`@` becomes `%40`), and Compose reads `$` in `.env` as the start of a variable unless it is written `$$`.
 
 `--wait` returns once a login to `mandrii_test` works. The port is published on `127.0.0.1:5432` only. If another Postgres already uses 5432, change the left-hand port in `compose.yaml` and in both URLs.
 

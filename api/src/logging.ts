@@ -12,7 +12,6 @@ type LoggerOptions = Exclude<FastifyServerOptions['logger'], boolean | undefined
  * one level of nesting, such as `upstream.headers`.
  */
 const credentialHeaders = ['authorization', 'cookie', 'set-cookie'];
-// Bracket notation, because a dotted path can't hold the hyphen in set-cookie.
 /**
  * Fields of pg's DatabaseError that can hold stored values or SQL text:
  * `detail` ("Key (slug)=(hello) already exists.", "Failing row contains
@@ -21,6 +20,7 @@ const credentialHeaders = ['authorization', 'cookie', 'set-cookie'];
  */
 const databaseErrorFields = ['detail', 'where', 'internalQuery'];
 const redactPaths = [
+  // Bracket notation, because a dotted path can't hold the hyphen in set-cookie.
   ...credentialHeaders.flatMap((name) => [`headers["${name}"]`, `*.headers["${name}"]`]),
   ...databaseErrorFields.map((field) => `err.${field}`),
 ];

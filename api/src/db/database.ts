@@ -77,17 +77,22 @@ export function createDatabase(url: string, options: DatabaseOptions = {}): Kyse
  * give up after 5 s waiting for a lock, so it can't queue every API query
  * behind itself.
  */
-export function createMigrationDatabase(url: string): Kysely<Database> {
-  return kysely(
-    new pg.Pool({
-      connectionString: url,
-      max: 1,
-      connectionTimeoutMillis: 3_000,
-      statement_timeout: 0,
-      lock_timeout: 5_000,
-      application_name: 'mandrii-migrate',
-    }),
-  );
+export function createMigrationDatabase(
+  url: string,
+  options: Pick<DatabaseOptions, 'onPoolError'> = {},
+): Kysely<Database> {
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: 1,
+    connectionTimeoutMillis: 3_000,
+    statement_timeout: 0,
+    lock_timeout: 5_000,
+    application_name: 'mandrii-migrate',
+  });
+  // As for the API pool: an unhandled 'error' event would crash the process.
+  const onPoolError = options.onPoolError ?? (() => {});
+  pool.on('error', (error) => onPoolError(error));
+  return kysely(pool);
 }
 
 /**

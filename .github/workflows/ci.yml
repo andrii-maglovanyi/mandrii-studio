@@ -43,6 +43,10 @@ jobs:
       - name: Start PostgreSQL
         run: docker compose up -d --wait --wait-timeout 120 postgres
       - run: npm test
+      # Why the database didn't start, or what it logged while tests failed.
+      - name: PostgreSQL logs
+        if: failure()
+        run: docker compose logs postgres
 
   dependency-review:
     if: github.event_name == 'pull_request'

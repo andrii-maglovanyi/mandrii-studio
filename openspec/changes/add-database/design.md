@@ -255,12 +255,13 @@ Each case leaves a margin under 10 s.
   2. **It checks the URL** with `checkTestDatabaseUrl(testUrl, appUrl)`, a pure function with its own unit tests. The check fails when:
      - the URL is unset or isn't a URL;
      - the database name doesn't end in `_test`;
-     - the host isn't loopback (`127.0.0.1`, `::1` or `localhost`);
+     - the host isn't loopback (`127.0.0.1`, `::1` or `localhost`), including a Unix socket path or an empty host;
+     - the query string holds anything but `sslmode` (review finding: pg reads `host`, `port` and `options` from the query string, and they win over the URL's own host and port);
      - it names the same host, port and database as `DATABASE_URL`, when that is set in the environment.
 
      Messages never quote either value.
   3. **It deletes `process.env.DATABASE_URL`,** so no test code can read it by accident. The only code that reads `DATABASE_URL` is `server.ts` and `migrate-main.ts`. Tests spawn those with an explicit environment.
-  4. **It rebuilds the schema:** `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`, then `migrateToLatest`. Every run migrates from empty, which proves the migrations work from zero. It also makes a migration you're still editing on your branch take effect. This is how Rails prepares its test database (`db:test:prepare`).
+  4. **It rebuilds the schema:** on one connection, it first checks that `current_database()` is the name the URL check approved, then runs `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`, then `migrateToLatest`. The first check reads the URL and this one reads the server, so a URL that connects somewhere unexpected still gets no DROP. Every run migrates from empty, which proves the migrations work from zero. It also makes a migration you're still editing on your branch take effect. This is how Rails prepares its test database (`db:test:prepare`).
   5. **It hands the URL to the tests** with Vitest's `provide`, and tests read it with `inject`.
 
   If the database is unreachable, it fails with "start it with `docker compose up -d --wait`". If `mandrii_test` doesn't exist, it says so, and that the volume predates the init script.
@@ -272,6 +273,7 @@ Each case leaves a margin under 10 s.
 - **`readConfig` adds `databaseUrl`.** It's required in every mode, parsed with `new URL()`, and must use `postgres:` or `postgresql:`. Its messages never quote the value: "DATABASE_URL is required." and "DATABASE_URL must be a postgres:// or postgresql:// URL." Every other variable keeps quoting its bad value. A development default was rejected, because it would put a password in the code.
 - **`server.ts` startup order:** check config → build logger and app → `createDatabase` → `SELECT 1` → listen.
   - If the `SELECT 1` fails, it logs `database unreachable` with the error, destroys the pool, and exits 1.
+  - A signal during the check is a normal shutdown, not a failure (review finding). The signal handler is registered before the check, and startup asks it whether shutdown has begun before logging, listening or exiting. Shutdown then closes the pool and exits 0.
   - pg's error messages hold the host, port and user, never the password, for example `password authentication failed for user "mandrii"` or `connect ECONNREFUSED 127.0.0.1:5432`. A test asserts the password never appears.
   - Failing fast follows the same reasoning as the config check: a deploy with a wrong URL fails at start, not on the first visitor's request.
 - **Shutdown:** `server.ts` adds an `onClose` hook that calls `db.destroy()`. Fastify runs `onClose` after the listener has closed and requests in flight have finished, so no request loses its connection. The existing 10 s deadline still applies if closing hangs. The pool belongs to `server.ts` and is passed into the store, so `app.close()` in tests doesn't close the shared test pool.
