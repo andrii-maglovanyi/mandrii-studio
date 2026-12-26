@@ -29,6 +29,14 @@ describe('describeSetupError', () => {
     expect(describeSetupError(Object.assign(new Error('x'), { code: '3D000' }))).toContain('does not exist');
   });
 
+  it('names the error code when the message is empty, as with an AggregateError', () => {
+    // Node raises AggregateError (empty message) when both 127.0.0.1 and ::1 refuse.
+    const error = Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' });
+    expect(describeSetupError(error)).toBe(
+      "Can't reach the test database (ECONNREFUSED). Start it with `docker compose up -d --wait`.",
+    );
+  });
+
   it.each([
     ['42501', 'permission denied for schema public'],
     ['55P03', 'canceling statement due to lock timeout'],

@@ -190,6 +190,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 - [x] 11.2 A signal during the startup database check: shutdown and startup share state, so the process skips the "database unreachable" line, closes the pool once and exits 0. Start with a failing spawned-process test against a silent database server.
 - [x] 11.3 A connection that stops answering mid-query is discarded, not returned to the pool. Start with a failing test through a TCP proxy that freezes an established connection: after the timeout, the next query on a one-connection pool succeeds once the proxy recovers.
 - [x] 11.4 Smaller fixes: a pool `error` listener on the migration connection, `docker compose logs postgres` when CI fails, the API pool's default limits asserted directly, the `.env.example` note on special characters (including `$`), and the misplaced comment in `logging.ts`. Each code change starts with a failing test.
+- [x] 11.5 Second review: compare DATABASE_URL with the test target by where pg would connect (its query string can override host and port), and name the error code when a setup error has an empty message (Node's AggregateError). Start with failing tests for app-side `?host=` and `?port=` overrides in both directions and for an empty-message ECONNREFUSED.
 
 ## Workflow follow-up
 

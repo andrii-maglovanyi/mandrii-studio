@@ -257,7 +257,7 @@ Each case leaves a margin under 10 s.
      - the database name doesn't end in `_test`;
      - the host isn't loopback (`127.0.0.1`, `::1` or `localhost`), including a Unix socket path or an empty host;
      - the query string holds anything but `sslmode` (review finding: pg reads `host`, `port` and `options` from the query string, and they win over the URL's own host and port);
-     - it names the same host, port and database as `DATABASE_URL`, when that is set in the environment.
+     - it names the same host, port and database as `DATABASE_URL`, when that is set in the environment. Both URLs are compared by where pg would really connect, read from `pg.Client`'s own parsing, because `DATABASE_URL` may carry `?host=` or `?port=` (second review finding).
 
      Messages never quote either value.
   3. **It deletes `process.env.DATABASE_URL`,** so no test code can read it by accident. The only code that reads `DATABASE_URL` is `server.ts` and `migrate-main.ts`. Tests spawn those with an explicit environment.

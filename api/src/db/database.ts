@@ -31,6 +31,8 @@ class DropOnTimeoutClient extends pg.Client {
       // Kysely uses the promise form; anything else passes through untouched.
       if (!(result instanceof Promise)) return result;
       return result.catch((error: unknown) => {
+        // pg 8.23's exact message for query_timeout (client.js). If a pg
+        // update renames it, the freezable-proxy test in database.test.ts fails.
         if (error instanceof Error && error.message === 'Query read timeout') {
           // Errors from closing a dead socket don't matter: it's gone either way.
           this.end().catch(() => {});

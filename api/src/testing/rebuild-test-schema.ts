@@ -10,7 +10,9 @@ const socketErrors = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EHOSTU
 /** A one-line reason for a failed test-database setup, with what to do about it. */
 export function describeSetupError(error: unknown): string {
   const code = (error as { code?: unknown }).code;
-  const reason = error instanceof Error ? error.message : String(error);
+  // Node's AggregateError (both 127.0.0.1 and ::1 refused) has an empty message.
+  const message = error instanceof Error ? error.message : String(error);
+  const reason = message || (typeof code === 'string' ? code : 'unknown error');
   if (code === '3D000') {
     return 'The test database does not exist. The Docker volume is probably older than db/init/01-test-db.sql: reset it with `docker compose down -v` (deletes local data), then `docker compose up -d --wait`.';
   }

@@ -1,6 +1,9 @@
+import pg from 'pg';
+
 export type TestDatabaseUrlResult = { ok: true; url: string; database: string } | { ok: false; error: string };
 
-const loopbackHosts = new Set(['127.0.0.1', '[::1]', 'localhost']);
+// URL hostnames keep IPv6 brackets ([::1]); pg's parsed host drops them (::1).
+const loopbackHosts = new Set(['127.0.0.1', '[::1]', '::1', 'localhost']);
 
 /**
  * Query parameters a test URL may carry. pg reads every other one as a
@@ -35,6 +38,26 @@ function parse(value: string): Target | undefined {
 }
 
 /**
+ * Where pg would really connect for this URL, read from pg's own parsing
+ * (a Client doesn't connect until asked). DATABASE_URL may carry query
+ * parameters such as ?host= that override the host it appears to name, so
+ * comparing the visible parts alone could miss that both name one database.
+ */
+function connectsTo(url: string): { host: string; port: string; database: string } | undefined {
+  try {
+    const client = new pg.Client({ connectionString: url });
+    return {
+      host: loopbackHosts.has(client.host) ? 'loopback' : client.host,
+      port: String(client.port),
+      database: client.database ?? '',
+    };
+  } catch {
+    // pg can't read it, so nothing can connect with it either.
+    return undefined;
+  }
+}
+
+/**
  * Tests empty and rebuild the database they're given, so they must only ever
  * get a test database: named `*_test`, on this machine, with no query
  * parameter that could redirect the connection, and not the one the app is
@@ -57,8 +80,9 @@ export function checkTestDatabaseUrl(testUrl: string | undefined, appUrl: string
   if (target.params.some((name) => !allowedParams.has(name))) {
     return { ok: false, error: 'TEST_DATABASE_URL may only have sslmode in its query string.' };
   }
-  const app = appUrl ? parse(appUrl) : undefined;
-  if (app && app.host === target.host && app.port === target.port && app.database === target.database) {
+  const app = appUrl ? connectsTo(appUrl) : undefined;
+  const test = connectsTo(testUrl);
+  if (app && test && app.host === test.host && app.port === test.port && app.database === test.database) {
     return {
       ok: false,
       error: 'DATABASE_URL and TEST_DATABASE_URL name the same database; tests would empty its tables.',

@@ -41,6 +41,25 @@ describe('checkTestDatabaseUrl', () => {
     expect(checkTestDatabaseUrl('postgres://u:p@localhost/mandrii_test', 'postgres://u:p@127.0.0.1:5432/mandrii_test').ok).toBe(false);
   });
 
+  // DATABASE_URL is compared by where pg would really connect: its query
+  // string can override the host and port it appears to name.
+  it.each([
+    ['host', 'postgres://u:p@prod.example.com/mandrii_test?host=localhost'],
+    ['port', 'postgres://u:p@127.0.0.1:6543/mandrii_test?port=5432'],
+    ['host and port', 'postgres://u:p@prod.example.com:6543/mandrii_test?host=127.0.0.1&port=5432'],
+  ])('rejects a DATABASE_URL whose query-string %s points at the test database', (_label, appUrl) => {
+    expect(errorOf(valid, appUrl)).toContain('DATABASE_URL and');
+  });
+
+  it('accepts a DATABASE_URL whose query-string host points elsewhere', () => {
+    const appUrl = 'postgres://u:p@127.0.0.1/mandrii_test?host=prod.example.com';
+    expect(checkTestDatabaseUrl(valid, appUrl).ok).toBe(true);
+  });
+
+  it('accepts a DATABASE_URL whose query-string port points elsewhere', () => {
+    expect(checkTestDatabaseUrl(valid, 'postgres://u:p@127.0.0.1/mandrii_test?port=6543').ok).toBe(true);
+  });
+
   it('accepts a DATABASE_URL that names a different database', () => {
     expect(checkTestDatabaseUrl(valid, 'postgres://mandrii:pw@127.0.0.1:5432/mandrii').ok).toBe(true);
   });
