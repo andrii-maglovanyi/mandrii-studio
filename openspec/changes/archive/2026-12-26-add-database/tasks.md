@@ -168,7 +168,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 9. CI and dependency updates
 
-- [ ] 9.1 Add the `docker compose up -d --wait --wait-timeout 120 postgres` step and the `POSTGRES_PASSWORD` and `TEST_DATABASE_URL` variables to the `checks` job (design §12). Add the `docker-compose` Dependabot entry with the `compose-minor-patch` group (`update-types: [minor, patch]`) and the ignore rule for `postgres` majors. Verify:
+- [x] 9.1 Add the `docker compose up -d --wait --wait-timeout 120 postgres` step and the `POSTGRES_PASSWORD` and `TEST_DATABASE_URL` variables to the `checks` job (design §12). Add the `docker-compose` Dependabot entry with the `compose-minor-patch` group (`update-types: [minor, patch]`) and the ignore rule for `postgres` majors. Verify:
   - locally, `POSTGRES_PASSWORD=ci docker compose up -d --wait --wait-timeout 120 postgres` on a fresh volume, followed by `npm test`, passes;
   - after pushing the branch, the CI log shows the database healthy, the migrations applied and the tests passing;
   - GitHub's Dependabot page lists the `docker-compose` ecosystem without errors.
@@ -194,6 +194,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## Workflow follow-up
 
+- 9.1 done on PR #16: CI run 52015356987 on c0545ae pulled postgres:18.7, reported it Healthy and passed 311 tests. Dependabot reads its config from main, so check its page lists the docker-compose ecosystem without errors after the merge.
 - Request code review (`requesting-code-review`) on the branch's commits and fix findings test-first.
 - Archive the change (`openspec-archive-change`), so the spec updates merge with the code.
 - Finish the branch (`finishing-a-development-branch`): push `change/add-database` and open a pull request.

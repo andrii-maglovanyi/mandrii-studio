@@ -1,7 +1,7 @@
 # ADR-002: Use PostgreSQL with Kysely for the API's data
 
 - Status: Accepted
-- Date: 2026-12-26, in the add-database change. That change's `design.md` has the full reasoning and the schema; it moves to `openspec/changes/archive/` when the change is archived.
+- Date: 2026-12-26, in the add-database change. That change's `design.md`, at `openspec/changes/archive/2026-12-26-add-database/design.md`, has the full reasoning and the schema.
 
 ## Context
 
