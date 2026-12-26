@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Post representation
-The API SHALL represent a post as a JSON object with `id` (server-assigned, opaque string), `title`, `slug`, `body`, `status`, `publishedAt` (ISO 8601 UTC timestamp, or null for a post never published), `tags` (an array of `{ slug, name }` sorted by name) and `createdAt` and `updatedAt` (ISO 8601 UTC timestamps). `status` SHALL be `"draft"` or `"published"`. Posts created through the API are drafts (see "Create a draft post") and are published through `PUT /posts/{id}/publication`.
+The API SHALL represent a post as a JSON object with `id` (server-assigned, opaque string), `title`, `slug`, `body`, `status`, `publishedAt` (ISO 8601 UTC timestamp, or null for a post never published), `tags` (an array of `{ slug, name }`) and `createdAt` and `updatedAt` (ISO 8601 UTC timestamps). `status` SHALL be `"draft"` or `"published"`. Posts are created as drafts (see "Create a draft post") and published through `PUT /posts/{id}/publication`.
 
 #### Scenario: Post fields
 - **WHEN** a client reads any post
@@ -17,6 +17,10 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 #### Scenario: Published post is read
 - **WHEN** a post with status `published` is in storage and a client sends `GET /posts/{id}` for it
 - **THEN** the API responds 200 with `status` `"published"` and a `publishedAt` time
+
+#### Scenario: Tags are sorted
+- **WHEN** a post carries the tags "banana", "Apple" and "cherry"
+- **THEN** `tags` lists "Apple", "banana", "cherry": sorted by lowercase name, then slug, comparing characters by code point
 
 #### Scenario: Tags on every route
 - **WHEN** a post carries two tags and a client lists, reads or changes that post

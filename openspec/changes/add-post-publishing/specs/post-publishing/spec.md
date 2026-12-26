@@ -25,7 +25,7 @@ Lets the owner publish a post and take it back to a draft through the API, keepi
 - **AND** `publishedAt` is still the time of the first publication
 
 #### Scenario: Post does not exist
-- **WHEN** a client sends `PUT /posts/{id}/publication` with an id no post has, in any format
+- **WHEN** a client sends `PUT /posts/{id}/publication` with an id no post has, including one that is not a valid id, such as "abc" or one containing `%00`
 - **THEN** the API responds 404 with a problem+json body
 
 ### Requirement: Unpublish a post
@@ -41,8 +41,12 @@ Lets the owner publish a post and take it back to a draft through the API, keepi
 - **THEN** the API responds 204 and the post is unchanged
 
 #### Scenario: Post does not exist
-- **WHEN** a client sends `DELETE /posts/{id}/publication` with an id no post has, in any format
+- **WHEN** a client sends `DELETE /posts/{id}/publication` with an id no post has, including one that is not a valid id, such as "abc" or one containing `%00`
 - **THEN** the API responds 404 with a problem+json body
+
+#### Scenario: Publish and unpublish at the same time
+- **WHEN** a client publishes a post while another unpublishes it
+- **THEN** each response shows the state its own request left, and the post ends in the state of the request that ran last
 
 #### Scenario: Unpublished post leaves the public routes
 - **WHEN** a post is the only published post with the tag "ml" and is then unpublished

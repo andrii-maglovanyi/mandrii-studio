@@ -7,7 +7,7 @@ Lets any visitor list the tags readers can browse and the published posts of one
 ## ADDED Requirements
 
 ### Requirement: List tags
-`GET /tags` SHALL respond 200 with `items`, one entry per tag that has at least one published post, each with `slug`, `name` and `postCount` (the number of published posts with that tag), sorted by name.
+`GET /tags` SHALL respond 200 with `items`, one entry per tag that has at least one published post, each with `slug`, `name` and `postCount` (the number of published posts with that tag), sorted by lowercase name, then slug, comparing characters by code point.
 
 #### Scenario: Tags with published posts
 - **WHEN** the tag "Go" is on two published posts and one draft, and the tag "Rust" is on one published post
@@ -20,6 +20,10 @@ Lets any visitor list the tags readers can browse and the published posts of one
 #### Scenario: No tags
 - **WHEN** no published post has a tag
 - **THEN** `GET /tags` responds 200 with `items` as an empty array
+
+#### Scenario: Mixed case names
+- **WHEN** published posts carry the tags "banana", "Apple" and "cherry"
+- **THEN** `GET /tags` lists "Apple", "banana", "cherry" in that order
 
 ### Requirement: List the published posts of a tag
 `GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first. Each item holds `slug`, `title`, `publishedAt` and `tags`, and no body. When no published post carries the tag, including when the tag does not exist, it SHALL respond 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.
@@ -37,6 +41,10 @@ Lets any visitor list the tags readers can browse and the published posts of one
 - **WHEN** a tag exists and only drafts carry it
 - **THEN** `GET /tags/{slug}/posts` responds 404 with the same status and `title` as for an unknown tag, and a `detail` that doesn't say whether the tag exists
 
-#### Scenario: Slug in any format
-- **WHEN** a client sends `GET /tags/Not%20A%20Slug/posts`
-- **THEN** the API responds 404 with a problem+json body
+#### Scenario: Malformed slug
+- **WHEN** a client sends `GET /tags/Not%20A%20Slug/posts` or `GET /tags/%00/posts`
+- **THEN** the API responds 404 with a problem+json body, the same as for an unknown tag
+
+#### Scenario: Slug too long
+- **WHEN** a client sends `GET /tags/{slug}/posts` with a path parameter of more than 100 characters
+- **THEN** the API responds 414 with a problem+json body

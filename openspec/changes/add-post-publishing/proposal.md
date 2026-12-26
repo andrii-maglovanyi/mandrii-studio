@@ -35,11 +35,12 @@ Posts and tags are stored in Postgres, but nothing in the API can publish a post
 - Renaming or deleting tags, merging tags, and removing tags that no post uses any more.
 - Changing a published post's slug through a redirect table.
 - Separate add-tag and remove-tag routes.
+- Tag names without any ASCII letter or digit (Cyrillic, Japanese): they are rejected for now, and transliteration is recorded as a follow-up.
 - Page views, the PDF, RSS, and anything for the contact form.
 
 ## Impact
 
-- New: `api/src/tags/` (tag name and slug rules), routes for publication, tags and tag browsing, and tests for each.
-- Changed: `api/src/posts/store.ts`, `postgres-store.ts`, `routes.ts`, `schemas.ts` (the one `PostStore` gains the new methods), `api/src/db/types.ts` if a column type needs it, and the tests that implement a `PostStore` by hand.
+- New: `api/src/tags/` (tag name and slug rules), routes for publication, tags and tag browsing, test helpers for lock waits and a query log in `api/src/testing/`, and tests for each.
+- Changed: `api/src/posts/store.ts`, `postgres-store.ts`, `routes.ts`, `schemas.ts` (the one `PostStore` gains the new methods, and every write runs under the post's row lock), `api/src/problem.ts` (a problem can carry a field list from a route), `api/src/db/types.ts` if a column type needs it, and the tests that implement a `PostStore` by hand.
 - No new dependency and no new migration: `published_at`, `tags` and `post_tags` already exist.
 - Response change for existing clients: every post now has two extra fields, `publishedAt` and `tags`. Nothing is removed. No client exists yet.
