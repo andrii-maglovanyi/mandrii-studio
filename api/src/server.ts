@@ -26,23 +26,34 @@ const db = createDatabase(databaseUrl, {
 const app = buildApp({ logger: loggerOptions(mode, logLevel), store: createPostgresPostStore(db) });
 closeDatabaseOnClose(app, db);
 
-handleShutdown(app, { signals: process, exit: (code) => process.exit(code) });
+// Registered before the database check, so a signal at any point after this
+// gets the graceful exit. Startup asks `shutdown.started()` before each step:
+// once shutdown owns the process, startup stops and leaves the exit to it.
+const shutdown = handleShutdown(app, { signals: process, exit: (code) => process.exit(code) });
 
-// Fail fast, like the configuration check: a wrong DATABASE_URL should be a
-// failed start, not an error on the first visitor's request. pg's messages
-// name the host, port and user, never the password.
-try {
-  await sql`SELECT 1`.execute(db);
-} catch (error) {
-  app.log.error({ err: error }, 'database unreachable');
-  await db.destroy();
-  process.exit(1);
-}
+await start();
 
-try {
-  await app.listen({ port, host });
-} catch (error) {
-  // For example EADDRINUSE: the port is taken. Never run half-started.
-  app.log.error({ err: error }, 'could not listen');
-  process.exit(1);
+async function start(): Promise<void> {
+  // Fail fast, like the configuration check: a wrong DATABASE_URL should be a
+  // failed start, not an error on the first visitor's request. pg's messages
+  // name the host, port and user, never the password.
+  try {
+    await sql`SELECT 1`.execute(db);
+  } catch (error) {
+    // Shutdown closed the pool under the check: not a database problem.
+    if (shutdown.started()) return;
+    app.log.error({ err: error }, 'database unreachable');
+    await db.destroy();
+    process.exit(1);
+  }
+  if (shutdown.started()) return;
+
+  try {
+    await app.listen({ port, host });
+  } catch (error) {
+    if (shutdown.started()) return;
+    // For example EADDRINUSE: the port is taken. Never run half-started.
+    app.log.error({ err: error }, 'could not listen');
+    process.exit(1);
+  }
 }

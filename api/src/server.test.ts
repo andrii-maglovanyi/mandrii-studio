@@ -121,6 +121,34 @@ describe('the database at startup', { timeout: 15_000 }, () => {
     expect(server.stdout() + server.stderr()).not.toContain('wrong-s3cret');
   });
 
+  it('exits 0 on SIGTERM during the startup database check, without calling the database unreachable', async () => {
+    // A database that accepts the connection and never answers, so the
+    // startup check is still waiting when the signal arrives.
+    let connected = false;
+    const silent = createServer(() => (connected = true));
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const { port } = silent.address() as AddressInfo;
+    try {
+      const server = startServer({
+        NODE_ENV: 'production',
+        PORT: '0',
+        HOST: '127.0.0.1',
+        DATABASE_URL: `postgres://mandrii:pw@127.0.0.1:${port}/mandrii_test`,
+      });
+      await waitFor(() => connected, 'the server to start its database check');
+
+      server.child.kill('SIGTERM');
+
+      expect(await server.exited).toBe(0);
+      const messages = jsonLines(server.stdout()).map((line) => line.msg);
+      expect(messages).toContain('shutting down');
+      expect(messages).not.toContain('database unreachable');
+      expect(messages).not.toContain('could not listen');
+    } finally {
+      silent.close();
+    }
+  });
+
   it('stores a post created through the started server in the database', async () => {
     const server = startServer({ PORT: '0' });
     const url = await server.listening();
