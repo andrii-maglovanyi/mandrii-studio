@@ -55,10 +55,17 @@ export function sendProblem(
 const noNulMessage = 'must not contain the NUL (U+0000) character';
 
 // Ajv reports a failed `pattern` with the regex itself; say what it means instead.
+const visibleNoNulMessage = 'must have a visible character and no NUL (U+0000) character';
 const patternMessages: Record<string, string> = {
-  title: 'must have a visible character and no NUL (U+0000) character',
+  title: visibleNoNulMessage,
   body: noNulMessage,
   slug: 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen',
+  // POST /contact (contact/schemas.ts).
+  name: visibleNoNulMessage,
+  message: visibleNoNulMessage,
+  email: 'must be an email address such as ann@example.com',
+  turnstileToken: noNulMessage,
+  referenceCode: noNulMessage,
 };
 
 function fieldOf(error: FastifySchemaValidationError): string {

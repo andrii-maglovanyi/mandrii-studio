@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
+import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
 import type { PostStore } from './posts/store.js';
@@ -8,6 +9,8 @@ import { applyRequestId, genReqId } from './request-id.js';
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   store: PostStore;
+  /** POST /contact is registered only when given. */
+  contact?: ContactOptions;
 }
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
@@ -81,6 +84,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   registerProblemHandlers(app);
   void app.register(healthRoutes);
   void app.register(postRoutes, { store: options.store });
+  if (options.contact) void app.register(contactRoutes, options.contact);
 
   return app;
 }
