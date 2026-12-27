@@ -17,7 +17,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 2. The endpoint without spam protection
 
-- [ ] 2.1 Install `@fastify/rate-limit` 11.3.1 in `api/` (approved), unused for now. Verify:
+- [x] 2.1 Install `@fastify/rate-limit` 11.3.1 in `api/` (approved), unused for now. Verify:
   - `npm ls @fastify/rate-limit -w api` shows it;
   - the lockfile changes only for it and those of its dependencies (`@lukeed/ms`, `ip-address`, `toad-cache`, `fastify-plugin`) not already there;
   - `npm audit` reports 0 vulnerabilities;
