@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: List the published posts of a tag
-`GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first, and `nextCursor`, paged as in public-posts. Each item holds `slug`, `title`, `publishedAt` and `tags`, and no body. A request without `cursor` that finds no published post with the tag, and any request with a malformed slug, SHALL get 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.
+`GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first, and `nextCursor`, paged as in public-posts. Each item holds `slug`, `title`, `publishedAt` and `tags`, and no body. A request without `cursor` that finds no published post with the tag, and a request with a malformed slug whose query parameters are valid, SHALL get 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.
 
 #### Scenario: Published posts of a tag
 - **WHEN** the tag "go" is on a post published on 1 Jan, a post published on 5 Jan and a draft
@@ -30,6 +30,10 @@
 #### Scenario: Malformed slug
 - **WHEN** a client sends `GET /tags/Not%20A%20Slug/posts` or `GET /tags/%00/posts`, with or without a well-formed `cursor`
 - **THEN** the API responds 404 with a problem+json body, the same as for an unknown tag
+
+#### Scenario: Malformed slug with an invalid query parameter
+- **WHEN** a client sends `GET /tags/%00/posts?limit=0`
+- **THEN** the API responds 400 with a problem+json body whose `errors` name `limit`, because the query parameters are checked first
 
 #### Scenario: Slug too long
 - **WHEN** a client sends `GET /tags/{slug}/posts` with a path parameter of more than 100 characters

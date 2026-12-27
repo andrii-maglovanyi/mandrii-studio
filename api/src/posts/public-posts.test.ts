@@ -65,6 +65,22 @@ describe('GET /posts/{slug}', () => {
     ]);
   });
 
+  // Before the move, GET /posts/{id} was the owner read and returned drafts. An id is
+  // also a valid slug, so it must reach the slug lookup and nothing that reads by id.
+  it('a post id, of a draft or a published post, is not a slug: the same 404 as an unknown slug', async () => {
+    const app = setup();
+    const draft = await createDraft(app, 'secret');
+    const publishedId = await published(app, 'public');
+
+    for (const id of [draft.id, publishedId]) {
+      const res = await app.inject({ method: 'GET', url: `/posts/${id}` });
+      expectNotFound(res);
+      expect(res.json()).toMatchObject({ detail: `No published post has the slug "${id}".` });
+      expect(res.body).not.toContain('Post secret');
+      expect(res.body).not.toContain('Post public');
+    }
+  });
+
   it.each(['Not%20A%20Slug', '%00', '-bad-', 'UPPER'])('a value that can not be a slug (%s) gets a 404, not a database error', async (slug) => {
     const app = setup();
 
@@ -320,12 +336,14 @@ describe('GET /posts paging parameters', () => {
     expect(res.json()).toMatchObject({ errors: [{ field: 'page' }] });
   });
 
-  it('a parameter sent twice gets 400 naming it', async () => {
+  it.each([
+    ['limit=1&limit=2', 'limit', limitMessage],
+    ['cursor=abc&cursor=abd', 'cursor', cursorMessage],
+  ])('a parameter sent twice (%s) gets 400 naming it, with its usual message', async (query, field, message) => {
     const app = setup();
 
-    const res = await app.inject({ method: 'GET', url: '/posts?limit=1&limit=2' });
+    const res = await app.inject({ method: 'GET', url: `/posts?${query}` });
 
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toMatchObject({ errors: [{ field: 'limit' }] });
+    expectBadParameter(res, field, message);
   });
 });

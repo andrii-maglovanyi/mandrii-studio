@@ -69,12 +69,12 @@ The cursor is an HTTP concern, so the routes encode and decode it. The store tak
 ```ts
 Type.Object({
   limit: Type.Optional(Type.String({ pattern: '^(?:[1-9][0-9]?|100)$' })),
-  cursor: Type.Optional(Type.String({ minLength: 1, maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' })),
+  cursor: Type.Optional(Type.String({ maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' })), // `+` already rules out ''
 }, { additionalProperties: false })
 ```
 
 - They are strings because `coerceTypes` is off globally. Turning coercion on for one schema would mean a second Ajv instance, and the global setting exists to stop `123` silently becoming `"123"` in bodies. The pattern alone bounds `limit` to 1 to 100 with no leading zero, so there is one validation path, and the route only converts it with `Number()`.
-- `problem.ts` maps a failed `pattern` to a readable message by field name (`patternMessages`). `limit` gets "must be a whole number from 1 to 100" and `cursor` "must be a cursor returned as nextCursor", so clients never see the raw regex. The same text is used when the cursor decodes badly or has the wrong scope.
+- `problem.ts` maps a failed `pattern` to a readable message by field name (`patternMessages`). `limit` gets "must be a whole number from 1 to 100" and `cursor` "must be a cursor returned as nextCursor", so clients never see the raw regex. The same text, and the same `detail` ("The querystring is invalid."), is used when the cursor is over 400 characters, decodes badly or has the wrong scope, and when either parameter is sent twice.
 - A repeated parameter arrives as an array, fails `type: string`, and gets 400 naming it. An unknown parameter fails `additionalProperties` and gets 400 naming it. Both follow ADR-001's strict input rule. Stripe also rejects unknown parameters. GitHub and AIP-158 lower an oversized page size silently, but here a client asking for 500 is a bug worth surfacing. The cost: a tracking parameter such as `utm_source` gets 400. Only the web server calls these routes, and it builds its own URLs.
 - Default 20, maximum 100. Stripe uses a default of 10 and a maximum of 100, GitHub 30 and 100, AIP-158's example 50 and 1000. A blog index shows 10 to 20 posts, and summaries without bodies are small, so 100 per page is cheap.
 

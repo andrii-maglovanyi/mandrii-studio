@@ -59,6 +59,9 @@ const visibleNoNulMessage = 'must have a visible character and no NUL (U+0000) c
 /** Said when a page cursor is malformed, by the schema or when it doesn't decode. */
 export const cursorMessage = 'must be a cursor returned as nextCursor';
 
+/** The public lists' query parameters. */
+const pagingParameters = new Set(['limit', 'cursor']);
+
 const patternMessages: Record<string, string> = {
   title: visibleNoNulMessage,
   body: noNulMessage,
@@ -90,8 +93,9 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   if (error.keyword === 'additionalProperties') return 'is not an allowed field';
   if (error.keyword === 'minProperties') return 'must include at least one field to change';
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
-  // Too long is just another malformed cursor.
-  if (error.keyword === 'maxLength' && field === 'cursor') return cursorMessage;
+  // A paging parameter that is too long, sent twice (an array) or doesn't match
+  // gets the same readable message (posts/schemas.ts PageQuery).
+  if (pagingParameters.has(field) && patternMessages[field]) return patternMessages[field];
   // A tag name in the list: the only pattern on an array item.
   if (error.keyword === 'pattern' && field.startsWith('tags.')) return noNulMessage;
   return error.message ?? 'is invalid';

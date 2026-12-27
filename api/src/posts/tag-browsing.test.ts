@@ -245,6 +245,15 @@ describe('GET /tags/{slug}/posts pages', () => {
     expect(await testStore().listPublishedPostsWithTag('go\u0000', { limit: 5 })).toEqual({ items: [], next: null });
   });
 
+  it('a malformed slug with an invalid limit gets 400 for the limit: the query is checked first', async () => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: '/tags/%00/posts?limit=0' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ errors: [{ field: 'limit' }] });
+  });
+
   it('limit=0 gets 400 naming limit', async () => {
     const app = setup();
     await threeTagged(app);
