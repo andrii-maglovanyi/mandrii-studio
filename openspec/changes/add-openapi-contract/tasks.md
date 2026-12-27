@@ -50,7 +50,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
   - lint and typecheck pass
   - `api/openapi.yaml` is regenerated
 
-- [ ] 3.3 Name the request bodies. Start with a failing test: the request bodies of `POST /studio/posts`, `PATCH /studio/posts/{id}`, `PUT /studio/posts/{id}/tags` and `POST /contact` reference `NewPost`, `PostChanges`, `TagsUpdate` and `ContactMessage`. Add those four to the components list. Then add the "Parameters stay expanded" test: `limit` and `cursor` on `GET /posts` and `id` on `GET /studio/posts/{id}` are parameters, not `$ref`s. It passes as soon as it's written, so prove it can fail: make the `transform` also swap `querystring` and `params`, see it go red, then revert. Update the exact component-key test. Verify:
+- [x] 3.3 Name the request bodies. Start with a failing test: the request bodies of `POST /studio/posts`, `PATCH /studio/posts/{id}`, `PUT /studio/posts/{id}/tags` and `POST /contact` reference `NewPost`, `PostChanges`, `TagsUpdate` and `ContactMessage`. Add those four to the components list. Then add the "Parameters stay expanded" test: `limit` and `cursor` on `GET /posts` and `id` on `GET /studio/posts/{id}` are parameters, not `$ref`s. It passes as soon as it's written, so prove it can fail: make the `transform` also swap `querystring` and `params`, see it go red, then revert. Update the exact component-key test. Verify:
   - the validation tests in `posts.test.ts`, `post-tags.test.ts`, `contact.test.ts` and `problem.test.ts` still pass, with the same `errors`. Routes still validate with their own objects; the registered copies only feed the document.
   - `api/openapi.yaml` is regenerated
 

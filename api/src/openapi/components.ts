@@ -1,5 +1,8 @@
+import { ContactBody } from '../contact/schemas.js';
 import { HealthResponse } from '../health/routes.js';
 import {
+  NewPostBody,
+  PostChangesBody,
   PostListResponse,
   PostResponse,
   PublicPostResponse,
@@ -7,6 +10,7 @@ import {
   PublishedPostSummaryResponse,
   TagListResponse,
   TagRefResponse,
+  TagsBody,
 } from '../posts/schemas.js';
 
 /**
@@ -25,6 +29,10 @@ const named: readonly (readonly [string, object])[] = [
   ['PublicPost', PublicPostResponse],
   ['TagList', TagListResponse],
   ['Health', HealthResponse],
+  ['NewPost', NewPostBody],
+  ['PostChanges', PostChangesBody],
+  ['TagsUpdate', TagsBody],
+  ['ContactMessage', ContactBody],
 ];
 
 const nameOf = new Map<object, string>(named.map(([name, schema]) => [schema, name]));

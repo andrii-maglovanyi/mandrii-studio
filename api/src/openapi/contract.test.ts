@@ -92,16 +92,44 @@ describe('named components', () => {
     }
   });
 
+  it.each([
+    ['post', '/studio/posts', 'NewPost'],
+    ['patch', '/studio/posts/{id}', 'PostChanges'],
+    ['put', '/studio/posts/{id}/tags', 'TagsUpdate'],
+    ['post', '/contact', 'ContactMessage'],
+  ])('names the request body of %s %s', (method, path, name) => {
+    const body = operation(method, path).requestBody as { content?: Record<string, { schema?: unknown }> };
+    expect(body.content?.['application/json']?.schema).toEqual({ $ref: `#/components/schemas/${name}` });
+  });
+
+  it('keeps path and query parameters expanded', () => {
+    const parameters = (method: string, path: string) =>
+      (operation(method, path).parameters as { in: string; name: string; schema: unknown }[]).map((p) => ({
+        in: p.in,
+        name: p.name,
+        isRef: '$ref' in (p.schema as object),
+      }));
+    expect(parameters('get', '/posts')).toEqual([
+      { in: 'query', name: 'limit', isRef: false },
+      { in: 'query', name: 'cursor', isRef: false },
+    ]);
+    expect(parameters('get', '/studio/posts/{id}')).toEqual([{ in: 'path', name: 'id', isRef: false }]);
+  });
+
   it('has exactly the components the contract names', () => {
     expect(Object.keys(components()).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'ContactMessage',
       'Health',
+      'NewPost',
       'Post',
+      'PostChanges',
       'PostList',
       'PostPage',
       'PostSummary',
       'PublicPost',
       'Tag',
       'TagList',
+      'TagsUpdate',
     ]);
   });
 });
