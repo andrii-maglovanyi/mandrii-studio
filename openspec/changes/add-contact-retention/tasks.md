@@ -6,7 +6,7 @@
 
 ## 2. Daily scheduler
 
-- [ ] 2.1 Add the cleanup scheduler (design §3) with an injectable interval. Starts with failing tests using a fake store and a short interval: it runs once on start and again after each interval; a run that deleted rows logs one info line with the count and no message fields; a run that deleted nothing logs nothing.
+- [x] 2.1 Add the cleanup scheduler (design §3) with an injectable interval. Starts with failing tests using a fake store and a short interval: it runs once on start and again after each interval; a run that deleted rows logs one info line with the count and no message fields; a run that deleted nothing logs nothing.
 - [ ] 2.2 A failed run logs at error level and the next run still happens. Starts with a failing test whose fake store throws on the first call and succeeds on the second.
 - [ ] 2.3 Stopping clears the timer and waits for a run in progress; no run starts after stop. Starts with a failing test whose fake store's delete is held open while stop is called.
 

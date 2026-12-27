@@ -1,0 +1,31 @@
+import type { FastifyBaseLogger } from 'fastify';
+import type { ExpiredMessageStore } from './store.js';
+
+export interface CleanupOptions {
+  store: ExpiredMessageStore;
+  log: FastifyBaseLogger;
+  /** Time between the end of one run and the start of the next; 24 hours by default. */
+  intervalMs?: number;
+}
+
+export interface Cleanup {
+  /** Stops scheduling runs and resolves once a run in progress has finished. */
+  stop(): Promise<void>;
+}
+
+/**
+ * Deletes expired contact messages (design.md §3): once now, then each
+ * `intervalMs` after the previous run ends. A chain of timeouts, unlike
+ * setInterval, never starts a run while the last one is still going. The
+ * timer is unref'd, so it never keeps a stopped process alive.
+ */
+export function startContactCleanup({ store, log, intervalMs = 24 * 60 * 60 * 1000 }: CleanupOptions): Cleanup {
+  const run = async () => {
+    const deleted = await store.deleteExpired();
+    // The count only: never a name, email or message.
+    if (deleted > 0) log.info({ deleted }, 'expired contact messages deleted');
+    setTimeout(() => void run(), intervalMs).unref();
+  };
+  void run();
+  return { stop: async () => {} };
+}
