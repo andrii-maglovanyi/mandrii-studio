@@ -1,5 +1,7 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
+import { operation } from '../openapi/operations.js';
+import { errors, json } from '../openapi/responses.js';
 import { cursorMessage, sendRejectedProblem } from '../problem.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { PageQuery, PublicPostResponse, PublishedPostPageResponse, SlugParams, slugPattern, TagListResponse, TagParams } from './schemas.js';
@@ -31,7 +33,16 @@ function badCursor(reply: FastifyReply): FastifyReply {
 export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
   app.get(
     '/posts',
-    { schema: { querystring: PageQuery, response: { 200: PublishedPostPageResponse } } },
+    {
+      schema: {
+        ...operation('listPosts', 'public', 'List published posts'),
+        querystring: PageQuery,
+        response: {
+          200: json('A page of published posts, newest first.', PublishedPostPageResponse),
+          ...errors({ 400: 'A bad `limit` or `cursor`, a repeated or unknown query parameter.' }),
+        },
+      },
+    },
     async (request, reply) => {
       const parsed = pageOf(request.query, 'posts');
       if (!parsed.ok) return badCursor(reply);
@@ -42,7 +53,16 @@ export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.get(
     '/posts/:slug',
-    { schema: { params: SlugParams, response: { 200: PublicPostResponse } } },
+    {
+      schema: {
+        ...operation('getPost', 'public', 'Read a published post'),
+        params: SlugParams,
+        response: {
+          200: json('The published post.', PublicPostResponse),
+          ...errors({ 404: 'No published post has that slug; a draft gets the same answer.' }),
+        },
+      },
+    },
     async (request, reply) => {
       const post = await store.getPublishedPost(request.params.slug);
       // The same answer for an unknown slug and a draft's, so it doesn't reveal drafts.
@@ -52,13 +72,31 @@ export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.get(
     '/tags',
-    { schema: { response: { 200: TagListResponse } } },
+    {
+      schema: {
+        ...operation('listTags', 'public', 'List tags that published posts carry'),
+        response: { 200: json('Tags that published posts carry, with how many each.', TagListResponse), ...errors() },
+      },
+    },
     async () => ({ items: await store.listPublicTags() }),
   );
 
   app.get(
     '/tags/:slug/posts',
-    { schema: { params: TagParams, querystring: PageQuery, response: { 200: PublishedPostPageResponse } } },
+    {
+      schema: {
+        ...operation('listPostsWithTag', 'public', 'List published posts with a tag'),
+        params: TagParams,
+        querystring: PageQuery,
+        response: {
+          200: json('A page of published posts with the tag, newest first.', PublishedPostPageResponse),
+          ...errors({
+            400: 'A bad `limit` or `cursor`, a repeated or unknown query parameter.',
+            404: 'No published post has the tag (first page only).',
+          }),
+        },
+      },
+    },
     async (request, reply) => {
       const { slug } = request.params;
       // The same answer for an unknown tag and one only drafts carry, so it doesn't reveal drafts.

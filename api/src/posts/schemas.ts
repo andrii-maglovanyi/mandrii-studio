@@ -40,6 +40,18 @@ export const PostChangesBody = Type.Partial(NewPostBody, {
 export const IdParams = Type.Object({ id: Type.String() }, { additionalProperties: false });
 
 /**
+ * A time the API sends, such as `2026-12-27T08:09:00.000Z` (the stores use
+ * `toISOString()`). Mostly `format` only documents it: the serializer writes
+ * the string as given. Inside `anyOf` (the owner post's nullable
+ * `publishedAt`) the serializer checks it to pick a branch, so a store that
+ * sent another date form would get a 500 there.
+ */
+const Timestamp = Type.String({ format: 'date-time' });
+
+/** A tag as a post carries it. One object, so the document names it once (openapi/components.ts). */
+export const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false });
+
+/**
  * The post representation. As a response schema it decides which fields
  * leave the server: anything not listed here is dropped by the serializer.
  * `status` lists its two values for the contract, as a plain `enum`: the
@@ -55,10 +67,10 @@ export const PostResponse = Type.Object(
     slug: Type.String(),
     body: Type.String(),
     status: Type.Enum(['draft', 'published']),
-    publishedAt: Type.Union([Type.String(), Type.Null()]),
-    tags: Type.Array(Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false })),
-    createdAt: Type.String(),
-    updatedAt: Type.String(),
+    publishedAt: Type.Union([Timestamp, Type.Null()]),
+    tags: Type.Array(TagRefResponse),
+    createdAt: Timestamp,
+    updatedAt: Timestamp,
   },
   { additionalProperties: false },
 );
@@ -82,17 +94,15 @@ export const TagListResponse = Type.Object(
 
 export const TagParams = Type.Object({ slug: Type.String() }, { additionalProperties: false });
 
-const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false });
-
 const publishedPostFields = {
   slug: Type.String(),
   title: Type.String(),
-  publishedAt: Type.String(),
+  publishedAt: Timestamp,
   tags: Type.Array(TagRefResponse),
 };
 
 /** A published post in a public list: no body, no ids. */
-const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
+export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
 
 /**
  * `limit` and `cursor` on a public list (design.md §5). Strings, because query

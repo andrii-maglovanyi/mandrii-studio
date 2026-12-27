@@ -1,0 +1,841 @@
+openapi: 3.1.0
+info:
+  title: Mandrii Studio API
+  version: 0.0.0
+  description: >-
+    The Mandrii Studio API: published posts and tags, the owner studio, and the
+    contact form.
+
+
+    Every response carries an `X-Request-Id` header. A request that sends one
+    gets the same value back; otherwise the API makes one up.
+
+
+    Every error is `application/problem+json` (RFC 9457) with `type`, `title`,
+    `status`, `detail`, `instance` and `requestId`, plus `errors` for invalid
+    input. Errors raised before a route is found (a malformed URL, a URL
+    parameter over the length limit, an unknown route) use the same shape.
+
+
+    Routes under `/studio` are intended for owner use and currently
+    unauthenticated.
+components:
+  schemas:
+    Tag:
+      type: object
+      required:
+        - slug
+        - name
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+      additionalProperties: false
+    Post:
+      type: object
+      required:
+        - id
+        - title
+        - slug
+        - body
+        - status
+        - publishedAt
+        - tags
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        slug:
+          type: string
+        body:
+          type: string
+        status:
+          enum:
+            - draft
+            - published
+        publishedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    PostList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Post"
+      additionalProperties: false
+    PostSummary:
+      type: object
+      required:
+        - slug
+        - title
+        - publishedAt
+        - tags
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+      additionalProperties: false
+    PostPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      additionalProperties: false
+    PublicPost:
+      type: object
+      required:
+        - slug
+        - title
+        - publishedAt
+        - tags
+        - body
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        body:
+          type: string
+      additionalProperties: false
+    TagList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - slug
+              - name
+              - postCount
+            properties:
+              slug:
+                type: string
+              name:
+                type: string
+              postCount:
+                type: integer
+            additionalProperties: false
+      additionalProperties: false
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+      additionalProperties: false
+    NewPost:
+      type: object
+      required:
+        - title
+        - slug
+        - body
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+        body:
+          type: string
+          maxLength: 100000
+          pattern: ^[^\u0000]*$
+      additionalProperties: false
+    PostChanges:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+        body:
+          type: string
+          maxLength: 100000
+          pattern: ^[^\u0000]*$
+      minProperties: 1
+      additionalProperties: false
+    TagsUpdate:
+      type: object
+      required:
+        - tags
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+            pattern: ^[^\u0000]*$
+          maxItems: 20
+      additionalProperties: false
+    ContactMessage:
+      type: object
+      required:
+        - name
+        - email
+        - message
+        - turnstileToken
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          pattern: ^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$
+        message:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+        turnstileToken:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: ^[^\u0000]*$
+        referenceCode:
+          type: string
+          maxLength: 200
+          pattern: ^[^\u0000]*$
+      additionalProperties: false
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+      additionalProperties: false
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - requestId
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+      additionalProperties: false
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Check that the API is up
+      tags:
+        - health
+      responses:
+        "200":
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /posts:
+    get:
+      operationId: listPosts
+      summary: List published posts
+      tags:
+        - public
+      parameters:
+        - schema:
+            type: string
+            pattern: ^(?:[1-9][0-9]?|100)$
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            maxLength: 400
+            pattern: ^[A-Za-z0-9_-]+$
+          in: query
+          name: cursor
+          required: false
+      responses:
+        "200":
+          description: A page of published posts, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostPage"
+        "400":
+          description: A bad `limit` or `cursor`, a repeated or unknown query parameter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /posts/{slug}:
+    get:
+      operationId: getPost
+      summary: Read a published post
+      tags:
+        - public
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: slug
+          required: true
+      responses:
+        "200":
+          description: The published post.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPost"
+        "404":
+          description: No published post has that slug; a draft gets the same answer.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /tags:
+    get:
+      operationId: listTags
+      summary: List tags that published posts carry
+      tags:
+        - public
+      responses:
+        "200":
+          description: Tags that published posts carry, with how many each.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TagList"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /tags/{slug}/posts:
+    get:
+      operationId: listPostsWithTag
+      summary: List published posts with a tag
+      tags:
+        - public
+      parameters:
+        - schema:
+            type: string
+            pattern: ^(?:[1-9][0-9]?|100)$
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            maxLength: 400
+            pattern: ^[A-Za-z0-9_-]+$
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: string
+          in: path
+          name: slug
+          required: true
+      responses:
+        "200":
+          description: A page of published posts with the tag, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostPage"
+        "400":
+          description: A bad `limit` or `cursor`, a repeated or unknown query parameter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No published post has the tag (first page only).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /studio/posts:
+    get:
+      operationId: listStudioPosts
+      summary: List every post, drafts included
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      responses:
+        "200":
+          description: Every post, drafts included, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostList"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      operationId: createPost
+      summary: Create a draft post
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPost"
+      responses:
+        "201":
+          description: The new draft.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: The path of the new post, `/studio/posts/{id}`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "400":
+          description: The body is invalid; `errors` names each invalid field. A
+            `text/plain` body also gets 400, because it is read as a string.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Another post already uses the slug.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /studio/posts/{id}:
+    get:
+      operationId: getStudioPost
+      summary: Read a post
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: The post.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    patch:
+      operationId: updatePost
+      summary: Change some fields of a post
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostChanges"
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: The post with the sent fields changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "400":
+          description: The body is invalid; `errors` names each invalid field. A
+            `text/plain` body also gets 400, because it is read as a string.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Another post uses the slug, or the post is published and its slug
+            can’t change.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: deletePost
+      summary: Delete a post
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "204":
+          description: The post is deleted.
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /studio/posts/{id}/publication:
+    put:
+      operationId: publishPost
+      summary: Publish a post
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: The published post. The first call sets `publishedAt`; a later call
+            changes nothing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: unpublishPost
+      summary: Turn a post back into a draft
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "204":
+          description: The post is a draft again; `publishedAt` is kept. Repeating it is
+            fine.
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /studio/posts/{id}/tags:
+    put:
+      operationId: setPostTags
+      summary: Set the tags of a post
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TagsUpdate"
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: The post carrying exactly the given tags.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "400":
+          description: The body is invalid, or a tag name is invalid (`errors` names each
+            one by position).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: A tag with the same name already exists under another slug.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /contact:
+    post:
+      operationId: sendContactMessage
+      summary: Send the owner a message
+      tags:
+        - contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactMessage"
+      responses:
+        "202":
+          description: The message is stored. Also the answer when the honeypot field is
+            filled.
+        "400":
+          description: A field is missing, unknown or invalid, or the human check rejected
+            the token; `errors` names each one.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many messages from this address.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until this address may send again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The human check is unavailable right now. Nothing was stored; try
+            again later.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"

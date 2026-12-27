@@ -1,7 +1,10 @@
+import swagger from '@fastify/swagger';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
 import { createPendingSet } from './contact/notify.js';
 import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
+import { componentSchemas } from './openapi/components.js';
+import { swaggerOptions } from './openapi/options.js';
 import { publicPostRoutes } from './posts/public-routes.js';
 import { studioPostRoutes } from './posts/studio-routes.js';
 import type { PostStore } from './posts/store.js';
@@ -90,6 +93,11 @@ export function buildApp(options: BuildAppOptions): App {
   });
 
   registerProblemHandlers(app);
+  // Before the routes: it collects them as they are added (design.md §1).
+  // It serves nothing; `npm run openapi` writes the document to a file.
+  void app.register(swagger, swaggerOptions);
+  // Only the document uses these; routes validate with their own objects.
+  for (const schema of componentSchemas()) app.addSchema(schema);
   void app.register(healthRoutes);
   void app.register(publicPostRoutes, { store: options.store });
   void app.register(studioPostRoutes, { prefix: '/studio', store: options.store });

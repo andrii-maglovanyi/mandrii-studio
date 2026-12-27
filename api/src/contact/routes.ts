@@ -1,6 +1,8 @@
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { type ContactConfig, turnstileTestSecrets } from '../config.js';
+import { operation } from '../openapi/operations.js';
+import { bodyErrors, errors, noBody, problem } from '../openapi/responses.js';
 import { sendProblem, sendRejectedProblem } from '../problem.js';
 import { notify, realResendUrl, realTelegramUrl } from './notify.js';
 import { ContactBody } from './schemas.js';
@@ -77,7 +79,26 @@ export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = as
   // one gets 413 before it is parsed or validated. Fastify's default is 1 MiB.
   const bodyLimit = 128 * 1024;
 
-  app.post('/contact', { bodyLimit, schema: { body: ContactBody }, config: { rateLimit: limit } }, async (request, reply) => {
+  app.post('/contact', {
+    bodyLimit,
+    schema: {
+      ...operation('sendContactMessage', 'contact', 'Send the owner a message'),
+      body: ContactBody,
+      response: {
+        202: noBody('The message is stored. Also the answer when the honeypot field is filled.'),
+        ...errors({
+          ...bodyErrors,
+          400: 'A field is missing, unknown or invalid, or the human check rejected the token; `errors` names each one.',
+          503: 'The human check is unavailable right now. Nothing was stored; try again later.',
+        }),
+        429: {
+          ...problem('Too many messages from this address.'),
+          headers: { 'Retry-After': { type: 'integer', description: 'Seconds until this address may send again.' } },
+        },
+      },
+    },
+    config: { rateLimit: limit },
+  }, async (request, reply) => {
     const { name, email, message, referenceCode, turnstileToken } = request.body;
     // The honeypot: a person leaves it empty. A bot gets the same 202 and
     // learns nothing; nothing is checked, stored or sent.
