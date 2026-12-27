@@ -1,9 +1,9 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
-import { sendRejectedProblem } from '../problem.js';
-import { normalizeTagName, tagSlug } from '../tags/names.js';
+import { type FieldError, sendRejectedProblem } from '../problem.js';
+import { parseTagName } from '../tags/names.js';
 import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
-import type { PostStore } from './store.js';
+import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
   store: PostStore;
@@ -15,6 +15,32 @@ function postNotFound(reply: FastifyReply, id: string): FastifyReply {
 
 function slugTaken(reply: FastifyReply, slug: string): FastifyReply {
   return sendRejectedProblem(reply, 409, `Another post already uses the slug "${slug}".`);
+}
+
+/** A post carries at most this many different tags. */
+const maxTagsPerPost = 5;
+
+type ParsedTags = { ok: true; tags: NewTag[] } | { ok: false; errors: FieldError[] };
+
+/**
+ * Checks every name (naming each bad one by its position), drops repeats by
+ * slug (the first spelling wins), and enforces the limit on what is left.
+ */
+function parseTagNames(names: string[]): ParsedTags {
+  const errors: FieldError[] = [];
+  const bySlug = new Map<string, NewTag>();
+  for (const [index, raw] of names.entries()) {
+    const parsed = parseTagName(raw);
+    if (!parsed.ok) {
+      errors.push({ field: `tags.${String(index)}`, message: parsed.message });
+    } else if (!bySlug.has(parsed.slug)) {
+      bySlug.set(parsed.slug, { name: parsed.name, slug: parsed.slug });
+    }
+  }
+  if (errors.length === 0 && bySlug.size > maxTagsPerPost) {
+    errors.push({ field: 'tags', message: `must name at most ${String(maxTagsPerPost)} different tags` });
+  }
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, tags: [...bySlug.values()] };
 }
 
 // Request types come from the schemas through the TypeBox type provider.
@@ -61,8 +87,9 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
     '/posts/:id/tags',
     { schema: { params: IdParams, body: TagsBody, response: { 200: PostResponse } } },
     async (request, reply) => {
-      const tags = request.body.tags.map((name) => ({ name: normalizeTagName(name), slug: tagSlug(name) }));
-      const post = await store.setTags(request.params.id, tags);
+      const parsed = parseTagNames(request.body.tags);
+      if (!parsed.ok) return sendRejectedProblem(reply, 400, 'The tags are invalid.', parsed.errors);
+      const post = await store.setTags(request.params.id, parsed.tags);
       return post ?? postNotFound(reply, request.params.id);
     },
   );

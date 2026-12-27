@@ -169,6 +169,10 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
             .execute();
           wantedIds = rows.map((row) => row.id);
         }
+        const current = await trx.selectFrom('post_tags').select('tag_id').where('post_id', '=', id).execute();
+        const currentIds = new Set(current.map((row) => row.tag_id));
+        const unchanged = currentIds.size === wantedIds.length && wantedIds.every((tagId) => currentIds.has(tagId));
+        if (unchanged) return readPost(trx, id);
         await trx
           .deleteFrom('post_tags')
           .where('post_id', '=', id)

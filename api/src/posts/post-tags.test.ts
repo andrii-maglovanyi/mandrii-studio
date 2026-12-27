@@ -124,3 +124,93 @@ describe('PUT /posts/{id}/tags with an invalid body', () => {
     expect(res.json<ProblemBody>().errors?.[0]?.message).toBe('must not contain the NUL (U+0000) character');
   });
 });
+
+describe('PUT /posts/{id}/tags names and limits', () => {
+  it('a name finds the existing tag with the same slug and keeps its stored name', async () => {
+    const app = setup();
+    const first = await createDraft(app, 'first');
+    const second = await createDraft(app, 'second');
+    await putTags(app, first.id, { tags: ['Machine Learning'] });
+
+    const res = await putTags(app, second.id, { tags: ['machine   learning'] });
+
+    expect(res.json<{ tags: unknown }>().tags).toEqual([{ slug: 'machine-learning', name: 'Machine Learning' }]);
+    expect(await tagSlugs()).toEqual(['machine-learning']);
+  });
+
+  it('a new tag keeps its accents in the name and gets a plain slug', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+
+    const res = await putTags(app, draft.id, { tags: ['Café au lait'] });
+
+    expect(res.json<{ tags: unknown }>().tags).toEqual([{ slug: 'cafe-au-lait', name: 'Café au lait' }]);
+  });
+
+  it('the same tags again leave updatedAt alone', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+    await putTags(app, draft.id, { tags: ['a', 'b'] });
+    await sql`UPDATE posts SET updated_at = '2026-01-02T00:00:00Z' WHERE id = ${draft.id}`.execute(testDatabase());
+
+    const res = await putTags(app, draft.id, { tags: ['B', 'a'] });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ updatedAt: '2026-01-02T00:00:00.000Z' });
+  });
+
+  it.each([
+    ['no ASCII letter or digit', '???'],
+    ['no ASCII letter or digit, Cyrillic', 'Київ'],
+    ['blank', '   '],
+    ['51 code points', 'a'.repeat(51)],
+  ])('a name with %s gives 400 naming tags.1 and creates nothing', async (_case, name) => {
+    const app = setup();
+    const draft = await createDraft(app);
+
+    const res = await putTags(app, draft.id, { tags: ['Fine', name] });
+
+    expectBadRequest(res, ['tags.1']);
+    expect(await tagSlugs()).toEqual([]);
+    expect((await readPost(app, draft.id)).tags).toEqual([]);
+  });
+
+  it('names every bad item, not only the first', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+
+    const res = await putTags(app, draft.id, { tags: ['???', 'Fine', 'Київ'] });
+
+    expectBadRequest(res, ['tags.0', 'tags.2']);
+  });
+
+  it('five different tags pass', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+
+    const res = await putTags(app, draft.id, { tags: ['a', 'b', 'c', 'd', 'e'] });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ tags: unknown[] }>().tags).toHaveLength(5);
+  });
+
+  it('six different tags give 400 naming tags and create nothing', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+
+    const res = await putTags(app, draft.id, { tags: ['a', 'b', 'c', 'd', 'e', 'f'] });
+
+    expectBadRequest(res, ['tags']);
+    expect(await tagSlugs()).toEqual([]);
+  });
+
+  it('names with the same slug count once, and the first spelling is kept', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+
+    const res = await putTags(app, draft.id, { tags: ['Go', 'go', 'GO', 'Rust', 'Python', 'SQL', 'Linux'] });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ tags: { name: string }[] }>().tags.map((tag) => tag.name)).toEqual(['Go', 'Linux', 'Python', 'Rust', 'SQL']);
+  });
+});
