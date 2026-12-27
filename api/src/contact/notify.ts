@@ -90,15 +90,19 @@ async function sendTelegram(
 
 // Line breaks (including U+2028 and U+2029) and control characters.
 const breaksAndControls = /[\p{Cc}\p{Zl}\p{Zp}]+/gu;
+// Format characters (bidi overrides, zero-width ones): a visitor could make
+// the subject display misleadingly. Subject only; the body keeps them.
+const formatCharacters = /\p{Cf}/gu;
 const maxSubjectLength = 150;
 
 /**
  * `Contact form: <name>` with every run of line breaks and control
- * characters made one space, so a name can't add a header line, and cut
+ * characters made one space, so a name can't add a header line, format
+ * characters removed (an emoji joined with U+200D shows as its parts), and cut
  * to 150 characters on whole code points (design.md §5).
  */
 export function emailSubject(name: string): string {
-  const subject = `Contact form: ${name.replace(breaksAndControls, ' ')}`;
+  const subject = `Contact form: ${name.replace(formatCharacters, '').replace(breaksAndControls, ' ')}`;
   return Array.from(subject).slice(0, maxSubjectLength).join('');
 }
 

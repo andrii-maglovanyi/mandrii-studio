@@ -77,6 +77,11 @@ describe('the email', () => {
 });
 
 describe('emailSubject', () => {
+  // U+202E (right-to-left override) would make "Ann gpj.exe" display reversed; U+200B is invisible.
+  it('drops bidi and other format characters', () => {
+    expect(emailSubject('Ann\u202Egpj.exe\u202C\u200B\u2066x\u2069')).toBe('Contact form: Anngpj.exex');
+  });
+
   it('is at most 150 characters, cut on a whole character', () => {
     const subject = emailSubject('😀'.repeat(200));
 
