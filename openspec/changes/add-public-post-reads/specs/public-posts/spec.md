@@ -46,7 +46,7 @@ Lets any visitor read the published posts: the list in pages and one post by its
 - **THEN** the API responds 414 with a problem+json body
 
 ### Requirement: Public lists are paged
-`GET /posts` and `GET /tags/{slug}/posts` SHALL return at most `limit` items (default 20, at most 100) and `nextCursor`: a string when more items follow, `null` when none do. Sending that string as `cursor` SHALL return the items that follow, in the same order, so that walking every page lists each published post once, even when posts share a publication time or one is unpublished between pages.
+`GET /posts` and `GET /tags/{slug}/posts` SHALL return at most `limit` items (default 20) and `nextCursor`: a string when more items follow, `null` when none do. Sending it as `cursor` SHALL return the items that follow, in the same order. In a walk through every page, a post that stays published throughout SHALL appear exactly once. A post published, unpublished or republished during the walk may or may not appear.
 
 #### Scenario: Default page size
 - **WHEN** 25 posts are published and a client sends `GET /posts`
@@ -57,6 +57,10 @@ Lets any visitor read the published posts: the list in pages and one post by its
 - **WHEN** 3 posts are published and a client sends `GET /posts?limit=2`
 - **THEN** `items` holds the 2 newest and `nextCursor` is a string
 
+#### Scenario: Smallest and largest page
+- **WHEN** 101 posts are published and a client sends `GET /posts?limit=1` and `GET /posts?limit=100`
+- **THEN** the responses hold 1 and 100 items, each with a `nextCursor` string
+
 #### Scenario: Last page is full
 - **WHEN** 4 posts are published and a client walks `GET /posts?limit=2`
 - **THEN** the second page holds 2 items and `nextCursor` null
@@ -65,19 +69,27 @@ Lets any visitor read the published posts: the list in pages and one post by its
 - **WHEN** two posts have exactly the same `publishedAt` and a client walks `GET /posts?limit=1`
 - **THEN** each of the two appears on exactly one page
 
+#### Scenario: Publication times within one millisecond
+- **WHEN** two posts were published at 10:00:00.123456 and 10:00:00.123457 and a client walks `GET /posts?limit=1`
+- **THEN** each of the two appears on exactly one page
+
 #### Scenario: Post unpublished between pages
 - **WHEN** a client has the `nextCursor` of a page whose last item is post B, and B is then unpublished
 - **THEN** the next page starts with the post that followed B
 
 ### Requirement: Paging parameters are checked
-`limit` SHALL be a whole number from 1 to 100 written in digits, and `cursor` SHALL be well formed, as every `nextCursor` the API returns is. Any other value, a parameter sent twice, or an unknown query parameter SHALL get 400 with a problem+json body whose `errors` name the parameter. These rules SHALL apply to `GET /posts` and `GET /tags/{slug}/posts`.
+`limit` SHALL be a whole number from 1 to 100, in digits with no leading zero. `cursor` SHALL be a well-formed cursor issued by the same list: `GET /posts`, or `GET /tags/{slug}/posts` for the same slug. Any other value, a parameter sent twice, or an unknown query parameter SHALL get 400 with a problem+json body whose `errors` name the parameter. These rules SHALL apply to both lists.
 
 #### Scenario: Limit out of range or not a number
-- **WHEN** a client sends `GET /posts` with `limit` set to `0`, `101`, `-1`, `1.5`, `abc` or an empty value
+- **WHEN** a client sends `GET /posts` with `limit` set to `0`, `101`, `010`, `-1`, `1.5`, `abc` or an empty value
 - **THEN** the API responds 400 with a problem+json body whose `errors` name `limit`
 
 #### Scenario: Malformed cursor
-- **WHEN** a client sends `GET /posts?cursor=abc`, an empty `cursor`, or a `cursor` that decodes to something other than a position in the list
+- **WHEN** a client sends `GET /posts?cursor=abc`, an empty `cursor`, or a `cursor` that decodes to something other than a position in the list, such as a date in year 0000 or 30 February
+- **THEN** the API responds 400 with a problem+json body whose `errors` name `cursor`
+
+#### Scenario: Cursor from another list
+- **WHEN** a client sends a `nextCursor` from `GET /posts` to `GET /tags/go/posts`, or one from `GET /tags/go/posts` to `GET /posts` or `GET /tags/rust/posts`
 - **THEN** the API responds 400 with a problem+json body whose `errors` name `cursor`
 
 #### Scenario: Unknown parameter

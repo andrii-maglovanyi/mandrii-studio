@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: List the published posts of a tag
-`GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first, and `nextCursor`, paged as in public-posts "Public lists are paged". Each item holds `slug`, `title`, `publishedAt` and `tags`, and no body. When a request without `cursor` finds no published post with the tag, including when the tag does not exist, it SHALL respond 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.
+`GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first, and `nextCursor`, paged as in public-posts. Each item holds `slug`, `title`, `publishedAt` and `tags`, and no body. A request without `cursor` that finds no published post with the tag, and any request with a malformed slug, SHALL get 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.
 
 #### Scenario: Published posts of a tag
 - **WHEN** the tag "go" is on a post published on 1 Jan, a post published on 5 Jan and a draft
@@ -28,7 +28,7 @@
 - **THEN** `GET /tags/{slug}/posts` responds 404 with the same status and `title` as for an unknown tag, and a `detail` that doesn't say whether the tag exists
 
 #### Scenario: Malformed slug
-- **WHEN** a client sends `GET /tags/Not%20A%20Slug/posts` or `GET /tags/%00/posts`
+- **WHEN** a client sends `GET /tags/Not%20A%20Slug/posts` or `GET /tags/%00/posts`, with or without a well-formed `cursor`
 - **THEN** the API responds 404 with a problem+json body, the same as for an unknown tag
 
 #### Scenario: Slug too long

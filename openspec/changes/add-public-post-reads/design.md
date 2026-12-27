@@ -53,12 +53,14 @@ The query is `WHERE status = 'published' AND (published_at, id) < ($t::timestamp
 
 ### 4. Cursor format
 
-`nextCursor` is base64url (no padding) of `{"t":"2026-01-05T10:00:00.123456Z","i":"<uuid>"}`.
+`nextCursor` is base64url (no padding) of `{"s":"posts","t":"2026-01-05T10:00:00.123456Z","i":"<uuid>"}`.
 
-- `t` is read from SQL as text with all six fractional digits: `to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`. It is passed back as `::timestamptz`, which parses it exactly. A cursor built from the millisecond `publishedAt` would round 10:00:00.123456 down to .123. The next page would then return that post again, and a post at .123400 would be skipped.
-- The cursor module decodes strictly. The input must be at most 200 characters of the base64url alphabet and decode to a JSON object with exactly `t` and `i`. `t` must match the pattern above and be a real date: the millisecond part read back through `Date` gives the same text, so `2026-02-30` fails. `i` must be a lowercase UUID. Anything else gets 400 naming `cursor`, before any SQL, so a bad value can't reach Postgres and become a 500 (as a bad date or uuid cast would).
-- No signature. The lists hold only public data, so a hand-edited cursor only reaches another public position. AIP-158 requires page tokens to be opaque so their format isn't part of the contract, and notes that base64 hides nothing. The README calls the cursor opaque, and opacity here means "may change without notice", not secrecy. Changing the format later only breaks cursors that are in use at that moment, and clients restart from the first page.
-- A cursor is a position in the shared order, not tied to one list. A cursor from `GET /posts` used on a tag's list continues that list from the same point. Nothing is leaked, so no check is added.
+- `s` is the list the cursor belongs to: `posts`, or `tag:<slug>` for a tag's list. A route accepts only its own scope, so reusing a cursor on the wrong list gets 400 instead of a valid-looking but incomplete page. AIP-158 requires the other list arguments to match the call that issued the token, and a scope keeps that true if filters are added later.
+- `t` is read from SQL as text with all six fractional digits: `to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`. It is passed back as `::timestamptz`, which parses it exactly. A cursor built from the millisecond `publishedAt` would cut 10:00:00.123456 to .123. The next page asks for posts before .123, so a post at .1234, which should come next, would be skipped.
+- The cursor module decodes strictly, given the scope the route expects. The input must be at most 400 characters of the base64url alphabet and decode to a JSON object with exactly `s`, `t` and `i`. `s` must equal the expected scope. `t` must match `^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z$`, so years run from 0001 to 9999. Postgres rejects year 0000, which JavaScript's `Date` accepts. It must also be a real date: the millisecond part read back through `Date` gives the same text, so `2026-02-30` fails and `2028-02-29` passes. `i` must be a lowercase UUID. Anything else gets 400 naming `cursor`, before any SQL, so a bad value can't reach Postgres and become a 500 (as a bad date or uuid cast would).
+- No signature. The lists hold only public data, so a hand-edited cursor only reaches another public position. Signing would need a secret in the configuration, and storing cursors server-side would need a table. Neither buys anything here.
+- A deliberate deviation from AIP-158: it requires page tokens that users can't parse, and notes that base64 alone doesn't achieve that. This cursor is readable JSON. The README documents it as opaque, meaning its format may change without notice. That is the part of opacity this API needs. A format change only breaks cursors in use at that moment, and those clients restart from the first page.
+- The `i` is the post's UUIDv7, which no other public response shows. It encodes when the post was created, so a reader could tell how long a post was a draft. That grants no access, because every owner route will need auth, and it isn't worth a different tie-breaker. The tag list already breaks ties by `id`, and an existing test pins that order.
 
 The cursor is an HTTP concern, so the routes encode and decode it. The store takes and returns positions (`{ publishedAt: string; id: string }`), not tokens.
 
@@ -66,18 +68,24 @@ The cursor is an HTTP concern, so the routes encode and decode it. The store tak
 
 ```ts
 Type.Object({
-  limit: Type.Optional(Type.String({ pattern: '^[1-9][0-9]{0,2}$' })),
-  cursor: Type.Optional(Type.String({ minLength: 1, maxLength: 200, pattern: '^[A-Za-z0-9_-]+$' })),
+  limit: Type.Optional(Type.String({ pattern: '^(?:[1-9][0-9]?|100)$' })),
+  cursor: Type.Optional(Type.String({ minLength: 1, maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' })),
 }, { additionalProperties: false })
 ```
 
-- They are strings because `coerceTypes` is off globally. Turning coercion on for one schema would mean a second Ajv instance, and the global setting exists to stop `123` silently becoming `"123"` in bodies. The route converts `limit` with `Number()` and rejects values over 100 itself with 400 `errors: [{ field: 'limit', ... }]`, through the same `sendRejectedProblem` the tag route uses.
+- They are strings because `coerceTypes` is off globally. Turning coercion on for one schema would mean a second Ajv instance, and the global setting exists to stop `123` silently becoming `"123"` in bodies. The pattern alone bounds `limit` to 1 to 100 with no leading zero, so there is one validation path, and the route only converts it with `Number()`.
+- `problem.ts` maps a failed `pattern` to a readable message by field name (`patternMessages`). `limit` gets "must be a whole number from 1 to 100" and `cursor` "must be a cursor returned as nextCursor", so clients never see the raw regex. The same text is used when the cursor decodes badly or has the wrong scope.
 - A repeated parameter arrives as an array, fails `type: string`, and gets 400 naming it. An unknown parameter fails `additionalProperties` and gets 400 naming it. Both follow ADR-001's strict input rule. Stripe also rejects unknown parameters. GitHub and AIP-158 lower an oversized page size silently, but here a client asking for 500 is a bug worth surfacing. The cost: a tracking parameter such as `utm_source` gets 400. Only the web server calls these routes, and it builds its own URLs.
 - Default 20, maximum 100. Stripe uses a default of 10 and a maximum of 100, GitHub 30 and 100, AIP-158's example 50 and 1000. A blog index shows 10 to 20 posts, and summaries without bodies are small, so 100 per page is cheap.
 
-### 6. 404 on a tag's list: first page only
+### 6. A tag's list: order of checks, and 404 on the first page only
 
-Without `cursor`, an empty result is 404 as today, so a draft-only tag and an unknown tag still look the same. With `cursor`, an empty result is 200 with `items: []`. That only happens when the posts after the cursor were unpublished between requests, and it reveals nothing the earlier page didn't. Repeating the existence check on every page would cost an extra query and gain nothing.
+A request to `GET /tags/{slug}/posts` is checked in this order:
+
+1. The querystring schema: a bad `limit`, a cursor with characters outside base64url, a repeated or unknown parameter get 400.
+2. The slug: a malformed slug gets 404 on every page, the same as an unknown tag. Otherwise `/tags/%00/posts?cursor=...` would reach the "with cursor" rule below and get 200.
+3. The cursor: one that doesn't decode, or whose scope isn't `tag:<this slug>`, gets 400.
+4. The query. Without `cursor`, an empty result is 404 as today, so a draft-only tag and an unknown tag still look the same. With `cursor`, an empty result is 200 with `items: []`. That only happens when the posts after the cursor were unpublished between requests, and it reveals nothing the earlier page didn't. Checking that the tag exists on every page would cost an extra query and gain nothing.
 
 ### 7. One post by slug
 
@@ -89,11 +97,12 @@ The existing partial index already filters on `status` and orders by `published_
 
 ## Risks / Trade-offs
 
-- [The path move touches about 15 test files] → Most go through `api/src/testing/post-helpers.ts`. The move is one task, ends with a grep showing no owner request left on `/posts`, and the full suite must pass before the public routes are added.
+- [The path move touches about 13 test files] → Most calls go through `api/src/testing/post-helpers.ts`. Task 1.1 lists the call sites that move and the ones that stay on public paths. It starts with a route-table test: the owner routes exist only under `/studio`, and `POST /posts`, `PATCH /posts/{id}` and the other old owner routes don't exist. The full suite must pass before the public routes are added.
 - [Spec churn: 19 MODIFIED requirements are path-only] → They were generated from the main specs by fixed text replacements and checked line by line; only paths differ.
 - [Unknown query parameters get 400] → Fine while only our web server calls the API. If a public client ever needs tolerance, relaxing the rule is backwards compatible, while tightening it later would not be.
-- [A timestamp precision bug would skip or repeat posts at page edges] → A test publishes posts 1 µs apart and walks them with `limit=1`. It fails if the cursor carries milliseconds.
-- [The cursor is readable] → It holds only a public post's publication time and id. The id is not shown anywhere else, but it grants nothing: every owner route will need auth.
+- [A timestamp precision bug would skip posts at page edges] → A test publishes posts at .123456 and .123457, inside one millisecond, and walks them with `limit=1`. It fails if the cursor carries milliseconds.
+- [The cursor is readable] → It holds the list's scope, a published post's publication time and its UUIDv7, which reveals when the post was created. None of it grants access (decision 4).
+- [Keyset paging misses changes during a walk] → A post published after a reader passed its position doesn't appear on later pages. That is normal for cursor paging, and the spec promises only that posts staying published throughout appear exactly once.
 
 ## Migration Plan
 

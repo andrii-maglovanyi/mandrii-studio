@@ -10,7 +10,7 @@ The site can't show a post yet: every `/posts` route is an owner route that also
 - New `GET /posts`: published posts, newest first, in pages. Each item is the summary `GET /tags/{slug}/posts` already returns (`slug`, `title`, `publishedAt`, `tags`), with no body and no ids.
 - New `GET /posts/{slug}`: one published post with its body. A draft, an unknown slug and a malformed slug get the same 404.
 - **BREAKING** `GET /tags/{slug}/posts` is paged the same way, and its response gains `nextCursor`.
-- Paging for both lists: optional `limit` (1 to 100, default 20) and `cursor` (an opaque token from the previous page's `nextCursor`, which is `null` on the last page). A bad `limit`, a bad `cursor`, a repeated parameter or an unknown query parameter gets 400 problem+json naming the field.
+- Paging for both lists: optional `limit` (1 to 100, default 20) and `cursor` (an opaque token from the previous page's `nextCursor`, which is `null` on the last page, valid only on the list that issued it). A bad `limit`, a bad or foreign `cursor`, a repeated parameter or an unknown query parameter gets 400 problem+json naming the field.
 
 ## Capabilities
 
@@ -38,7 +38,7 @@ The site can't show a post yet: every `/posts` route is an owner route that also
 
 ## Impact
 
-- Code: `api/src/posts/` (routes split into owner and public plugins, new store methods, a cursor module, new schemas), `api/src/app.ts` (register both), and tests that call owner paths (about 15 files, most through `api/src/testing/post-helpers.ts`).
-- Docs: `api/README.md` endpoint table and a paging note; the backlog item for this work is removed when it ships.
+- Code: `api/src/posts/` (routes split into owner and public plugins, new store methods, a cursor module, new schemas), `api/src/app.ts` (register both), and tests that call owner paths (13 files, most through `api/src/testing/post-helpers.ts`).
+- Docs: `api/README.md` (endpoint table, the post-fields note, the curl walkthrough, and a paging section); `docs/backlog.md` entries that name owner paths; the backlog item for this work is removed when it ships.
 - Specs: one new capability and six modified ones, as listed above.
 - No new dependency, no migration.
