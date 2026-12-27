@@ -27,15 +27,15 @@ export interface ContactOptions {
   rateLimit?: { max?: number; timeWindowMs?: number };
 }
 
-/**
- * POST /contact (design.md §1): validate, store, answer 202. A database
- * error is thrown on to the error handler, like everywhere else (a 500).
- */
 /** What buildApp adds: where a started notification is tracked until it settles. */
 export interface ContactPluginOptions extends ContactOptions {
   track: (task: Promise<void>) => void;
 }
 
+/**
+ * POST /contact (design.md §1): validate, store, answer 202. A database
+ * error is thrown on to the error handler, like everywhere else (a 500).
+ */
 export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = async (app, options) => {
   const { store, config, track } = options;
 
