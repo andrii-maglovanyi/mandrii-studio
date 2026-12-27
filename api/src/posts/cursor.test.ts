@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { decodeCursor, encodeCursor } from './cursor.js';
+
+const id = '01940000-abcd-7def-8000-00000000000f';
+const position = { publishedAt: '2026-01-05T10:00:00.123456Z', id };
+
+/** A cursor as the API would build it, from any JSON value, to test what decoding accepts. */
+function raw(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+describe('cursor', () => {
+  it('a position with microseconds comes back unchanged', () => {
+    const cursor = encodeCursor('posts', position);
+
+    expect(decodeCursor(cursor, 'posts')).toEqual(position);
+  });
+
+  it('is base64url of the scope, time and id, with no padding', () => {
+    const cursor = encodeCursor('posts', position);
+
+    expect(cursor).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))).toEqual({
+      s: 'posts',
+      t: '2026-01-05T10:00:00.123456Z',
+      i: id,
+    });
+  });
+
+  it('accepts a leap day and a tag scope with a 100-character slug', () => {
+    const scope = `tag:${'a'.repeat(100)}`;
+    const leapDay = { publishedAt: '2028-02-29T23:59:59.999999Z', id };
+
+    const cursor = encodeCursor(scope, leapDay);
+
+    expect(cursor.length).toBeLessThanOrEqual(400);
+    expect(decodeCursor(cursor, scope)).toEqual(leapDay);
+  });
+
+  it('accepts the first and last years Postgres and the pattern allow', () => {
+    for (const publishedAt of ['0001-01-01T00:00:00.000000Z', '9999-12-31T23:59:59.999999Z']) {
+      expect(decodeCursor(raw({ s: 'posts', t: publishedAt, i: id }), 'posts')).toEqual({ publishedAt, id });
+    }
+  });
+
+  it('rejects a well-formed cursor over 400 characters', () => {
+    const scope = `tag:${'a'.repeat(300)}`;
+    const cursor = encodeCursor(scope, position);
+
+    expect(cursor.length).toBeGreaterThan(400);
+    expect(decodeCursor(cursor, scope)).toBeUndefined();
+  });
+
+  it('rejects a cursor from another list', () => {
+    expect(decodeCursor(encodeCursor('posts', position), 'tag:go')).toBeUndefined();
+    expect(decodeCursor(encodeCursor('tag:go', position), 'posts')).toBeUndefined();
+    expect(decodeCursor(encodeCursor('tag:go', position), 'tag:rust')).toBeUndefined();
+  });
+
+  it.each([
+    ['plain text', 'abc'],
+    ['an empty string', ''],
+    ['base64url of something other than JSON', Buffer.from('not json').toString('base64url')],
+    ['a JSON array', raw(['posts', position.publishedAt, id])],
+    ['JSON null', raw(null)],
+    ['a missing key', raw({ s: 'posts', t: position.publishedAt })],
+    ['an extra key', raw({ s: 'posts', t: position.publishedAt, i: id, x: 1 })],
+    ['a time that is not a string', raw({ s: 'posts', t: 1_767_607_200_000, i: id })],
+    ['an uppercase uuid', raw({ s: 'posts', t: position.publishedAt, i: id.toUpperCase() })],
+    ['a malformed uuid', raw({ s: 'posts', t: position.publishedAt, i: 'not-a-uuid' })],
+    ['milliseconds only', raw({ s: 'posts', t: '2026-01-05T10:00:00.123Z', i: id })],
+    ['no time zone', raw({ s: 'posts', t: '2026-01-05T10:00:00.123456', i: id })],
+    ['year 0000', raw({ s: 'posts', t: '0000-01-01T00:00:00.123456Z', i: id })],
+    ['30 February', raw({ s: 'posts', t: '2026-02-30T10:00:00.123456Z', i: id })],
+    ['29 February in a common year', raw({ s: 'posts', t: '2026-02-29T10:00:00.123456Z', i: id })],
+    ['hour 24', raw({ s: 'posts', t: '2026-01-05T24:00:00.000000Z', i: id })],
+    ['a base64 padding character', `${encodeCursor('posts', position)}=`],
+  ])('rejects %s', (_case, cursor) => {
+    expect(decodeCursor(cursor, 'posts')).toBeUndefined();
+  });
+});

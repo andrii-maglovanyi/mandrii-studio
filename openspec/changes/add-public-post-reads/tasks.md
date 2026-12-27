@@ -28,7 +28,7 @@ Every task is test first: the named test fails on an assertion before the code c
 
 ## 3. Cursor
 
-- [ ] 3.1 Add `api/src/posts/cursor.ts` (encode a scope and position; decode against an expected scope). Start with a failing unit test, `cursor.test.ts`: `{ scope: 'posts', publishedAt: '2026-01-05T10:00:00.123456Z', id }` round-trips unchanged. Then add tests:
+- [x] 3.1 Add `api/src/posts/cursor.ts` (encode a scope and position; decode against an expected scope). Start with a failing unit test, `cursor.test.ts`: `{ scope: 'posts', publishedAt: '2026-01-05T10:00:00.123456Z', id }` round-trips unchanged. Then add tests:
   - decoding accepts a leap day (`2028-02-29T...`) and a `tag:<slug>` scope with a 100-character slug
   - decoding rejects `abc`, an empty string, base64url of non-JSON, a JSON array, extra or missing keys, a scope other than the expected one, an uppercase or malformed uuid, `t` without six fractional digits, year `0000`, an impossible date (`2026-02-30T...`), and input over 400 characters
 
