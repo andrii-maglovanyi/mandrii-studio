@@ -161,3 +161,31 @@ describe('GET /tags/{slug}/posts', () => {
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
   });
 });
+
+describe('public routes never show a draft', () => {
+  it('no public response holds the slug, title or tag of a draft', async () => {
+    const app = setup();
+    await post(app, 'visible-post', ['shared'], true);
+    await post(app, 'secret-draft', ['shared', 'draft-only-tag'], false);
+    const unpublished = await post(app, 'was-public', ['shared', 'old-tag'], true);
+    await app.inject({ method: 'DELETE', url: `/posts/${unpublished}/publication` });
+
+    const responses = [
+      await app.inject({ method: 'GET', url: '/tags' }),
+      await app.inject({ method: 'GET', url: '/tags/shared/posts' }),
+      await app.inject({ method: 'GET', url: '/tags/draft-only-tag/posts' }),
+      await app.inject({ method: 'GET', url: '/tags/old-tag/posts' }),
+    ];
+
+    expect(responses.map((res) => res.statusCode)).toEqual([200, 200, 404, 404]);
+    for (const res of responses) {
+      expect(res.body).not.toContain('secret-draft');
+      expect(res.body).not.toContain('Post secret-draft');
+      expect(res.body).not.toContain('was-public');
+    }
+    // The visible post and its shared tag are there, so the checks above are not vacuous.
+    expect(responses[1]?.body).toContain('visible-post');
+    expect(responses[0]?.json()).toEqual({ items: [{ slug: 'shared', name: 'shared', postCount: 1 }] });
+  });
+});
+
