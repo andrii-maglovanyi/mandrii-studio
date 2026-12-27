@@ -5,6 +5,7 @@ import { parseTagName } from '../tags/names.js';
 import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
+import { operation } from '../openapi/operations.js';
 
 export interface PostRoutesOptions {
   store: PostStore;
@@ -52,13 +53,23 @@ function parseTagNames(names: string[]): ParsedTags {
 export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
   app.get(
     '/posts',
-    { schema: { response: { 200: json('Every post, drafts included, oldest first.', PostListResponse), ...errors() } } },
+    {
+      schema: {
+        ...operation('listStudioPosts', 'studio', 'List every post, drafts included'),
+        response: { 200: json('Every post, drafts included, oldest first.', PostListResponse), ...errors() },
+      },
+    },
     async () => ({ items: await store.list() }),
   );
 
   app.get(
     '/posts/:id',
-    { schema: { params: IdParams, response: { 200: json('The post.', PostResponse), ...errors({ 404: 'No post has that id.' }) } } },
+    {
+      schema: {
+        ...operation('getStudioPost', 'studio', 'Read a post'),
+        params: IdParams, response: { 200: json('The post.', PostResponse), ...errors({ 404: 'No post has that id.' }) },
+      },
+    },
     async (request, reply) => {
       const post = await store.get(request.params.id);
       return post ?? postNotFound(reply, request.params.id);
@@ -69,6 +80,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     '/posts/:id',
     {
       schema: {
+        ...operation('updatePost', 'studio', 'Change some fields of a post'),
         params: IdParams,
         body: PostChangesBody,
         response: {
@@ -94,7 +106,12 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.put(
     '/posts/:id/publication',
-    { schema: { params: IdParams, response: { 200: json('The published post. The first call sets `publishedAt`; a later call changes nothing.', PostResponse), ...errors({ 404: 'No post has that id.' }) } } },
+    {
+      schema: {
+        ...operation('publishPost', 'studio', 'Publish a post'),
+        params: IdParams, response: { 200: json('The published post. The first call sets `publishedAt`; a later call changes nothing.', PostResponse), ...errors({ 404: 'No post has that id.' }) },
+      },
+    },
     async (request, reply) => {
       const post = await store.publish(request.params.id);
       return post ?? postNotFound(reply, request.params.id);
@@ -105,6 +122,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     '/posts/:id/tags',
     {
       schema: {
+        ...operation('setPostTags', 'studio', 'Set the tags of a post'),
         params: IdParams,
         body: TagsBody,
         response: {
@@ -132,7 +150,12 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.delete(
     '/posts/:id/publication',
-    { schema: { params: IdParams, response: { 204: noBody('The post is a draft again; `publishedAt` is kept. Repeating it is fine.'), ...errors({ 404: 'No post has that id.' }) } } },
+    {
+      schema: {
+        ...operation('unpublishPost', 'studio', 'Turn a post back into a draft'),
+        params: IdParams, response: { 204: noBody('The post is a draft again; `publishedAt` is kept. Repeating it is fine.'), ...errors({ 404: 'No post has that id.' }) },
+      },
+    },
     async (request, reply) => {
       const found = await store.unpublish(request.params.id);
       if (!found) return postNotFound(reply, request.params.id);
@@ -142,7 +165,12 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.delete(
     '/posts/:id',
-    { schema: { params: IdParams, response: { 204: noBody('The post is deleted.'), ...errors({ 404: 'No post has that id.' }) } } },
+    {
+      schema: {
+        ...operation('deletePost', 'studio', 'Delete a post'),
+        params: IdParams, response: { 204: noBody('The post is deleted.'), ...errors({ 404: 'No post has that id.' }) },
+      },
+    },
     async (request, reply) => {
       const removed = await store.remove(request.params.id);
       if (!removed) return postNotFound(reply, request.params.id);
@@ -154,6 +182,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     '/posts',
     {
       schema: {
+        ...operation('createPost', 'studio', 'Create a draft post'),
         body: NewPostBody,
         response: {
           201: {

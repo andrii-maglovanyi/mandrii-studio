@@ -274,6 +274,33 @@ describe('problem bodies sent through the documented schema', () => {
   });
 });
 
+const ownerNote = 'Intended for owner use; currently unauthenticated.';
+
+describe('operation names', () => {
+  it.each([
+    ['get', '/health', 'getHealth', 'health'],
+    ['get', '/posts', 'listPosts', 'public'],
+    ['get', '/posts/{slug}', 'getPost', 'public'],
+    ['get', '/tags', 'listTags', 'public'],
+    ['get', '/tags/{slug}/posts', 'listPostsWithTag', 'public'],
+    ['get', '/studio/posts', 'listStudioPosts', 'studio'],
+    ['post', '/studio/posts', 'createPost', 'studio'],
+    ['get', '/studio/posts/{id}', 'getStudioPost', 'studio'],
+    ['patch', '/studio/posts/{id}', 'updatePost', 'studio'],
+    ['delete', '/studio/posts/{id}', 'deletePost', 'studio'],
+    ['put', '/studio/posts/{id}/publication', 'publishPost', 'studio'],
+    ['delete', '/studio/posts/{id}/publication', 'unpublishPost', 'studio'],
+    ['put', '/studio/posts/{id}/tags', 'setPostTags', 'studio'],
+    ['post', '/contact', 'sendContactMessage', 'contact'],
+  ])('%s %s is %s, tagged %s, with a summary', (method, path, operationId, tag) => {
+    const found = operation(method, path);
+    expect(found.operationId).toBe(operationId);
+    expect(found.tags).toEqual([tag]);
+    expect(typeof found.summary === 'string' && found.summary.length > 0).toBe(true);
+    if (tag === 'studio') expect(found.description).toContain(ownerNote);
+  });
+});
+
 describe('the completeness check', () => {
   const ok = { description: 'Fine.' };
   const fallback = { description: 'Other.', content: { 'application/problem+json': { schema: problemRef } } };

@@ -7,6 +7,7 @@ import { ContactBody } from './schemas.js';
 import type { ContactStore } from './store.js';
 import { realTurnstileUrl, verifyTurnstile } from './turnstile.js';
 import { bodyErrors, errors, noBody, problem } from '../openapi/responses.js';
+import { operation } from '../openapi/operations.js';
 
 /** What `buildApp` needs for POST /contact. */
 export interface ServiceUrls {
@@ -81,6 +82,7 @@ export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = as
   app.post('/contact', {
       bodyLimit,
       schema: {
+        ...operation('sendContactMessage', 'contact', 'Send the owner a message'),
         body: ContactBody,
         response: {
           202: noBody('The message is stored. Also the answer when the honeypot field is filled.'),
