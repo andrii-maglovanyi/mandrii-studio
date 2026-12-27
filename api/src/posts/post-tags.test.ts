@@ -214,3 +214,21 @@ describe('PUT /posts/{id}/tags names and limits', () => {
     expect(res.json<{ tags: { name: string }[] }>().tags.map((tag) => tag.name)).toEqual(['Go', 'Linux', 'Python', 'Rust', 'SQL']);
   });
 });
+
+describe('PUT /posts/{id}/tags when a name clashes with another tag', () => {
+  it('gives 409, creates nothing and keeps the old tags', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+    await putTags(app, draft.id, { tags: ['keep'] });
+    // The name "Foo" is taken by a tag with another slug, so a new tag "foo" can't be created.
+    await testDatabase().insertInto('tags').values({ slug: 'foo-old', name: 'Foo' }).execute();
+
+    const res = await putTags(app, draft.id, { tags: ['new-one', 'foo'] });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({ title: 'Conflict', status: 409 });
+    expect(await tagSlugs()).toEqual(['foo-old', 'keep']);
+    expect((await readPost(app, draft.id)).tags).toEqual([{ slug: 'keep', name: 'keep' }]);
+  });
+});

@@ -80,6 +80,12 @@ async function readPost(conn: Kysely<Database>, id: string): Promise<Post> {
   return toPost(row);
 }
 
+/** A new tag's name matches another tag's name ignoring case, but not its slug. */
+function isTagNameTaken(error: unknown): boolean {
+  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
+  return code === '23505' && constraint === 'tags_name_lower_key';
+}
+
 /** Posts in Postgres (design.md §6). Writes of an existing post hold its row lock. */
 export function createPostgresPostStore(db: Kysely<Database>): PostStore {
   return {
@@ -157,38 +163,43 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
     },
 
     async setTags(id, tags) {
-      const locked = await withLockedPost(db, id, async (trx) => {
-        let wantedIds: string[] = [];
-        if (tags.length > 0) {
-          // A tag another request is creating makes this insert wait, then do nothing.
-          await trx.insertInto('tags').values(tags).onConflict((conflict) => conflict.column('slug').doNothing()).execute();
-          const rows = await trx
-            .selectFrom('tags')
-            .select('id')
-            .where('slug', 'in', tags.map((tag) => tag.slug))
-            .execute();
-          wantedIds = rows.map((row) => row.id);
-        }
-        const current = await trx.selectFrom('post_tags').select('tag_id').where('post_id', '=', id).execute();
-        const currentIds = new Set(current.map((row) => row.tag_id));
-        const unchanged = currentIds.size === wantedIds.length && wantedIds.every((tagId) => currentIds.has(tagId));
-        if (unchanged) return readPost(trx, id);
-        await trx
-          .deleteFrom('post_tags')
-          .where('post_id', '=', id)
-          .$if(wantedIds.length > 0, (query) => query.where('tag_id', 'not in', wantedIds))
-          .execute();
-        if (wantedIds.length > 0) {
+      try {
+        const locked = await withLockedPost(db, id, async (trx) => {
+          let wantedIds: string[] = [];
+          if (tags.length > 0) {
+            // A tag another request is creating makes this insert wait, then do nothing.
+            await trx.insertInto('tags').values(tags).onConflict((conflict) => conflict.column('slug').doNothing()).execute();
+            const rows = await trx
+              .selectFrom('tags')
+              .select('id')
+              .where('slug', 'in', tags.map((tag) => tag.slug))
+              .execute();
+            wantedIds = rows.map((row) => row.id);
+          }
+          const current = await trx.selectFrom('post_tags').select('tag_id').where('post_id', '=', id).execute();
+          const currentIds = new Set(current.map((row) => row.tag_id));
+          const unchanged = currentIds.size === wantedIds.length && wantedIds.every((tagId) => currentIds.has(tagId));
+          if (unchanged) return readPost(trx, id);
           await trx
-            .insertInto('post_tags')
-            .values(wantedIds.map((tagId) => ({ post_id: id, tag_id: tagId })))
-            .onConflict((conflict) => conflict.doNothing())
+            .deleteFrom('post_tags')
+            .where('post_id', '=', id)
+            .$if(wantedIds.length > 0, (query) => query.where('tag_id', 'not in', wantedIds))
             .execute();
-        }
-        await trx.updateTable('posts').set({ updated_at: sql<Date>`now()` }).where('id', '=', id).execute();
-        return readPost(trx, id);
-      });
-      return locked.found ? locked.value : undefined;
+          if (wantedIds.length > 0) {
+            await trx
+              .insertInto('post_tags')
+              .values(wantedIds.map((tagId) => ({ post_id: id, tag_id: tagId })))
+              .onConflict((conflict) => conflict.doNothing())
+              .execute();
+          }
+          await trx.updateTable('posts').set({ updated_at: sql<Date>`now()` }).where('id', '=', id).execute();
+          return readPost(trx, id);
+        });
+        return locked.found ? { ok: true, post: locked.value } : { ok: false, reason: 'not_found' };
+      } catch (error) {
+        if (isTagNameTaken(error)) return { ok: false, reason: 'name_taken' };
+        throw error;
+      }
     },
 
     async unpublish(id) {

@@ -39,6 +39,11 @@ export type UpdateResult =
   | { ok: true; post: Post }
   | { ok: false; reason: 'not_found' | 'slug_taken' | 'slug_frozen' };
 
+export type SetTagsResult =
+  | { ok: true; post: Post }
+  // A new tag's name is already used, in another case, by a tag with a different slug.
+  | { ok: false; reason: 'not_found' | 'name_taken' };
+
 /** Storage boundary for posts. The routes see only this; postgres-store.ts implements it. */
 export interface PostStore {
   /** All posts, oldest first. */
@@ -50,8 +55,8 @@ export interface PostStore {
   update(id: string, changes: PostChanges): Promise<UpdateResult>;
   /** Publishes a draft; a published post comes back unchanged. Undefined when no post has that id. */
   publish(id: string): Promise<Post | undefined>;
-  /** Makes the post carry exactly these tags, creating the ones that don't exist. Undefined when no post has that id. */
-  setTags(id: string, tags: NewTag[]): Promise<Post | undefined>;
+  /** Makes the post carry exactly these tags, creating the ones that don't exist. */
+  setTags(id: string, tags: NewTag[]): Promise<SetTagsResult>;
   /** Sets a published post back to a draft, keeping `publishedAt`. Resolves false when no post has that id. */
   unpublish(id: string): Promise<boolean>;
 }

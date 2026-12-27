@@ -89,8 +89,12 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
     async (request, reply) => {
       const parsed = parseTagNames(request.body.tags);
       if (!parsed.ok) return sendRejectedProblem(reply, 400, 'The tags are invalid.', parsed.errors);
-      const post = await store.setTags(request.params.id, parsed.tags);
-      return post ?? postNotFound(reply, request.params.id);
+      const result = await store.setTags(request.params.id, parsed.tags);
+      if (result.ok) return result.post;
+      if (result.reason === 'name_taken') {
+        return sendRejectedProblem(reply, 409, 'A tag with the same name already exists under another slug.');
+      }
+      return postNotFound(reply, request.params.id);
     },
   );
 
