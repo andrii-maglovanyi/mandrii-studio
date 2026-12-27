@@ -14,7 +14,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 2. The document and its drift check
 
-- [ ] 2.1 Generate the document. Start with a failing test: the document from `buildOpenApiDocument()` (`api/src/openapi/document.ts`, first a stub returning `openapi: 3.0.0`) declares `openapi: 3.1.0` and passes the validator. Then register `@fastify/swagger` in `buildApp` before the route plugins (OpenAPI 3.1.0; `info` as in design.md §2), and build the document as in design.md §3. Then add tests:
+- [x] 2.1 Generate the document. Start with a failing test: the document from `buildOpenApiDocument()` (`api/src/openapi/document.ts`, first a stub returning `openapi: 3.0.0`) declares `openapi: 3.1.0` and passes the validator. Then register `@fastify/swagger` in `buildApp` before the route plugins (OpenAPI 3.1.0; `info` as in design.md §2), and build the document as in design.md §3. Then add tests:
   - the set of method and path pairs is exactly the 14 operations in design.md §7, no more and no fewer (this also shows there's no HEAD operation)
   - `GET /openapi.json`, `GET /openapi.yaml` and `GET /documentation` respond 404 problem+json. This passes before the plugin is registered, so prove it can fail: add a temporary `/openapi.json` route, watch it go red, then remove it.
 

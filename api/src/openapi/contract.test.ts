@@ -1,0 +1,60 @@
+import { Validator } from '@seriousme/openapi-schema-validator';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../app.js';
+import type { PostStore } from '../posts/store.js';
+import { buildOpenApiDocument, type OpenApiDocument } from './document.js';
+
+let built: OpenApiDocument;
+
+beforeAll(async () => {
+  built = await buildOpenApiDocument();
+});
+
+describe('the OpenAPI document', () => {
+  it('is a valid OpenAPI 3.1 document', async () => {
+    expect(built.document.openapi).toBe('3.1.0');
+    const result = await new Validator().validate(built.document);
+    expect(result.errors).toBeUndefined();
+    expect(result.valid).toBe(true);
+  });
+
+  it('lists exactly the operations the API serves, and no HEAD', () => {
+    const paths = built.document.paths as Record<string, Record<string, unknown>>;
+    const operations = Object.entries(paths).flatMap(([path, item]) =>
+      Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
+    );
+    const byName = (a: string, b: string) => a.localeCompare(b);
+    expect(operations.toSorted(byName)).toEqual(
+      [
+        'GET /health',
+        'GET /posts',
+        'GET /posts/{slug}',
+        'GET /tags',
+        'GET /tags/{slug}/posts',
+        'GET /studio/posts',
+        'POST /studio/posts',
+        'GET /studio/posts/{id}',
+        'PATCH /studio/posts/{id}',
+        'DELETE /studio/posts/{id}',
+        'PUT /studio/posts/{id}/publication',
+        'DELETE /studio/posts/{id}/publication',
+        'PUT /studio/posts/{id}/tags',
+        'POST /contact',
+      ].toSorted(byName),
+    );
+  });
+});
+
+describe('the API', () => {
+  it.each(['/openapi.json', '/openapi.yaml', '/documentation'])('does not serve the document at %s', async (url) => {
+    // No request here reaches a store.
+    const app = buildApp({ store: {} as PostStore });
+    try {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode).toBe(404);
+      expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    } finally {
+      await app.close();
+    }
+  });
+});
