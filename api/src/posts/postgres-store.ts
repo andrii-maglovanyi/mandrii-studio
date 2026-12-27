@@ -66,16 +66,27 @@ async function withLockedPost<T>(
   work: (trx: Transaction<Database>, current: { status: PostStatus; slug: string }) => Promise<T>,
 ): Promise<Locked<T>> {
   if (!postId.test(id)) return { found: false };
-  return db.transaction().execute(async (trx) => {
-    const current = await trx
-      .selectFrom('posts')
-      .select(['status', 'slug'])
-      .where('id', '=', id)
-      .forUpdate()
-      .executeTakeFirst();
-    if (!current) return { found: false } as const;
-    return { found: true, value: await work(trx, current) } as const;
-  });
+  const attempt = () =>
+    db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom('posts')
+        .select(['status', 'slug'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { found: false } as const;
+      return { found: true, value: await work(trx, current) } as const;
+    });
+  try {
+    return await attempt();
+  } catch (error) {
+    // Two posts swapping slugs can each wait for the other's slug; Postgres then
+    // stops one transaction (40P01) and rolls it back. `work` only touches the
+    // database, so running it again is safe, and once the other transaction has
+    // finished the retry gets the ordinary answer (for a swap, the slug clash).
+    if ((error as { code?: unknown }).code !== '40P01') throw error;
+    return attempt();
+  }
 }
 
 /** One post with its tags, read on the given connection or transaction. */
