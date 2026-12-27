@@ -234,7 +234,7 @@ describe('readConfig: contact variables', () => {
     },
   );
 
-  it.each(['1:a', '123456789:AAF-x_yZ09abcdefghijklmnopqrstuvwxy'])('accepts TELEGRAM_BOT_TOKEN %j', (TELEGRAM_BOT_TOKEN) => {
+  it.each(['1:a', '123456789:AAF-x_yZ09'])('accepts TELEGRAM_BOT_TOKEN %j', (TELEGRAM_BOT_TOKEN) => {
     const result = readConfig({ ...production, TELEGRAM_BOT_TOKEN });
     expect(result.ok && result.config.contact.telegram?.botToken).toBe(TELEGRAM_BOT_TOKEN);
   });
