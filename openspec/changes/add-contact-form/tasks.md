@@ -126,7 +126,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - `trustProxy` and an explicit `NODE_ENV=production` with the deploy change;
   - checking Turnstile's `hostname` with real keys;
   - international email addresses.
-- [ ] 6.2 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate --all --strict` from the repo root, with the output in the final report. Also check:
+- [x] 6.2 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate --all --strict` from the repo root, with the output in the final report. Also check:
   - nothing else builds the app without the new options;
   - `git grep` for the six variable names finds them only in config, tests, `.env.example` and docs, with no values other than Cloudflare's published test secrets;
   - `git grep -E 're_[A-Za-z0-9_]{20,}|[0-9]{8,10}:[A-Za-z0-9_-]{35}'` (Resend key and Telegram token shapes) finds nothing. The backlog's secret-scanning item stays the full answer.

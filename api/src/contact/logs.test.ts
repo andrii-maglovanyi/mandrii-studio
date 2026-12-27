@@ -16,7 +16,7 @@ const secrets = {
   message: 'Secret message text',
   token: 'secret-turnstile-token',
   turnstileSecret: '0x4AAAAAAAsecret-turnstile-key',
-  apiKey: 're_secret_resend_api_key',
+  apiKey: 'resend-secret-api-key-value',
   botToken: '424242:secret-telegram-bot-token',
 };
 
