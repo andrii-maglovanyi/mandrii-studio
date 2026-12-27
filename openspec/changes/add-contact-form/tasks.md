@@ -52,7 +52,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - with the development default, the published always-pass secret is what the fake receives.
 
   Verify they pass.
-- [ ] 3.3 Rate limit (design §8). Start with failing tests:
+- [x] 3.3 Rate limit (design §8). Start with failing tests:
   - the sixth request from one address in the window gets 429 problem+json with `Retry-After` and is neither verified nor stored;
   - another address is unaffected;
   - `GET /posts` is not limited;
