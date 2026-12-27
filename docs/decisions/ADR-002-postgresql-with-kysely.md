@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-26, in the add-database change. That change's `design.md`, at `openspec/changes/archive/2026-12-26-add-database/design.md`, has the full reasoning and the schema.
+- Updated 2026-12-27: wording on which rules the database enforces, how table-type drift is caught, and Kysely's maturity corrected to match the code. The decision is unchanged.
 
 ## Context
 
@@ -30,11 +31,11 @@ Data access:
 
 ## Decision
 
-We use PostgreSQL, through Kysely and the `pg` driver. We chose Postgres over SQLite so production runs what development runs, on any host. We chose Kysely over Drizzle and Prisma because it keeps the SQL visible, has a settled API (0.29, while Drizzle's 1.0 isn't released yet) and adds one dependency-free package. We accept that table types are written by hand and could drift from the schema.
+We use PostgreSQL, through Kysely and the `pg` driver. We chose Postgres over SQLite so production runs what development runs, on any host. We chose Kysely over Drizzle and Prisma because it keeps the SQL visible, is mature and stable in practice even before 1.0 (0.29 at the time, while Drizzle's 1.0 isn't released yet) and adds one dependency-free package. We accept that table types are written by hand and could drift from the schema.
 
 What this includes:
 
-1. **The database enforces the rules too.** Every field rule the API checks is repeated as a named `CHECK`, `UNIQUE` or foreign key constraint, so bad data can't be stored by any path. The API's messages are for people; the constraints are the guarantee. Lengths and patterns use `text` with `CHECK`, not `varchar(n)` or Postgres enums, because a constraint is a one-line change. Times are `timestamptz`.
+1. **The database enforces the stored invariants too.** The rules that define a valid row are repeated as named `CHECK`, `UNIQUE` or foreign key constraints: field lengths, the slug format, a visible character in titles, names and messages, a published post having a date, unique slugs and tag names, and the links between posts and tags. So no path can store a row that breaks them. Some API rules stay in the application on purpose, because they are about the input or a constraint can't express them simply: the email format (the database checks only its length), the limit of 5 tags per post, and how a tag name is normalised and turned into its slug (the database checks the slug's format, not that it matches the name). The API's messages are for people; the constraints are the guarantee for the rules they cover. Lengths and patterns use `text` with `CHECK`, not `varchar(n)` or Postgres enums, because a constraint is a one-line change. Times are `timestamptz`.
 2. **Ids are UUIDv7, assigned by Postgres** (`DEFAULT uuidv7()`). Unlike a counting `bigint`, they don't reveal how many rows exist or let anyone guess a neighbour's URL. Unlike random UUIDv4, they are time-ordered, so inserts stay cheap. The timestamp inside is readable, which is fine: `createdAt` is public anyway. An unguessable id is not access control.
 3. **Migrations are forward-only and run as their own step.** `npm run migrate` applies pending migrations in name order, in one transaction, behind Kysely's lock. It never runs at API startup (Twelve-Factor's "admin process"; Heroku's release phase works the same way). There are no down migrations: a fix is a new migration. Once a migration is merged or applied outside the test database, it is never edited, because databases that already ran it won't run it again. Kysely doesn't detect edits, so this is a documented rule.
 4. **Migrations get different limits from the API.**
@@ -56,7 +57,7 @@ Easier:
 Harder:
 
 - Development and tests need Docker running, and test files run one at a time because they share one database.
-- Table types in `api/src/db/types.ts` are written by hand. A mismatch with the schema is caught by tests or the typecheck, not prevented.
+- Table types in `api/src/db/types.ts` are written by hand. The typecheck compares the code with those types, not with the real schema, so a mismatch is caught only if an integration test reads or writes the affected column. Nothing prevents it.
 - Rules live in two places, the API's schemas and the migrations, and must be changed together.
 - Postgres major upgrades are manual: a dump and restore, or `pg_upgrade`. Dependabot proposes minor and patch updates only.
 - We are tied to Postgres features (`uuidv7()`, partial indexes, `timestamptz`). Moving to another database would mean rewriting the migrations, but the store interface keeps the routes untouched.
