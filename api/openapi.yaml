@@ -258,7 +258,7 @@ paths:
     get:
       responses:
         "200":
-          description: Default Response
+          description: The process is up.
           content:
             application/json:
               schema:
@@ -281,7 +281,7 @@ paths:
           required: false
       responses:
         "200":
-          description: Default Response
+          description: A page of published posts, newest first.
           content:
             application/json:
               schema:
@@ -296,7 +296,7 @@ paths:
           required: true
       responses:
         "200":
-          description: Default Response
+          description: The published post.
           content:
             application/json:
               schema:
@@ -305,7 +305,7 @@ paths:
     get:
       responses:
         "200":
-          description: Default Response
+          description: Tags that published posts carry, with how many each.
           content:
             application/json:
               schema:
@@ -333,7 +333,7 @@ paths:
           required: true
       responses:
         "200":
-          description: Default Response
+          description: A page of published posts with the tag, newest first.
           content:
             application/json:
               schema:
@@ -342,7 +342,7 @@ paths:
     get:
       responses:
         "200":
-          description: Default Response
+          description: Every post, drafts included, oldest first.
           content:
             application/json:
               schema:
@@ -356,7 +356,12 @@ paths:
               $ref: "#/components/schemas/NewPost"
       responses:
         "201":
-          description: Default Response
+          description: The new draft.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: The path of the new post, `/studio/posts/{id}`.
           content:
             application/json:
               schema:
@@ -371,7 +376,7 @@ paths:
           required: true
       responses:
         "200":
-          description: Default Response
+          description: The post.
           content:
             application/json:
               schema:
@@ -391,7 +396,7 @@ paths:
           required: true
       responses:
         "200":
-          description: Default Response
+          description: The post with the sent fields changed.
           content:
             application/json:
               schema:
@@ -404,8 +409,8 @@ paths:
           name: id
           required: true
       responses:
-        "200":
-          description: Default Response
+        "204":
+          description: The post is deleted.
   /studio/posts/{id}/publication:
     put:
       parameters:
@@ -416,7 +421,8 @@ paths:
           required: true
       responses:
         "200":
-          description: Default Response
+          description: The published post. The first call sets `publishedAt`; a later call
+            changes nothing.
           content:
             application/json:
               schema:
@@ -429,8 +435,9 @@ paths:
           name: id
           required: true
       responses:
-        "200":
-          description: Default Response
+        "204":
+          description: The post is a draft again; `publishedAt` is kept. Repeating it is
+            fine.
   /studio/posts/{id}/tags:
     put:
       requestBody:
@@ -447,7 +454,7 @@ paths:
           required: true
       responses:
         "200":
-          description: Default Response
+          description: The post carrying exactly the given tags.
           content:
             application/json:
               schema:
@@ -461,5 +468,6 @@ paths:
             schema:
               $ref: "#/components/schemas/ContactMessage"
       responses:
-        "200":
-          description: Default Response
+        "202":
+          description: The message is stored. Also the answer when the honeypot field is
+            filled.

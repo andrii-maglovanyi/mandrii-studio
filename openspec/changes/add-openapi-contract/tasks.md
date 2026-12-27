@@ -56,7 +56,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 4. Success responses
 
-- [ ] 4.1 Document the real success responses. Start with a failing test: `DELETE /studio/posts/{id}`, `DELETE /studio/posts/{id}/publication` and `POST /contact` document 204, 204 and 202 with no `content`, and none of them documents 200. Move every success response to the content form with a description, and declare the bodyless ones as in design.md §4. Then add tests:
+- [x] 4.1 Document the real success responses. Start with a failing test: `DELETE /studio/posts/{id}`, `DELETE /studio/posts/{id}/publication` and `POST /contact` document 204, 204 and 202 with no `content`, and none of them documents 200. Move every success response to the content form with a description, and declare the bodyless ones as in design.md §4. Then add tests:
   - `POST /studio/posts` documents 201 with `Post` and a `Location` header
   - add the rules "at least one 2xx" and "no response described as `Default Response`" to the completeness check, unit-tested with a document missing each, and asserted clean on the real one
   - the existing route tests for 204 and 202 still pass with empty bodies

@@ -6,6 +6,7 @@ import { notify, realResendUrl, realTelegramUrl } from './notify.js';
 import { ContactBody } from './schemas.js';
 import type { ContactStore } from './store.js';
 import { realTurnstileUrl, verifyTurnstile } from './turnstile.js';
+import { noBody } from '../openapi/responses.js';
 
 /** What `buildApp` needs for POST /contact. */
 export interface ServiceUrls {
@@ -77,7 +78,11 @@ export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = as
   // one gets 413 before it is parsed or validated. Fastify's default is 1 MiB.
   const bodyLimit = 128 * 1024;
 
-  app.post('/contact', { bodyLimit, schema: { body: ContactBody }, config: { rateLimit: limit } }, async (request, reply) => {
+  app.post('/contact', {
+      bodyLimit,
+      schema: { body: ContactBody, response: { 202: noBody('The message is stored. Also the answer when the honeypot field is filled.') } },
+      config: { rateLimit: limit },
+    }, async (request, reply) => {
     const { name, email, message, referenceCode, turnstileToken } = request.body;
     // The honeypot: a person leaves it empty. A bot gets the same 202 and
     // learns nothing; nothing is checked, stored or sent.

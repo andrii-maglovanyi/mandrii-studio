@@ -3,6 +3,7 @@ import { Validator } from '@seriousme/openapi-schema-validator';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import type { PostStore } from '../posts/store.js';
+import { contractProblems } from './completeness.js';
 import { buildOpenApiDocument, type OpenApiDocument } from './document.js';
 
 const contractPath = new URL('../../openapi.yaml', import.meta.url);
@@ -131,6 +132,48 @@ describe('named components', () => {
       'TagList',
       'TagsUpdate',
     ]);
+  });
+});
+
+type Responses = Record<string, { description?: string; content?: unknown; headers?: Record<string, unknown> }>;
+
+function responsesOf(method: string, path: string): Responses {
+  return operation(method, path).responses as Responses;
+}
+
+describe('success responses', () => {
+  it.each([
+    ['delete', '/studio/posts/{id}', '204'],
+    ['delete', '/studio/posts/{id}/publication', '204'],
+    ['post', '/contact', '202'],
+  ])('%s %s documents %s with no content and no 200', (method, path, status) => {
+    const responses = responsesOf(method, path);
+    expect(responses[status]).toBeDefined();
+    expect(responses[status]?.content).toBeUndefined();
+    expect(responses['200']).toBeUndefined();
+  });
+
+  it('documents 201 with the post and a Location header on POST /studio/posts', () => {
+    expect(jsonSchemaOf('post', '/studio/posts', '201')).toEqual({ $ref: '#/components/schemas/Post' });
+    expect(responsesOf('post', '/studio/posts')['201']?.headers).toHaveProperty('Location');
+  });
+});
+
+describe('the completeness check', () => {
+  const doc = (responses: Record<string, unknown>) => ({ paths: { '/x': { get: { responses } } } });
+
+  it('reports an operation with no 2xx response', () => {
+    expect(contractProblems(doc({ 404: { description: 'Missing.' } }))).toEqual(['GET /x: no 2xx response']);
+  });
+
+  it("reports a response left with the generator's default description", () => {
+    expect(contractProblems(doc({ 200: { description: 'Default Response' } }))).toEqual([
+      'GET /x: response 200 has no description',
+    ]);
+  });
+
+  it('finds nothing wrong with the real document', () => {
+    expect(contractProblems(built.document)).toEqual([]);
   });
 });
 

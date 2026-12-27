@@ -23,7 +23,6 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Titles made only of invisible characters pass validation: `\S` treats a zero-width space (U+200B) as visible. Reject titles with no visible character.
 - A trailing slash reaches the routes that take an id or slug with an empty one: `GET /studio/posts/` returns 404 with `No post has the id ""`, and `GET /posts/` 404 with `No published post has the slug ""`. Decide: 404 for the route, or redirect to the list without the slash.
 - `POST /studio/posts` with `Content-Type: text/plain` gets 400 (Fastify's text parser runs, then the schema fails), while other unsupported types get 415. Decide whether `text/plain` should be 415 too, and write it down.
-- Response-schema guard: fail at startup (or in one test) when a route answers 2xx without a response schema, except bodyless 204. Today only the posts routes are covered.
 - Before public exposure: build the validation summary (field list, count) once per request and share it between the `onError` log line and the error response. Today a near-1 MiB body with ~100 000 unknown fields is mapped twice.
 - With the deploy change: production database roles. An owner role runs migrations; the API connects as an app role that can only read and write rows (no DDL, not a superuser).
 - With the deploy change: a readiness endpoint that checks the database, separate from `/health` (liveness), so the host stops routing to an instance that can't reach the database without restarting it.
