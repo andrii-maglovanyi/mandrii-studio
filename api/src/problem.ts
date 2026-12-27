@@ -52,10 +52,12 @@ export function sendProblem(
   return reply.code(status).type('application/problem+json').send(problem);
 }
 
+const noNulMessage = 'must not contain the NUL (U+0000) character';
+
 // Ajv reports a failed `pattern` with the regex itself; say what it means instead.
 const patternMessages: Record<string, string> = {
   title: 'must have a visible character and no NUL (U+0000) character',
-  body: 'must not contain the NUL (U+0000) character',
+  body: noNulMessage,
   slug: 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen',
 };
 
@@ -76,7 +78,7 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   if (error.keyword === 'minProperties') return 'must include at least one field to change';
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
   // A tag name in the list: the only pattern on an array item.
-  if (error.keyword === 'pattern' && field.startsWith('tags.')) return patternMessages.body!;
+  if (error.keyword === 'pattern' && field.startsWith('tags.')) return noNulMessage;
   return error.message ?? 'is invalid';
 }
 

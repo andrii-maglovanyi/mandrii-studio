@@ -229,4 +229,3 @@ describe('publish and unpublish at the same time', () => {
     }
   });
 });
-

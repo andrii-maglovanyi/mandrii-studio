@@ -28,7 +28,7 @@ See proposal.md for why. Current state on `main` (ac1495d):
 
 ### 1. One `PostStore`, extended
 
-`PostStore` gains `publish(id)`, `unpublish(id)`, `setTags(id, names)`, `listPublicTags()` and `listPublishedPostsWithTag(slug)`. `buildApp` keeps its single `store` option, so no call site of `buildApp` changes. Only the hand-written stub in `posts.test.ts` must implement the new methods.
+`PostStore` gains `publish(id)`, `unpublish(id)`, `setTags(id, tags)`, `listPublicTags()` and `listPublishedPostsWithTag(slug)`. `buildApp` keeps its single `store` option, so no call site of `buildApp` changes. Only the hand-written stub in `posts.test.ts` must implement the new methods.
 
 Alternative: a `TagStore` passed as a second option. It reads more cleanly, but it changes the signature of `buildApp` and every test that builds an app, for no behaviour. The plan puts "every public query filters on `status = 'published'`, inside one repository function so no endpoint can forget it" on the repository, so both public reads sit next to a shared `published` filter in `postgres-store.ts`.
 
@@ -40,13 +40,17 @@ All writes that return a post (`update`, `publish`, `unpublish`, `setTags`) run 
 2. Open a transaction and `SELECT ... FROM posts WHERE id = $1 FOR UPDATE`. No row means "not found".
 3. Run `work` against the locked row, then read the post back with `readPost` (decision 5) inside the same transaction, and return it.
 
+Times are written with `statement_timestamp()`, not `now()`. `now()` is when the transaction started, which is before the lock wait. A request that waited behind a later writer would otherwise write an earlier `updatedAt` than that writer, so times could move backwards (found in review, with a regression test for each route).
+
+If Postgres stops the transaction as a deadlock (`40P01`), the helper runs it once more. Row locks alone can't deadlock here, because each transaction locks one post. Unique slugs can: two posts swapping slugs each wait for the other's slug to be decided. `work` only touches the database, so a retry is safe, and it gets the ordinary answer, a 409 for the clash ([PostgreSQL: deadlocks](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS) recommends retrying a transaction aborted this way).
+
 The lock does three jobs. It makes "check the state, then write" safe (a second request waits, then sees the committed result). It makes the returned post and its tags one consistent state, because every writer of either holds the lock until it commits. And it serialises tag changes on one post. It costs three statements per write instead of one, on a table with one writer.
 
 Publication is a sub-resource, `PUT /posts/{id}/publication` and `DELETE /posts/{id}/publication`. Both are idempotent, as HTTP defines PUT and DELETE ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html), §9.3.4 and §9.3.5), so a client can retry safely. `PUT` returns the post with 200. RFC 9110 asks for 201 when a PUT creates its target resource. Here `/publication` is not a stored resource with its own representation: the request sets the publication state of a post that already exists, and the response is that post. That is the reason for 200, and it keeps `PUT` and `PATCH` responses the same shape. `DELETE` returns 204, like every other delete.
 
 Inside the lock:
-- Publish: if `status` is `draft`, `UPDATE posts SET status = 'published', published_at = COALESCE(published_at, now()), updated_at = now()`. If it is already published, change nothing.
-- Unpublish: if `status` is `published`, `UPDATE posts SET status = 'draft', updated_at = now()`. If it is already a draft, change nothing.
+- Publish: if `status` is `draft`, `UPDATE posts SET status = 'published', published_at = COALESCE(published_at, statement_timestamp()), updated_at = statement_timestamp()`. If it is already published, change nothing.
+- Unpublish: if `status` is `published`, `UPDATE posts SET status = 'draft', updated_at = statement_timestamp()`. If it is already a draft, change nothing.
 
 Alternatives for the routes: `POST /posts/{id}/publish` (a verb in the path, and a retry isn't safe by definition) and `PATCH` with `status` (one endpoint then carries the slug freeze, the date rule and the tag rule). Rejected for those reasons. Alternative for the locking: a conditional `UPDATE ... WHERE status = 'draft'` followed by a `SELECT` when it changes nothing. It is two statements without a lock, so a concurrent unpublish can land between them and the response would show a state the request never produced.
 
@@ -91,11 +95,11 @@ Alternatives: two queries (posts, then tags), which can disagree under `READ COM
 
 ### 6. Setting tags
 
-`setTags(id, names)` validates and normalises the names first (no transaction for a bad name), then runs under the lock from decision 2:
+The route validates and normalises the names first (no transaction for a bad name, design §4) and passes `setTags(id, tags)` a list of `{ name, slug }`, already deduplicated by slug. The store then runs under the lock from decision 2:
 
 1. Sort the distinct slugs. Every transaction then takes tag locks in the same order. Two requests inserting `[a, b]` and `[b, a]` would otherwise wait for each other's unique-index entries and one would be aborted with a deadlock (`40P01`) ([PostgreSQL: deadlocks](https://www.postgresql.org/docs/current/explicit-locking.html)).
 2. `INSERT INTO tags (slug, name) VALUES ... ON CONFLICT DO NOTHING`, with the rows in slug order, then `SELECT` the tags by slug. If another transaction is creating the same tag, the insert waits for it, then does nothing, and the select finds the committed row. The conflict has no target on purpose. A tag lives under two unique indexes (`tags_slug_key` and `tags_name_lower_key`). With `ON CONFLICT (slug)` the stress test in §8 failed: two requests creating the same tag at once sometimes raised a violation of the *other* index, which `(slug)` doesn't cover. Without a target, every conflict is skipped. The price is that a name used by a tag with a different slug (a tag `foo-old` named "Foo" and a new name "foo") is skipped too and has no row in the select. The store sees the missing row, rolls the transaction back and answers 409 (`name_taken`), so nothing is created.
-3. Compare the wanted tag ids with the current links. If they're equal, change nothing. Otherwise `DELETE` the links not wanted, `INSERT ... ON CONFLICT DO NOTHING` the missing ones, and `UPDATE posts SET updated_at = now()`.
+3. Compare the wanted tag ids with the current links. If they're equal, change nothing. Otherwise `DELETE` the links not wanted, `INSERT ... ON CONFLICT DO NOTHING` the missing ones, and `UPDATE posts SET updated_at = statement_timestamp()`.
 4. Read the post back with `readPost`, inside the transaction.
 
 ### 7. Public reads

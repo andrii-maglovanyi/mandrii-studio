@@ -196,8 +196,8 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
               .where('slug', 'in', tags.map((tag) => tag.slug))
               .execute();
             // A name that exists under another slug was skipped by the insert and has no row here.
-          if (rows.length < inSlugOrder.length) throw new TagNameTaken();
-          wantedIds = rows.map((row) => row.id);
+            if (rows.length < inSlugOrder.length) throw new TagNameTaken();
+            wantedIds = rows.map((row) => row.id);
           }
           const current = await trx.selectFrom('post_tags').select('tag_id').where('post_id', '=', id).execute();
           const currentIds = new Set(current.map((row) => row.tag_id));
