@@ -126,3 +126,56 @@ describe('the contact store', () => {
     expect(second?.telegram_sent_at).toBeNull();
   });
 });
+
+// specs/contact-notifications "What counts as sent".
+describe('what counts as sent', () => {
+  it.each([
+    ['{}', { status: 200, json: {} }],
+    ['an empty id', { status: 200, json: { id: '' } }],
+    ['a numeric id', { status: 200, json: { id: 7 } }],
+    ['a body that is not JSON', { status: 200, text: 'ok' }],
+  ] as const)('leaves emailed_at empty when Resend answers 200 with %s', async (_what, answer) => {
+    const { logger, warnLines } = captureLogs();
+    fake().email.respond(answer);
+    const app = notifying(logger);
+
+    await send(app);
+    await app.drainNotifications();
+
+    const [row] = await storedMessages();
+    expect(row?.emailed_at).toBeNull();
+    expect(row?.telegram_sent_at).toBeInstanceOf(Date);
+    expect(warnLines()).toMatchObject([{ service: 'email', outcome: 'invalid-response' }]);
+  });
+
+  it.each([
+    ['{"ok": false}', { status: 200, json: { ok: false, description: 'Bad Request: chat not found' } }],
+    ['{}', { status: 200, json: {} }],
+    ['ok as a string', { status: 200, json: { ok: 'true' } }],
+    ['a body that is not JSON', { status: 200, text: 'ok' }],
+  ] as const)('leaves telegram_sent_at empty when Telegram answers 200 with %s', async (_what, answer) => {
+    const { logger, warnLines } = captureLogs();
+    fake().telegram.respond(answer);
+    const app = notifying(logger);
+
+    await send(app);
+    await app.drainNotifications();
+
+    const [row] = await storedMessages();
+    expect(row?.telegram_sent_at).toBeNull();
+    expect(row?.emailed_at).toBeInstanceOf(Date);
+    expect(warnLines()).toMatchObject([{ service: 'telegram', outcome: 'invalid-response' }]);
+  });
+
+  it('logs outcome network when a service cannot be reached', async () => {
+    const { logger, warnLines } = captureLogs();
+    const app = contactApp(fake(), { config: fullContactConfig, urls: { ...fake().urls, telegram: 'http://127.0.0.1:1' } }, logger);
+
+    await send(app);
+    await app.drainNotifications();
+
+    const [row] = await storedMessages();
+    expect(row?.telegram_sent_at).toBeNull();
+    expect(warnLines()).toMatchObject([{ service: 'telegram', outcome: 'network' }]);
+  });
+});

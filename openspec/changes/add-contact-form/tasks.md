@@ -70,7 +70,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - no notification is sent for a message whose insert failed.
 
   Verify they pass.
-- [ ] 4.2 What counts as sent (design §4 step 2). Start with failing tests:
+- [x] 4.2 What counts as sent (design §4 step 2). Start with failing tests:
   - Resend 200 with `{}` and with non-JSON leave `emailed_at` empty (`invalid-response`);
   - Telegram 200 with `{"ok": false}` and with non-JSON leave `telegram_sent_at` empty;
   - a network failure gives outcome `network`.

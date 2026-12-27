@@ -24,6 +24,25 @@ export const realTelegramUrl = 'https://api.telegram.org';
 
 type SendResult = { sent: true } | { sent: false; outcome: CallFailure };
 
+const field = (json: unknown, name: string): unknown =>
+  typeof json === 'object' && json !== null ? (json as Record<string, unknown>)[name] : undefined;
+
+/**
+ * Sent only when the service confirms it (design.md §4 step 2): Resend's
+ * answer holds the email's id, Telegram's holds `ok: true`. Any other 2xx
+ * answer is a failure, never a send.
+ */
+function confirmed(answer: Awaited<ReturnType<typeof readJson>>, isConfirmation: (json: unknown) => boolean): SendResult {
+  if (!answer.ok) return { sent: false, outcome: answer.outcome };
+  return isConfirmation(answer.json) ? { sent: true } : { sent: false, outcome: 'invalid-response' };
+}
+
+const resendConfirms = (json: unknown) => {
+  const id = field(json, 'id');
+  return typeof id === 'string' && id !== '';
+};
+const telegramConfirms = (json: unknown) => field(json, 'ok') === true;
+
 async function sendEmail(
   email: NonNullable<ContactConfig['email']>,
   url: string,
@@ -35,7 +54,7 @@ async function sendEmail(
     headers: { 'content-type': 'application/json', authorization: `Bearer ${email.apiKey}` },
     body: JSON.stringify({ from: email.from, to: [email.to], subject: 'Contact form', text: message.message }),
   });
-  return answer.ok ? { sent: true } : { sent: false, outcome: answer.outcome };
+  return confirmed(answer, resendConfirms);
 }
 
 async function sendTelegram(
@@ -49,7 +68,7 @@ async function sendTelegram(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ chat_id: telegram.chatId, text: message.message }),
   });
-  return answer.ok ? { sent: true } : { sent: false, outcome: answer.outcome };
+  return confirmed(answer, telegramConfirms);
 }
 
 /** A Postgres error code such as 57P01, never the message (it can hold row values). */
