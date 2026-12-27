@@ -158,6 +158,8 @@ docker compose exec postgres psql -U mandrii -d mandrii \
 # DELETE 2   (the number of messages deleted)
 ```
 
+An apostrophe in the address is written twice: `o'brien@example.ie` becomes `lower('o''brien@example.ie')`.
+
 Then delete that person's emails and Telegram messages by hand. The privacy note visitors see is `docs/privacy.md`.
 
 In development nothing needs setting up: the test secret passes every token, and both notifications are off.

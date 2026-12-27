@@ -16,8 +16,9 @@ export interface Cleanup {
 /**
  * Deletes expired contact messages (design.md §3): once now, then each
  * `intervalMs` after the previous run ends. A chain of timeouts, unlike
- * setInterval, never starts a run while the last one is still going. The
- * timer is unref'd, so it never keeps a stopped process alive.
+ * setInterval, never starts a run while the last one is still going; each
+ * cycle is the interval plus the run's few milliseconds. The timer is
+ * unref'd, so it never keeps a stopped process alive.
  */
 export function startContactCleanup({ store, log, intervalMs = 24 * 60 * 60 * 1000 }: CleanupOptions): Cleanup {
   let stopped = false;
