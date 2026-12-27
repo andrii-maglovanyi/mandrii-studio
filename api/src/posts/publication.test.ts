@@ -1,6 +1,9 @@
+import type { LightMyRequestResponse } from 'fastify';
+import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { resetDatabase, testStore } from '../testing/database.js';
+import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
+import { waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { createDraft, expectNotFound, isoTimestamp, readPost, unknownIds } from '../testing/post-helpers.js';
 
 beforeEach(resetDatabase);
@@ -45,5 +48,86 @@ describe('PUT /posts/{id}/publication', () => {
     const res = await app.inject({ method: 'PUT', url: `/posts/${id}/publication` });
 
     expectNotFound(res);
+  });
+});
+
+describe('DELETE /posts/{id}/publication', () => {
+  /** Publishes through the API, then backdates the times so a new now() can't equal them. */
+  async function publishedLongAgo(app: ReturnType<typeof setup>) {
+    const draft = await createDraft(app);
+    await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+    await sql`UPDATE posts SET published_at = '2026-01-01T00:00:00Z', updated_at = '2026-01-02T00:00:00Z'
+              WHERE id = ${draft.id}`.execute(testDatabase());
+    return draft.id;
+  }
+
+  it('turns a published post back into a draft, keeps publishedAt and moves updatedAt', async () => {
+    const app = setup();
+    const id = await publishedLongAgo(app);
+
+    const res = await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    const post = await readPost(app, id);
+    expect(post).toMatchObject({ status: 'draft', publishedAt: '2026-01-01T00:00:00.000Z' });
+    expect(Date.parse(post.updatedAt)).toBeGreaterThan(Date.parse('2026-01-02T00:00:00Z'));
+  });
+
+  it('unpublishing a draft returns 204 and changes nothing', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+
+    const res = await app.inject({ method: 'DELETE', url: `/posts/${draft.id}/publication` });
+
+    expect(res.statusCode).toBe(204);
+    expect(await readPost(app, draft.id)).toEqual(draft);
+  });
+
+  it('a republished post keeps the time of its first publication', async () => {
+    const app = setup();
+    const id = await publishedLongAgo(app);
+    await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+
+    const res = await app.inject({ method: 'PUT', url: `/posts/${id}/publication` });
+
+    expect(res.json()).toMatchObject({ status: 'published', publishedAt: '2026-01-01T00:00:00.000Z' });
+  });
+
+  it.each(unknownIds)('returns 404 for the id %s', async (id) => {
+    const app = setup();
+    await createDraft(app);
+
+    const res = await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+
+    expectNotFound(res);
+  });
+});
+
+describe('publication while another transaction holds the post', () => {
+  it('a PUT waits, then finds the post already published and leaves it as the other transaction made it', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+    const holder = separateTestDatabase({ applicationName: 'test-holder' });
+    try {
+      let put: Promise<LightMyRequestResponse> | undefined;
+      await holder.transaction().execute(async (trx) => {
+        await sql`UPDATE posts SET status = 'published', published_at = '2026-01-01T00:00:00Z',
+                    updated_at = '2026-01-02T00:00:00Z' WHERE id = ${draft.id}`.execute(trx);
+        put = app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+        await waitUntilBlocked(testDatabase());
+      });
+
+      const res = await put;
+
+      expect(res?.statusCode).toBe(200);
+      expect(res?.json()).toMatchObject({
+        status: 'published',
+        publishedAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+      });
+    } finally {
+      await holder.destroy();
+    }
   });
 });

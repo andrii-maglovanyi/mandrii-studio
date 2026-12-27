@@ -151,6 +151,20 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       return locked.found ? locked.value : undefined;
     },
 
+    async unpublish(id) {
+      const locked = await withLockedPost(db, id, async (trx, current) => {
+        // published_at stays, so publishing again doesn't make the post look new.
+        if (current.status === 'published') {
+          await trx
+            .updateTable('posts')
+            .set({ status: 'draft', updated_at: sql<Date>`now()` })
+            .where('id', '=', id)
+            .execute();
+        }
+      });
+      return locked.found;
+    },
+
     async remove(id) {
       if (!postId.test(id)) return false;
       const row = await db.deleteFrom('posts').where('id', '=', id).returning('id').executeTakeFirst();
