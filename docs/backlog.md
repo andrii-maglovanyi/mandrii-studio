@@ -37,7 +37,8 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - With the deploy change, before the contact form is exposed: set Fastify's `trustProxy` to the proxy's address (otherwise every visitor shares one rate limit) and set `NODE_ENV=production` explicitly (otherwise the API starts with the Turnstile test secret and no notifications).
 - Contact form with real Turnstile keys: check the siteverify answer's `hostname` (and `action`, if the widget sets one) against our own.
 - Contact form: accept international (non-ASCII) email addresses. Today the email rule is ASCII only.
-- Privacy, with the privacy page: request logs carry every client's IP as `remoteAddress` (`logging.ts`), contact visitors included, and Turnstile sends it to Cloudflare. Decide the log retention, or drop or truncate the address in logs, and say both on the privacy page.
+- With the deploy change: set how long the host keeps logs (they carry every client's IP as `remoteAddress`), and replace "kept for a limited time" in `docs/privacy.md` with that period.
+- With the web contact page: show `docs/privacy.md` (or a link to it) next to the form.
 - A `PATCH /posts/{id}` that changes nothing still moves `updatedAt` (the posts spec asks for it), while `PUT /posts/{id}/tags` leaves it alone when nothing changes. Decide one rule for both, and change the spec with it.
 - With the deploy change: fit the timeouts together. Fastify has no request or connection timeout set, and one `POST /contact` can take Turnstile 5 s, the database insert, then notifications 5 s, while shutdown gives up after 10 s. Set HTTP timeouts, make the shutdown deadline longer than the slowest accepted request, and set the host's termination grace period above that.
 - With the deploy change: decide whether `/health` probes should write request log lines. Today each probe logs two info lines, a lot of volume at one probe every few seconds.
