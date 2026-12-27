@@ -11,7 +11,7 @@ function setup() {
 }
 
 async function putTags(app: ReturnType<typeof setup>, id: string, payload: unknown) {
-  return app.inject({ method: 'PUT', url: `/posts/${id}/tags`, payload: payload as object });
+  return app.inject({ method: 'PUT', url: `/studio/posts/${id}/tags`, payload: payload as object });
 }
 
 async function tagSlugs(): Promise<string[]> {
@@ -33,7 +33,7 @@ function expectBadRequest(res: Awaited<ReturnType<typeof putTags>>, fields: stri
   );
 }
 
-describe('PUT /posts/{id}/tags', () => {
+describe('PUT /studio/posts/{id}/tags', () => {
   it('sets the tags, sorted by name, creates them and moves updatedAt', async () => {
     const app = setup();
     const draft = await createDraft(app);
@@ -85,7 +85,7 @@ describe('PUT /posts/{id}/tags', () => {
   });
 });
 
-describe('PUT /posts/{id}/tags with an invalid body', () => {
+describe('PUT /studio/posts/{id}/tags with an invalid body', () => {
   async function post(app: ReturnType<typeof setup>) {
     const draft = await createDraft(app);
     await putTags(app, draft.id, { tags: ['keep'] });
@@ -125,7 +125,7 @@ describe('PUT /posts/{id}/tags with an invalid body', () => {
   });
 });
 
-describe('PUT /posts/{id}/tags names and limits', () => {
+describe('PUT /studio/posts/{id}/tags names and limits', () => {
   it('a name finds the existing tag with the same slug and keeps its stored name', async () => {
     const app = setup();
     const first = await createDraft(app, 'first');
@@ -215,7 +215,7 @@ describe('PUT /posts/{id}/tags names and limits', () => {
   });
 });
 
-describe('PUT /posts/{id}/tags when a name clashes with another tag', () => {
+describe('PUT /studio/posts/{id}/tags when a name clashes with another tag', () => {
   it('gives 409, creates nothing and keeps the old tags', async () => {
     const app = setup();
     const draft = await createDraft(app);

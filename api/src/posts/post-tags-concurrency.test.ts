@@ -14,7 +14,7 @@ function setup() {
 }
 
 function putTags(app: ReturnType<typeof setup>, id: string, tags: string[]) {
-  return app.inject({ method: 'PUT', url: `/posts/${id}/tags`, payload: { tags } });
+  return app.inject({ method: 'PUT', url: `/studio/posts/${id}/tags`, payload: { tags } });
 }
 
 async function tagSlugs(): Promise<string[]> {
@@ -28,7 +28,7 @@ async function dropFailingTrigger() {
   await sql`DROP FUNCTION IF EXISTS fail_link()`.execute(testDatabase());
 }
 
-describe('PUT /posts/{id}/tags all or nothing', () => {
+describe('PUT /studio/posts/{id}/tags all or nothing', () => {
   beforeEach(dropFailingTrigger);
   afterEach(dropFailingTrigger);
 
@@ -57,7 +57,7 @@ describe('PUT /posts/{id}/tags all or nothing', () => {
   });
 });
 
-describe('PUT /posts/{id}/tags with other transactions open', () => {
+describe('PUT /studio/posts/{id}/tags with other transactions open', () => {
   it('waits for a tag that is being created, then uses it: 200 and one tag', async () => {
     const app = setup();
     const draft = await createDraft(app);
@@ -109,7 +109,7 @@ describe('PUT /posts/{id}/tags with other transactions open', () => {
   });
 });
 
-describe('PUT /posts/{id}/tags lock order', () => {
+describe('PUT /studio/posts/{id}/tags lock order', () => {
   it('inserts the new tags in slug order, whatever order the client sent', async () => {
     const logged = loggedTestDatabase();
     try {

@@ -19,8 +19,8 @@ Every error response the API builds SHALL use content type `application/problem+
 - **THEN** the body's `instance` is `/nothing-here`
 
 #### Scenario: Validation failure
-- **WHEN** a client sends `POST /posts` with an invalid body
-- **THEN** the API responds 400 with `instance` `/posts`
+- **WHEN** a client sends `POST /studio/posts` with an invalid body
+- **THEN** the API responds 400 with `instance` `/studio/posts`
 
 #### Scenario: Malformed URL
 - **WHEN** a client sends `GET /posts/%E0%A4%A`
@@ -35,19 +35,19 @@ Every error response the API builds SHALL use content type `application/problem+
 A 400 response caused by invalid request input SHALL add an `errors` array to the problem body, with one entry per invalid field holding `field` (the field name, or `""` when the whole body is invalid) and `message`. Each `field` SHALL be cut to its first 200 characters. The array SHALL hold at most 20 entries. When more fields are invalid, it SHALL hold the first 20 and `detail` SHALL say how many there are.
 
 #### Scenario: One invalid field
-- **WHEN** a client sends `POST /posts` with a valid `title` and `body` and `slug` "Bad Slug"
+- **WHEN** a client sends `POST /studio/posts` with a valid `title` and `body` and `slug` "Bad Slug"
 - **THEN** the API responds 400 with an `errors` array holding one entry whose `field` is `slug`
 
 #### Scenario: Several missing fields
-- **WHEN** a client sends `POST /posts` with an empty JSON object
+- **WHEN** a client sends `POST /studio/posts` with an empty JSON object
 - **THEN** the `errors` array holds one entry each for `title`, `slug` and `body`
 
 #### Scenario: Very long field name
-- **WHEN** a client sends `POST /posts` with a valid post plus one unknown field whose name is 900 000 characters
+- **WHEN** a client sends `POST /studio/posts` with a valid post plus one unknown field whose name is 900 000 characters
 - **THEN** that entry's `field` holds its first 200 characters and the response body is under 2 000 characters
 
 #### Scenario: Thousands of unknown fields
-- **WHEN** a client sends `POST /posts` with a valid post plus 10 000 unknown fields
+- **WHEN** a client sends `POST /studio/posts` with a valid post plus 10 000 unknown fields
 - **THEN** the API responds 400 with an `errors` array of 20 entries
 - **AND** `detail` says 10 000 fields are invalid
 - **AND** the response body is under 4 000 characters
@@ -61,7 +61,7 @@ When handling a request fails unexpectedly, the API SHALL write one error-level 
 - **AND** the response body does not contain "db password wrong"
 
 #### Scenario: Client error is not logged as an error
-- **WHEN** a client sends `POST /posts` with an invalid body
+- **WHEN** a client sends `POST /studio/posts` with an invalid body
 - **THEN** no error-level log entry is written
 
 #### Scenario: Logged status matches the response
@@ -72,7 +72,7 @@ When handling a request fails unexpectedly, the API SHALL write one error-level 
 Every problem+json body SHALL include `requestId`, an extension member holding the same value as the response's `X-Request-Id` header, so a person who only sees the body can still find the request in the logs.
 
 #### Scenario: Client error
-- **WHEN** a client sends `POST /posts` with `X-Request-Id: trace-1` and an invalid body
+- **WHEN** a client sends `POST /studio/posts` with `X-Request-Id: trace-1` and an invalid body
 - **THEN** the 400 body has `requestId` `trace-1`
 
 #### Scenario: Generated id
@@ -99,11 +99,11 @@ A 4xx body's `detail` SHALL never be an error's own message. Fastify's client er
 - **THEN** the body's `detail` is the fixed invalid-JSON text and does not contain "forged-secret"
 
 #### Scenario: Overlong URL parameter
-- **WHEN** a client sends `GET /posts/` followed by an id longer than Fastify's parameter limit
+- **WHEN** a client sends `GET /studio/posts/` followed by an id longer than Fastify's parameter limit
 - **THEN** the API responds 414 with `detail` `The request URL is too long.`
 
 #### Scenario: Malformed JSON
-- **WHEN** a client sends `POST /posts` with a malformed JSON body
+- **WHEN** a client sends `POST /studio/posts` with a malformed JSON body
 - **THEN** the 400 body's `detail` says the body is not valid JSON
 
 #### Scenario: Malformed URL with a query string

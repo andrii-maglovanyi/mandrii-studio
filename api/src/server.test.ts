@@ -184,7 +184,7 @@ describe('the database at startup', { timeout: 15_000 }, () => {
     const url = await server.listening();
     const slug = `spawned-${randomUUID()}`;
 
-    const res = await fetch(`${url}/posts`, {
+    const res = await fetch(`${url}/studio/posts`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ title: 'From a process', slug, body: '' }),

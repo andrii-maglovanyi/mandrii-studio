@@ -166,7 +166,7 @@ describe('database errors in the logs', () => {
     };
     const app = buildApp({ logger, store: failing });
 
-    const res = await app.inject({ method: 'GET', url: '/posts' });
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
     expect(res.statusCode).toBe(500);
     const errorLine = lines.map((line) => JSON.parse(line) as { level: number; err?: Record<string, unknown> }).find((line) => line.level === 50);
@@ -178,9 +178,9 @@ describe('database errors in the logs', () => {
     const { logger, lines } = capture();
     const app = buildApp({ logger, store: testStore() });
     const post = { title: 'Hello', slug: 'hello', body: '' };
-    await app.inject({ method: 'POST', url: '/posts', payload: post });
+    await app.inject({ method: 'POST', url: '/studio/posts', payload: post });
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: post });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: post });
 
     expect(res.statusCode).toBe(409);
     expect(lines.join('\n')).not.toContain('Key (slug)=');

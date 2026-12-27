@@ -2,7 +2,7 @@ import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebo
 import type { FastifyReply } from 'fastify';
 import { type FieldError, sendRejectedProblem } from '../problem.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, PublishedPostListResponse, TagListResponse, TagParams, TagsBody } from './schemas.js';
+import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -43,8 +43,12 @@ function parseTagNames(names: string[]): ParsedTags {
   return errors.length > 0 ? { ok: false, errors } : { ok: true, tags: [...bySlug.values()] };
 }
 
-// Request types come from the schemas through the TypeBox type provider.
-export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
+/**
+ * The owner's post routes. app.ts registers them under the `/studio` prefix, so
+ * one hook there can protect all of them once the owner signs in.
+ * Request types come from the schemas through the TypeBox type provider.
+ */
+export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
   app.get(
     '/posts',
     { schema: { response: { 200: PostListResponse } } },
@@ -71,25 +75,6 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
         return sendRejectedProblem(reply, 409, "The slug of a published post can't change.");
       }
       return postNotFound(reply, request.params.id);
-    },
-  );
-
-  app.get(
-    '/tags',
-    { schema: { response: { 200: TagListResponse } } },
-    async () => ({ items: await store.listPublicTags() }),
-  );
-
-  app.get(
-    '/tags/:slug/posts',
-    { schema: { params: TagParams, response: { 200: PublishedPostListResponse } } },
-    async (request, reply) => {
-      const items = await store.listPublishedPostsWithTag(request.params.slug);
-      // The same answer for an unknown tag and one only drafts carry, so it doesn't reveal drafts.
-      if (items.length === 0) {
-        return sendRejectedProblem(reply, 404, `No published posts have the tag "${request.params.slug}".`);
-      }
-      return { items };
     },
   );
 
@@ -143,7 +128,7 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
     async (request, reply) => {
       const result = await store.create(request.body);
       if (!result.ok) return slugTaken(reply, request.body.slug);
-      return reply.code(201).header('location', `/posts/${result.post.id}`).send(result.post);
+      return reply.code(201).header('location', `/studio/posts/${result.post.id}`).send(result.post);
     },
   );
 

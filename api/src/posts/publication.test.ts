@@ -12,13 +12,13 @@ function setup() {
   return buildApp({ store: testStore() });
 }
 
-describe('PUT /posts/{id}/publication', () => {
+describe('PUT /studio/posts/{id}/publication', () => {
   it('publishes a draft: status, publishedAt and updatedAt are the time of the request, createdAt is unchanged', async () => {
     const app = setup();
     const draft = await createDraft(app);
     const before = Date.now() - 1;
 
-    const res = await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
 
     expect(res.statusCode).toBe(200);
     const post = res.json<Awaited<ReturnType<typeof readPost>>>();
@@ -32,9 +32,9 @@ describe('PUT /posts/{id}/publication', () => {
   it('publishing a published post changes nothing', async () => {
     const app = setup();
     const draft = await createDraft(app);
-    const first = await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+    const first = await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
 
-    const second = await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+    const second = await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
 
     expect(second.statusCode).toBe(200);
     expect(second.json()).toEqual(first.json());
@@ -45,17 +45,17 @@ describe('PUT /posts/{id}/publication', () => {
     const app = setup();
     await createDraft(app);
 
-    const res = await app.inject({ method: 'PUT', url: `/posts/${id}/publication` });
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${id}/publication` });
 
     expectNotFound(res);
   });
 });
 
-describe('DELETE /posts/{id}/publication', () => {
+describe('DELETE /studio/posts/{id}/publication', () => {
   /** Publishes through the API, then backdates the times so a new now() can't equal them. */
   async function publishedLongAgo(app: ReturnType<typeof setup>) {
     const draft = await createDraft(app);
-    await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+    await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
     await sql`UPDATE posts SET published_at = '2026-01-01T00:00:00Z', updated_at = '2026-01-02T00:00:00Z'
               WHERE id = ${draft.id}`.execute(testDatabase());
     return draft.id;
@@ -65,7 +65,7 @@ describe('DELETE /posts/{id}/publication', () => {
     const app = setup();
     const id = await publishedLongAgo(app);
 
-    const res = await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+    const res = await app.inject({ method: 'DELETE', url: `/studio/posts/${id}/publication` });
 
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
@@ -78,7 +78,7 @@ describe('DELETE /posts/{id}/publication', () => {
     const app = setup();
     const draft = await createDraft(app);
 
-    const res = await app.inject({ method: 'DELETE', url: `/posts/${draft.id}/publication` });
+    const res = await app.inject({ method: 'DELETE', url: `/studio/posts/${draft.id}/publication` });
 
     expect(res.statusCode).toBe(204);
     expect(await readPost(app, draft.id)).toEqual(draft);
@@ -87,9 +87,9 @@ describe('DELETE /posts/{id}/publication', () => {
   it('a republished post keeps the time of its first publication', async () => {
     const app = setup();
     const id = await publishedLongAgo(app);
-    await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${id}/publication` });
 
-    const res = await app.inject({ method: 'PUT', url: `/posts/${id}/publication` });
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${id}/publication` });
 
     expect(res.json()).toMatchObject({ status: 'published', publishedAt: '2026-01-01T00:00:00.000Z' });
   });
@@ -98,7 +98,7 @@ describe('DELETE /posts/{id}/publication', () => {
     const app = setup();
     await createDraft(app);
 
-    const res = await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+    const res = await app.inject({ method: 'DELETE', url: `/studio/posts/${id}/publication` });
 
     expectNotFound(res);
   });
@@ -114,7 +114,7 @@ describe('publication while another transaction holds the post', () => {
       await holder.transaction().execute(async (trx) => {
         await sql`UPDATE posts SET status = 'published', published_at = '2026-01-01T00:00:00Z',
                     updated_at = '2026-01-02T00:00:00Z' WHERE id = ${draft.id}`.execute(trx);
-        put = app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+        put = app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
         await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 
@@ -135,7 +135,7 @@ describe('publication while another transaction holds the post', () => {
 describe('the slug of a published post is frozen', () => {
   async function published(app: ReturnType<typeof setup>, slug = 'first-slug') {
     const draft = await createDraft(app, slug);
-    const res = await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
     return res.json<Awaited<ReturnType<typeof readPost>>>();
   }
 
@@ -143,7 +143,7 @@ describe('the slug of a published post is frozen', () => {
     const app = setup();
     const post = await published(app);
 
-    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { slug: 'new-slug', title: 'New' } });
+    const res = await app.inject({ method: 'PATCH', url: `/studio/posts/${post.id}`, payload: { slug: 'new-slug', title: 'New' } });
 
     expect(res.statusCode).toBe(409);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
@@ -155,7 +155,7 @@ describe('the slug of a published post is frozen', () => {
     const app = setup();
     const post = await published(app);
 
-    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { slug: post.slug } });
+    const res = await app.inject({ method: 'PATCH', url: `/studio/posts/${post.id}`, payload: { slug: post.slug } });
 
     expect(res.statusCode).toBe(200);
   });
@@ -164,7 +164,7 @@ describe('the slug of a published post is frozen', () => {
     const app = setup();
     const post = await published(app);
 
-    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { title: 'New title' } });
+    const res = await app.inject({ method: 'PATCH', url: `/studio/posts/${post.id}`, payload: { title: 'New title' } });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ title: 'New title', slug: post.slug, publishedAt: post.publishedAt });
@@ -173,9 +173,9 @@ describe('the slug of a published post is frozen', () => {
   it('once unpublished, the slug can change again', async () => {
     const app = setup();
     const post = await published(app);
-    await app.inject({ method: 'DELETE', url: `/posts/${post.id}/publication` });
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${post.id}/publication` });
 
-    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { slug: 'new-slug' } });
+    const res = await app.inject({ method: 'PATCH', url: `/studio/posts/${post.id}`, payload: { slug: 'new-slug' } });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ slug: 'new-slug' });
@@ -189,7 +189,7 @@ describe('the slug of a published post is frozen', () => {
       let patch: Promise<LightMyRequestResponse> | undefined;
       await holder.transaction().execute(async (trx) => {
         await sql`UPDATE posts SET status = 'published', published_at = now() WHERE id = ${draft.id}`.execute(trx);
-        patch = app.inject({ method: 'PATCH', url: `/posts/${draft.id}`, payload: { slug: 'new-slug' } });
+        patch = app.inject({ method: 'PATCH', url: `/studio/posts/${draft.id}`, payload: { slug: 'new-slug' } });
         await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 
@@ -214,7 +214,7 @@ describe('publish and unpublish at the same time', () => {
         // The publication: holds the post and has published it, not yet committed.
         await sql`SELECT 1 FROM posts WHERE id = ${draft.id} FOR UPDATE`.execute(trx);
         await sql`UPDATE posts SET status = 'published', published_at = statement_timestamp() WHERE id = ${draft.id}`.execute(trx);
-        unpublish = app.inject({ method: 'DELETE', url: `/posts/${draft.id}/publication` });
+        unpublish = app.inject({ method: 'DELETE', url: `/studio/posts/${draft.id}/publication` });
         await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 

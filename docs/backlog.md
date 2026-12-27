@@ -21,14 +21,13 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Maybe: Dependabot `cooldown` (wait a few days after a release before proposing it), which avoids most freshly published malicious versions.
 - Production build: compile `api/` to `dist/` and start it with `node`, so a production-only install (`npm ci --omit=dev`) can run it. Today `npm start` needs `tsx`, a devDependency. Part of the CD item.
 - Titles made only of invisible characters pass validation: `\S` treats a zero-width space (U+200B) as visible. Reject titles with no visible character.
-- `GET /posts/` (trailing slash) returns 404 with `No post has the id ""`. Decide: 404 for the route, or redirect to `/posts`.
-- `POST /posts` with `Content-Type: text/plain` gets 400 (Fastify's text parser runs, then the schema fails), while other unsupported types get 415. Decide whether `text/plain` should be 415 too, and write it down.
+- A trailing slash reaches the routes that take an id or slug with an empty one: `GET /studio/posts/` returns 404 with `No post has the id ""`, and `GET /posts/` 404 with `No published post has the slug ""`. Decide: 404 for the route, or redirect to the list without the slash.
+- `POST /studio/posts` with `Content-Type: text/plain` gets 400 (Fastify's text parser runs, then the schema fails), while other unsupported types get 415. Decide whether `text/plain` should be 415 too, and write it down.
 - Response-schema guard: fail at startup (or in one test) when a route answers 2xx without a response schema, except bodyless 204. Today only the posts routes are covered.
 - Before public exposure: build the validation summary (field list, count) once per request and share it between the `onError` log line and the error response. Today a near-1 MiB body with ~100 000 unknown fields is mapped twice.
 - With the deploy change: production database roles. An owner role runs migrations; the API connects as an app role that can only read and write rows (no DDL, not a superuser).
 - With the deploy change: a readiness endpoint that checks the database, separate from `/health` (liveness), so the host stops routing to an instance that can't reach the database without restarting it.
 - With the contact form's notification retry job: add an attempt count and last error to `contact_messages`, give up after N tries with a warning, and claim rows with `FOR UPDATE SKIP LOCKED` so two job runs can't send twice.
-- Public post list and post by slug, before the 26 Jan OpenAPI contract: today every `/posts` route is an owner route that also shows drafts. Paginate the public list from the start (keyset on `published_at, id`, no full bodies in the list), and `GET /tags/{slug}/posts` too: today both return every row. The owner's `GET /posts` also returns every post with its full body; give it summaries and pages when the studio list is built.
 - Transliteration of non-Latin tag names, Ukrainian first (names with no ASCII letter or digit are rejected today), together with the bilingual posts item above. Letters like `Ł` and `ß` also lose a character in the slug today (`Łódź` gives `odz`).
 - Tag cleanup: tags that no post uses stay in the table. A job, or a delete when the last link goes, once the studio shows tags.
 - If "C++" and "C#" being one tag ever matters: store a slug apart from the name's letters (a new migration).
@@ -39,8 +38,9 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Contact form: accept international (non-ASCII) email addresses. Today the email rule is ASCII only.
 - With the deploy change: set how long the host keeps logs (they carry every client's IP as `remoteAddress`), and replace "kept for a limited time" in `docs/privacy.md` with that period.
 - With the web contact page: show `docs/privacy.md` (or a link to it) next to the form.
-- A `PATCH /posts/{id}` that changes nothing still moves `updatedAt` (the posts spec asks for it), while `PUT /posts/{id}/tags` leaves it alone when nothing changes. Decide one rule for both, and change the spec with it.
+- A `PATCH /studio/posts/{id}` that changes nothing still moves `updatedAt` (the posts spec asks for it), while `PUT /studio/posts/{id}/tags` leaves it alone when nothing changes. Decide one rule for both, and change the spec with it.
 - With the deploy change: fit the timeouts together. Fastify has no request or connection timeout set, and one `POST /contact` can take Turnstile 5 s, the database insert, then notifications 5 s, while shutdown gives up after 10 s. Set HTTP timeouts, make the shutdown deadline longer than the slowest accepted request, and set the host's termination grace period above that.
 - With the deploy change: decide whether `/health` probes should write request log lines. Today each probe logs two info lines, a lot of volume at one probe every few seconds.
 - Check `TELEGRAM_CHAT_ID` at startup (a number, or `@channel`), like the other contact variables. Today a typo shows only as a failed send.
 - With the deploy change: in production, require `PORT` to be 1 to 65535. Today `0` is valid in every mode (tests use it for a random port), so a production host could listen on a port nobody knows.
+- With the studio list: the owner's `GET /studio/posts` returns every post with its full body. Give it summaries and keyset pages like the public lists.
