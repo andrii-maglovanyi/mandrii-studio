@@ -330,6 +330,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostPage"
+        "400":
+          description: A bad `limit` or `cursor`, a repeated or unknown query parameter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -351,6 +357,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicPost"
+        "404":
+          description: No published post has that slug; a draft gets the same answer.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -400,6 +412,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostPage"
+        "400":
+          description: A bad `limit` or `cursor`, a repeated or unknown query parameter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No published post has the tag (first page only).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -440,6 +464,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "400":
+          description: The body is invalid; `errors` names each invalid field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Another post already uses the slug.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body is not `application/json`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -461,6 +509,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -487,6 +541,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "400":
+          description: The body is invalid; `errors` names each invalid field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Another post uses the slug, or the post is published and its slug
+            can’t change.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body is not `application/json`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -503,6 +588,12 @@ paths:
       responses:
         "204":
           description: The post is deleted.
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -525,6 +616,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -542,6 +639,12 @@ paths:
         "204":
           description: The post is a draft again; `publishedAt` is kept. Repeating it is
             fine.
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -569,6 +672,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "400":
+          description: The body is invalid, or a tag name is (`errors` names each one by
+            position).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No post has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: A tag with the same name already exists under another slug.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body is not `application/json`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:

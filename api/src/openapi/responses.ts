@@ -21,6 +21,13 @@ export function noBody(description: string): { description: string; type: string
   return { description, type: 'null' };
 }
 
+/** What 400, 413 and 415 mean on every route that takes a JSON body. */
+export const bodyErrors = {
+  400: 'The body is invalid; `errors` names each invalid field.',
+  413: 'The body is larger than the route accepts.',
+  415: 'The body is not `application/json`.',
+} as const;
+
 function problem(description: string) {
   return { description, content: { 'application/problem+json': { schema: ProblemResponse } } };
 }

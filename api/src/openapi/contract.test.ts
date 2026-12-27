@@ -174,6 +174,47 @@ describe('error responses', () => {
     expect(problemSchemaOf('get', '/posts/{slug}', 'default')).toEqual(problemRef);
   });
 
+  it.each([
+    ['post', '/studio/posts'],
+    ['patch', '/studio/posts/{id}'],
+    ['put', '/studio/posts/{id}/tags'],
+  ])('documents 400, 413 and 415 on %s %s', (method, path) => {
+    for (const status of ['400', '413', '415']) {
+      expect(problemSchemaOf(method, path, status), status).toEqual(problemRef);
+    }
+  });
+
+  it('documents 404 where a post or tag can be missing', () => {
+    const lookups: [string, string][] = [
+      ['get', '/studio/posts/{id}'],
+      ['patch', '/studio/posts/{id}'],
+      ['delete', '/studio/posts/{id}'],
+      ['put', '/studio/posts/{id}/publication'],
+      ['delete', '/studio/posts/{id}/publication'],
+      ['put', '/studio/posts/{id}/tags'],
+      ['get', '/posts/{slug}'],
+      ['get', '/tags/{slug}/posts'],
+    ];
+    for (const [method, path] of lookups) {
+      expect(problemSchemaOf(method, path, '404'), `${method} ${path}`).toEqual(problemRef);
+    }
+  });
+
+  it('documents 409 on the slug and tag writers', () => {
+    for (const [method, path] of [
+      ['post', '/studio/posts'],
+      ['patch', '/studio/posts/{id}'],
+      ['put', '/studio/posts/{id}/tags'],
+    ] as const) {
+      expect(problemSchemaOf(method, path, '409'), `${method} ${path}`).toEqual(problemRef);
+    }
+  });
+
+  it('documents 400 for bad paging input on both paged lists', () => {
+    expect(problemSchemaOf('get', '/posts', '400')).toEqual(problemRef);
+    expect(problemSchemaOf('get', '/tags/{slug}/posts', '400')).toEqual(problemRef);
+  });
+
   it('references FieldError from Problem.errors', () => {
     const problem = components().Problem as { properties: { errors: { items: unknown } } };
     expect(problem.properties.errors.items).toEqual({ $ref: '#/components/schemas/FieldError' });
