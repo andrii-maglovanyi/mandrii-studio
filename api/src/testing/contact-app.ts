@@ -41,17 +41,21 @@ export function useFakeServices(): () => FakeServices {
   };
 }
 
+/** A timeout for tests that make a service hang on purpose. */
+export const hangTimeoutMs = 100;
+
 /**
- * Contact options pointing at the fake services, with 100 ms timeouts so a
- * hanging service fails a test quickly. Never the real services' URLs.
+ * Contact options pointing at the fake services, never the real ones. The
+ * 2 s timeouts leave room for a slow CI machine; a test that makes a service
+ * hang sets `hangTimeoutMs` instead.
  */
 export function contactOptions(fake: FakeServices, overrides: Partial<ContactOptions> = {}): ContactOptions {
   return {
     store: createPostgresContactStore(testDatabase()),
     config: devContactConfig,
     urls: fake.urls,
-    turnstileTimeoutMs: 100,
-    notificationTimeoutMs: 100,
+    turnstileTimeoutMs: 2_000,
+    notificationTimeoutMs: 2_000,
     ...overrides,
   };
 }

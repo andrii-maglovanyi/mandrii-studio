@@ -50,11 +50,12 @@ describe('POST /contact rate limit', () => {
   });
 
   it('lets the address send again once its window has ended', async () => {
-    const app = contactApp(fake(), { rateLimit: { timeWindowMs: 200 } });
-    await sendFive(app);
+    // One request per second, so the window can't end while the requests are still being sent.
+    const app = contactApp(fake(), { rateLimit: { max: 1, timeWindowMs: 1_000 } });
+    expect((await send(app)).statusCode).toBe(202);
     expect((await send(app)).statusCode).toBe(429);
 
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
 
     expect((await send(app)).statusCode).toBe(202);
   });

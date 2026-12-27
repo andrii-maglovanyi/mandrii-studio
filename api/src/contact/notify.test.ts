@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase } from '../db/database.js';
 import { captureLogs } from '../testing/capture-logs.js';
-import { contactApp, fullContactConfig, storedMessages, useFakeServices, validContact } from '../testing/contact-app.js';
+import { contactApp, fullContactConfig, hangTimeoutMs, storedMessages, useFakeServices, validContact } from '../testing/contact-app.js';
 import { resetDatabase, testDatabase } from '../testing/database.js';
 import { waitFor } from '../testing/wait-for.js';
 import { createPostgresContactStore } from './postgres-store.js';
@@ -52,7 +52,7 @@ describe('notifications', () => {
     const { logger, warnLines: allWarnLines } = captureLogs();
     const warnLines = () => withoutStartup(allWarnLines());
     fake().telegram.respond('hang');
-    const app = notifying(logger);
+    const app = contactApp(fake(), { config: fullContactConfig, notificationTimeoutMs: hangTimeoutMs }, logger);
 
     await send(app);
     await app.drainNotifications();

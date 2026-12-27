@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readConfig } from '../config.js';
 import { captureLogs } from '../testing/capture-logs.js';
-import { alwaysPassSecret, contactApp, fullContactConfig, storedMessages, useFakeServices, validContact } from '../testing/contact-app.js';
+import { alwaysPassSecret, contactApp, fullContactConfig, hangTimeoutMs, storedMessages, useFakeServices, validContact } from '../testing/contact-app.js';
 import { resetDatabase } from '../testing/database.js';
 import { verifyTurnstile } from './turnstile.js';
 
@@ -81,7 +81,8 @@ describe('POST /contact Turnstile check', () => {
     const warnLines = () => withoutStartup(allWarnLines());
     fake().siteverify.respond(answer);
 
-    const res = await send(contactApp(fake(), {}, logger));
+    // Only the hanging case waits for the timeout.
+    const res = await send(contactApp(fake(), { turnstileTimeoutMs: hangTimeoutMs }, logger));
 
     expect(res.statusCode).toBe(503);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
