@@ -1,10 +1,38 @@
+export interface TagRef {
+  slug: string;
+  name: string;
+}
+
+/** A tag as a client named it: the name to show and the slug it stands for. */
+export interface NewTag {
+  name: string;
+  slug: string;
+}
+
+/** A tag that has published posts, with how many. */
+export interface PublicTag extends TagRef {
+  postCount: number;
+}
+
+/** What a visitor sees of a published post in a list: no body, no ids. */
+export interface PublishedPostSummary {
+  slug: string;
+  title: string;
+  publishedAt: string;
+  tags: TagRef[];
+}
+
 export interface Post {
   id: string;
   title: string;
   slug: string;
   body: string;
-  /** The API only creates drafts; a post published elsewhere reads as published. */
+  /** Created as a draft; `publish` and `unpublish` change it. */
   status: 'draft' | 'published';
+  /** When the post was first published; kept when it is unpublished. */
+  publishedAt: string | null;
+  /** Sorted by lowercase name. */
+  tags: TagRef[];
   createdAt: string;
   updatedAt: string;
 }
@@ -22,7 +50,12 @@ export type PostChanges = Partial<NewPost>;
 
 export type UpdateResult =
   | { ok: true; post: Post }
-  | { ok: false; reason: 'not_found' | 'slug_taken' };
+  | { ok: false; reason: 'not_found' | 'slug_taken' | 'slug_frozen' };
+
+export type SetTagsResult =
+  | { ok: true; post: Post }
+  // A new tag's name is already used, in another case, by a tag with a different slug.
+  | { ok: false; reason: 'not_found' | 'name_taken' };
 
 /** Storage boundary for posts. The routes see only this; postgres-store.ts implements it. */
 export interface PostStore {
@@ -33,4 +66,14 @@ export interface PostStore {
   remove(id: string): Promise<boolean>;
   create(input: NewPost): Promise<CreateResult>;
   update(id: string, changes: PostChanges): Promise<UpdateResult>;
+  /** Publishes a draft; a published post comes back unchanged. Undefined when no post has that id. */
+  publish(id: string): Promise<Post | undefined>;
+  /** Makes the post carry exactly these tags, creating the ones that don't exist. */
+  setTags(id: string, tags: NewTag[]): Promise<SetTagsResult>;
+  /** Tags with at least one published post, sorted by lowercase name. Drafts never count. */
+  listPublicTags(): Promise<PublicTag[]>;
+  /** Published posts that carry the tag, newest first. Empty for an unknown tag or one only drafts carry. */
+  listPublishedPostsWithTag(tagSlug: string): Promise<PublishedPostSummary[]>;
+  /** Sets a published post back to a draft, keeping `publishedAt`. Resolves false when no post has that id. */
+  unpublish(id: string): Promise<boolean>;
 }

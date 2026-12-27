@@ -1,14 +1,28 @@
-import { type Kysely, type Selectable, sql } from 'kysely';
-import type { Database, PostsTable } from '../db/types.js';
-import type { Post, PostStore } from './store.js';
+import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
+import type { Database, PostStatus, PostsTable } from '../db/types.js';
+import type { Post, PostStore, PublishedPostSummary, TagRef } from './store.js';
 
 // Ids are UUIDs, and the API only hands out the lowercase form. Anything else
 // can't be a post, so it's "not found" without a query: Postgres would reject
 // it as invalid uuid syntax (22P02), which would become a 500.
 const postId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const columns = ['id', 'title', 'slug', 'body', 'status', 'created_at', 'updated_at'] as const;
-type Row = Pick<Selectable<PostsTable>, (typeof columns)[number]>;
+const columns = ['id', 'title', 'slug', 'body', 'status', 'published_at', 'created_at', 'updated_at'] as const;
+
+/**
+ * The post's tags as one JSON array, computed inside the same statement as the
+ * post, so a reader sees one snapshot (design.md §5). The order doesn't depend
+ * on the database's locale: lowercase name, by code point. Names are unique
+ * ignoring case, so two tags never tie.
+ */
+const tagsColumn = sql<TagRef[]>`COALESCE(
+  (SELECT json_agg(json_build_object('slug', t.slug, 'name', t.name) ORDER BY lower(t.name) COLLATE "C")
+   FROM post_tags pt JOIN tags t ON t.id = pt.tag_id
+   WHERE pt.post_id = posts.id),
+  '[]'::json)`.as('tags');
+const selection = [...columns, tagsColumn] as const;
+
+type Row = Pick<Selectable<PostsTable>, (typeof columns)[number]> & { tags: TagRef[] };
 
 function toPost(row: Row): Post {
   return {
@@ -17,6 +31,8 @@ function toPost(row: Row): Post {
     slug: row.slug,
     body: row.body,
     status: row.status,
+    publishedAt: row.published_at?.toISOString() ?? null,
+    tags: row.tags,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -31,18 +47,73 @@ function isSlugTaken(error: unknown): boolean {
   return code === '23505' && constraint === 'posts_slug_key';
 }
 
-/** Posts in Postgres (design.md §6). Every write is one statement. */
+type Locked<T> = { found: true; value: T } | { found: false };
+
+/**
+ * Runs `work` in a transaction that holds the post's row lock (design.md §2).
+ * A second request for the same post waits here, then sees what the first one
+ * committed, so a check ("is it published?") and the write that depends on it
+ * can't be separated by another request. An id that can't be a post, or no
+ * row, is `found: false` and `work` never runs.
+ *
+ * Writes inside `work` use `statement_timestamp()`, not `now()`. `now()` is
+ * when the transaction started, before the lock wait, so a request that
+ * waited behind a later writer would write an earlier time than that writer.
+ */
+async function withLockedPost<T>(
+  db: Kysely<Database>,
+  id: string,
+  work: (trx: Transaction<Database>, current: { status: PostStatus; slug: string }) => Promise<T>,
+): Promise<Locked<T>> {
+  if (!postId.test(id)) return { found: false };
+  const attempt = () =>
+    db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom('posts')
+        .select(['status', 'slug'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { found: false } as const;
+      return { found: true, value: await work(trx, current) } as const;
+    });
+  try {
+    return await attempt();
+  } catch (error) {
+    // Two posts swapping slugs can each wait for the other's slug; Postgres then
+    // stops one transaction (40P01) and rolls it back. `work` only touches the
+    // database, so running it again is safe, and once the other transaction has
+    // finished the retry gets the ordinary answer (for a swap, the slug clash).
+    if ((error as { code?: unknown }).code !== '40P01') throw error;
+    return attempt();
+  }
+}
+
+/** One post with its tags, read on the given connection or transaction. */
+async function readPost(conn: Kysely<Database>, id: string): Promise<Post> {
+  const row = await conn.selectFrom('posts').select(selection).where('id', '=', id).executeTakeFirstOrThrow();
+  return toPost(row);
+}
+
+// Anything else can't be a tag slug, so it finds nothing without a query. Postgres would
+// reject a NUL (22021), which would become a 500.
+const tagSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
+class TagNameTaken extends Error {}
+
+/** Posts in Postgres (design.md §6). Writes of an existing post hold its row lock. */
 export function createPostgresPostStore(db: Kysely<Database>): PostStore {
   return {
     async list() {
       // id breaks ties between posts created in the same transaction.
-      const rows = await db.selectFrom('posts').select(columns).orderBy('created_at').orderBy('id').execute();
+      const rows = await db.selectFrom('posts').select(selection).orderBy('created_at').orderBy('id').execute();
       return rows.map(toPost);
     },
 
     async get(id) {
       if (!postId.test(id)) return undefined;
-      const row = await db.selectFrom('posts').select(columns).where('id', '=', id).executeTakeFirst();
+      const row = await db.selectFrom('posts').select(selection).where('id', '=', id).executeTakeFirst();
       return row && toPost(row);
     },
 
@@ -51,7 +122,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
         const row = await db
           .insertInto('posts')
           .values({ title: input.title, slug: input.slug, body: input.body })
-          .returning(columns)
+          .returning(selection)
           .executeTakeFirstOrThrow();
         return { ok: true, post: toPost(row) };
       } catch (error) {
@@ -61,25 +132,150 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
     },
 
     async update(id, changes) {
-      if (!postId.test(id)) return { ok: false, reason: 'not_found' };
       try {
-        const row = await db
-          .updateTable('posts')
-          .set({
-            // Field by field, so nothing else (id, status, created_at) can change.
-            ...(changes.title !== undefined && { title: changes.title }),
-            ...(changes.slug !== undefined && { slug: changes.slug }),
-            ...(changes.body !== undefined && { body: changes.body }),
-            updated_at: sql<Date>`now()`,
-          })
-          .where('id', '=', id)
-          .returning(columns)
-          .executeTakeFirst();
-        return row ? { ok: true, post: toPost(row) } : { ok: false, reason: 'not_found' };
+        const locked = await withLockedPost(db, id, async (trx, current) => {
+          // Checked under the lock, so a publication that was in progress has committed.
+          if (current.status === 'published' && changes.slug !== undefined && changes.slug !== current.slug) {
+            return 'slug_frozen' as const;
+          }
+          await trx
+            .updateTable('posts')
+            .set({
+              // Field by field, so nothing else (id, status, created_at) can change.
+              ...(changes.title !== undefined && { title: changes.title }),
+              ...(changes.slug !== undefined && { slug: changes.slug }),
+              ...(changes.body !== undefined && { body: changes.body }),
+              updated_at: sql<Date>`statement_timestamp()`,
+            })
+            .where('id', '=', id)
+            .execute();
+          return readPost(trx, id);
+        });
+        if (!locked.found) return { ok: false, reason: 'not_found' };
+        return locked.value === 'slug_frozen' ? { ok: false, reason: 'slug_frozen' } : { ok: true, post: locked.value };
       } catch (error) {
         if (isSlugTaken(error)) return { ok: false, reason: 'slug_taken' };
         throw error;
       }
+    },
+
+    async publish(id) {
+      const locked = await withLockedPost(db, id, async (trx, current) => {
+        if (current.status === 'draft') {
+          // The first publication sets the date; a later one keeps it.
+          await trx
+            .updateTable('posts')
+            .set({
+              status: 'published',
+              published_at: sql<Date>`COALESCE(published_at, statement_timestamp())`,
+              updated_at: sql<Date>`statement_timestamp()`,
+            })
+            .where('id', '=', id)
+            .execute();
+        }
+        return readPost(trx, id);
+      });
+      return locked.found ? locked.value : undefined;
+    },
+
+    async setTags(id, tags) {
+      try {
+        const locked = await withLockedPost(db, id, async (trx) => {
+          let wantedIds: string[] = [];
+          if (tags.length > 0) {
+            // A tag another request is creating makes this insert wait, then do nothing. Every
+            // request inserts in slug order, so two of them can't each wait for a tag the other
+            // has already inserted (a deadlock Postgres would end with an error). The conflict
+            // has no target: a tag exists under both unique indexes (slug and lower(name)), and
+            // naming only the slug would let the other index raise an error in a race.
+            const inSlugOrder = tags.toSorted((a, b) => (a.slug < b.slug ? -1 : 1));
+            await trx.insertInto('tags').values(inSlugOrder).onConflict((conflict) => conflict.doNothing()).execute();
+            const rows = await trx
+              .selectFrom('tags')
+              .select('id')
+              .where('slug', 'in', tags.map((tag) => tag.slug))
+              .execute();
+            // A name that exists under another slug was skipped by the insert and has no row here.
+            if (rows.length < inSlugOrder.length) throw new TagNameTaken();
+            wantedIds = rows.map((row) => row.id);
+          }
+          const current = await trx.selectFrom('post_tags').select('tag_id').where('post_id', '=', id).execute();
+          const currentIds = new Set(current.map((row) => row.tag_id));
+          const unchanged = currentIds.size === wantedIds.length && wantedIds.every((tagId) => currentIds.has(tagId));
+          if (unchanged) return readPost(trx, id);
+          await trx
+            .deleteFrom('post_tags')
+            .where('post_id', '=', id)
+            .$if(wantedIds.length > 0, (query) => query.where('tag_id', 'not in', wantedIds))
+            .execute();
+          if (wantedIds.length > 0) {
+            await trx
+              .insertInto('post_tags')
+              .values(wantedIds.map((tagId) => ({ post_id: id, tag_id: tagId })))
+              .onConflict((conflict) => conflict.doNothing())
+              .execute();
+          }
+          await trx.updateTable('posts').set({ updated_at: sql<Date>`statement_timestamp()` }).where('id', '=', id).execute();
+          return readPost(trx, id);
+        });
+        return locked.found ? { ok: true, post: locked.value } : { ok: false, reason: 'not_found' };
+      } catch (error) {
+        if (error instanceof TagNameTaken) return { ok: false, reason: 'name_taken' };
+        throw error;
+      }
+    },
+
+    async listPublicTags() {
+      // The inner joins and the status filter leave out a tag that no published post carries.
+      const rows = await db
+        .selectFrom('tags')
+        .innerJoin('post_tags', 'post_tags.tag_id', 'tags.id')
+        .innerJoin('posts', 'posts.id', 'post_tags.post_id')
+        .where('posts.status', '=', 'published')
+        .select(['tags.slug', 'tags.name', sql<string>`count(*)`.as('post_count')])
+        .groupBy('tags.id')
+        .orderBy(sql`lower(tags.name) COLLATE "C"`)
+        .execute();
+      // pg returns a bigint count as a string.
+      return rows.map((row) => ({ slug: row.slug, name: row.name, postCount: Number(row.post_count) }));
+    },
+
+    async listPublishedPostsWithTag(tagSlug) {
+      if (!tagSlugPattern.test(tagSlug)) return [];
+      const rows = await db
+        .selectFrom('posts')
+        .select(['posts.slug', 'posts.title', 'posts.published_at', tagsColumn])
+        .where('posts.status', '=', 'published')
+        .where('posts.id', 'in', (eb) =>
+          eb
+            .selectFrom('post_tags')
+            .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
+            .where('tags.slug', '=', tagSlug)
+            .select('post_tags.post_id'),
+        )
+        // The id breaks ties between posts published in the same instant.
+        .orderBy('posts.published_at', 'desc')
+        .orderBy('posts.id', 'desc')
+        .execute();
+      return rows.map((row): PublishedPostSummary => {
+        // The database requires a date on every published post.
+        if (!row.published_at) throw new Error('a published post has no published_at');
+        return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
+      });
+    },
+
+    async unpublish(id) {
+      const locked = await withLockedPost(db, id, async (trx, current) => {
+        // published_at stays, so publishing again doesn't make the post look new.
+        if (current.status === 'published') {
+          await trx
+            .updateTable('posts')
+            .set({ status: 'draft', updated_at: sql<Date>`statement_timestamp()` })
+            .where('id', '=', id)
+            .execute();
+        }
+      });
+      return locked.found;
     },
 
     async remove(id) {

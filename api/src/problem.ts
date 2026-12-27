@@ -52,10 +52,12 @@ export function sendProblem(
   return reply.code(status).type('application/problem+json').send(problem);
 }
 
+const noNulMessage = 'must not contain the NUL (U+0000) character';
+
 // Ajv reports a failed `pattern` with the regex itself; say what it means instead.
 const patternMessages: Record<string, string> = {
   title: 'must have a visible character and no NUL (U+0000) character',
-  body: 'must not contain the NUL (U+0000) character',
+  body: noNulMessage,
   slug: 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen',
 };
 
@@ -75,6 +77,8 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   if (error.keyword === 'additionalProperties') return 'is not an allowed field';
   if (error.keyword === 'minProperties') return 'must include at least one field to change';
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
+  // A tag name in the list: the only pattern on an array item.
+  if (error.keyword === 'pattern' && field.startsWith('tags.')) return noNulMessage;
   return error.message ?? 'is invalid';
 }
 
@@ -116,10 +120,17 @@ function logRejected(
  * For a 4xx a route decides itself (a missing post, a taken slug): logs the
  * rejection, then sends the problem. `sendProblem` doesn't log, because
  * validation and Fastify's own errors are already logged by `onError`.
+ * A route that checked several fields itself passes their errors, and the
+ * log line carries only how many there are.
  */
-export function sendRejectedProblem(reply: FastifyReply, status: number, detail: string): FastifyReply {
-  logRejected(reply.request, status);
-  return sendProblem(reply, status, detail);
+export function sendRejectedProblem(
+  reply: FastifyReply,
+  status: number,
+  detail: string,
+  errors?: FieldError[],
+): FastifyReply {
+  logRejected(reply.request, status, errors ? { invalidFields: errors.length } : {});
+  return sendProblem(reply, status, detail, errors);
 }
 
 /** Framework errors Fastify sends before routing, and the detail each gets. */

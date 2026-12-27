@@ -17,6 +17,18 @@ export const NewPostBody = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * PUT /posts/{id}/tags body. The schema bounds the shape and the raw size;
+ * what depends on normalising a name (its length in code points, an empty
+ * slug, the limit of 5) is checked in the route (design.md §4).
+ */
+export const TagsBody = Type.Object(
+  {
+    tags: Type.Array(Type.String({ maxLength: 200, pattern: '^[^\\u0000]*$' }), { maxItems: 20 }),
+  },
+  { additionalProperties: false },
+);
+
 /** PATCH /posts/{id} body: any non-empty subset of the create fields. */
 export const PostChangesBody = Type.Partial(NewPostBody, {
   // An empty change is almost certainly a client bug.
@@ -43,6 +55,8 @@ export const PostResponse = Type.Object(
     slug: Type.String(),
     body: Type.String(),
     status: Type.Enum(['draft', 'published']),
+    publishedAt: Type.Union([Type.String(), Type.Null()]),
+    tags: Type.Array(Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false })),
     createdAt: Type.String(),
     updatedAt: Type.String(),
   },
@@ -51,5 +65,36 @@ export const PostResponse = Type.Object(
 
 export const PostListResponse = Type.Object(
   { items: Type.Array(PostResponse) },
+  { additionalProperties: false },
+);
+
+export const TagListResponse = Type.Object(
+  {
+    items: Type.Array(
+      Type.Object(
+        { slug: Type.String(), name: Type.String(), postCount: Type.Integer() },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+export const TagParams = Type.Object({ slug: Type.String() }, { additionalProperties: false });
+
+export const PublishedPostListResponse = Type.Object(
+  {
+    items: Type.Array(
+      Type.Object(
+        {
+          slug: Type.String(),
+          title: Type.String(),
+          publishedAt: Type.String(),
+          tags: Type.Array(Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false })),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
   { additionalProperties: false },
 );

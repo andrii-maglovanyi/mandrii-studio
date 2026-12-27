@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { buildApp } from './app.js';
-import { frameworkErrorHandler } from './problem.js';
+import { frameworkErrorHandler, sendRejectedProblem } from './problem.js';
 import { captureLogs } from './testing/capture-logs.js';
 import { resetDatabase, testStore } from './testing/database.js';
 
@@ -334,5 +334,46 @@ describe('error codes named like Object properties', () => {
     const res = await app.inject({ method: 'GET', url: '/odd' });
 
     expect(res.json()).toMatchObject({ status: 400, detail: 'The request could not be processed.' });
+  });
+});
+
+describe('a route rejection with a list of field errors', () => {
+  it('answers 400 problem+json with the errors, and logs one short line with their number', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger, store: testStore() });
+    app.get('/reject', (_request, reply) =>
+      sendRejectedProblem(reply, 400, 'Two names are invalid.', [
+        { field: 'tags.0', message: 'is not valid' },
+        { field: 'tags.2', message: 'is not valid either' },
+      ]),
+    );
+
+    const res = await app.inject({ method: 'GET', url: '/reject?x=1' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({
+      title: 'Bad Request',
+      detail: 'Two names are invalid.',
+      instance: '/reject',
+      errors: [
+        { field: 'tags.0', message: 'is not valid' },
+        { field: 'tags.2', message: 'is not valid either' },
+      ],
+    });
+    const rejected = lines.filter((line) => line.msg === 'request rejected');
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toMatchObject({ status: 400, path: '/reject', invalidFields: 2 });
+  });
+
+  it('without a list the problem has no errors member and the log line has no count', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger, store: testStore() });
+    app.get('/reject', (_request, reply) => sendRejectedProblem(reply, 409, 'Taken.'));
+
+    const res = await app.inject({ method: 'GET', url: '/reject' });
+
+    expect(res.json()).not.toHaveProperty('errors');
+    expect(lines.find((line) => line.msg === 'request rejected')).not.toHaveProperty('invalidFields');
   });
 });

@@ -48,3 +48,25 @@ export function separateTestDatabase(options: DatabaseOptions): Kysely<Database>
 export function testStore(): PostStore {
   return createPostgresPostStore(testDatabase());
 }
+
+export interface LoggedDatabase {
+  db: Kysely<Database>;
+  /** Every statement Kysely ran, with its parameters, in order. */
+  queries: { sql: string; parameters: readonly unknown[] }[];
+  destroy(): Promise<void>;
+}
+
+/**
+ * A pool of its own on the test database, with the API's pool settings, that
+ * records every statement. For tests that assert how many queries a request
+ * makes or what they carry. The caller calls `destroy()`.
+ */
+export function loggedTestDatabase(): LoggedDatabase {
+  const queries: LoggedDatabase['queries'] = [];
+  const db = createDatabase(testDatabaseUrl(), {
+    log: (event) => {
+      if (event.level === 'query') queries.push({ sql: event.query.sql, parameters: event.query.parameters });
+    },
+  });
+  return { db, queries, destroy: () => db.destroy() };
+}

@@ -1,0 +1,190 @@
+import { sql } from 'kysely';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../app.js';
+import { resetDatabase, testDatabase, testStore } from '../testing/database.js';
+import { createDraft, expectNotFound } from '../testing/post-helpers.js';
+
+beforeEach(resetDatabase);
+
+function setup() {
+  return buildApp({ store: testStore() });
+}
+
+/** A post with these tags, published or left as a draft. */
+async function post(app: ReturnType<typeof setup>, slug: string, tags: string[], publish: boolean) {
+  const draft = await createDraft(app, slug);
+  await app.inject({ method: 'PUT', url: `/posts/${draft.id}/tags`, payload: { tags } });
+  if (publish) await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+  return draft.id;
+}
+
+describe('GET /tags', () => {
+  it('lists tags with the number of published posts, sorted by lowercase name', async () => {
+    const app = setup();
+    await post(app, 'one', ['Banana', 'apple'], true);
+    await post(app, 'two', ['Banana'], true);
+    await post(app, 'three', ['Banana', 'cherry'], false);
+
+    const res = await app.inject({ method: 'GET', url: '/tags' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.json()).toEqual({
+      items: [
+        { slug: 'apple', name: 'apple', postCount: 1 },
+        { slug: 'banana', name: 'Banana', postCount: 2 },
+      ],
+    });
+  });
+
+  it('does not list a tag that only drafts carry, or one that no post carries', async () => {
+    const app = setup();
+    await post(app, 'draft', ['draft-only'], false);
+    await post(app, 'published', ['kept'], true);
+    await post(app, 'cleared', ['orphan'], true);
+    const cleared = await app.inject({ method: 'GET', url: '/posts' });
+    const clearedId = cleared.json<{ items: { id: string; slug: string }[] }>().items.find((item) => item.slug === 'cleared')?.id;
+    await app.inject({ method: 'PUT', url: `/posts/${String(clearedId)}/tags`, payload: { tags: [] } });
+
+    const res = await app.inject({ method: 'GET', url: '/tags' });
+
+    expect(res.json<{ items: { slug: string }[] }>().items.map((tag) => tag.slug)).toEqual(['kept']);
+  });
+
+  it('is an empty list when no published post has a tag', async () => {
+    const app = setup();
+    await post(app, 'draft', ['draft-only'], false);
+
+    const res = await app.inject({ method: 'GET', url: '/tags' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ items: [] });
+  });
+
+  it('drops a tag once its last published post is unpublished', async () => {
+    const app = setup();
+    const id = await post(app, 'only', ['solo'], true);
+    await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+
+    const res = await app.inject({ method: 'GET', url: '/tags' });
+
+    expect(res.json()).toEqual({ items: [] });
+  });
+
+  it('the store returns postCount as a number, which the response schema alone would hide', async () => {
+    const app = setup();
+    await post(app, 'one', ['apple'], true);
+
+    expect(await testStore().listPublicTags()).toEqual([{ slug: 'apple', name: 'apple', postCount: 1 }]);
+  });
+});
+
+describe('GET /tags/{slug}/posts', () => {
+  async function publishedAt(id: string, time: string) {
+    await sql`UPDATE posts SET published_at = ${time} WHERE id = ${id}`.execute(testDatabase());
+  }
+
+  it('lists the published posts of a tag, newest first, with exactly slug, title, publishedAt and tags', async () => {
+    const app = setup();
+    const older = await post(app, 'older', ['Go'], true);
+    const newer = await post(app, 'newer', ['Go', 'Rust'], true);
+    await post(app, 'draft', ['Go'], false);
+    await post(app, 'other', ['Rust'], true);
+    await publishedAt(older, '2026-01-01T00:00:00Z');
+    await publishedAt(newer, '2026-01-05T00:00:00Z');
+
+    const res = await app.inject({ method: 'GET', url: '/tags/go/posts' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.json()).toEqual({
+      items: [
+        {
+          slug: 'newer',
+          title: 'Post newer',
+          publishedAt: '2026-01-05T00:00:00.000Z',
+          tags: [
+            { slug: 'go', name: 'Go' },
+            { slug: 'rust', name: 'Rust' },
+          ],
+        },
+        {
+          slug: 'older',
+          title: 'Post older',
+          publishedAt: '2026-01-01T00:00:00.000Z',
+          tags: [{ slug: 'go', name: 'Go' }],
+        },
+      ],
+    });
+  });
+
+  it('posts published in the same instant keep a stable order, newest id first', async () => {
+    const app = setup();
+    const first = await post(app, 'first', ['Go'], true);
+    const second = await post(app, 'second', ['Go'], true);
+    await publishedAt(first, '2026-01-01T00:00:00Z');
+    await publishedAt(second, '2026-01-01T00:00:00Z');
+
+    const res = await app.inject({ method: 'GET', url: '/tags/go/posts' });
+
+    // Ids are time-ordered, so the later post has the larger id.
+    expect(res.json<{ items: { slug: string }[] }>().items.map((item) => item.slug)).toEqual(['second', 'first']);
+  });
+
+  it('an unknown tag and a tag only drafts carry get the same 404, which says nothing about drafts', async () => {
+    const app = setup();
+    await post(app, 'draft', ['Secret'], false);
+
+    const unknown = await app.inject({ method: 'GET', url: '/tags/nothing/posts' });
+    const draftOnly = await app.inject({ method: 'GET', url: '/tags/secret/posts' });
+
+    expectNotFound(unknown);
+    expectNotFound(draftOnly);
+    expect(unknown.json()).toMatchObject({ detail: 'No published posts have the tag "nothing".' });
+    expect(draftOnly.json()).toMatchObject({ detail: 'No published posts have the tag "secret".' });
+  });
+
+  it.each(['Not%20A%20Slug', '%00', '-bad-', 'UPPER'])('a slug that can not be a tag slug (%s) gets a 404, not a database error', async (slug) => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/tags/${slug}/posts` });
+
+    expectNotFound(res);
+  });
+
+  it('a slug over 100 characters gets 414 problem+json', async () => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/tags/${'a'.repeat(101)}/posts` });
+
+    expect(res.statusCode).toBe(414);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+  });
+});
+
+describe('public routes never show a draft', () => {
+  it('no public response holds the slug, title or tag of a draft', async () => {
+    const app = setup();
+    await post(app, 'visible-post', ['shared'], true);
+    await post(app, 'secret-draft', ['shared', 'draft-only-tag'], false);
+    const unpublished = await post(app, 'was-public', ['shared', 'old-tag'], true);
+    await app.inject({ method: 'DELETE', url: `/posts/${unpublished}/publication` });
+
+    const responses = [
+      await app.inject({ method: 'GET', url: '/tags' }),
+      await app.inject({ method: 'GET', url: '/tags/shared/posts' }),
+      await app.inject({ method: 'GET', url: '/tags/draft-only-tag/posts' }),
+      await app.inject({ method: 'GET', url: '/tags/old-tag/posts' }),
+    ];
+
+    expect(responses.map((res) => res.statusCode)).toEqual([200, 200, 404, 404]);
+    for (const res of responses) {
+      expect(res.body).not.toContain('secret-draft');
+      expect(res.body).not.toContain('Post secret-draft');
+      expect(res.body).not.toContain('was-public');
+    }
+    // The visible post and its shared tag are there, so the checks above are not vacuous.
+    expect(responses[1]?.body).toContain('visible-post');
+    expect(responses[0]?.json()).toEqual({ items: [{ slug: 'shared', name: 'shared', postCount: 1 }] });
+  });
+});

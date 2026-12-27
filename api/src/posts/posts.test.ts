@@ -7,7 +7,8 @@ import { buildApp } from '../app.js';
 import { createDatabase } from '../db/database.js';
 import { captureLogs } from '../testing/capture-logs.js';
 import { waitFor } from '../testing/wait-for.js';
-import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
+import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
+import { loggedTestDatabase, resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post, PostStore } from './store.js';
 
@@ -59,9 +60,9 @@ describe('POST /posts', () => {
     expect(res.headers['content-type']).toMatch(/^application\/json/);
     const post = res.json<Record<string, unknown>>();
     expect(Object.keys(post).toSorted((a, b) => a.localeCompare(b))).toEqual(
-      ['body', 'createdAt', 'id', 'slug', 'status', 'title', 'updatedAt'],
+      ['body', 'createdAt', 'id', 'publishedAt', 'slug', 'status', 'tags', 'title', 'updatedAt'],
     );
-    expect(post).toMatchObject({ ...validPost, status: 'draft' });
+    expect(post).toMatchObject({ ...validPost, status: 'draft', publishedAt: null, tags: [] });
     expect(post.createdAt).toMatch(isoTimestamp);
     expect(post.updatedAt).toBe(post.createdAt);
     const created = Date.parse(String(post.createdAt));
@@ -450,11 +451,23 @@ describe('internal fields never leave the server', () => {
         const result = await inner.update(id, changes);
         return result.ok ? { ok: true, post: withNote(result.post) } : result;
       },
+      publish: async (id) => {
+        const post = await inner.publish(id);
+        return post && withNote(post);
+      },
+      setTags: async (id, tags) => {
+        const result = await inner.setTags(id, tags);
+        return result.ok ? { ok: true, post: withNote(result.post) } : result;
+      },
+      listPublicTags: async () => (await inner.listPublicTags()).map((tag) => Object.assign({ internalNote: 'do not publish' }, tag)),
+      listPublishedPostsWithTag: async (slug) =>
+        (await inner.listPublishedPostsWithTag(slug)).map((item) => Object.assign({ internalNote: 'do not publish' }, item)),
+      unpublish: (id) => inner.unpublish(id),
       remove: (id) => inner.remove(id),
     };
   }
 
-  it('drops a field the store adds from create, list, get and patch', async () => {
+  it('drops a field the store adds from every route that returns posts or tags', async () => {
     const app = buildApp({ store: leakyStore() });
 
     const created = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
@@ -466,7 +479,14 @@ describe('internal fields never leave the server', () => {
       await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { title: 'Changed' } }),
     ];
 
-    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200]);
+    responses.push(
+      await app.inject({ method: 'PUT', url: `/posts/${id}/tags`, payload: { tags: ['Go'] } }),
+      await app.inject({ method: 'PUT', url: `/posts/${id}/publication` }),
+      await app.inject({ method: 'GET', url: '/tags' }),
+      await app.inject({ method: 'GET', url: '/tags/go/posts' }),
+    );
+
+    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200, 200, 200, 200, 200]);
     for (const res of responses) {
       expect(res.body).not.toContain('internalNote');
       expect(res.body).not.toContain('do not publish');
@@ -785,6 +805,109 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
       expect(res.statusCode).toBe(200);
     } finally {
       await db.destroy();
+    }
+  });
+});
+
+describe('publishedAt and tags in the representation', () => {
+  /** Stores a post with the given tags, linked through the database. */
+  async function postWithTags(slug: string, tags: { slug: string; name: string }[]): Promise<string> {
+    const db = testDatabase();
+    const post = await db.insertInto('posts').values({ slug, title: slug }).returning('id').executeTakeFirstOrThrow();
+    for (const tag of tags) {
+      const row = await db
+        .insertInto('tags')
+        .values(tag)
+        .onConflict((conflict) => conflict.column('slug').doUpdateSet({ name: tag.name }))
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db.insertInto('post_tags').values({ post_id: post.id, tag_id: row.id }).execute();
+    }
+    return post.id;
+  }
+
+  const mixedCase = [
+    { slug: 'banana', name: 'Banana' },
+    { slug: 'apple', name: 'apple' },
+    { slug: 'cherry', name: 'cherry' },
+  ];
+  const sortedTags = [
+    { slug: 'apple', name: 'apple' },
+    { slug: 'banana', name: 'Banana' },
+    { slug: 'cherry', name: 'cherry' },
+  ];
+
+  it('a draft that was never published has publishedAt null, written as null in the JSON', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+
+    const res = await app.inject({ method: 'GET', url: `/posts/${String(post.id)}` });
+
+    expect(res.body).toContain('"publishedAt":null');
+    expect(res.body).toContain('"tags":[]');
+  });
+
+  it('shows the stored published_at as an ISO time', async () => {
+    const row = await testDatabase()
+      .insertInto('posts')
+      .values({ slug: 'out', title: 'Out', status: 'published', published_at: '2026-01-05T10:30:00.123Z' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/posts/${row.id}` });
+
+    expect(res.json()).toMatchObject({ status: 'published', publishedAt: '2026-01-05T10:30:00.123Z' });
+  });
+
+  it('a post with three tags lists, reads and changes with them sorted by lowercase name', async () => {
+    const id = await postWithTags('tagged', mixedCase);
+    const { app } = setup();
+
+    const list = await app.inject({ method: 'GET', url: '/posts' });
+    const one = await app.inject({ method: 'GET', url: `/posts/${id}` });
+    const changed = await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { title: 'Changed' } });
+
+    expect(list.json<{ items: { tags: unknown }[] }>().items[0]?.tags).toEqual(sortedTags);
+    expect(one.json<{ tags: unknown }>().tags).toEqual(sortedTags);
+    expect(changed.json<{ tags: unknown }>().tags).toEqual(sortedTags);
+  });
+
+  it.each([3, 10])('GET /posts for %i tagged posts runs one query', async (count) => {
+    for (let i = 0; i < count; i++) await postWithTags(`post-${i}`, mixedCase);
+    const logged = loggedTestDatabase();
+    try {
+      const app = buildApp({ store: createPostgresPostStore(logged.db) });
+
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+
+      expect(res.json<{ items: unknown[] }>().items).toHaveLength(count);
+      expect(logged.queries).toHaveLength(1);
+    } finally {
+      await logged.destroy();
+    }
+  });
+});
+
+describe('a write waits for the post it changes', () => {
+  it('a PATCH waits while another transaction holds the post, then succeeds', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+    const holder = separateTestDatabase({ applicationName: 'test-holder' });
+    try {
+      let patch: Promise<LightMyRequestResponse> | undefined;
+      await holder.transaction().execute(async (trx) => {
+        await sql`SELECT 1 FROM posts WHERE id = ${String(post.id)} FOR UPDATE`.execute(trx);
+        patch = app.inject({ method: 'PATCH', url: `/posts/${String(post.id)}`, payload: { title: 'Changed' } });
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
+      });
+
+      const res = await patch;
+
+      expect(res?.statusCode).toBe(200);
+      expect(res?.json()).toMatchObject({ title: 'Changed' });
+    } finally {
+      await holder.destroy();
     }
   });
 });
