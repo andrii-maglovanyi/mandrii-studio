@@ -1,6 +1,6 @@
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
-import type { ContactConfig } from '../config.js';
+import { type ContactConfig, turnstileTestSecrets } from '../config.js';
 import { sendProblem, sendRejectedProblem } from '../problem.js';
 import { notify, realResendUrl, realTelegramUrl } from './notify.js';
 import { ContactBody } from './schemas.js';
@@ -38,6 +38,14 @@ export interface ContactPluginOptions extends ContactOptions {
 
 export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = async (app, options) => {
   const { store, config, track } = options;
+
+  // Once, at startup, so a host that forgot NODE_ENV=production shows it in
+  // its first log lines (design.md §6).
+  const off = [...(config.email ? [] : ['email']), ...(config.telegram ? [] : ['telegram'])];
+  if (off.length > 0) app.log.info({ off }, 'contact notifications off');
+  if (turnstileTestSecrets.includes(config.turnstileSecretKey)) {
+    app.log.warn("the contact form has no real human check: TURNSTILE_SECRET_KEY is one of Cloudflare's test secrets");
+  }
   const notifyOptions = {
     config,
     store,

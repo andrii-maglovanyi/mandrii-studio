@@ -6,6 +6,9 @@ import { resetDatabase } from '../testing/database.js';
 import { verifyTurnstile } from './turnstile.js';
 
 beforeEach(resetDatabase);
+
+/** Leaves out the startup warning about the test secret (startup.test.ts covers it). */
+const withoutStartup = (lines: Record<string, unknown>[]) => lines.filter((line) => line.service !== undefined);
 const fake = useFakeServices();
 
 const send = (app: ReturnType<typeof contactApp>, payload: object = validContact) =>
@@ -74,7 +77,8 @@ describe('POST /contact Turnstile check', () => {
     ['a 200 without a boolean success', { status: 200, json: { success: 'true' } }, 'invalid-response'],
     ['a 200 that is JSON null', { status: 200, json: null }, 'invalid-response'],
   ] as const)('answers 503 for %s, logs a warn line and stores nothing', async (_what, answer, outcome) => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     fake().siteverify.respond(answer);
 
     const res = await send(contactApp(fake(), {}, logger));
@@ -86,7 +90,8 @@ describe('POST /contact Turnstile check', () => {
   });
 
   it('answers 503 when siteverify is unreachable', async () => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     const urls = { ...fake().urls, turnstile: 'http://127.0.0.1:1' };
 
     const res = await send(contactApp(fake(), { urls }, logger));

@@ -85,7 +85,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - an emoji at the cut is never split.
 
   Verify they pass.
-- [ ] 4.4 Notifications off outside production. Start with failing tests:
+- [x] 4.4 Notifications off outside production. Start with failing tests:
   - with no Telegram configuration, no Telegram request is made and `telegram_sent_at` stays empty;
   - the same holds for email;
   - one startup line says which notifications are off;

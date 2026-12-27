@@ -7,6 +7,9 @@ import { waitFor } from '../testing/wait-for.js';
 import { createPostgresContactStore } from './postgres-store.js';
 
 beforeEach(resetDatabase);
+
+/** Leaves out the startup warning about the test secret (startup.test.ts covers it). */
+const withoutStartup = (lines: Record<string, unknown>[]) => lines.filter((line) => line.service !== undefined);
 const fake = useFakeServices();
 
 type App = ReturnType<typeof contactApp>;
@@ -46,7 +49,8 @@ describe('notifications', () => {
   });
 
   it('leaves telegram_sent_at empty when Telegram hangs, logging timeout, and still records the email', async () => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     fake().telegram.respond('hang');
     const app = notifying(logger);
 
@@ -60,7 +64,8 @@ describe('notifications', () => {
   });
 
   it('leaves emailed_at empty when Resend answers 500, logging one warn line, and still records Telegram', async () => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     fake().email.respond({ status: 500, json: { message: 'boom' } });
     const app = notifying(logger);
 
@@ -87,7 +92,8 @@ describe('notifications', () => {
   });
 
   it('logs record-failed with only the error code when a time cannot be recorded, and keeps running', async () => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     const real = createPostgresContactStore(testDatabase());
     const failing = Object.assign(new Error('connection lost while updating ann@example.com'), { code: '57P01' });
     const store = { create: (message: Parameters<typeof real.create>[0]) => real.create(message), markSent: () => Promise.reject(failing) };
@@ -135,7 +141,8 @@ describe('what counts as sent', () => {
     ['a numeric id', { status: 200, json: { id: 7 } }],
     ['a body that is not JSON', { status: 200, text: 'ok' }],
   ] as const)('leaves emailed_at empty when Resend answers 200 with %s', async (_what, answer) => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     fake().email.respond(answer);
     const app = notifying(logger);
 
@@ -154,7 +161,8 @@ describe('what counts as sent', () => {
     ['ok as a string', { status: 200, json: { ok: 'true' } }],
     ['a body that is not JSON', { status: 200, text: 'ok' }],
   ] as const)('leaves telegram_sent_at empty when Telegram answers 200 with %s', async (_what, answer) => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     fake().telegram.respond(answer);
     const app = notifying(logger);
 
@@ -168,7 +176,8 @@ describe('what counts as sent', () => {
   });
 
   it('logs outcome network when a service cannot be reached', async () => {
-    const { logger, warnLines } = captureLogs();
+    const { logger, warnLines: allWarnLines } = captureLogs();
+    const warnLines = () => withoutStartup(allWarnLines());
     const app = contactApp(fake(), { config: fullContactConfig, urls: { ...fake().urls, telegram: 'http://127.0.0.1:1' } }, logger);
 
     await send(app);
