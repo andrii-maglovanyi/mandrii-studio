@@ -21,9 +21,15 @@ export interface Cleanup {
  */
 export function startContactCleanup({ store, log, intervalMs = 24 * 60 * 60 * 1000 }: CleanupOptions): Cleanup {
   const run = async () => {
-    const deleted = await store.deleteExpired();
-    // The count only: never a name, email or message.
-    if (deleted > 0) log.info({ deleted }, 'expired contact messages deleted');
+    try {
+      const deleted = await store.deleteExpired();
+      // The count only: never a name, email or message.
+      if (deleted > 0) log.info({ deleted }, 'expired contact messages deleted');
+    } catch (error) {
+      // Database down or a statement timeout: the next run tries again, a day
+      // later changes nothing for retention. logging.ts redacts row detail.
+      log.error({ err: error }, 'contact cleanup failed');
+    }
     setTimeout(() => void run(), intervalMs).unref();
   };
   void run();

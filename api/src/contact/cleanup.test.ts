@@ -71,6 +71,26 @@ describe('the contact cleanup', () => {
     expect(lines[0]).toMatchObject({ level: 30, deleted: 2, msg: 'expired contact messages deleted' });
   });
 
+  it('logs a failed run at error level and still runs at the next interval', async () => {
+    const { log, lines } = logs();
+    let calls = 0;
+    const store = {
+      deleteExpired: () => {
+        calls += 1;
+        if (calls === 1) return Promise.reject(Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' }));
+        return Promise.resolve(1);
+      },
+    };
+    cleanup = startContactCleanup({ store, log, intervalMs });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lines).toMatchObject([{ level: 50, msg: 'contact cleanup failed', err: { code: 'ECONNREFUSED' } }]);
+
+    await vi.advanceTimersByTimeAsync(intervalMs);
+    expect(calls).toBe(2);
+    expect(lines[1]).toMatchObject({ level: 30, deleted: 1 });
+  });
+
   it('logs nothing when a run deletes nothing', async () => {
     const { log, lines } = logs();
     const store = storeAnswering(0);
