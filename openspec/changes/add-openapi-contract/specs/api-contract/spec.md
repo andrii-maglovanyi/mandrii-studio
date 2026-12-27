@@ -13,6 +13,10 @@ The repository SHALL hold `api/openapi.yaml`, an OpenAPI 3.1 document listing ev
 - **WHEN** a client reads `api/openapi.yaml`
 - **THEN** it lists `GET /posts/{slug}`, `PATCH /studio/posts/{id}`, `POST /contact` and `GET /health`, each once
 
+#### Scenario: Exactly the served operations
+- **WHEN** a client lists the method and path of every operation in `api/openapi.yaml`
+- **THEN** the list is exactly `GET /health`, `GET /posts`, `GET /posts/{slug}`, `GET /tags`, `GET /tags/{slug}/posts`, `GET /studio/posts`, `POST /studio/posts`, `GET /studio/posts/{id}`, `PATCH /studio/posts/{id}`, `DELETE /studio/posts/{id}`, `PUT /studio/posts/{id}/publication`, `DELETE /studio/posts/{id}/publication`, `PUT /studio/posts/{id}/tags` and `POST /contact`
+
 #### Scenario: No HEAD routes
 - **WHEN** a client reads `api/openapi.yaml`
 - **THEN** no operation uses the method HEAD
@@ -48,7 +52,7 @@ The document SHALL declare `openapi: 3.1.0` and validate against the OpenAPI 3.1
 - **THEN** the validity check fails and names the problem
 
 ### Requirement: Each operation is identified and described
-Every operation SHALL have an `operationId` unique in the document, exactly one tag out of `public`, `studio`, `contact` and `health`, a `summary`, and a `description` on every response that is not the generator's default text. Every `studio` operation's description SHALL say it is for the owner and not yet protected by login. `npm test` SHALL fail when any of these is missing.
+Every operation SHALL have an `operationId` unique in the document, exactly one tag out of `public`, `studio`, `contact` and `health`, a `summary`, and a `description` on every response that is not the generator's default text. Every `studio` operation's description SHALL say it is intended for owner use and currently unauthenticated. `npm test` SHALL fail when any of these is missing.
 
 #### Scenario: Complete operation
 - **WHEN** a client reads `GET /posts/{slug}` in the document
@@ -56,7 +60,7 @@ Every operation SHALL have an `operationId` unique in the document, exactly one 
 
 #### Scenario: Owner route
 - **WHEN** a client reads `DELETE /studio/posts/{id}` in the document
-- **THEN** it has the tag `studio`, its description says it is for the owner and not yet protected by login, and it declares no security requirement
+- **THEN** it has the tag `studio`, and its description says it is intended for owner use and currently unauthenticated
 
 #### Scenario: Missing operationId
 - **WHEN** a route is registered without an `operationId`
@@ -119,16 +123,39 @@ Problem bodies SHALL keep exactly the members and values they had before the err
 - **WHEN** handling `GET /posts` throws an unexpected error
 - **THEN** the API responds 500 with a problem+json body, as before
 
-### Requirement: Shared shapes are named components
-Each shape used by more than one operation, and every request body and problem, SHALL appear once under `components.schemas` with a stable name and be referenced with `$ref` wherever it is used.
+### Requirement: The contract declares no authentication yet
+No operation SHALL declare `security`, and the document SHALL have no `components.securitySchemes`, until owner login exists. `npm test` SHALL fail when either appears.
+
+#### Scenario: No security anywhere
+- **WHEN** a client reads the document
+- **THEN** no operation has a `security` field and `components` has no `securitySchemes`
+
+#### Scenario: Security added early
+- **WHEN** a route declares a security requirement before login exists
+- **THEN** `npm test` fails and names the route
+
+### Requirement: Shared bodies are named components
+Every request body schema, every response body schema, `Problem`, and each object schema nested in them that more than one of them uses SHALL appear once under `components.schemas` with the stable name the design lists, and be referenced with `$ref` everywhere it is used, including inside other components. Path and query parameters SHALL stay expanded as parameters.
 
 #### Scenario: The post
 - **WHEN** a client reads `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` in the document
 - **THEN** both 200 responses reference the same `Post` component
 
+#### Scenario: Nested reuse
+- **WHEN** a client reads the components
+- **THEN** `PostList` items reference `Post`, `PostPage` items reference `PostSummary`, the tags of `Post`, `PostSummary` and `PublicPost` reference `Tag`, and `Problem.errors` items reference `FieldError`
+
 #### Scenario: Problem
 - **WHEN** a client reads any error response in the document
 - **THEN** it references the `Problem` component instead of repeating its fields
+
+#### Scenario: Stable names only
+- **WHEN** a client lists the keys of `components.schemas`
+- **THEN** they are exactly the names the design lists, and none is a generated name such as `def-0`
+
+#### Scenario: Parameters stay expanded
+- **WHEN** a client reads `GET /posts` and `GET /studio/posts/{id}`
+- **THEN** `limit` and `cursor` are query parameters and `id` is a path parameter, not references to a component
 
 ### Requirement: Timestamps are documented as date-time
 Every timestamp field (`publishedAt`, `createdAt`, `updatedAt`) SHALL be documented as a string with `format: date-time`; `publishedAt` on the owner's post also allows null. The values the API sends SHALL not change.

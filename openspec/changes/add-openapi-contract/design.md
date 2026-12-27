@@ -38,7 +38,7 @@ It's registered in `buildApp`, before the route plugins, in production too. A pl
 - 3.1, not 3.0: nullable fields compile to `anyOf: [{ type: string }, { type: 'null' }]`, which 3.0 doesn't allow. 3.1's schemas are JSON Schema 2020-12, which TypeBox targets. 3.2 (released 2025) is supported by the generator, but client tooling such as `openapi-typescript` 7 reads 3.0 and 3.1.
 - YAML, because the plan names `openapi.yaml` and a YAML diff reads well in a pull request. The generator writes it through the `yaml` package it already depends on.
 - In `api/`, because the contract belongs to the service that serves it. links/ and publisher/ will keep their own next to their code. `web/` will read `../api/openapi.yaml` at build time (decided in the web change).
-- `info.title` is `Mandrii Studio API`; `info.version` is read from `api/package.json` (`0.0.0` today, so one place sets both). `info.description` covers what applies to every operation: `X-Request-Id` (sent back on every response, and taken from the request when given), problem+json errors, and that `/studio` routes have no login yet. No `servers`: the default `/` fits any host.
+- `info.title` is `Mandrii Studio API`; `info.version` is read from `api/package.json` (`0.0.0` today, so one place sets both). `info.description` covers what applies to every operation: `X-Request-Id` (sent back on every response, and taken from the request when given), problem+json errors, and that `/studio` routes are intended for owner use and currently unauthenticated. No `servers`: the default `/` fits any host.
 
 ### 3. A builder module and a write script
 
@@ -54,7 +54,7 @@ Bodyless successes are declared as `{ description, type: 'null' }`. In the spike
 
 ### 5. One `Problem` schema, declared on every route
 
-`api/src/problem.ts` gains TypeBox `Problem` and `FieldError` schemas matching the `Problem` interface, plus a helper that builds a route's error responses from a map of status to description, each `application/problem+json` with `Problem`, and always adds `default`.
+`api/src/problem.ts` gains TypeBox `Problem` and `FieldError` schemas matching the `Problem` interface, registered with `app.addSchema` like the other components (§6), plus a helper that builds a route's error responses from a map of status to description, each `application/problem+json` with `Problem`, and always adds `default`.
 
 Declared on the routes, not added to the document only (through the generator's `transform`): then the same schema describes and serializes the body, and there's one source. The cost is that problem bodies now go through the serializer. In the spike:
 
@@ -72,12 +72,36 @@ Which 4xx each route lists explicitly: what the route itself decides (404, 409, 
 
 ### 6. Named components with `$id` and a `transform`
 
-Shared schemas get an `$id` (`Post`, `PostList`, `PostSummary`, `PostPage`, `PublicPost`, `Tag`, `TagList`, `NewPost`, `PostChanges`, `TagsUpdate`, `ContactMessage`, `Health`, `Problem`, `FieldError`) and are added once with `app.addSchema` in `buildApp`. Routes keep passing the TypeBox objects themselves, so handler types stay exact.
+The components, and the TypeBox schemas they come from:
 
-Passed inline, the generator copies each object into every operation with no name. The generator's `transform` option walks each route's `body` and `response` and replaces every nested object whose `$id` is a registered schema with `{ $ref: '<id>#' }`; the generator then emits it as `#/components/schemas/<id>`. The spike produced `$ref: "#/components/schemas/Post"` and `.../Problem` this way, and the document still validated. `params` and `querystring` aren't swapped: OpenAPI needs them expanded into parameters.
+| Component | Schema today | Used by |
+|---|---|---|
+| `Post` | `PostResponse` | owner post responses, `PostList` |
+| `PostList` | `PostListResponse` | `GET /studio/posts` |
+| `PostSummary` | `PublishedPostSummaryResponse` | `PostPage` |
+| `PostPage` | `PublishedPostPageResponse` | both public lists |
+| `PublicPost` | `PublicPostResponse` | `GET /posts/{slug}` |
+| `Tag` | `TagRefResponse`, and the inline tag object in `PostResponse` (one schema after this change) | `Post`, `PostSummary`, `PublicPost` |
+| `TagList` | `TagListResponse` | `GET /tags` (its item, with `postCount`, has one use and stays inline) |
+| `NewPost` | `NewPostBody` | `POST /studio/posts` |
+| `PostChanges` | `PostChangesBody` (derived from `NewPostBody` with `Type.Partial`, so it gets its own `$id`) | `PATCH /studio/posts/{id}` |
+| `TagsUpdate` | `TagsBody` | `PUT /studio/posts/{id}/tags` |
+| `ContactMessage` | `ContactBody` | `POST /contact` |
+| `Health` | `HealthResponse` | `GET /health` |
+| `Problem` | new (§5) | every error response |
+| `FieldError` | new (§5) | `Problem.errors` |
+
+Each gets an `$id` equal to its component name. Routes keep passing the TypeBox objects themselves, so handler types stay exact. Three pieces turn them into named components:
+
+1. **`refResolver.buildLocalReference`** returns the schema's `$id` as the component key. Without it the generator names components `def-0`, `def-1`, ... ([Managing your $refs](https://github.com/fastify/fastify-swagger/tree/v9.10.0#managing-your-refs)). The spike set it; it was missing from the first version of this design.
+2. **The registered copies use references inside.** Each schema is added with `app.addSchema` in `buildApp` as a copy in which every nested object carrying a registered `$id` is replaced by `{ $ref: '<id>#' }`, leaves first (`Tag` and `FieldError` before what uses them). The generator builds `components.schemas` from these copies and strips `$id` while doing it, so a nested object added inline would be copied into every component that uses it, unnamed (spike: `Problem.errors` items came out inline). One function derives the copy from the TypeBox object, so the two can't differ. In the spike, the route passed the inline `Post` and `NewPost` while the reference copies were registered, and validation (a bad nested `slug` got 400), serialization (an extra field was dropped) and the document (`Post.tags.items` became `$ref: "#/components/schemas/Tag"`) all came out as intended.
+3. **A `transform`** walks each route's `body` and `response` and replaces every object carrying a registered `$id` with `{ $ref: '<id>#' }`. Without it, the generator copies the route's own inline object into each operation. `params` and `querystring` aren't swapped: OpenAPI needs them expanded into parameters, which is normal generator output.
+
+Tests check the exact list of component keys (no `def-*`), every nested reference listed in the spec's "Nested reuse" scenario, and that parameters stay expanded.
 
 - Over `Type.Ref('Post')` in the routes: the generator names it directly, but `Static` of a ref doesn't type-check the reply (a probe accepted `{ id: 1 }`), so handlers would lose their type check.
-- Ajv and the serializer accept the same `$id`'d object on several routes alongside `addSchema` (spike: two routes sharing a body schema validated and rejected as before).
+- Over a vendor marker such as `x-component` that survives into the document: Ajv's strict mode rejects unknown keywords (spike: "strict mode: unknown keyword").
+- Over structural matching in `transformObject` (replace any nested object equal to a component): it works without `$id`, but two equal shapes with different meanings would be merged silently.
 
 ### 7. Operation names and tags
 
@@ -106,9 +130,11 @@ Client generators name functions after `operationId`, so these are part of the c
 
 1. **Drift:** it equals the bytes of `api/openapi.yaml`. The failure message says to run `npm run openapi -w api`. This is how CI proves the contract matches the code, and it needs no workflow change.
 2. **Validity:** `@seriousme/openapi-schema-validator` validates it against the OpenAPI 3.1 schema and resolves its `$ref`s.
-3. **Completeness (guard):** for each operation, a unique `operationId`, exactly one of the four tags, a `summary`, a description on every response other than the generator's `Default Response`, at least one 2xx, a `default` problem+json response, and the owner note on `studio` operations. It names the route that fails. This replaces the backlog's "Response-schema guard" item.
+3. **Completeness (guard):** for each operation, a unique `operationId`, exactly one of the four tags, a `summary`, a description on every response other than the generator's `Default Response`, at least one 2xx, a `default` problem+json response, the owner note on `studio` operations ("intended for owner use; currently unauthenticated"), and no `security` on any operation. Separately, the document has no `components.securitySchemes`. It names the route that fails. This replaces the backlog's "Response-schema guard" item.
 
 Plus targeted tests for the spec's scenarios (204/202 with no content, the per-route error codes, `Location` and `Retry-After`, components, `date-time`), and route tests that problem bodies are unchanged.
+
+The same check runs on the committed file from the command line with `npm run openapi:validate -w api`, a script that calls the package's `validate-api` binary. Not `npx validate-api`: an unrelated npm package has that name, and `npx` could fetch it.
 
 Validator choice: `@seriousme/openapi-schema-validator` (MIT) is a small library by the author of fastify-openapi-glue; of its dependencies only `ajv-draft-04` isn't already in the lockfile. Alternatives: `@apidevtools/swagger-parser` (similar, more dependencies), Redocly CLI (also lints, but sends usage data by default and is far larger), or no validity check (trusting the generator).
 
