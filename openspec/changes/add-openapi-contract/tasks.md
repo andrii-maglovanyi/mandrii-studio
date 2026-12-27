@@ -69,7 +69,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 5. Error responses
 
-- [ ] 5.1 The `Problem` schema, on the public and health routes. Start with a failing test: `GET /posts/{slug}` documents a `default` response of `application/problem+json` that references `#/components/schemas/Problem`. Add `Problem` and `FieldError` to `api/src/problem.ts` (TypeBox, matching the `Problem` interface) and to the components list (design.md §6). Add the helper from design.md §5 and use it for `default` on the four public routes and `GET /health`. Then add tests:
+- [x] 5.1 The `Problem` schema, on the public and health routes. Start with a failing test: `GET /posts/{slug}` documents a `default` response of `application/problem+json` that references `#/components/schemas/Problem`. Add `Problem` and `FieldError` to `api/src/problem.ts` (TypeBox, matching the `Problem` interface) and to the components list (design.md §6). Add the helper from design.md §5 and use it for `default` on the four public routes and `GET /health`. Then add tests:
   - `Problem.errors` items reference `FieldError`
   - `GET /posts/nothing` responds 404 with exactly `type`, `title`, `status`, `detail`, `instance` and `requestId`
   - `GET /posts` with a store that throws responds 500 problem+json

@@ -7,26 +7,43 @@ import type {
   FastifyServerOptions,
   FastifyRequest,
 } from 'fastify';
+import { type Static, Type } from 'typebox';
 import { applyRequestId } from './request-id.js';
 
-export interface FieldError {
-  /** Field name, or "" when the whole body is invalid. */
-  field: string;
-  message: string;
-}
+/** One invalid field in a problem's `errors`. */
+export const FieldErrorResponse = Type.Object(
+  {
+    /** Field name, or "" when the whole body is invalid. */
+    field: Type.String(),
+    message: Type.String(),
+  },
+  { additionalProperties: false },
+);
 
-/** RFC 9457 problem details. */
-export interface Problem {
-  type: string;
-  title: string;
-  status: number;
-  detail: string;
-  /** Path of the request that failed, without its query string. */
-  instance: string;
-  /** Same as the X-Request-Id header and the logs' `requestId` (an RFC 9457 extension member). */
-  requestId: string;
-  errors?: FieldError[];
-}
+/**
+ * RFC 9457 problem details: the body of every error. Routes declare it for
+ * their error responses (openapi/responses.ts), so the serializer writes
+ * exactly these members; one this schema doesn't list is dropped, and a
+ * missing required one makes the serializer fail with a 500.
+ */
+export const ProblemResponse = Type.Object(
+  {
+    type: Type.String(),
+    title: Type.String(),
+    status: Type.Integer(),
+    detail: Type.String(),
+    /** Path of the request that failed, without its query string. */
+    instance: Type.String(),
+    /** Same as the X-Request-Id header and the logs' `requestId` (an RFC 9457 extension member). */
+    requestId: Type.String(),
+    errors: Type.Optional(Type.Array(FieldErrorResponse)),
+  },
+  { additionalProperties: false },
+);
+
+export type FieldError = Static<typeof FieldErrorResponse>;
+
+export type Problem = Static<typeof ProblemResponse>;
 
 /** Request path without the query string, which can hold tokens. */
 export function pathOf(url: string): string {

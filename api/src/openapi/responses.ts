@@ -1,4 +1,5 @@
 import type { TSchema } from 'typebox';
+import { ProblemResponse } from '../problem.js';
 
 // Route response helpers in OpenAPI's shape (design.md §4). Fastify reads the
 // `content` form for serialization and the TypeBox provider still types the
@@ -18,4 +19,17 @@ export function json<S extends TSchema>(description: string, schema: S) {
  */
 export function noBody(description: string): { description: string; type: string } {
   return { description, type: 'null' };
+}
+
+function problem(description: string) {
+  return { description, content: { 'application/problem+json': { schema: ProblemResponse } } };
+}
+
+/**
+ * A route's error responses (design.md §5): the given statuses, each with
+ * what it means on that route, plus `default` for every other error.
+ */
+export function errors(statuses: Record<number, string> = {}) {
+  const listed = Object.fromEntries(Object.entries(statuses).map(([status, text]) => [status, problem(text)]));
+  return { ...listed, default: problem('Any other error, such as 500 when the server fails.') };
 }

@@ -120,6 +120,7 @@ describe('named components', () => {
   it('has exactly the components the contract names', () => {
     expect(Object.keys(components()).toSorted((a, b) => a.localeCompare(b))).toEqual([
       'ContactMessage',
+      'FieldError',
       'Health',
       'NewPost',
       'Post',
@@ -127,6 +128,7 @@ describe('named components', () => {
       'PostList',
       'PostPage',
       'PostSummary',
+      'Problem',
       'PublicPost',
       'Tag',
       'TagList',
@@ -156,6 +158,59 @@ describe('success responses', () => {
   it('documents 201 with the post and a Location header on POST /studio/posts', () => {
     expect(jsonSchemaOf('post', '/studio/posts', '201')).toEqual({ $ref: '#/components/schemas/Post' });
     expect(responsesOf('post', '/studio/posts')['201']?.headers).toHaveProperty('Location');
+  });
+});
+
+/** The schema of one response's application/problem+json content. */
+function problemSchemaOf(method: string, path: string, status: string): unknown {
+  const responses = operation(method, path).responses as Record<string, { content?: Record<string, { schema?: unknown }> }>;
+  return responses[status]?.content?.['application/problem+json']?.schema;
+}
+
+const problemRef = { $ref: '#/components/schemas/Problem' };
+
+describe('error responses', () => {
+  it('documents a default problem+json response on GET /posts/{slug}', () => {
+    expect(problemSchemaOf('get', '/posts/{slug}', 'default')).toEqual(problemRef);
+  });
+
+  it('references FieldError from Problem.errors', () => {
+    const problem = components().Problem as { properties: { errors: { items: unknown } } };
+    expect(problem.properties.errors.items).toEqual({ $ref: '#/components/schemas/FieldError' });
+  });
+});
+
+describe('problem bodies sent through the documented schema', () => {
+  it('keep every member of a route-decided 404', async () => {
+    const store = { getPublishedPost: () => Promise.resolve(undefined) } as unknown as PostStore;
+    const app = buildApp({ store });
+    try {
+      const res = await app.inject({ method: 'GET', url: '/posts/nothing' });
+      expect(res.statusCode).toBe(404);
+      expect(Object.keys(res.json<object>()).toSorted((a, b) => a.localeCompare(b))).toEqual([
+        'detail',
+        'instance',
+        'requestId',
+        'status',
+        'title',
+        'type',
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('still answer a server failure with a 500 problem', async () => {
+    const store = { listPublishedPosts: () => Promise.reject(new Error('boom')) } as unknown as PostStore;
+    const app = buildApp({ store });
+    try {
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+      expect(res.statusCode).toBe(500);
+      expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(res.json()).toMatchObject({ status: 500, instance: '/posts' });
+    } finally {
+      await app.close();
+    }
   });
 });
 

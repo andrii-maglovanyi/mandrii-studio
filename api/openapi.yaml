@@ -253,6 +253,44 @@ components:
           maxLength: 200
           pattern: ^[^\u0000]*$
       additionalProperties: false
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+      additionalProperties: false
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - requestId
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+      additionalProperties: false
 paths:
   /health:
     get:
@@ -263,6 +301,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /posts:
     get:
       parameters:
@@ -286,6 +330,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostPage"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /posts/{slug}:
     get:
       parameters:
@@ -301,6 +351,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicPost"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /tags:
     get:
       responses:
@@ -310,6 +366,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TagList"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /tags/{slug}/posts:
     get:
       parameters:
@@ -338,6 +400,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostPage"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /studio/posts:
     get:
       responses:

@@ -12,6 +12,7 @@ import {
   TagRefResponse,
   TagsBody,
 } from '../posts/schemas.js';
+import { FieldErrorResponse, ProblemResponse } from '../problem.js';
 
 /**
  * The schemas the document names, and their component names (design.md §6).
@@ -33,6 +34,8 @@ const named: readonly (readonly [string, object])[] = [
   ['PostChanges', PostChangesBody],
   ['TagsUpdate', TagsBody],
   ['ContactMessage', ContactBody],
+  ['FieldError', FieldErrorResponse],
+  ['Problem', ProblemResponse],
 ];
 
 const nameOf = new Map<object, string>(named.map(([name, schema]) => [schema, name]));
