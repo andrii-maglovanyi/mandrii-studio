@@ -22,6 +22,11 @@ export interface PublishedPostSummary {
   tags: TagRef[];
 }
 
+/** What a visitor sees of one published post: the summary plus the body. */
+export interface PublishedPost extends PublishedPostSummary {
+  body: string;
+}
+
 export interface Post {
   id: string;
   title: string;
@@ -74,6 +79,8 @@ export interface PostStore {
   listPublicTags(): Promise<PublicTag[]>;
   /** Published posts that carry the tag, newest first. Empty for an unknown tag or one only drafts carry. */
   listPublishedPostsWithTag(tagSlug: string): Promise<PublishedPostSummary[]>;
+  /** The published post with that slug. Undefined for an unknown slug, a draft, or a value that can't be a slug. */
+  getPublishedPost(slug: string): Promise<PublishedPost | undefined>;
   /** Sets a published post back to a draft, keeping `publishedAt`. Resolves false when no post has that id. */
   unpublish(id: string): Promise<boolean>;
 }

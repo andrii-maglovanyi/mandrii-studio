@@ -19,7 +19,7 @@ Every task is test first: the named test fails on an assertion before the code c
 
 ## 2. One published post by slug
 
-- [ ] 2.1 Add `GET /posts/:slug`. Start with a failing test in a new `api/src/posts/public-posts.test.ts`: a published post responds 200 with exactly `slug`, `title`, `body`, `publishedAt` and `tags`. Then add tests for:
+- [x] 2.1 Add `GET /posts/:slug`. Start with a failing test in a new `api/src/posts/public-posts.test.ts`: a published post responds 200 with exactly `slug`, `title`, `body`, `publishedAt` and `tags`. Then add tests for:
   - a draft and an unpublished post: 404 with the same `title` as an unknown slug, and a `detail` that doesn't say whether the post exists
   - an unknown slug, `Not%20A%20Slug` and `%00`: 404
   - a 101-character slug: 414

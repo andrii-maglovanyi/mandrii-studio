@@ -80,19 +80,27 @@ export const TagListResponse = Type.Object(
 
 export const TagParams = Type.Object({ slug: Type.String() }, { additionalProperties: false });
 
+const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false });
+
+const publishedPostFields = {
+  slug: Type.String(),
+  title: Type.String(),
+  publishedAt: Type.String(),
+  tags: Type.Array(TagRefResponse),
+};
+
+/** A published post in a public list: no body, no ids. */
+const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
+
 export const PublishedPostListResponse = Type.Object(
-  {
-    items: Type.Array(
-      Type.Object(
-        {
-          slug: Type.String(),
-          title: Type.String(),
-          publishedAt: Type.String(),
-          tags: Type.Array(Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false })),
-        },
-        { additionalProperties: false },
-      ),
-    ),
-  },
+  { items: Type.Array(PublishedPostSummaryResponse) },
   { additionalProperties: false },
 );
+
+/** GET /posts/{slug}: the summary plus the body. No id, status or other times. */
+export const PublicPostResponse = Type.Object(
+  { ...publishedPostFields, body: Type.String() },
+  { additionalProperties: false },
+);
+
+export const SlugParams = Type.Object({ slug: Type.String() }, { additionalProperties: false });

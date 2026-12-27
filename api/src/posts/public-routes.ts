@@ -1,10 +1,20 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { sendRejectedProblem } from '../problem.js';
-import { PublishedPostListResponse, TagListResponse, TagParams } from './schemas.js';
+import { PublicPostResponse, PublishedPostListResponse, SlugParams, TagListResponse, TagParams } from './schemas.js';
 import type { PostRoutesOptions } from './studio-routes.js';
 
 /** What any visitor can read: published posts and the tags they carry. Never drafts. */
 export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
+  app.get(
+    '/posts/:slug',
+    { schema: { params: SlugParams, response: { 200: PublicPostResponse } } },
+    async (request, reply) => {
+      const post = await store.getPublishedPost(request.params.slug);
+      // The same answer for an unknown slug and a draft's, so it doesn't reveal drafts.
+      return post ?? sendRejectedProblem(reply, 404, `No published post has the slug "${request.params.slug}".`);
+    },
+  );
+
   app.get(
     '/tags',
     { schema: { response: { 200: TagListResponse } } },
