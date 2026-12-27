@@ -224,6 +224,21 @@ describe('readConfig: contact variables', () => {
     expect(errors).toEqual([`${name} must not contain whitespace or control characters.`]);
   });
 
+  // The token goes into the Bot API URL path, so `/`, `?`, `#` or `%` would change the request.
+  it.each(['123456', ':abc', '123456:', 'abc:def', '123456:abc/def', '123456:abc?x=1', '123456:abc#x', '123456:ab%2Fc', '12:34:56'])(
+    'rejects TELEGRAM_BOT_TOKEN %j without quoting it',
+    (TELEGRAM_BOT_TOKEN) => {
+      expect(errorsOf({ ...production, TELEGRAM_BOT_TOKEN })).toEqual([
+        'TELEGRAM_BOT_TOKEN must be digits, a colon, then letters, digits, "_" or "-", as BotFather gives it.',
+      ]);
+    },
+  );
+
+  it.each(['1:a', '123456789:AAF-x_yZ09abcdefghijklmnopqrstuvwxy'])('accepts TELEGRAM_BOT_TOKEN %j', (TELEGRAM_BOT_TOKEN) => {
+    const result = readConfig({ ...production, TELEGRAM_BOT_TOKEN });
+    expect(result.ok && result.config.contact.telegram?.botToken).toBe(TELEGRAM_BOT_TOKEN);
+  });
+
   it('rejects CONTACT_EMAIL_TO "owner"', () => {
     expect(errorsOf({ ...production, CONTACT_EMAIL_TO: 'owner' })).toEqual(['CONTACT_EMAIL_TO must be an email address.']);
   });

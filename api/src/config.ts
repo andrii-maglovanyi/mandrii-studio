@@ -102,6 +102,11 @@ function readContact(
   }
   if (to !== undefined && !isEmail(to)) errors.push('CONTACT_EMAIL_TO must be an email address.');
   const [botToken, chatId] = telegramVariables.map(read);
+  // BotFather's shape. The token is part of the Bot API URL path, so `/`,
+  // `?`, `#` or `%` in a mistyped one would quietly change the request.
+  if (botToken !== undefined && !/^\d+:[A-Za-z0-9_-]+$/.test(botToken)) {
+    errors.push('TELEGRAM_BOT_TOKEN must be digits, a colon, then letters, digits, "_" or "-", as BotFather gives it.');
+  }
 
   // Outside production a group is all or nothing: part of one is a mistake.
   const partial = (names: readonly string[], kind: string) => {
