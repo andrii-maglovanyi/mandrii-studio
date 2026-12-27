@@ -206,6 +206,21 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       }
     },
 
+    async listPublicTags() {
+      // The inner joins and the status filter leave out a tag that no published post carries.
+      const rows = await db
+        .selectFrom('tags')
+        .innerJoin('post_tags', 'post_tags.tag_id', 'tags.id')
+        .innerJoin('posts', 'posts.id', 'post_tags.post_id')
+        .where('posts.status', '=', 'published')
+        .select(['tags.slug', 'tags.name', sql<string>`count(*)`.as('post_count')])
+        .groupBy('tags.id')
+        .orderBy(sql`lower(tags.name) COLLATE "C"`)
+        .execute();
+      // pg returns a bigint count as a string.
+      return rows.map((row) => ({ slug: row.slug, name: row.name, postCount: Number(row.post_count) }));
+    },
+
     async unpublish(id) {
       const locked = await withLockedPost(db, id, async (trx, current) => {
         // published_at stays, so publishing again doesn't make the post look new.

@@ -9,6 +9,11 @@ export interface NewTag {
   slug: string;
 }
 
+/** A tag that has published posts, with how many. */
+export interface PublicTag extends TagRef {
+  postCount: number;
+}
+
 export interface Post {
   id: string;
   title: string;
@@ -57,6 +62,8 @@ export interface PostStore {
   publish(id: string): Promise<Post | undefined>;
   /** Makes the post carry exactly these tags, creating the ones that don't exist. */
   setTags(id: string, tags: NewTag[]): Promise<SetTagsResult>;
+  /** Tags with at least one published post, sorted by lowercase name. Drafts never count. */
+  listPublicTags(): Promise<PublicTag[]>;
   /** Sets a published post back to a draft, keeping `publishedAt`. Resolves false when no post has that id. */
   unpublish(id: string): Promise<boolean>;
 }

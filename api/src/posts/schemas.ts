@@ -67,3 +67,15 @@ export const PostListResponse = Type.Object(
   { items: Type.Array(PostResponse) },
   { additionalProperties: false },
 );
+
+export const TagListResponse = Type.Object(
+  {
+    items: Type.Array(
+      Type.Object(
+        { slug: Type.String(), name: Type.String(), postCount: Type.Integer() },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);

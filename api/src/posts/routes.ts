@@ -2,7 +2,7 @@ import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebo
 import type { FastifyReply } from 'fastify';
 import { type FieldError, sendRejectedProblem } from '../problem.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
+import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagListResponse, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -72,6 +72,12 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
       }
       return postNotFound(reply, request.params.id);
     },
+  );
+
+  app.get(
+    '/tags',
+    { schema: { response: { 200: TagListResponse } } },
+    async () => ({ items: await store.listPublicTags() }),
   );
 
   app.put(
