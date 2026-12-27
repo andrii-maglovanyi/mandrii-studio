@@ -1,16 +1,9 @@
 import { Type } from 'typebox';
+import { noNul, visibleNoNul } from '../text-patterns.js';
 import { emailPattern, maxEmailLength } from './email.js';
 
-// Field rules from specs/contact-form "Contact field rules". `pattern`
-// messages are replaced with readable ones in problem.ts. No field may hold
-// NUL (U+0000): Postgres can't store it in text, so it's a 400 here, not a
-// 500 in the database. The email pattern's character set excludes NUL.
-// At least one visible character, and no NUL anywhere. Leading whitespace,
-// then the first visible character: the parts can't overlap, so the check is
-// linear. Ajv runs it even past maxLength (allErrors), and the overlapping
-// `^[^\0]*[^\s\0][^\0]*$` took quadratic time on "aaa…\0".
-const visibleNoNul = '^\\s*[^\\s\\u0000][^\\u0000]*$';
-const noNul = '^[^\\u0000]*$';
+// Field rules from specs/contact-form "Contact field rules". No field may hold
+// NUL (see text-patterns.ts); the email pattern's character set excludes it.
 
 /** POST /contact body. Unknown fields are rejected, not stripped. */
 export const ContactBody = Type.Object(

@@ -1,18 +1,13 @@
 import { Type } from 'typebox';
+import { noNul, visibleNoNul } from '../text-patterns.js';
 
-// Field rules from specs/posts "Post field rules". `pattern` messages are
-// replaced with readable ones in problem.ts. TypeBox output is plain JSON
-// Schema, so Fastify's Ajv (with our options in app.ts) still validates it.
-// No field may hold NUL (U+0000): Postgres can't store it in text, so it's
-// rejected here as a 400 instead of failing in the database as a 500.
-// Title: at least one visible character, and no NUL anywhere. Leading
-// whitespace, then the first visible character: the parts can't overlap, so
-// the check is linear. Ajv runs it even past maxLength (allErrors), and the
-// overlapping `^[^\0]*[^\s\0][^\0]*$` took quadratic time on "aaa…\0".
-const Title = Type.String({ minLength: 1, maxLength: 200, pattern: '^\\s*[^\\s\\u0000][^\\u0000]*$' });
+// Field rules from specs/posts "Post field rules". TypeBox output is plain
+// JSON Schema, so Fastify's Ajv (with our options in app.ts) still validates
+// it. No field may hold NUL (see text-patterns.ts).
+const Title = Type.String({ minLength: 1, maxLength: 200, pattern: visibleNoNul });
 // The slug's character set already excludes NUL.
 const Slug = Type.String({ minLength: 1, maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' });
-const Body = Type.String({ maxLength: 100_000, pattern: '^[^\\u0000]*$' });
+const Body = Type.String({ maxLength: 100_000, pattern: noNul });
 
 /** POST /posts body. Unknown fields are rejected, not stripped (design.md §2). */
 export const NewPostBody = Type.Object(
@@ -27,7 +22,7 @@ export const NewPostBody = Type.Object(
  */
 export const TagsBody = Type.Object(
   {
-    tags: Type.Array(Type.String({ maxLength: 200, pattern: '^[^\\u0000]*$' }), { maxItems: 20 }),
+    tags: Type.Array(Type.String({ maxLength: 200, pattern: noNul }), { maxItems: 20 }),
   },
   { additionalProperties: false },
 );
