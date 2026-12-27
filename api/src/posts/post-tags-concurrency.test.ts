@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loggedTestDatabase, resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createDraft, readPost } from '../testing/post-helpers.js';
-import { waitUntilBlocked } from '../testing/wait-until-blocked.js';
+import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { createPostgresPostStore } from './postgres-store.js';
 
 beforeEach(resetDatabase);
@@ -67,7 +67,7 @@ describe('PUT /posts/{id}/tags with other transactions open', () => {
       await holder.transaction().execute(async (trx) => {
         await trx.insertInto('tags').values({ slug: 'rust', name: 'Rust' }).execute();
         put = putTags(app, draft.id, ['Rust']);
-        await waitUntilBlocked(testDatabase());
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 
       const res = await put;
@@ -96,7 +96,7 @@ describe('PUT /posts/{id}/tags with other transactions open', () => {
           .executeTakeFirstOrThrow();
         await trx.insertInto('post_tags').values({ post_id: draft.id, tag_id: tag.id }).execute();
         put = putTags(app, draft.id, ['mine']);
-        await waitUntilBlocked(testDatabase());
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 
       const res = await put;

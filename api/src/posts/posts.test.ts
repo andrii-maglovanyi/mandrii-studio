@@ -7,7 +7,7 @@ import { buildApp } from '../app.js';
 import { createDatabase } from '../db/database.js';
 import { captureLogs } from '../testing/capture-logs.js';
 import { waitFor } from '../testing/wait-for.js';
-import { waitUntilBlocked } from '../testing/wait-until-blocked.js';
+import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { loggedTestDatabase, resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post, PostStore } from './store.js';
@@ -899,7 +899,7 @@ describe('a write waits for the post it changes', () => {
       await holder.transaction().execute(async (trx) => {
         await sql`SELECT 1 FROM posts WHERE id = ${String(post.id)} FOR UPDATE`.execute(trx);
         patch = app.inject({ method: 'PATCH', url: `/posts/${String(post.id)}`, payload: { title: 'Changed' } });
-        await waitUntilBlocked(testDatabase());
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 
       const res = await patch;

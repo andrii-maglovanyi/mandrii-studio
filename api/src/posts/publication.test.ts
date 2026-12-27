@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
-import { waitUntilBlocked } from '../testing/wait-until-blocked.js';
+import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { createDraft, expectNotFound, isoTimestamp, readPost, unknownIds } from '../testing/post-helpers.js';
 
 beforeEach(resetDatabase);
@@ -115,7 +115,7 @@ describe('publication while another transaction holds the post', () => {
         await sql`UPDATE posts SET status = 'published', published_at = '2026-01-01T00:00:00Z',
                     updated_at = '2026-01-02T00:00:00Z' WHERE id = ${draft.id}`.execute(trx);
         put = app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
-        await waitUntilBlocked(testDatabase());
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 
       const res = await put;
@@ -190,7 +190,7 @@ describe('the slug of a published post is frozen', () => {
       await holder.transaction().execute(async (trx) => {
         await sql`UPDATE posts SET status = 'published', published_at = now() WHERE id = ${draft.id}`.execute(trx);
         patch = app.inject({ method: 'PATCH', url: `/posts/${draft.id}`, payload: { slug: 'new-slug' } });
-        await waitUntilBlocked(testDatabase());
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 
       const res = await patch;

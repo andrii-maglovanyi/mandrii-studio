@@ -1,5 +1,4 @@
-import { Kysely, PostgresDialect, sql } from 'kysely';
-import pg from 'pg';
+import { type Kysely, sql } from 'kysely';
 import { afterAll, inject } from 'vitest';
 import { createDatabase, type DatabaseOptions } from '../db/database.js';
 import type { Database } from '../db/types.js';
@@ -58,14 +57,13 @@ export interface LoggedDatabase {
 }
 
 /**
- * A pool of its own on the test database that records every statement. For
- * tests that assert how many queries a request makes or what they carry; the
- * production code has no such hook. The caller calls `destroy()`.
+ * A pool of its own on the test database, with the API's pool settings, that
+ * records every statement. For tests that assert how many queries a request
+ * makes or what they carry. The caller calls `destroy()`.
  */
 export function loggedTestDatabase(): LoggedDatabase {
   const queries: LoggedDatabase['queries'] = [];
-  const db = new Kysely<Database>({
-    dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: testDatabaseUrl(), max: 5 }) }),
+  const db = createDatabase(testDatabaseUrl(), {
     log: (event) => {
       if (event.level === 'query') queries.push({ sql: event.query.sql, parameters: event.query.parameters });
     },

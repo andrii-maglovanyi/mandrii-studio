@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { Kysely, PostgresDialect } from 'kysely';
+import { Kysely, type KyselyConfig, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { Database } from './types.js';
 
@@ -12,6 +12,8 @@ export interface DatabaseOptions {
   applicationName?: string;
   /** Pool size; tests use 1 to force connection reuse. */
   max?: number;
+  /** Kysely's statement log. Only tests set it, to count or inspect queries. */
+  log?: KyselyConfig['log'];
 }
 
 /**
@@ -43,8 +45,8 @@ class DropOnTimeoutClient extends pg.Client {
   }
 }
 
-function kysely(pool: pg.Pool): Kysely<Database> {
-  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+function kysely(pool: pg.Pool, log?: KyselyConfig['log']): Kysely<Database> {
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }), ...(log && { log }) });
 }
 
 /**
@@ -70,7 +72,7 @@ export function createDatabase(url: string, options: DatabaseOptions = {}): Kyse
   // on the next query, so reporting it is enough.
   const onPoolError = options.onPoolError ?? (() => {});
   pool.on('error', (error) => onPoolError(error));
-  return kysely(pool);
+  return kysely(pool, options.log);
 }
 
 /**
