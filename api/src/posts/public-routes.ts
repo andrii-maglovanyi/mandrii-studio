@@ -1,7 +1,7 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { sendRejectedProblem } from '../problem.js';
-import { encodeCursor } from './cursor.js';
-import { PublicPostResponse, PublishedPostListResponse, PublishedPostPageResponse, SlugParams, TagListResponse, TagParams } from './schemas.js';
+import { decodeCursor, encodeCursor } from './cursor.js';
+import { PageQuery, PublicPostResponse, PublishedPostListResponse, PublishedPostPageResponse, SlugParams, TagListResponse, TagParams } from './schemas.js';
 import type { PostRoutesOptions } from './studio-routes.js';
 
 /** Items per page when the client doesn't choose. */
@@ -11,9 +11,11 @@ const defaultLimit = 20;
 export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
   app.get(
     '/posts',
-    { schema: { response: { 200: PublishedPostPageResponse } } },
-    async () => {
-      const page = await store.listPublishedPosts({ limit: defaultLimit });
+    { schema: { querystring: PageQuery, response: { 200: PublishedPostPageResponse } } },
+    async (request) => {
+      const { limit, cursor } = request.query;
+      const after = cursor === undefined ? undefined : decodeCursor(cursor, 'posts');
+      const page = await store.listPublishedPosts({ limit: limit === undefined ? defaultLimit : Number(limit), after });
       return { items: page.items, nextCursor: page.next && encodeCursor('posts', page.next) };
     },
   );

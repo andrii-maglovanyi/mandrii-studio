@@ -97,6 +97,15 @@ export const PublishedPostListResponse = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * `limit` and `cursor` on a public list. Strings, because query values are
+ * strings and Ajv doesn't coerce types here (app.ts).
+ */
+export const PageQuery = Type.Object({
+  limit: Type.Optional(Type.String()),
+  cursor: Type.Optional(Type.String()),
+});
+
 /** A page of a public list. `nextCursor` is null on the last page. */
 export const PublishedPostPageResponse = Type.Object(
   { items: Type.Array(PublishedPostSummaryResponse), nextCursor: Type.Union([Type.String(), Type.Null()]) },

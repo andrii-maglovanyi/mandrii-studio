@@ -159,3 +159,89 @@ describe('GET /posts', () => {
     expect(page.nextCursor).toEqual(expect.any(String));
   });
 });
+
+/** Follows nextCursor from `url` to the end, returning every page. */
+async function walk(app: App, url: string): Promise<Page[]> {
+  const pages: Page[] = [];
+  let next: string | null = url;
+  while (next !== null && pages.length < 50) {
+    const page = await getPage(app, next);
+    pages.push(page);
+    const separator = url.includes('?') ? '&' : '?';
+    next = page.nextCursor === null ? null : `${url}${separator}cursor=${page.nextCursor}`;
+  }
+  return pages;
+}
+
+describe('GET /posts pages', () => {
+  it('the cursor returns the posts after the first page', async () => {
+    const app = setup();
+    await publishMany(app, 25);
+    const first = await getPage(app, '/posts');
+
+    const second = await getPage(app, `/posts?cursor=${String(first.nextCursor)}`);
+
+    expect(slugs(second)).toEqual(['p5', 'p4', 'p3', 'p2', 'p1']);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('the client chooses the page size', async () => {
+    const app = setup();
+    await publishMany(app, 3);
+
+    const page = await getPage(app, '/posts?limit=2');
+
+    expect(slugs(page)).toEqual(['p3', 'p2']);
+    expect(page.nextCursor).toEqual(expect.any(String));
+  });
+
+  it('pages of 1 and of 100 are allowed', async () => {
+    const app = setup();
+    await publishMany(app, 101);
+
+    const smallest = await getPage(app, '/posts?limit=1');
+    const largest = await getPage(app, '/posts?limit=100');
+
+    expect(slugs(smallest)).toEqual(['p101']);
+    expect(largest.items).toHaveLength(100);
+    expect(largest.items.at(-1)?.slug).toBe('p2');
+    expect([smallest.nextCursor, largest.nextCursor]).toEqual([expect.any(String), expect.any(String)]);
+  });
+
+  it('a full last page has no next page', async () => {
+    const app = setup();
+    await publishMany(app, 4);
+
+    const pages = await walk(app, '/posts?limit=2');
+
+    expect(pages.map(slugs)).toEqual([['p4', 'p3'], ['p2', 'p1']]);
+    expect(pages[1]?.nextCursor).toBeNull();
+  });
+
+  it.each([
+    ['exactly the same time', '2026-01-01T10:00:00.123456Z', '2026-01-01T10:00:00.123456Z'],
+    ['times inside one millisecond', '2026-01-01T10:00:00.123456Z', '2026-01-01T10:00:00.123457Z'],
+  ])('two posts published at %s each appear on exactly one page', async (_case, firstAt, secondAt) => {
+    const app = setup();
+    const [first, second] = await publishMany(app, 2);
+    await setPublishedAt(String(first), firstAt);
+    await setPublishedAt(String(second), secondAt);
+
+    const pages = await walk(app, '/posts?limit=1');
+
+    expect(pages.map(slugs).flat().toSorted((a, b) => a.localeCompare(b))).toEqual(['p1', 'p2']);
+    expect(pages).toHaveLength(2);
+  });
+
+  it('a post unpublished between pages does not stop the next page', async () => {
+    const app = setup();
+    const ids = await publishMany(app, 4);
+    const first = await getPage(app, '/posts?limit=2');
+    expect(slugs(first)).toEqual(['p4', 'p3']);
+    await unpublish(app, String(ids[2]));
+
+    const second = await getPage(app, `/posts?limit=2&cursor=${String(first.nextCursor)}`);
+
+    expect(slugs(second)).toEqual(['p2', 'p1']);
+  });
+});

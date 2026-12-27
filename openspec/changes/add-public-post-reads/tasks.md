@@ -42,7 +42,7 @@ Every task is test first: the named test fails on an assertion before the code c
   - 25 posts give 20 items and a string `nextCursor`
 
   Add `listPublishedPosts(page)` to the store (`LIMIT limit + 1`, `t` read as microsecond text) and the page response schema. Move `contact/rate-limit.test.ts:47` back to `GET /posts`. Add the row to `api/README.md`. Verify: tests pass, suite green.
-- [ ] 4.2 Follow the cursor and choose the page size. Start with a failing test: after 25 posts, `GET /posts?cursor={nextCursor}` returns the other 5 with `nextCursor` null. Add a querystring schema with `limit` and `cursor` as optional strings, without patterns yet. Then add tests:
+- [x] 4.2 Follow the cursor and choose the page size. Start with a failing test: after 25 posts, `GET /posts?cursor={nextCursor}` returns the other 5 with `nextCursor` null. Add a querystring schema with `limit` and `cursor` as optional strings, without patterns yet. Then add tests:
   - `limit=2` on 3 posts
   - `limit=1` and `limit=100` on 101 posts: 1 and 100 items, each with a string `nextCursor`
   - 4 posts walked with `limit=2`: the second page is full and has `nextCursor` null
