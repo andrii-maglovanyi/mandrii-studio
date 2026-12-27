@@ -232,3 +232,19 @@ describe('PUT /posts/{id}/tags when a name clashes with another tag', () => {
     expect((await readPost(app, draft.id)).tags).toEqual([{ slug: 'keep', name: 'keep' }]);
   });
 });
+
+// The route drops repeated slugs before it calls the store, but the store's
+// contract doesn't ask for that: a repeat must not look like a name clash.
+describe('the post store given the same slug twice', () => {
+  it('sets the tag once instead of reporting name_taken', async () => {
+    const draft = await createDraft(setup());
+
+    const result = await testStore().setTags(draft.id, [
+      { slug: 'go', name: 'Go' },
+      { slug: 'go', name: 'Go' },
+    ]);
+
+    expect(result.ok && result.post.tags).toEqual([{ slug: 'go', name: 'Go' }]);
+    expect(await tagSlugs()).toEqual(['go']);
+  });
+});

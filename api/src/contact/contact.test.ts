@@ -93,6 +93,53 @@ describe('POST /contact', () => {
     expect(await storedMessages()).toEqual([]);
   });
 
+  // A long run of letters ending in NUL once made the "visible character, no
+  // NUL" pattern backtrack quadratically: about 3.6 s for this input, ~20 min
+  // for a 1 MiB body. allErrors runs `pattern` even after `maxLength` fails.
+  it.each(['name', 'message'])('rejects a huge %s ending in NUL quickly', { timeout: 30_000 }, async (field) => {
+    const app = setup();
+    const value = 'a'.repeat(50_000) + '\u0000';
+
+    const started = performance.now();
+    const res = await app.inject({ method: 'POST', url: '/contact', payload: { ...valid, [field]: value } });
+    const elapsedMs = performance.now() - started;
+
+    expectValidationProblem(res, [field]);
+    expect(elapsedMs).toBeLessThan(500);
+  });
+
+  // The body limit must fit the largest valid body in its longest encoding:
+  // every field at its maximum and every character written as a \u escape,
+  // as encoders such as Python's json.dumps do by default. An emoji is a
+  // surrogate pair, two escapes, 12 bytes for one character.
+  const escaped = (text: string) => [...text].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).map((h) => `\\u${h}`).join('');
+  const emoji = (count: number) => '\\ud83d\\ude00'.repeat(count);
+  const longestEmail = `${'a'.repeat(64)}@${'d'.repeat(60)}.${'d'.repeat(60)}.${'d'.repeat(63)}.com`;
+
+  it('accepts the largest valid body with every character escaped', async () => {
+    const body =
+      `{"name":"${emoji(100)}","email":"${escaped(longestEmail)}","message":"${emoji(5000)}",` +
+      `"turnstileToken":"${emoji(2048)}","referenceCode":"${emoji(200)}"}`;
+    expect(body.length).toBeGreaterThan(89_000);
+
+    const res = await setup().inject({ method: 'POST', url: '/contact', headers: { 'content-type': 'application/json' }, payload: body });
+
+    expect(res.statusCode).toBe(202);
+  });
+
+  it('rejects a body over 128 KiB with 413 before reading its fields', async () => {
+    const start = `{"name":"Ann","email":"ann@example.com","turnstileToken":"token","message":"`;
+    const body = `${start}${'m'.repeat(128 * 1024 + 1 - start.length - 2)}"}`;
+    expect(body).toHaveLength(128 * 1024 + 1);
+
+    const res = await setup().inject({ method: 'POST', url: '/contact', headers: { 'content-type': 'application/json' }, payload: body });
+
+    expect(res.statusCode).toBe(413);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({ status: 413, detail: 'Request body is too large' });
+    expect(await storedMessages()).toEqual([]);
+  });
+
   it.each([
     ['name', '   '],
     ['message', ' '],

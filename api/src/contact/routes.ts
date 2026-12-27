@@ -73,7 +73,11 @@ export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = as
     timeWindow: options.rateLimit?.timeWindowMs ?? 15 * 60 * 1000,
   };
 
-  app.post('/contact', { schema: { body: ContactBody }, config: { rateLimit: limit } }, async (request, reply) => {
+  // The largest valid body, every character escaped, is about 90 KB; a bigger
+  // one gets 413 before it is parsed or validated. Fastify's default is 1 MiB.
+  const bodyLimit = 128 * 1024;
+
+  app.post('/contact', { bodyLimit, schema: { body: ContactBody }, config: { rateLimit: limit } }, async (request, reply) => {
     const { name, email, message, referenceCode, turnstileToken } = request.body;
     // The honeypot: a person leaves it empty. A bot gets the same 202 and
     // learns nothing; nothing is checked, stored or sent.
