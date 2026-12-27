@@ -110,7 +110,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 8. Integration check
 
-- [ ] 8.1 Run everything once more on the finished branch:
+- [x] 8.1 Run everything once more on the finished branch:
   - `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate --all --strict`
   - `npm run openapi -w api`, then check that `git status` stays clean
   - `npm run openapi:validate -w api` on the committed file
