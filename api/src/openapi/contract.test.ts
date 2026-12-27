@@ -200,6 +200,18 @@ describe('problem bodies sent through the documented schema', () => {
     }
   });
 
+  it('keep the errors list of a validation failure', async () => {
+    // Validation fails before the handler, so the store is never reached.
+    const app = buildApp({ store: {} as PostStore });
+    try {
+      const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: 'T', slug: 'Bad Slug', body: '' } });
+      expect(res.statusCode).toBe(400);
+      expect(res.json<{ errors: { field: string }[] }>().errors).toEqual([expect.objectContaining({ field: 'slug' })]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('still answer a server failure with a 500 problem', async () => {
     const store = { listPublishedPosts: () => Promise.reject(new Error('boom')) } as unknown as PostStore;
     const app = buildApp({ store });
@@ -215,15 +227,28 @@ describe('problem bodies sent through the documented schema', () => {
 });
 
 describe('the completeness check', () => {
+  const ok = { description: 'Fine.' };
+  const fallback = { description: 'Other.', content: { 'application/problem+json': { schema: problemRef } } };
+  /** One operation; each rule's fixture breaks only that rule. */
   const doc = (responses: Record<string, unknown>) => ({ paths: { '/x': { get: { responses } } } });
 
   it('reports an operation with no 2xx response', () => {
-    expect(contractProblems(doc({ 404: { description: 'Missing.' } }))).toEqual(['GET /x: no 2xx response']);
+    expect(contractProblems(doc({ 404: { description: 'Missing.' }, default: fallback }))).toEqual([
+      'GET /x: no 2xx response',
+    ]);
   });
 
   it("reports a response left with the generator's default description", () => {
-    expect(contractProblems(doc({ 200: { description: 'Default Response' } }))).toEqual([
+    expect(contractProblems(doc({ 200: { description: 'Default Response' }, default: fallback }))).toEqual([
       'GET /x: response 200 has no description',
+    ]);
+  });
+
+  it('reports an operation with no default problem+json response', () => {
+    expect(contractProblems(doc({ 200: ok }))).toEqual(['GET /x: no default problem+json response']);
+    const plainDefault = { description: 'Other.', content: { 'application/json': { schema: {} } } };
+    expect(contractProblems(doc({ 200: ok, default: plainDefault }))).toEqual([
+      'GET /x: no default problem+json response',
     ]);
   });
 

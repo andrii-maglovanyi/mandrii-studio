@@ -4,7 +4,7 @@ import { type FieldError, sendRejectedProblem } from '../problem.js';
 import { parseTagName } from '../tags/names.js';
 import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
-import { json, noBody } from '../openapi/responses.js';
+import { errors, json, noBody } from '../openapi/responses.js';
 
 export interface PostRoutesOptions {
   store: PostStore;
@@ -52,13 +52,13 @@ function parseTagNames(names: string[]): ParsedTags {
 export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
   app.get(
     '/posts',
-    { schema: { response: { 200: json('Every post, drafts included, oldest first.', PostListResponse) } } },
+    { schema: { response: { 200: json('Every post, drafts included, oldest first.', PostListResponse), ...errors() } } },
     async () => ({ items: await store.list() }),
   );
 
   app.get(
     '/posts/:id',
-    { schema: { params: IdParams, response: { 200: json('The post.', PostResponse) } } },
+    { schema: { params: IdParams, response: { 200: json('The post.', PostResponse), ...errors() } } },
     async (request, reply) => {
       const post = await store.get(request.params.id);
       return post ?? postNotFound(reply, request.params.id);
@@ -67,7 +67,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.patch(
     '/posts/:id',
-    { schema: { params: IdParams, body: PostChangesBody, response: { 200: json('The post with the sent fields changed.', PostResponse) } } },
+    { schema: { params: IdParams, body: PostChangesBody, response: { 200: json('The post with the sent fields changed.', PostResponse), ...errors() } } },
     async (request, reply) => {
       const result = await store.update(request.params.id, request.body);
       if (result.ok) return result.post;
@@ -81,7 +81,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.put(
     '/posts/:id/publication',
-    { schema: { params: IdParams, response: { 200: json('The published post. The first call sets `publishedAt`; a later call changes nothing.', PostResponse) } } },
+    { schema: { params: IdParams, response: { 200: json('The published post. The first call sets `publishedAt`; a later call changes nothing.', PostResponse), ...errors() } } },
     async (request, reply) => {
       const post = await store.publish(request.params.id);
       return post ?? postNotFound(reply, request.params.id);
@@ -90,7 +90,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.put(
     '/posts/:id/tags',
-    { schema: { params: IdParams, body: TagsBody, response: { 200: json('The post carrying exactly the given tags.', PostResponse) } } },
+    { schema: { params: IdParams, body: TagsBody, response: { 200: json('The post carrying exactly the given tags.', PostResponse), ...errors() } } },
     async (request, reply) => {
       const parsed = parseTagNames(request.body.tags);
       if (!parsed.ok) return sendRejectedProblem(reply, 400, 'The tags are invalid.', parsed.errors);
@@ -105,7 +105,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.delete(
     '/posts/:id/publication',
-    { schema: { params: IdParams, response: { 204: noBody('The post is a draft again; `publishedAt` is kept. Repeating it is fine.') } } },
+    { schema: { params: IdParams, response: { 204: noBody('The post is a draft again; `publishedAt` is kept. Repeating it is fine.'), ...errors() } } },
     async (request, reply) => {
       const found = await store.unpublish(request.params.id);
       if (!found) return postNotFound(reply, request.params.id);
@@ -115,7 +115,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
 
   app.delete(
     '/posts/:id',
-    { schema: { params: IdParams, response: { 204: noBody('The post is deleted.') } } },
+    { schema: { params: IdParams, response: { 204: noBody('The post is deleted.'), ...errors() } } },
     async (request, reply) => {
       const removed = await store.remove(request.params.id);
       if (!removed) return postNotFound(reply, request.params.id);
@@ -133,6 +133,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
             ...json('The new draft.', PostResponse),
             headers: { Location: { type: 'string', description: 'The path of the new post, `/studio/posts/{id}`.' } },
           },
+          ...errors(),
         },
       },
     },

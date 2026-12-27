@@ -415,6 +415,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostList"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     post:
       requestBody:
         required: true
@@ -434,6 +440,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /studio/posts/{id}:
     get:
       parameters:
@@ -449,6 +461,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     patch:
       requestBody:
         required: true
@@ -469,6 +487,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     delete:
       parameters:
         - schema:
@@ -479,6 +503,12 @@ paths:
       responses:
         "204":
           description: The post is deleted.
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /studio/posts/{id}/publication:
     put:
       parameters:
@@ -495,6 +525,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     delete:
       parameters:
         - schema:
@@ -506,6 +542,12 @@ paths:
         "204":
           description: The post is a draft again; `publishedAt` is kept. Repeating it is
             fine.
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /studio/posts/{id}/tags:
     put:
       requestBody:
@@ -527,6 +569,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /contact:
     post:
       requestBody:
@@ -539,3 +587,9 @@ paths:
         "202":
           description: The message is stored. Also the answer when the honeypot field is
             filled.
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
