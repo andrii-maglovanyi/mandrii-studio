@@ -2,6 +2,7 @@ import rateLimit from '@fastify/rate-limit';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import type { ContactConfig } from '../config.js';
 import { sendProblem, sendRejectedProblem } from '../problem.js';
+import { notify, realResendUrl, realTelegramUrl } from './notify.js';
 import { ContactBody } from './schemas.js';
 import type { ContactStore } from './store.js';
 import { realTurnstileUrl, verifyTurnstile } from './turnstile.js';
@@ -30,8 +31,20 @@ export interface ContactOptions {
  * POST /contact (design.md §1): validate, store, answer 202. A database
  * error is thrown on to the error handler, like everywhere else (a 500).
  */
-export const contactRoutes: FastifyPluginAsyncTypebox<ContactOptions> = async (app, options) => {
-  const { store, config } = options;
+/** What buildApp adds: where a started notification is tracked until it settles. */
+export interface ContactPluginOptions extends ContactOptions {
+  track: (task: Promise<void>) => void;
+}
+
+export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = async (app, options) => {
+  const { store, config, track } = options;
+  const notifyOptions = {
+    config,
+    store,
+    urls: { resend: options.urls?.resend ?? realResendUrl, telegram: options.urls?.telegram ?? realTelegramUrl },
+    ...(options.notificationTimeoutMs === undefined ? {} : { timeoutMs: options.notificationTimeoutMs }),
+    log: app.log,
+  };
   const turnstile = {
     url: options.urls?.turnstile ?? realTurnstileUrl,
     secret: config.turnstileSecretKey,
@@ -75,7 +88,10 @@ export const contactRoutes: FastifyPluginAsyncTypebox<ContactOptions> = async (a
       return sendProblem(reply, 503, 'The human check is unavailable right now. Please try again later.');
     }
 
-    await store.create({ name, email, message });
+    const { id } = await store.create({ name, email, message });
+    // Committed, so notify. Not awaited: the visitor doesn't wait for it, and
+    // not in onResponse, so a visitor who disconnects can't stop it.
+    track(notify(notifyOptions, { id, name, email, message }));
     // 202: stored, but the owner hasn't been notified yet (RFC 9110 §15.3.3).
     return reply.code(202).send();
   });

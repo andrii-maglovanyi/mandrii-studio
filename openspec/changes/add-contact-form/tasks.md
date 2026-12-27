@@ -62,7 +62,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 4. Notifications
 
-- [ ] 4.1 `notify`, the pending set and `drainNotifications()` (design §4), with injected short timeouts. Start with failing tests:
+- [x] 4.1 `notify`, the pending set and `drainNotifications()` (design §4), with injected short timeouts. Start with failing tests:
   - after a valid message both services are called and both times are set;
   - the 202 arrives while both services hang;
   - a hanging Telegram leaves `telegram_sent_at` empty with outcome `timeout` and sets `emailed_at`;
