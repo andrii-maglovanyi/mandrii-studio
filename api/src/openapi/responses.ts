@@ -23,9 +23,9 @@ export function noBody(description: string): { description: string; type: string
 
 /** What 400, 413 and 415 mean on every route that takes a JSON body. */
 export const bodyErrors = {
-  400: 'The body is invalid; `errors` names each invalid field.',
+  400: 'The body is invalid; `errors` names each invalid field. A `text/plain` body also gets 400, because it is read as a string.',
   413: 'The body is larger than the route accepts.',
-  415: 'The body is not `application/json`.',
+  415: 'The body has a media type the API does not read (it expects `application/json`).',
 } as const;
 
 /** One problem+json response. */

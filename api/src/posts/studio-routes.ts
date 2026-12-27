@@ -1,11 +1,11 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
+import { operation } from '../openapi/operations.js';
+import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
 import { type FieldError, sendRejectedProblem } from '../problem.js';
 import { parseTagName } from '../tags/names.js';
 import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
-import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
-import { operation } from '../openapi/operations.js';
 
 export interface PostRoutesOptions {
   store: PostStore;
@@ -67,7 +67,11 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('getStudioPost', 'studio', 'Read a post'),
-        params: IdParams, response: { 200: json('The post.', PostResponse), ...errors({ 404: 'No post has that id.' }) },
+        params: IdParams,
+        response: {
+          200: json('The post.', PostResponse),
+          ...errors({ 404: 'No post has that id.' }),
+        },
       },
     },
     async (request, reply) => {
@@ -109,7 +113,11 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('publishPost', 'studio', 'Publish a post'),
-        params: IdParams, response: { 200: json('The published post. The first call sets `publishedAt`; a later call changes nothing.', PostResponse), ...errors({ 404: 'No post has that id.' }) },
+        params: IdParams,
+        response: {
+          200: json('The published post. The first call sets `publishedAt`; a later call changes nothing.', PostResponse),
+          ...errors({ 404: 'No post has that id.' }),
+        },
       },
     },
     async (request, reply) => {
@@ -153,7 +161,11 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('unpublishPost', 'studio', 'Turn a post back into a draft'),
-        params: IdParams, response: { 204: noBody('The post is a draft again; `publishedAt` is kept. Repeating it is fine.'), ...errors({ 404: 'No post has that id.' }) },
+        params: IdParams,
+        response: {
+          204: noBody('The post is a draft again; `publishedAt` is kept. Repeating it is fine.'),
+          ...errors({ 404: 'No post has that id.' }),
+        },
       },
     },
     async (request, reply) => {
@@ -168,7 +180,11 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('deletePost', 'studio', 'Delete a post'),
-        params: IdParams, response: { 204: noBody('The post is deleted.'), ...errors({ 404: 'No post has that id.' }) },
+        params: IdParams,
+        response: {
+          204: noBody('The post is deleted.'),
+          ...errors({ 404: 'No post has that id.' }),
+        },
       },
     },
     async (request, reply) => {

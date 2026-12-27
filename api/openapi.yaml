@@ -500,7 +500,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Post"
         "400":
-          description: The body is invalid; `errors` names each invalid field.
+          description: The body is invalid; `errors` names each invalid field. A
+            `text/plain` body also gets 400, because it is read as a string.
           content:
             application/problem+json:
               schema:
@@ -518,7 +519,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "415":
-          description: The body is not `application/json`.
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
           content:
             application/problem+json:
               schema:
@@ -587,7 +589,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Post"
         "400":
-          description: The body is invalid; `errors` names each invalid field.
+          description: The body is invalid; `errors` names each invalid field. A
+            `text/plain` body also gets 400, because it is read as a string.
           content:
             application/problem+json:
               schema:
@@ -612,7 +615,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "415":
-          description: The body is not `application/json`.
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
           content:
             application/problem+json:
               schema:
@@ -763,7 +767,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "415":
-          description: The body is not `application/json`.
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
           content:
             application/problem+json:
               schema:
@@ -804,7 +809,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "415":
-          description: The body is not `application/json`.
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
           content:
             application/problem+json:
               schema:
@@ -814,7 +820,7 @@ paths:
           headers:
             Retry-After:
               schema:
-                type: string
+                type: integer
               description: Seconds until this address may send again.
           content:
             application/problem+json:

@@ -74,6 +74,8 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 
 ## Endpoints
 
+The main result of each route. `api/openapi.yaml` lists every status a route documents, including 400, 413 and 415 on the routes that take a body (see [Contract](#contract)).
+
 | Method and path | Result |
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |

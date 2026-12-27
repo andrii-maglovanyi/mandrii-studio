@@ -22,6 +22,24 @@ describe('the OpenAPI document', () => {
     expect(result.valid).toBe(true);
   });
 
+  it('would fail validation with a dangling $ref or a response without a description', async () => {
+    // Pins the validator's behaviour the validity test relies on (spec: "Invalid document").
+    const broken = {
+      openapi: '3.1.0',
+      info: { title: 't', version: '0' },
+      paths: {
+        '/a': { get: { responses: { 200: { description: 'ok', content: { 'application/json': { schema: { $ref: '#/components/schemas/Nope' } } } } } } },
+        '/b': { get: { responses: { 200: {} } } },
+      },
+    };
+    for (const document of [
+      { ...broken, paths: { '/a': broken.paths['/a'] } },
+      { ...broken, paths: { '/b': broken.paths['/b'] } },
+    ]) {
+      expect((await new Validator().validate(document)).valid).toBe(false);
+    }
+  });
+
   it('equals the committed api/openapi.yaml', async () => {
     const committed = await readFile(contractPath, 'utf8').catch(() => '');
     expect(built.yaml, 'api/openapi.yaml is out of date: run `npm run openapi -w api` and commit it').toBe(committed);

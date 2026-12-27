@@ -1,12 +1,12 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
+import { operation } from '../openapi/operations.js';
+import { errors, json } from '../openapi/responses.js';
 import { cursorMessage, sendRejectedProblem } from '../problem.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { PageQuery, PublicPostResponse, PublishedPostPageResponse, SlugParams, slugPattern, TagListResponse, TagParams } from './schemas.js';
 import type { PageRequest } from './store.js';
 import type { PostRoutesOptions } from './studio-routes.js';
-import { errors, json } from '../openapi/responses.js';
-import { operation } from '../openapi/operations.js';
 
 /** Items per page when the client doesn't choose. */
 const defaultLimit = 20;
@@ -36,7 +36,11 @@ export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('listPosts', 'public', 'List published posts'),
-        querystring: PageQuery, response: { 200: json('A page of published posts, newest first.', PublishedPostPageResponse), ...errors({ 400: 'A bad `limit` or `cursor`, a repeated or unknown query parameter.' }) },
+        querystring: PageQuery,
+        response: {
+          200: json('A page of published posts, newest first.', PublishedPostPageResponse),
+          ...errors({ 400: 'A bad `limit` or `cursor`, a repeated or unknown query parameter.' }),
+        },
       },
     },
     async (request, reply) => {
@@ -52,7 +56,11 @@ export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('getPost', 'public', 'Read a published post'),
-        params: SlugParams, response: { 200: json('The published post.', PublicPostResponse), ...errors({ 404: 'No published post has that slug; a draft gets the same answer.' }) },
+        params: SlugParams,
+        response: {
+          200: json('The published post.', PublicPostResponse),
+          ...errors({ 404: 'No published post has that slug; a draft gets the same answer.' }),
+        },
       },
     },
     async (request, reply) => {

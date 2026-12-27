@@ -40,8 +40,11 @@ export const PostChangesBody = Type.Partial(NewPostBody, {
 export const IdParams = Type.Object({ id: Type.String() }, { additionalProperties: false });
 
 /**
- * A time the API sends, such as `2026-12-27T08:09:00.000Z`. `format` only
- * documents it: the serializer writes the string as given.
+ * A time the API sends, such as `2026-12-27T08:09:00.000Z` (the stores use
+ * `toISOString()`). Mostly `format` only documents it: the serializer writes
+ * the string as given. Inside `anyOf` (the owner post's nullable
+ * `publishedAt`) the serializer checks it to pick a branch, so a store that
+ * sent another date form would get a 500 there.
  */
 const Timestamp = Type.String({ format: 'date-time' });
 
