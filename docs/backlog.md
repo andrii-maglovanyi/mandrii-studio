@@ -38,7 +38,6 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Contact form with real Turnstile keys: check the siteverify answer's `hostname` (and `action`, if the widget sets one) against our own.
 - Contact form: accept international (non-ASCII) email addresses. Today the email rule is ASCII only.
 - With the deploy change: set how long the host keeps logs (they carry every client's IP as `remoteAddress`), and replace "kept for a limited time" in `docs/privacy.md` with that period.
-- Contact cleanup timing: `cleanup.ts` schedules each run 24 hours after the previous run ends, so the gap is 24 hours plus the run's few milliseconds, while the contact-messages spec says "at least once every 24 hours". Schedule from the previous run's start instead (24 hours minus the time it took), test first.
 - With the web contact page: show `docs/privacy.md` (or a link to it) next to the form.
 - A `PATCH /posts/{id}` that changes nothing still moves `updatedAt` (the posts spec asks for it), while `PUT /posts/{id}/tags` leaves it alone when nothing changes. Decide one rule for both, and change the spec with it.
 - With the deploy change: fit the timeouts together. Fastify has no request or connection timeout set, and one `POST /contact` can take Turnstile 5 s, the database insert, then notifications 5 s, while shutdown gives up after 10 s. Set HTTP timeouts, make the shutdown deadline longer than the slowest accepted request, and set the host's termination grace period above that.

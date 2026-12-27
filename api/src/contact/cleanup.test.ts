@@ -24,6 +24,22 @@ function storeAnswering(...counts: number[]) {
   return store;
 }
 
+/** A store whose deleteExpired takes `ms` of (fake) time and deletes nothing. */
+function storeTaking(ms: number) {
+  const store = {
+    calls: 0,
+    deleteExpired: () => {
+      store.calls += 1;
+      return new Promise<number>((resolve) => {
+        setTimeout(() => {
+          resolve(0);
+        }, ms);
+      });
+    },
+  };
+  return store;
+}
+
 /** The production logger options, writing to memory. */
 function logs() {
   const captured = captureLogs();
@@ -32,7 +48,11 @@ function logs() {
 
 let cleanup: Cleanup | undefined;
 afterEach(async () => {
-  await cleanup?.stop();
+  // A run still in progress may be waiting on a fake timer (storeTaking):
+  // stop cancels the next run, and running the pending timers lets that run end.
+  const stopping = cleanup?.stop();
+  await vi.runOnlyPendingTimersAsync();
+  await stopping;
   cleanup = undefined;
 });
 
@@ -49,6 +69,32 @@ describe('the contact cleanup', () => {
     expect(store.calls).toBe(2);
     await vi.advanceTimersByTimeAsync(intervalMs);
     expect(store.calls).toBe(3);
+  });
+
+  // The spec asks for a run at least once every 24 hours, so the gap is
+  // measured from one run's start to the next, whatever a run takes.
+  it('starts each run one interval after the previous run started, not after it finished', async () => {
+    const store = storeTaking(300);
+    cleanup = startContactCleanup({ store, log: logs().log, intervalMs });
+
+    await vi.advanceTimersByTimeAsync(intervalMs - 1);
+    expect(store.calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.calls).toBe(2);
+    await vi.advanceTimersByTimeAsync(intervalMs);
+    expect(store.calls).toBe(3);
+  });
+
+  it('starts the next run as soon as a run longer than the interval ends, never during it', async () => {
+    const store = storeTaking(1_500);
+    cleanup = startContactCleanup({ store, log: logs().log, intervalMs });
+
+    await vi.advanceTimersByTimeAsync(1_499);
+    expect(store.calls).toBe(1);
+    // The run ends at 1 500 ms and the next one is a zero-delay timer, which
+    // Node (and the fake clock) fires 1 ms later at the earliest.
+    await vi.advanceTimersByTimeAsync(2);
+    expect(store.calls).toBe(2);
   });
 
   it('runs every 24 hours by default', async () => {
