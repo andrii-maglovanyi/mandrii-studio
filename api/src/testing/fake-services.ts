@@ -29,7 +29,7 @@ export interface FakeServices {
   siteverify: FakeRoute;
   email: FakeRoute;
   telegram: FakeRoute;
-  /** Destroys every open socket, so a hanging request can't keep it open. */
+  /** Cancels delayed answers and destroys every open socket, so a hanging request can't keep it open. */
   close(): Promise<void>;
 }
 
@@ -59,7 +59,7 @@ async function readBody(request: IncomingMessage): Promise<string> {
   return text;
 }
 
-function send(response: ServerResponse, answer: Exclude<FakeAnswer, 'hang'>): void {
+function send(response: ServerResponse, answer: Exclude<FakeAnswer, 'hang'>, timers: Set<NodeJS.Timeout>): void {
   const write = () => {
     if ('json' in answer) {
       response.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.json));
@@ -67,8 +67,15 @@ function send(response: ServerResponse, answer: Exclude<FakeAnswer, 'hang'>): vo
       response.writeHead(answer.status, { 'content-type': 'text/plain' }).end(answer.text);
     }
   };
-  if (answer.delayMs) setTimeout(write, answer.delayMs);
-  else write();
+  if (!answer.delayMs) {
+    write();
+    return;
+  }
+  const timer = setTimeout(() => {
+    timers.delete(timer);
+    write();
+  }, answer.delayMs);
+  timers.add(timer);
 }
 
 /**
@@ -89,6 +96,8 @@ export async function startFakeServices(): Promise<FakeServices> {
   };
 
   const sockets = new Set<Socket>();
+  // Delayed answers not sent yet; close() cancels them.
+  const timers = new Set<NodeJS.Timeout>();
   const server = createServer((request, response) => {
     void (async () => {
       const path = request.url ?? '';
@@ -101,7 +110,7 @@ export async function startFakeServices(): Promise<FakeServices> {
       target.route.requests.push({ path, headers: request.headers, body: parseBody(body) });
       const answer = target.answer();
       if (answer === 'hang') return;
-      send(response, answer);
+      send(response, answer, timers);
     })();
   });
   server.on('connection', (socket) => {
@@ -119,6 +128,8 @@ export async function startFakeServices(): Promise<FakeServices> {
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve());
+        for (const timer of timers) clearTimeout(timer);
+        timers.clear();
         for (const socket of sockets) socket.destroy();
       }),
   };

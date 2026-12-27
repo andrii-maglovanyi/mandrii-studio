@@ -86,4 +86,19 @@ describe('fake services', () => {
     expect(Date.now() - started).toBeLessThan(500);
     expect(await hanging).toBeInstanceOf(Error);
   });
+
+  it('cancels a delayed answer on close, leaving no timer behind', async () => {
+    fake = await startFakeServices();
+    fake.email.respond({ status: 200, json: { id: 'late' }, delayMs: 60_000 });
+    const timers = () => process.getActiveResourcesInfo().filter((kind) => kind === 'Timeout').length;
+    const before = timers();
+    const pending = fetch(`${fake.urls.resend}/emails`, { method: 'POST', body: '{}' }).catch((error: unknown) => error);
+    await waitFor(() => fake?.email.requests.length === 1 && timers() > before, 'the delayed answer to be scheduled');
+
+    await fake.close();
+    fake = undefined;
+    await pending;
+
+    expect(timers()).toBe(before);
+  });
 });
