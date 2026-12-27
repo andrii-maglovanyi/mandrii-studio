@@ -16,7 +16,7 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 `api/README.md`: describe the automatic deletion, and add the delete-by-email SQL with the `docker compose exec` command to run it locally. Verify by running the documented command against the dev database on a message created for the check, deleting only that row.
+- [x] 4.1 `api/README.md`: describe the automatic deletion, and add the delete-by-email SQL with the `docker compose exec` command to run it locally. Verify by running the documented command against the dev database on a message created for the check, deleting only that row.
 - [ ] 4.2 Write `docs/privacy.md` (design §5). Verify each statement against the code and config: what's stored, the services called, the 180 days, the log contents.
 - [ ] 4.3 `docs/backlog.md`: update the privacy item, since log contents stay as they are and only the log retention is left for the deploy change. Verify by reading the file.
 

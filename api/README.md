@@ -148,6 +148,18 @@ Spam protection runs in this order: the rate limit (before the body is read), th
 
 After the message is stored, the API notifies the owner by email (Resend) and by Telegram, in parallel, without delaying the 202. Each is plain text holding the name, email and message; the email's reply-to is the visitor. `emailed_at` and `telegram_sent_at` record each one the service confirmed. A failed or slow notification (5 s timeout) leaves its time empty and logs one warn line with only the service and the outcome (`timeout`, `network`, `invalid-response` or `http-<status>`); nothing retries it yet. On shutdown, notifications already being sent get to finish before the database closes, within the same 10 seconds. Logs never hold the visitor's name, email or message, the token, or any key.
 
+Messages are kept for 180 days. Each gets a `delete_after` time when it's stored, and the API deletes every message past it when it starts and then once a day, logging only how many (`expired contact messages deleted`). A failed run is logged at error level and the next day's run tries again. The copies in the owner's email and Telegram are not touched.
+
+To delete everyone's messages from one address sooner, when someone asks (letter case doesn't matter):
+
+```sh
+docker compose exec postgres psql -U mandrii -d mandrii \
+  -c "DELETE FROM contact_messages WHERE lower(email) = lower('ann@example.com');"
+# DELETE 2   (the number of messages deleted)
+```
+
+Then delete that person's emails and Telegram messages by hand. The privacy note visitors see is `docs/privacy.md`.
+
 In development nothing needs setting up: the test secret passes every token, and both notifications are off.
 
 ```sh
