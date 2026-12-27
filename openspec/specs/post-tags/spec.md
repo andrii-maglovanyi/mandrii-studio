@@ -7,10 +7,10 @@ Lets the owner set the tags of a post by name through the API, creating tags the
 ## Requirements
 
 ### Requirement: Set a post's tags
-`PUT /posts/{id}/tags` with a JSON body `{ "tags": [names] }` SHALL make the post carry exactly the tags the names stand for and respond 200 with the post. An empty list SHALL remove every tag from the post. It SHALL work on drafts and published posts alike. `updatedAt` SHALL change only when the set of tags changes. The body SHALL hold at most 20 names, each at most 200 characters.
+`PUT /studio/posts/{id}/tags` with a JSON body `{ "tags": [names] }` SHALL make the post carry exactly the tags the names stand for and respond 200 with the post. An empty list SHALL remove every tag from the post. It SHALL work on drafts and published posts alike. `updatedAt` SHALL change only when the set of tags changes. The body SHALL hold at most 20 names, each at most 200 characters.
 
 #### Scenario: Tags are set
-- **WHEN** a client sends `PUT /posts/{id}/tags` with `{ "tags": ["Machine Learning", "Go"] }`
+- **WHEN** a client sends `PUT /studio/posts/{id}/tags` with `{ "tags": ["Machine Learning", "Go"] }`
 - **THEN** the API responds 200 and the post's `tags` are `[{ "slug": "go", "name": "Go" }, { "slug": "machine-learning", "name": "Machine Learning" }]` (sorted by lowercase name, comparing characters by code point (names are unique ignoring case, so there are no ties))
 - **AND** `updatedAt` is the time of the request
 
@@ -28,12 +28,12 @@ Lets the owner set the tags of a post by name through the API, creating tags the
 - **THEN** the API responds 200 and `updatedAt` is unchanged
 
 #### Scenario: Post does not exist
-- **WHEN** a client sends `PUT /posts/{id}/tags` with an id no post has, including one that is not a valid id, such as "abc" or one containing `%00`
+- **WHEN** a client sends `PUT /studio/posts/{id}/tags` with an id no post has, including one that is not a valid id, such as "abc" or one containing `%00`
 - **THEN** the API responds 404 with a problem+json body
 - **AND** no tag is created
 
 #### Scenario: Invalid body
-- **WHEN** a client sends `PUT /posts/{id}/tags` without `tags`, with `tags` that is not an array, with more than 20 names, or with a field other than `tags`
+- **WHEN** a client sends `PUT /studio/posts/{id}/tags` without `tags`, with `tags` that is not an array, with more than 20 names, or with a field other than `tags`
 - **THEN** the API responds 400 with a problem+json body whose `errors` name `tags` (or the other field)
 - **AND** the post and the tags are unchanged
 

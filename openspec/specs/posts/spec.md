@@ -7,7 +7,7 @@ Lets the owner create, list, read, change and delete blog posts through the API,
 ## Requirements
 
 ### Requirement: Post representation
-The API SHALL represent a post as a JSON object with `id` (server-assigned, opaque string), `title`, `slug`, `body`, `status`, `publishedAt` (ISO 8601 UTC timestamp, or null for a post never published), `tags` (an array of `{ slug, name }`) and `createdAt` and `updatedAt` (ISO 8601 UTC timestamps). `status` SHALL be `"draft"` or `"published"`. Posts are created as drafts (see "Create a draft post") and published through `PUT /posts/{id}/publication`.
+The API SHALL represent a post as a JSON object with `id` (server-assigned, opaque string), `title`, `slug`, `body`, `status`, `publishedAt` (ISO 8601 UTC timestamp, or null for a post never published), `tags` (an array of `{ slug, name }`) and `createdAt` and `updatedAt` (ISO 8601 UTC timestamps). `status` SHALL be `"draft"` or `"published"`. Posts are created as drafts (see "Create a draft post") and published through `PUT /studio/posts/{id}/publication`.
 
 #### Scenario: Post fields
 - **WHEN** a client reads any post
@@ -19,7 +19,7 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **THEN** the post has `publishedAt` null and `tags` as an empty array
 
 #### Scenario: Published post is read
-- **WHEN** a post with status `published` is in storage and a client sends `GET /posts/{id}` for it
+- **WHEN** a post with status `published` is in storage and a client sends `GET /studio/posts/{id}` for it
 - **THEN** the API responds 200 with `status` `"published"` and a `publishedAt` time
 
 #### Scenario: Tags are sorted
@@ -51,31 +51,31 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **THEN** the API responds 400 with a problem+json body naming the `title` field
 
 #### Scenario: NUL character
-- **WHEN** a client sends `POST /posts` or `PATCH /posts/{id}` with a `title` or `body` containing U+0000
+- **WHEN** a client sends `POST /studio/posts` or `PATCH /studio/posts/{id}` with a `title` or `body` containing U+0000
 - **THEN** the API responds 400 with a problem+json body naming that field
 - **AND** no post is created or changed
 
 ### Requirement: Create a draft post
-`POST /posts` with a JSON body holding `title`, `slug` and `body` SHALL create a post with `status` `"draft"` and respond 201 with the created post and a `Location` header of `/posts/{id}`.
+`POST /studio/posts` with a JSON body holding `title`, `slug` and `body` SHALL create a post with `status` `"draft"` and respond 201 with the created post and a `Location` header of `/studio/posts/{id}`.
 
 #### Scenario: Valid post is created
-- **WHEN** a client sends `POST /posts` with a valid `title`, `slug` and `body`
+- **WHEN** a client sends `POST /studio/posts` with a valid `title`, `slug` and `body`
 - **THEN** the API responds 201
 - **AND** the body is the new post with `status` `"draft"` and `createdAt` equal to `updatedAt`
-- **AND** the `Location` header is `/posts/{id}` using the new post's `id`
+- **AND** the `Location` header is `/studio/posts/{id}` using the new post's `id`
 
 #### Scenario: Required field missing
-- **WHEN** a client sends `POST /posts` without `title`, `slug` or `body`
+- **WHEN** a client sends `POST /studio/posts` without `title`, `slug` or `body`
 - **THEN** the API responds 400 with a problem+json body naming each missing field
 - **AND** no post is created
 
 #### Scenario: Unknown or read-only field sent
-- **WHEN** a client sends `POST /posts` with a field other than `title`, `slug` and `body`, such as `status` or `id`
+- **WHEN** a client sends `POST /studio/posts` with a field other than `title`, `slug` and `body`, such as `status` or `id`
 - **THEN** the API responds 400 with a problem+json body
 - **AND** no post is created
 
 #### Scenario: Body is not valid JSON
-- **WHEN** a client sends `POST /posts` with a malformed JSON body
+- **WHEN** a client sends `POST /studio/posts` with a malformed JSON body
 - **THEN** the API responds 400 with a problem+json body
 
 ### Requirement: Slugs are unique
@@ -83,7 +83,7 @@ No two posts SHALL share a slug. A create or change that would give a post the s
 
 #### Scenario: Duplicate slug on create
 - **WHEN** a post with `slug` "hello-world" exists
-- **AND** a client sends `POST /posts` with `slug` "hello-world"
+- **AND** a client sends `POST /studio/posts` with `slug` "hello-world"
 - **THEN** the API responds 409 with a problem+json body
 - **AND** no post is created
 
@@ -99,79 +99,79 @@ No two posts SHALL share a slug. A create or change that would give a post the s
 - **THEN** the API responds 201
 
 #### Scenario: Two creates with the same slug at once
-- **WHEN** two clients send `POST /posts` with `slug` "hello-world" at the same time and no post has that slug
+- **WHEN** two clients send `POST /studio/posts` with `slug` "hello-world" at the same time and no post has that slug
 - **THEN** one gets 201 and the other gets 409 with a problem+json body
 - **AND** exactly one post has that slug
 
 ### Requirement: List posts
-`GET /posts` SHALL respond 200 with a JSON object whose `items` array holds every post, oldest first by creation.
+`GET /studio/posts` SHALL respond 200 with a JSON object whose `items` array holds every post, oldest first by creation.
 
 #### Scenario: Posts exist
 - **WHEN** two posts were created, A then B
-- **AND** a client sends `GET /posts`
+- **AND** a client sends `GET /studio/posts`
 - **THEN** the API responds 200 with `items` holding A then B
 
 #### Scenario: No posts
 - **WHEN** no posts exist
-- **AND** a client sends `GET /posts`
+- **AND** a client sends `GET /studio/posts`
 - **THEN** the API responds 200 with `items` as an empty array
 
 ### Requirement: Get one post
-`GET /posts/{id}` SHALL respond 200 with the post that has that id.
+`GET /studio/posts/{id}` SHALL respond 200 with the post that has that id.
 
 #### Scenario: Post exists
-- **WHEN** a client sends `GET /posts/{id}` for an existing post
+- **WHEN** a client sends `GET /studio/posts/{id}` for an existing post
 - **THEN** the API responds 200 with that post
 
 #### Scenario: Post does not exist
-- **WHEN** a client sends `GET /posts/{id}` with an id no post has, in any format
+- **WHEN** a client sends `GET /studio/posts/{id}` with an id no post has, in any format
 - **THEN** the API responds 404 with a problem+json body
 
 ### Requirement: Change a post
-`PATCH /posts/{id}` with a JSON body holding one or more of `title`, `slug` and `body` SHALL change only the fields sent, set `updatedAt` to the time of the change, and respond 200 with the updated post. `id`, `status` and `createdAt` SHALL NOT change. The `slug` of a published post SHALL NOT change: a different slug gets 409.
+`PATCH /studio/posts/{id}` with a JSON body holding one or more of `title`, `slug` and `body` SHALL change only the fields sent, set `updatedAt` to the time of the change, and respond 200 with the updated post. `id`, `status` and `createdAt` SHALL NOT change. The `slug` of a published post SHALL NOT change: a different slug gets 409.
 
 #### Scenario: Only the sent field changes
-- **WHEN** a client sends `PATCH /posts/{id}` with only `title` "New title"
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with only `title` "New title"
 - **THEN** the API responds 200
 - **AND** the post's `title` is "New title" while `slug` and `body` keep their previous values
 - **AND** `updatedAt` is later than or equal to the previous `updatedAt` and `createdAt` is unchanged
 
 #### Scenario: Post keeps its own slug
-- **WHEN** a client sends `PATCH /posts/{id}` with the post's current `slug`
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with the post's current `slug`
 - **THEN** the API responds 200
 
 #### Scenario: Post does not exist
-- **WHEN** a client sends `PATCH /posts/{id}` with an id no post has
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with an id no post has
 - **THEN** the API responds 404 with a problem+json body
 
 #### Scenario: Empty or invalid change
-- **WHEN** a client sends `PATCH /posts/{id}` with an empty object, an invalid field value, or a field other than `title`, `slug` and `body`
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with an empty object, an invalid field value, or a field other than `title`, `slug` and `body`
 - **THEN** the API responds 400 with a problem+json body
 - **AND** the post is unchanged
 
 #### Scenario: Slug of a published post
-- **WHEN** a client sends `PATCH /posts/{id}` with a different `slug` for a published post
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with a different `slug` for a published post
 - **THEN** the API responds 409 with a problem+json body
 - **AND** the post is unchanged
 
 #### Scenario: Other fields of a published post
-- **WHEN** a client sends `PATCH /posts/{id}` with a new `title` for a published post
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with a new `title` for a published post
 - **THEN** the API responds 200 with the new title and the same `slug` and `publishedAt`
 
 #### Scenario: Slug of an unpublished post
-- **WHEN** a post was published and then unpublished, and a client sends `PATCH /posts/{id}` with a new unused `slug`
+- **WHEN** a post was published and then unpublished, and a client sends `PATCH /studio/posts/{id}` with a new unused `slug`
 - **THEN** the API responds 200 with the new slug
 
 ### Requirement: Delete a post
-`DELETE /posts/{id}` SHALL remove the post and respond 204 with no body.
+`DELETE /studio/posts/{id}` SHALL remove the post and respond 204 with no body.
 
 #### Scenario: Post is deleted
-- **WHEN** a client sends `DELETE /posts/{id}` for an existing post
+- **WHEN** a client sends `DELETE /studio/posts/{id}` for an existing post
 - **THEN** the API responds 204 with no body
-- **AND** `GET /posts/{id}` then responds 404 and `GET /posts` no longer lists it
+- **AND** `GET /studio/posts/{id}` then responds 404 and `GET /studio/posts` no longer lists it
 
 #### Scenario: Delete repeated
-- **WHEN** a client sends `DELETE /posts/{id}` a second time for the same post
+- **WHEN** a client sends `DELETE /studio/posts/{id}` a second time for the same post
 - **THEN** the API responds 404 with a problem+json body
 
 ### Requirement: Posts survive restarts
@@ -179,10 +179,10 @@ Posts SHALL be stored in the database, so a post created through the API SHALL s
 
 #### Scenario: API restarts
 - **WHEN** a client creates a post, the API stops, and a new API process starts
-- **THEN** `GET /posts/{id}` on the new process responds 200 with that post
+- **THEN** `GET /studio/posts/{id}` on the new process responds 200 with that post
 
 #### Scenario: Database unreachable
-- **WHEN** the database stops answering and a client sends `GET /posts`
+- **WHEN** the database stops answering and a client sends `GET /studio/posts`
 - **THEN** the API responds 500 with a problem+json body within 10 seconds of the request
 
 #### Scenario: Query takes too long
@@ -191,7 +191,7 @@ Posts SHALL be stored in the database, so a post created through the API SHALL s
 
 #### Scenario: Database comes back
 - **WHEN** the database restarts while the API is running, dropping the API's open connections
-- **AND** a client sends `GET /posts` after the database accepts connections again
+- **AND** a client sends `GET /studio/posts` after the database accepts connections again
 - **THEN** the API responds 200
 
 ### Requirement: Stored post rules
