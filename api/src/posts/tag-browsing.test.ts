@@ -269,9 +269,10 @@ describe('public routes never show a draft', () => {
       await app.inject({ method: 'GET', url: '/tags/shared/posts' }),
       await app.inject({ method: 'GET', url: '/tags/draft-only-tag/posts' }),
       await app.inject({ method: 'GET', url: '/tags/old-tag/posts' }),
+      await app.inject({ method: 'GET', url: '/posts' }),
     ];
 
-    expect(responses.map((res) => res.statusCode)).toEqual([200, 200, 404, 404]);
+    expect(responses.map((res) => res.statusCode)).toEqual([200, 200, 404, 404, 200]);
     for (const res of responses) {
       expect(res.body).not.toContain('secret-draft');
       expect(res.body).not.toContain('Post secret-draft');
@@ -279,6 +280,15 @@ describe('public routes never show a draft', () => {
     }
     // The visible post and its shared tag are there, so the checks above are not vacuous.
     expect(responses[1]?.body).toContain('visible-post');
+    expect(responses[4]?.body).toContain('visible-post');
+    // Reading a draft by slug: the 404 repeats the slug the client sent, and nothing of the post.
+    for (const slug of ['secret-draft', 'was-public']) {
+      const res = await app.inject({ method: 'GET', url: `/posts/${slug}` });
+      expectNotFound(res);
+      expect(res.body).not.toContain(`Post ${slug}`);
+      expect(res.body).not.toContain('draft-only-tag');
+      expect(res.body).not.toContain('old-tag');
+    }
     expect(responses[0]?.json()).toEqual({ items: [{ slug: 'shared', name: 'shared', postCount: 1 }] });
   });
 });

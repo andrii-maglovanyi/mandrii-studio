@@ -23,7 +23,8 @@ function pageOf(query: { limit?: string; cursor?: string }, scope: string): Page
 
 /** A cursor that passed the schema but doesn't decode, or belongs to another list. */
 function badCursor(reply: FastifyReply): FastifyReply {
-  return sendRejectedProblem(reply, 400, 'The cursor is invalid.', [{ field: 'cursor', message: cursorMessage }]);
+  // The same detail as a cursor the schema rejects (problem.ts).
+  return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
 }
 
 /** What any visitor can read: published posts and the tags they carry. Never drafts. */

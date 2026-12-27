@@ -90,6 +90,8 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   if (error.keyword === 'additionalProperties') return 'is not an allowed field';
   if (error.keyword === 'minProperties') return 'must include at least one field to change';
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
+  // Too long is just another malformed cursor.
+  if (error.keyword === 'maxLength' && field === 'cursor') return cursorMessage;
   // A tag name in the list: the only pattern on an array item.
   if (error.keyword === 'pattern' && field.startsWith('tags.')) return noNulMessage;
   return error.message ?? 'is invalid';

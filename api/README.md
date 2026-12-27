@@ -120,6 +120,7 @@ ID=$(curl -s -X POST http://127.0.0.1:3000/studio/posts -H 'Content-Type: applic
 curl -s -X PUT http://127.0.0.1:3000/studio/posts/$ID/publication
 curl -s -X PUT http://127.0.0.1:3000/studio/posts/$ID/tags -H 'Content-Type: application/json' \
   -d '{"tags":["Machine Learning","Go"]}'
+curl -s http://127.0.0.1:3000/posts/hello
 curl -s http://127.0.0.1:3000/tags
 curl -s http://127.0.0.1:3000/tags/go/posts
 curl -si -X DELETE http://127.0.0.1:3000/studio/posts/$ID/publication | head -1   # HTTP/1.1 204 No Content

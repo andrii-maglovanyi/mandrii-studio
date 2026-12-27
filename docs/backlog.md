@@ -21,7 +21,7 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Maybe: Dependabot `cooldown` (wait a few days after a release before proposing it), which avoids most freshly published malicious versions.
 - Production build: compile `api/` to `dist/` and start it with `node`, so a production-only install (`npm ci --omit=dev`) can run it. Today `npm start` needs `tsx`, a devDependency. Part of the CD item.
 - Titles made only of invisible characters pass validation: `\S` treats a zero-width space (U+200B) as visible. Reject titles with no visible character.
-- `GET /studio/posts/` (trailing slash) returns 404 with `No post has the id ""`. Decide: 404 for the route, or redirect to `/studio/posts`.
+- A trailing slash reaches the routes that take an id or slug with an empty one: `GET /studio/posts/` returns 404 with `No post has the id ""`, and `GET /posts/` 404 with `No published post has the slug ""`. Decide: 404 for the route, or redirect to the list without the slash.
 - `POST /studio/posts` with `Content-Type: text/plain` gets 400 (Fastify's text parser runs, then the schema fails), while other unsupported types get 415. Decide whether `text/plain` should be 415 too, and write it down.
 - Response-schema guard: fail at startup (or in one test) when a route answers 2xx without a response schema, except bodyless 204. Today only the posts routes are covered.
 - Before public exposure: build the validation summary (field list, count) once per request and share it between the `onError` log line and the error response. Today a near-1 MiB body with ~100 000 unknown fields is mapped twice.

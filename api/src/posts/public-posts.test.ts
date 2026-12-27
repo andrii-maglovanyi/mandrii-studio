@@ -284,6 +284,24 @@ describe('GET /posts paging parameters', () => {
     expectBadParameter(res, 'cursor', cursorMessage);
   });
 
+  it('a cursor over 400 characters gets the same message as any other malformed cursor', async () => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/posts?cursor=${'A'.repeat(401)}` });
+
+    expectBadParameter(res, 'cursor', cursorMessage);
+  });
+
+  it('a cursor the schema rejects and one that does not decode get the same detail', async () => {
+    const app = setup();
+
+    const bySchema = await app.inject({ method: 'GET', url: '/posts?cursor=a%2Bb' });
+    const byDecoding = await app.inject({ method: 'GET', url: '/posts?cursor=abc' });
+
+    expect(bySchema.json()).toMatchObject({ detail: 'The querystring is invalid.' });
+    expect(byDecoding.json()).toMatchObject({ detail: 'The querystring is invalid.' });
+  });
+
   it("a cursor from a tag's list gets 400 naming cursor", async () => {
     const app = setup();
     const fromTag = rawCursor({ s: 'tag:go', t: '2026-01-01T00:00:00.000000Z', i: '01940000-abcd-7def-8000-00000000000f' });
