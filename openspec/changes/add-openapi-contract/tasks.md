@@ -6,7 +6,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 1. Dependencies
 
-- [ ] 1.1 Add `@fastify/swagger` (9.x) to `api` `dependencies` and `@seriousme/openapi-schema-validator` (2.x) to `api` `devDependencies`. Nothing uses them yet, so there's no test. Verify:
+- [x] 1.1 Add `@fastify/swagger` (9.x) to `api` `dependencies` and `@seriousme/openapi-schema-validator` (2.x) to `api` `devDependencies`. Nothing uses them yet, so there's no test. Verify:
   - `npm ci` succeeds with `engine-strict` on
   - `git diff package-lock.json` adds only them and their dependencies (`json-schema-resolver`, `openapi-types`, `ajv-draft-04` and whatever those need), none with an install script
   - `npm audit` reports nothing moderate or higher
