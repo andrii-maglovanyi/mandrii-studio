@@ -1,7 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase } from '../db/database.js';
-import { contactApp, storedMessages as storedRows, useFakeServices, validContact as valid } from '../testing/contact-app.js';
+import { contactApp, fullContactConfig, storedMessages as storedRows, useFakeServices, validContact as valid } from '../testing/contact-app.js';
 import { resetDatabase } from '../testing/database.js';
 import { createPostgresContactStore } from './postgres-store.js';
 import type { ContactStore } from './store.js';
@@ -140,13 +140,19 @@ describe('POST /contact', () => {
 
 // specs/contact-form "Honeypot field".
 describe('POST /contact honeypot', () => {
-  it('answers 202 and stores nothing when referenceCode is filled', async () => {
-    const res = await setup().inject({ method: 'POST', url: '/contact', payload: { ...valid, referenceCode: 'X-1234' } });
+  it('answers 202, stores nothing and calls no service when referenceCode is filled', async () => {
+    // Both notifications on, so a notification reached by mistake would show.
+    const app = contactApp(fake(), { config: fullContactConfig });
+
+    const res = await app.inject({ method: 'POST', url: '/contact', payload: { ...valid, referenceCode: 'X-1234' } });
+    await app.drainNotifications();
 
     expect(res.statusCode).toBe(202);
     expect(res.body).toBe('');
     expect(await storedMessages()).toEqual([]);
     expect(fake().siteverify.requests).toEqual([]);
+    expect(fake().email.requests).toEqual([]);
+    expect(fake().telegram.requests).toEqual([]);
   });
 
   it('stores as usual when referenceCode is empty', async () => {

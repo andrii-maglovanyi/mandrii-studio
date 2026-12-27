@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readConfig } from '../config.js';
 import { captureLogs } from '../testing/capture-logs.js';
-import { alwaysPassSecret, contactApp, storedMessages, useFakeServices, validContact } from '../testing/contact-app.js';
+import { alwaysPassSecret, contactApp, fullContactConfig, storedMessages, useFakeServices, validContact } from '../testing/contact-app.js';
 import { resetDatabase } from '../testing/database.js';
 import { verifyTurnstile } from './turnstile.js';
 
@@ -98,6 +98,22 @@ describe('POST /contact Turnstile check', () => {
 
     expect(res.statusCode).toBe(503);
     expect(warnLines()).toMatchObject([{ service: 'turnstile', outcome: 'network' }]);
+  });
+
+  it.each([
+    ['a rejected token', { status: 200, json: { success: false, 'error-codes': ['invalid-input-response'] } }, 400],
+    ['a wrong secret', { status: 200, json: { success: false, 'error-codes': ['invalid-input-secret'] } }, 503],
+    ['an outage', { status: 502, text: 'bad gateway' }, 503],
+  ] as const)('notifies no one after %s', async (_what, answer, status) => {
+    fake().siteverify.respond(answer);
+    const app = contactApp(fake(), { config: fullContactConfig });
+
+    const res = await send(app);
+    await app.drainNotifications();
+
+    expect(res.statusCode).toBe(status);
+    expect(fake().email.requests).toEqual([]);
+    expect(fake().telegram.requests).toEqual([]);
   });
 
   it('never calls siteverify for an invalid body', async () => {
