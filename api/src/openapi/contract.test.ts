@@ -304,8 +304,11 @@ describe('operation names', () => {
 describe('the completeness check', () => {
   const ok = { description: 'Fine.' };
   const fallback = { description: 'Other.', content: { 'application/problem+json': { schema: problemRef } } };
+  const named = { operationId: 'getX', tags: ['public'], summary: 'Read x' };
   /** One operation; each rule's fixture breaks only that rule. */
-  const doc = (responses: Record<string, unknown>) => ({ paths: { '/x': { get: { responses } } } });
+  const doc = (responses: Record<string, unknown>) => ({ paths: { '/x': { get: { ...named, responses } } } });
+  const fine = { 200: ok, default: fallback };
+  const docWith = (fields: Record<string, unknown>) => ({ paths: { '/x': { get: { ...named, ...fields, responses: fine } } } });
 
   it('reports an operation with no 2xx response', () => {
     expect(contractProblems(doc({ 404: { description: 'Missing.' }, default: fallback }))).toEqual([
@@ -325,6 +328,40 @@ describe('the completeness check', () => {
     expect(contractProblems(doc({ 200: ok, default: plainDefault }))).toEqual([
       'GET /x: no default problem+json response',
     ]);
+  });
+
+  it('reports a missing operationId', () => {
+    expect(contractProblems(docWith({ operationId: undefined }))).toEqual(['GET /x: no operationId']);
+  });
+
+  it('reports a duplicate operationId, naming both routes', () => {
+    const operation = { ...named, responses: fine };
+    expect(contractProblems({ paths: { '/x': { get: operation }, '/y': { get: operation } } })).toEqual([
+      'operationId getX is used by GET /x and GET /y',
+    ]);
+  });
+
+  it('reports a missing or unknown tag', () => {
+    expect(contractProblems(docWith({ tags: undefined }))).toEqual(['GET /x: needs exactly one tag of public, studio, contact, health']);
+    expect(contractProblems(docWith({ tags: ['admin'] }))).toEqual(['GET /x: needs exactly one tag of public, studio, contact, health']);
+    expect(contractProblems(docWith({ tags: ['public', 'studio'] }))).toEqual([
+      'GET /x: needs exactly one tag of public, studio, contact, health',
+    ]);
+  });
+
+  it('reports a missing summary', () => {
+    expect(contractProblems(docWith({ summary: undefined }))).toEqual(['GET /x: no summary']);
+  });
+
+  it('reports a studio operation without the owner note', () => {
+    expect(contractProblems(docWith({ tags: ['studio'] }))).toEqual(['GET /x: studio operation without the owner note']);
+    expect(contractProblems(docWith({ tags: ['studio'], description: ownerNote }))).toEqual([]);
+  });
+
+  it('reports security on an operation, and security schemes in the document', () => {
+    expect(contractProblems(docWith({ security: [{ owner: [] }] }))).toEqual(['GET /x: declares security']);
+    const withSchemes = { ...docWith({}), components: { securitySchemes: { owner: { type: 'http', scheme: 'bearer' } } } };
+    expect(contractProblems(withSchemes)).toEqual(['the document declares components.securitySchemes']);
   });
 
   it('finds nothing wrong with the real document', () => {

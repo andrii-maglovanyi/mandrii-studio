@@ -91,7 +91,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 - [x] 6.1 Name and tag every operation. Start with a failing test against the table in design.md §7: for each of the 14 operations, the document's `operationId` and tag match the table. Add them, a `summary` to each route, and the owner note ("intended for owner use; currently unauthenticated") to each studio route's description. Then add tests that every operation has a `summary` and that every `studio` operation's description holds the owner note. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
 
-- [ ] 6.2 Naming and security rules in the completeness check. Start with failing rules, each unit-tested with a small document:
+- [x] 6.2 Naming and security rules in the completeness check. Start with failing rules, each unit-tested with a small document:
   - a missing `operationId`, and a duplicate one (naming both routes)
   - a missing or unknown tag
   - a missing `summary`
