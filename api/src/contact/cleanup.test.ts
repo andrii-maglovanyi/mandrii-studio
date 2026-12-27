@@ -91,6 +91,46 @@ describe('the contact cleanup', () => {
     expect(lines[1]).toMatchObject({ level: 30, deleted: 1 });
   });
 
+  it('stop waits for a run in progress, and no run starts after it', async () => {
+    let calls = 0;
+    let finish: (count: number) => void = () => {};
+    const store = {
+      deleteExpired: () => {
+        calls += 1;
+        return new Promise<number>((resolve) => {
+          finish = resolve;
+        });
+      },
+    };
+    const started = startContactCleanup({ store, log: logs().log, intervalMs });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toBe(1);
+
+    let stopped = false;
+    const stopping = started.stop().then(() => {
+      stopped = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stopped).toBe(false);
+
+    finish(0);
+    await stopping;
+    expect(stopped).toBe(true);
+    await vi.advanceTimersByTimeAsync(intervalMs * 3);
+    expect(calls).toBe(1);
+  });
+
+  it('no run starts after stop between runs', async () => {
+    const store = storeAnswering();
+    const started = startContactCleanup({ store, log: logs().log, intervalMs });
+    await vi.advanceTimersByTimeAsync(0);
+
+    await started.stop();
+    await vi.advanceTimersByTimeAsync(intervalMs * 3);
+
+    expect(store.calls).toBe(1);
+  });
+
   it('logs nothing when a run deletes nothing', async () => {
     const { log, lines } = logs();
     const store = storeAnswering(0);

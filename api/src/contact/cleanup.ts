@@ -20,6 +20,9 @@ export interface Cleanup {
  * timer is unref'd, so it never keeps a stopped process alive.
  */
 export function startContactCleanup({ store, log, intervalMs = 24 * 60 * 60 * 1000 }: CleanupOptions): Cleanup {
+  let stopped = false;
+  let timer: NodeJS.Timeout | undefined;
+
   const run = async () => {
     try {
       const deleted = await store.deleteExpired();
@@ -30,8 +33,19 @@ export function startContactCleanup({ store, log, intervalMs = 24 * 60 * 60 * 10
       // later changes nothing for retention. logging.ts redacts row detail.
       log.error({ err: error }, 'contact cleanup failed');
     }
-    setTimeout(() => void run(), intervalMs).unref();
+    if (stopped) return;
+    timer = setTimeout(() => {
+      current = run();
+    }, intervalMs).unref();
   };
-  void run();
-  return { stop: async () => {} };
+
+  // The run in progress, or the last one, which has settled: run never rejects.
+  let current = run();
+  return {
+    stop: async () => {
+      stopped = true;
+      clearTimeout(timer);
+      await current;
+    },
+  };
 }
