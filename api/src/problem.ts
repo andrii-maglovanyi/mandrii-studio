@@ -116,10 +116,17 @@ function logRejected(
  * For a 4xx a route decides itself (a missing post, a taken slug): logs the
  * rejection, then sends the problem. `sendProblem` doesn't log, because
  * validation and Fastify's own errors are already logged by `onError`.
+ * A route that checked several fields itself passes their errors, and the
+ * log line carries only how many there are.
  */
-export function sendRejectedProblem(reply: FastifyReply, status: number, detail: string): FastifyReply {
-  logRejected(reply.request, status);
-  return sendProblem(reply, status, detail);
+export function sendRejectedProblem(
+  reply: FastifyReply,
+  status: number,
+  detail: string,
+  errors?: FieldError[],
+): FastifyReply {
+  logRejected(reply.request, status, errors ? { invalidFields: errors.length } : {});
+  return sendProblem(reply, status, detail, errors);
 }
 
 /** Framework errors Fastify sends before routing, and the detail each gets. */
