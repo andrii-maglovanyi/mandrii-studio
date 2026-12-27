@@ -54,7 +54,7 @@ Bodyless successes are declared as `{ description, type: 'null' }`. In the spike
 
 ### 5. One `Problem` schema, declared on every route
 
-`api/src/problem.ts` gains TypeBox `Problem` and `FieldError` schemas matching the `Problem` interface, registered with `app.addSchema` like the other components (§6), plus a helper that builds a route's error responses from a map of status to description, each `application/problem+json` with `Problem`, and always adds `default`.
+`api/src/problem.ts` gains TypeBox `Problem` and `FieldError` schemas matching the `Problem` interface, listed and registered like the other components (§6), plus a helper that builds a route's error responses from a map of status to description, each `application/problem+json` with `Problem`, and always adds `default`.
 
 Declared on the routes, not added to the document only (through the generator's `transform`): then the same schema describes and serializes the body, and there's one source. The cost is that problem bodies now go through the serializer. In the spike:
 
@@ -70,7 +70,7 @@ The last row is stricter than today and only reachable by a bug; `sendProblem` a
 
 Which 4xx each route lists explicitly: what the route itself decides (404, 409, a route-built 400) and what a client sending the documented request can get (400 for invalid input, 413 and 415 on routes with a body, 429 on `POST /contact`). `POST /contact` also lists 503, because a client should retry it. Everything else (500, the 503 while shutting down, 415 on a bodyless route) is `default`. Errors raised before routing (malformed URL, 414, unknown route) have no operation to belong to; `info.description` mentions them.
 
-### 6. Named components with `$id` and a `transform`
+### 6. Named components by object identity
 
 The components, and the TypeBox schemas they come from:
 
@@ -84,24 +84,30 @@ The components, and the TypeBox schemas they come from:
 | `Tag` | `TagRefResponse`, and the inline tag object in `PostResponse` (one schema after this change) | `Post`, `PostSummary`, `PublicPost` |
 | `TagList` | `TagListResponse` | `GET /tags` (its item, with `postCount`, has one use and stays inline) |
 | `NewPost` | `NewPostBody` | `POST /studio/posts` |
-| `PostChanges` | `PostChangesBody` (derived from `NewPostBody` with `Type.Partial`, so it gets its own `$id`) | `PATCH /studio/posts/{id}` |
+| `PostChanges` | `PostChangesBody` (derived from `NewPostBody` with `Type.Partial`: a separate object, so it gets its own name) | `PATCH /studio/posts/{id}` |
 | `TagsUpdate` | `TagsBody` | `PUT /studio/posts/{id}/tags` |
 | `ContactMessage` | `ContactBody` | `POST /contact` |
 | `Health` | `HealthResponse` | `GET /health` |
 | `Problem` | new (§5) | every error response |
 | `FieldError` | new (§5) | `Problem.errors` |
 
-Each gets an `$id` equal to its component name. Routes keep passing the TypeBox objects themselves, so handler types stay exact. Three pieces turn them into named components:
+The TypeBox objects get no `$id`. A new module, `api/src/openapi/components.ts`, holds one list of `[name, schema]` pairs, and the schema object itself is the key: a `Map` from object to name. Routes keep passing the TypeBox objects, so handler types stay exact. Three pieces turn those objects into named components:
 
-1. **`refResolver.buildLocalReference`** returns the schema's `$id` as the component key. Without it the generator names components `def-0`, `def-1`, ... ([Managing your $refs](https://github.com/fastify/fastify-swagger/tree/v9.10.0#managing-your-refs)). The spike set it; it was missing from the first version of this design.
-2. **The registered copies use references inside.** Each schema is added with `app.addSchema` in `buildApp` as a copy in which every nested object carrying a registered `$id` is replaced by `{ $ref: '<id>#' }`, leaves first (`Tag` and `FieldError` before what uses them). The generator builds `components.schemas` from these copies and strips `$id` while doing it, so a nested object added inline would be copied into every component that uses it, unnamed (spike: `Problem.errors` items came out inline). One function derives the copy from the TypeBox object, so the two can't differ. In the spike, the route passed the inline `Post` and `NewPost` while the reference copies were registered, and validation (a bad nested `slug` got 400), serialization (an extra field was dropped) and the document (`Post.tags.items` became `$ref: "#/components/schemas/Tag"`) all came out as intended.
-3. **A `transform`** walks each route's `body` and `response` and replaces every object carrying a registered `$id` with `{ $ref: '<id>#' }`. Without it, the generator copies the route's own inline object into each operation. `params` and `querystring` aren't swapped: OpenAPI needs them expanded into parameters, which is normal generator output.
+1. **Registered copies.** `buildApp` adds each listed schema with `app.addSchema` as a copy: `$id` set to its name, and every nested object that is itself in the list replaced by `{ $ref: '<name>#' }`. The generator builds `components.schemas` from these copies. One function derives each copy from its object, so the two can't differ.
+2. **`refResolver.buildLocalReference`** returns the copy's `$id` as the component key. Without it the generator names components `def-0`, `def-1`, ... ([Managing your $refs](https://github.com/fastify/fastify-swagger/tree/v9.10.0#managing-your-refs)).
+3. **A `transform`** walks each route's `body` and `response` and replaces every object found in the map, by identity, with `{ $ref: '<name>#' }`. Fastify passes the route's own schema objects to the generator without cloning them, so identity holds, and `Type.Array`, `Type.Optional` and object spread into `Type.Object` keep the inner objects as they are. `params` and `querystring` aren't swapped: OpenAPI needs them expanded into parameters, which is normal generator output.
 
-Tests check the exact list of component keys (no `def-*`), every nested reference listed in the spec's "Nested reuse" scenario, and that parameters stay expanded.
+Routes are still validated and serialized from their own inline objects, which carry no `$id`. So no `$id` ever has two contents, and a schema may appear any number of times in one route. In the review spikes, `PostList` -> `Post` -> `Tag`, `PostPage` -> `PostSummary` -> `Tag`, `Problem` -> `FieldError`, a body used on two routes, and a response holding `Post` twice all validated, dropped extra fields at every level, and came out as `$ref`s to the right components.
+
+Why not put `$id` on the TypeBox objects themselves (this design's previous version): Fastify then holds two different schemas under one `$id`, the inline one and the reference copy. It works only because of two internal shortcuts: `@fastify/ajv-compiler` returns the already-compiled registered schema for a known `$id` and never compiles the route's object (`lib/validator-compiler.js`), while the serializer prefers the route's object and drops the registered one (`@fastify/fast-json-stringify-compiler/standalone.js`). Request validation and response serialization would then use different objects. And a named schema used twice in one route, or nested under a root without an `$id`, makes `app.ready()` throw `reference "Tag" resolves to more than one schema` (Ajv's `checkAmbiguosRef`).
+
+The trade-off: a schema copied by spread (`{ ...PostResponse }`) is a new object, so it silently stops being named and is inlined. The exact component-key test and the nested-reference tests catch that.
+
+Tests check the exact list of component keys (no `def-*`), every nested reference in the spec's "Nested reuse" scenario, and that parameters stay expanded.
 
 - Over `Type.Ref('Post')` in the routes: the generator names it directly, but `Static` of a ref doesn't type-check the reply (a probe accepted `{ id: 1 }`), so handlers would lose their type check.
 - Over a vendor marker such as `x-component` that survives into the document: Ajv's strict mode rejects unknown keywords (spike: "strict mode: unknown keyword").
-- Over structural matching in `transformObject` (replace any nested object equal to a component): it works without `$id`, but two equal shapes with different meanings would be merged silently.
+- Over structural matching (replace any nested object equal to a component): two equal shapes with different meanings would be merged silently.
 
 ### 7. Operation names and tags
 
@@ -146,7 +152,7 @@ Validator choice: `@seriousme/openapi-schema-validator` (MIT) is a small library
 
 - [A `@fastify/swagger` update changes the output, so its Dependabot pull request fails the drift test] → Intended: the diff shows exactly what changed in the contract. Regenerate on that branch and review the YAML diff.
 - [Problem bodies are now serialized by schema, so a new problem member must be added to `Problem` or it's dropped] → The `Problem` schema sits next to the `Problem` interface in `problem.ts`, and the existing body tests fail if a member goes missing.
-- [The `transform` misses a schema, so it's inlined instead of named] → The component tests (spec "Shared shapes are named components") check the named references.
+- [The `transform` misses a schema, so it's inlined instead of named] → The component tests (spec "Shared bodies are named components") check the named references.
 - [The document builder's stub options differ from production wiring] → It calls the same `buildApp`; only stores and contact config are stubs, and they don't change which routes or schemas exist.
 - [`limit` reads as a string in the document and in generated types] → It's the wire truth with type coercion off. Its description says 1 to 100; the web client passes a string.
 - [`info.version` stays `0.0.0`] → Versioning policy is out of scope; the field exists for when it's decided.

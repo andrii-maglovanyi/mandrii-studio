@@ -135,7 +135,7 @@ No operation SHALL declare `security`, and the document SHALL have no `component
 - **THEN** `npm test` fails and names the route
 
 ### Requirement: Shared bodies are named components
-Every request body schema, every response body schema, `Problem`, and each object schema nested in them that more than one of them uses SHALL appear once under `components.schemas` with the stable name the design lists, and be referenced with `$ref` everywhere it is used, including inside other components. Path and query parameters SHALL stay expanded as parameters.
+These schemas SHALL each appear once under `components.schemas`, under these names, and be referenced with `$ref` everywhere they are used, including inside other components: `Post`, `PostList`, `PostSummary`, `PostPage`, `PublicPost`, `Tag`, `TagList`, `NewPost`, `PostChanges`, `TagsUpdate`, `ContactMessage`, `Health`, `Problem` and `FieldError`. Path and query parameters SHALL stay expanded as parameters.
 
 #### Scenario: The post
 - **WHEN** a client reads `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` in the document
@@ -151,7 +151,7 @@ Every request body schema, every response body schema, `Problem`, and each objec
 
 #### Scenario: Stable names only
 - **WHEN** a client lists the keys of `components.schemas`
-- **THEN** they are exactly the names the design lists, and none is a generated name such as `def-0`
+- **THEN** they are exactly the 14 names in this requirement, and none is a generated name such as `def-0`
 
 #### Scenario: Parameters stay expanded
 - **WHEN** a client reads `GET /posts` and `GET /studio/posts/{id}`

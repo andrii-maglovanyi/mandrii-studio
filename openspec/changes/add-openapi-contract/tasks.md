@@ -2,7 +2,7 @@
 
 Every task that changes behaviour is test first: the named test fails on an assertion (not a missing module; add a stub that returns a wrong value first) before the code changes. A test that passes before its code exists is proven able to fail by breaking the code it guards, and that's noted in the commit. From task 2.2 on, each task ends with `npm run openapi -w api`, and the regenerated `api/openapi.yaml` is committed with it. Commit after each task. Tests need Docker running (the `postgres` service in `compose.yaml`).
 
-The contract tests live in `api/src/openapi/contract.test.ts`. The completeness rules (design.md §8, item 3) are one pure function over a document that returns a list of problems, each naming its route. It's unit-tested with small hand-written documents, and asserted to return nothing for the real one. Tasks 4.1, 5.2 and 6.1 add rules to it.
+The contract tests live in `api/src/openapi/contract.test.ts`. The completeness rules (design.md §8, item 3) are one pure function over a document that returns a list of problems, each naming its route. It's unit-tested with small hand-written documents, and asserted to return nothing for the real one. Tasks 4.1, 5.2 and 6.2 add rules to it.
 
 ## 1. Dependencies
 
@@ -38,20 +38,20 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 3. Named components
 
-- [ ] 3.1 Component machinery, with `Post` first. Start with a failing test: the 200 responses of `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` both reference `#/components/schemas/Post` (today the post is inlined). Add the three pieces from design.md §6:
+- [ ] 3.1 Component machinery, with `Post` first. Start with a failing test: the 200 responses of `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` both reference `#/components/schemas/Post` (today the post is inlined). Add `api/src/openapi/components.ts` with its list holding only `["Post", PostResponse]`, and the three pieces from design.md §6:
+  - registration of the reference copies with `app.addSchema` in `buildApp`, through one function that derives each copy
   - the `refResolver` naming
-  - registration of reference-form copies with `app.addSchema` in `buildApp`, through one function that derives the copy
-  - the `transform` for `body` and `response`
+  - the identity `transform` for `body` and `response`
 
-  Give `PostResponse` the `$id` `Post`. Then add a test that the keys of `components.schemas` are exactly `["Post"]` (no `def-*`). Prove handler types survive: make the `GET /studio/posts/{id}` handler return a number for `slug`, see `npm run typecheck` fail, then revert. Verify: the full suite passes, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
+  The TypeBox objects get no `$id`. Then add a test that the keys of `components.schemas` are exactly `["Post"]`. It passes once the code exists, so prove it can fail: drop `buildLocalReference`, see a `def-0` key turn it red, then revert. Prove handler types survive: make the `GET /studio/posts/{id}` handler return a number for `slug`, see `npm run typecheck` fail, then revert. Verify: the full suite passes, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
 
-- [ ] 3.2 Name the response shapes. Start with a failing test from the spec's "Nested reuse" scenario: `PostList` items reference `Post`, `PostPage` items reference `PostSummary`, and the tags of `Post`, `PostSummary` and `PublicPost` reference `Tag`. Give `PostList`, `PostSummary`, `PostPage`, `PublicPost`, `Tag`, `TagList` and `Health` their `$id`s. Make `PostResponse` use the one `Tag` schema instead of its own inline tag object (design.md §6 table). Update the exact component-key test to these names plus `Post`. Verify:
+- [ ] 3.2 Name the response shapes. Start with a failing test from the spec's "Nested reuse" scenario: `PostList` items reference `Post`, `PostPage` items reference `PostSummary`, and the tags of `Post`, `PostSummary` and `PublicPost` reference `Tag`. Add `PostList`, `PostSummary`, `PostPage`, `PublicPost`, `Tag`, `TagList` and `Health` to the components list. `HealthResponse` gets exported from `api/src/health/routes.ts` for it. In `api/src/posts/schemas.ts`, move `TagRefResponse` above `PostResponse` (it's declared after it today, so using it there would throw before initialisation), and make `PostResponse` use it instead of its own inline tag object (design.md §6 table). Update the exact component-key test to these names plus `Post`. Verify:
   - the post route tests still pass, including the tests that check fields outside the schema are never sent
   - lint and typecheck pass
   - `api/openapi.yaml` is regenerated
 
-- [ ] 3.3 Name the request bodies. Start with a failing test: the request bodies of `POST /studio/posts`, `PATCH /studio/posts/{id}`, `PUT /studio/posts/{id}/tags` and `POST /contact` reference `NewPost`, `PostChanges`, `TagsUpdate` and `ContactMessage`. Give those schemas their `$id`s; `PostChanges` gets its own, not the one `NewPost` has (design.md §6). Then add the "Parameters stay expanded" test: `limit` and `cursor` on `GET /posts` and `id` on `GET /studio/posts/{id}` are parameters, not `$ref`s. Update the exact component-key test. Verify:
-  - the validation tests in `posts.test.ts`, `post-tags.test.ts`, `contact.test.ts` and `problem.test.ts` still pass, which shows Ajv accepts the shared `$id`s and still rejects bad bodies with the same `errors`
+- [ ] 3.3 Name the request bodies. Start with a failing test: the request bodies of `POST /studio/posts`, `PATCH /studio/posts/{id}`, `PUT /studio/posts/{id}/tags` and `POST /contact` reference `NewPost`, `PostChanges`, `TagsUpdate` and `ContactMessage`. Add those four to the components list. Then add the "Parameters stay expanded" test: `limit` and `cursor` on `GET /posts` and `id` on `GET /studio/posts/{id}` are parameters, not `$ref`s. It passes as soon as it's written, so prove it can fail: make the `transform` also swap `querystring` and `params`, see it go red, then revert. Update the exact component-key test. Verify:
+  - the validation tests in `posts.test.ts`, `post-tags.test.ts`, `contact.test.ts` and `problem.test.ts` still pass, with the same `errors`. Routes still validate with their own objects; the registered copies only feed the document.
   - `api/openapi.yaml` is regenerated
 
 ## 4. Success responses
@@ -69,36 +69,36 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 5. Error responses
 
-- [ ] 5.1 The `Problem` schema, on the public and health routes. Start with a failing test: `GET /posts/{slug}` documents a `default` response of `application/problem+json` that references `#/components/schemas/Problem`. Add `Problem` and `FieldError` to `api/src/problem.ts` (TypeBox, `$id`s, matching the `Problem` interface) and register them with `app.addSchema` (design.md §6, leaves first). Add the helper from design.md §5 and use it for `default` on the four public routes and `GET /health`. Then add tests:
+- [ ] 5.1 The `Problem` schema, on the public and health routes. Start with a failing test: `GET /posts/{slug}` documents a `default` response of `application/problem+json` that references `#/components/schemas/Problem`. Add `Problem` and `FieldError` to `api/src/problem.ts` (TypeBox, matching the `Problem` interface) and to the components list (design.md §6). Add the helper from design.md §5 and use it for `default` on the four public routes and `GET /health`. Then add tests:
   - `Problem.errors` items reference `FieldError`
   - `GET /posts/nothing` responds 404 with exactly `type`, `title`, `status`, `detail`, `instance` and `requestId`
   - `GET /posts` with a store that throws responds 500 problem+json
 
   The two body tests pass before the schema exists, so prove they can fail: drop `requestId` from the `Problem` schema's properties, see the first go red, then revert. Docs: in ADR-001 point 2, error responses now have a schema too. Verify: suite, lint and typecheck pass, the component-key test lists `Problem` and `FieldError`, and `api/openapi.yaml` is regenerated.
 
-- [ ] 5.2 `default` on the studio and contact routes. Start with a failing completeness rule: an operation without a `default` problem+json response is reported with its route, unit-tested with a small document. Then assert it on the real document, which fails until the eight studio routes and `POST /contact` get `default`. Add it to them. Then add a test that `POST /studio/posts` with slug "Bad Slug" still responds 400 with an `errors` entry for `slug`. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
+- [ ] 5.2 `default` on the studio and contact routes. Start with a failing completeness rule: an operation without a `default` problem+json response is reported with its route, unit-tested with a small document. Then assert it on the real document, which fails until the eight studio routes and `POST /contact` get `default`. Add it to them. Then add a test that `POST /studio/posts` with slug "Bad Slug" still responds 400 with an `errors` entry for `slug`. It passes once `default` is added, so prove it can fail: drop `errors` from the `Problem` schema's properties, see it go red, then revert. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
 
 - [ ] 5.3 Explicit 4xx on public and studio routes. Start with a failing test: `POST /studio/posts`, `PATCH /studio/posts/{id}` and `PUT /studio/posts/{id}/tags` each document 400, 413 and 415 as problem+json. Add the codes from design.md §5 to the public and studio routes. Then add tests:
   - 404 on every `{id}` operation, on `GET /posts/{slug}` and on `GET /tags/{slug}/posts`
   - 409 on the three slug and tag writers
   - 400 on both paged lists
 
-  Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
+  These pass once the codes are added, so prove each group can fail: remove one 404, one 409 and one 400 from a route, see the matching test go red, then revert. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
 
 - [ ] 5.4 Explicit 4xx and 503 on `POST /contact`. Start with a failing test: `POST /contact` documents 400, 413, 415, 429 with a `Retry-After` header, and 503, each as problem+json. Add them. Docs: add a `docs/backlog.md` item for a test that fails when a test run sees a status code the document doesn't list for that route (proposal, Out of scope). Verify: the full suite passes, including the rate-limit and Turnstile tests, whose 429 and 503 bodies now go through the schema. `api/openapi.yaml` is regenerated.
 
 ## 6. Operation names
 
-- [ ] 6.1 The naming rules, and the public, health and contact operations. Start with failing completeness rules, each unit-tested with a small document:
+- [ ] 6.1 Name and tag every operation. Start with a failing test against the table in design.md §7: for each of the 14 operations, the document's `operationId` and tag match the table. Add them, a `summary` to each route, and the owner note ("intended for owner use; currently unauthenticated") to each studio route's description. Then add tests that every operation has a `summary` and that every `studio` operation's description holds the owner note. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
+
+- [ ] 6.2 Naming and security rules in the completeness check. Start with failing rules, each unit-tested with a small document:
   - a missing `operationId`, and a duplicate one (naming both routes)
   - a missing or unknown tag
   - a missing `summary`
-  - a `studio` operation without the owner note ("intended for owner use; currently unauthenticated")
+  - a `studio` operation without the owner note
   - an operation with `security`, and a document with `components.securitySchemes`
 
-  Then assert the real document's public, health and contact operations are clean, which fails until they're named. Add their `operationId`s and tags from design.md §7 and a `summary` each. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
-
-- [ ] 6.2 Name the studio operations. Start by widening the real-document assertion to every operation, which fails on the eight studio routes. Add their `operationId`s, tags, summaries and the owner note. Add a test that no operation has `security` and the document has no `components.securitySchemes`. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
+  The real document already satisfies them after 6.1, so the existing "clean on the real document" assertion stays green. Prove it covers the new rules: remove one route's `operationId`, see that assertion go red naming the route, then revert. Verify: suite, lint and typecheck pass.
 
 ## 7. Timestamps
 
