@@ -35,7 +35,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 ## 6. Docs and final checks
 
 - [x] 6.1 Document the new routes in `api/README.md` (publish, unpublish, tags, the two public reads, with a `curl` example for each) and verify each command works against `npm run dev` with the local database. Add backlog lines to `docs/backlog.md`: the public post list and post by slug (before the 26 Jan contract), transliteration of non-Latin tag names (Ukrainian first), tag cleanup, and a stored slug apart from the name's letters if punctuation clashes ever matter.
-- [ ] 6.2 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate --all --strict` from the repo root and verify all pass, with the output in the final report. Check broadly that nothing else builds a `Post` or a `PostStore` by hand (`grep` for `PostStore`, `status: 'draft'` and `leakyStore` across `api/` and the docs).
+- [x] 6.2 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate --all --strict` from the repo root and verify all pass, with the output in the final report. Check broadly that nothing else builds a `Post` or a `PostStore` by hand (`grep` for `PostStore`, `status: 'draft'` and `leakyStore` across `api/` and the docs).
 
 ## Workflow follow-up
 

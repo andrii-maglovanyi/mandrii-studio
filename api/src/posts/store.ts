@@ -27,7 +27,7 @@ export interface Post {
   title: string;
   slug: string;
   body: string;
-  /** The API only creates drafts; a post published elsewhere reads as published. */
+  /** Created as a draft; `publish` and `unpublish` change it. */
   status: 'draft' | 'published';
   /** When the post was first published; kept when it is unpublished. */
   publishedAt: string | null;

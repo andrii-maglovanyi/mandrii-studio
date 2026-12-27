@@ -459,14 +459,15 @@ describe('internal fields never leave the server', () => {
         const result = await inner.setTags(id, tags);
         return result.ok ? { ok: true, post: withNote(result.post) } : result;
       },
-      listPublicTags: () => inner.listPublicTags(),
-      listPublishedPostsWithTag: (slug) => inner.listPublishedPostsWithTag(slug),
+      listPublicTags: async () => (await inner.listPublicTags()).map((tag) => Object.assign({ internalNote: 'do not publish' }, tag)),
+      listPublishedPostsWithTag: async (slug) =>
+        (await inner.listPublishedPostsWithTag(slug)).map((item) => Object.assign({ internalNote: 'do not publish' }, item)),
       unpublish: (id) => inner.unpublish(id),
       remove: (id) => inner.remove(id),
     };
   }
 
-  it('drops a field the store adds from create, list, get and patch', async () => {
+  it('drops a field the store adds from every route that returns posts or tags', async () => {
     const app = buildApp({ store: leakyStore() });
 
     const created = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
@@ -478,7 +479,14 @@ describe('internal fields never leave the server', () => {
       await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { title: 'Changed' } }),
     ];
 
-    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200]);
+    responses.push(
+      await app.inject({ method: 'PUT', url: `/posts/${id}/tags`, payload: { tags: ['Go'] } }),
+      await app.inject({ method: 'PUT', url: `/posts/${id}/publication` }),
+      await app.inject({ method: 'GET', url: '/tags' }),
+      await app.inject({ method: 'GET', url: '/tags/go/posts' }),
+    );
+
+    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200, 200, 200, 200, 200]);
     for (const res of responses) {
       expect(res.body).not.toContain('internalNote');
       expect(res.body).not.toContain('do not publish');

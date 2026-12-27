@@ -188,4 +188,3 @@ describe('public routes never show a draft', () => {
     expect(responses[0]?.json()).toEqual({ items: [{ slug: 'shared', name: 'shared', postCount: 1 }] });
   });
 });
-
