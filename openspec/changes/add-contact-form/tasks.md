@@ -23,7 +23,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - `npm audit` reports 0 vulnerabilities;
   - the checks pass.
 - [ ] 2.2 Fake services server in `api/src/testing/fake-services.ts` (design §9): siteverify, `/emails` and `sendMessage`, each settable to a success, a rejection, any status, a non-JSON body or hanging, recording requests, and destroying its sockets on close. Start with failing tests in `fake-services.test.ts`: a `fetch` to each route gets the answer the test set and is recorded, and `close()` returns promptly while a request is hanging. Verify they pass.
-- [ ] 2.3 Email rule (design §2) as a pure function or schema with its own tests. Start with failing tests for every accepted and rejected address in the spec, plus 254 and 255 characters. Verify they pass.
+- [x] 2.3 Email rule (design §2) as a pure function or schema with its own tests. Start with failing tests for every accepted and rejected address in the spec, plus 254 and 255 characters. Verify they pass.
 - [ ] 2.4 `POST /contact` stores a message and answers 202 (design §1, steps 2, 5, 6). Add the contact store in `api/src/contact/`, the routes, the TypeBox schemas, and the `buildApp` options for the contact pieces. Start with failing tests:
   - a valid message is stored exactly (Markdown, line breaks, email case);
   - missing fields and an unknown field give 400 naming them;
