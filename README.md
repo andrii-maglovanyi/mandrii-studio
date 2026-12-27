@@ -8,14 +8,14 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 2. Install the OpenSpec CLI (these files were generated with 2.3.0): see [OpenSpec](https://github.com/Fission-AI/OpenSpec). Check with `openspec --version`.
 3. Open the project in your AI tool and trust the workspace; untrusted workspaces don't load project skills or steering.
 
-4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root.
+4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root. npm refuses to install on another Node version (`engine-strict` in `.npmrc`).
 5. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
 
 Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.agents/skills/`.
 
 ## Services
 
-- `api/`: HTTP API (posts, health). How to run and test it: [api/README.md](api/README.md).
+- `api/`: HTTP API (posts, publishing, tags, contact form, health). How to run and test it: [api/README.md](api/README.md).
 
 ## How work is done
 

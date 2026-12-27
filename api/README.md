@@ -87,7 +87,7 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | `PUT /posts/{id}/tags` | 200 post carrying exactly the tags in `{"tags": ["Name", ...]}`. 400, 404, 409 |
 | `GET /tags` | 200 `{"items": [{slug, name, postCount}]}`: tags with published posts only |
 | `GET /tags/{slug}/posts` | 200 `{"items": [...]}` of published posts, newest first. 404 for an unknown tag or one only drafts carry |
-| `POST /contact` | 202 with no body once the message is stored; 400, 429, 503. See [Contact form](#contact-form) |
+| `POST /contact` | 202 with no body once the message is stored; 400, 413, 429, 503. See [Contact form](#contact-form) |
 
 Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /posts/{id}/publication`.
 
@@ -139,6 +139,7 @@ No field may contain NUL (U+0000), and unknown fields are rejected. Lengths coun
 |---|---|
 | 202, no body | The message is stored. Also the answer when `referenceCode` is filled, though then nothing is stored or sent. |
 | 400 | A field is missing, unknown or invalid (`errors` names each one), or Cloudflare rejected the token (`errors` names `turnstileToken`: it was invalid, expired or already used). |
+| 413 | The body is over 128 KiB. The largest valid body is about 90 KB, even with every character written as a `\u` escape. |
 | 429 | More than 5 requests from one address in 15 minutes. `Retry-After` gives the seconds to wait. |
 | 503 | The human check couldn't be done: Cloudflare didn't answer within 5 s, answered with an error, or reported a problem with our secret (logged at error level). Nothing is stored. |
 | 500 | The message couldn't be stored. |
