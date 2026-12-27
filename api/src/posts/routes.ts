@@ -40,6 +40,9 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
       const result = await store.update(request.params.id, request.body);
       if (result.ok) return result.post;
       if (result.reason === 'slug_taken') return slugTaken(reply, request.body.slug ?? '');
+      if (result.reason === 'slug_frozen') {
+        return sendRejectedProblem(reply, 409, "The slug of a published post can't change.");
+      }
       return postNotFound(reply, request.params.id);
     },
   );

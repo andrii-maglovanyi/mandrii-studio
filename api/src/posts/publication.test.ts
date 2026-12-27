@@ -131,3 +131,74 @@ describe('publication while another transaction holds the post', () => {
     }
   });
 });
+
+describe('the slug of a published post is frozen', () => {
+  async function published(app: ReturnType<typeof setup>, slug = 'first-slug') {
+    const draft = await createDraft(app, slug);
+    const res = await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+    return res.json<Awaited<ReturnType<typeof readPost>>>();
+  }
+
+  it('a different slug returns 409 problem+json and changes nothing', async () => {
+    const app = setup();
+    const post = await published(app);
+
+    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { slug: 'new-slug', title: 'New' } });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.json()).toMatchObject({ title: 'Conflict', status: 409 });
+    expect(await readPost(app, post.id)).toEqual(post);
+  });
+
+  it("the post's own slug is accepted", async () => {
+    const app = setup();
+    const post = await published(app);
+
+    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { slug: post.slug } });
+
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('other fields of a published post can change, and slug and publishedAt stay', async () => {
+    const app = setup();
+    const post = await published(app);
+
+    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { title: 'New title' } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ title: 'New title', slug: post.slug, publishedAt: post.publishedAt });
+  });
+
+  it('once unpublished, the slug can change again', async () => {
+    const app = setup();
+    const post = await published(app);
+    await app.inject({ method: 'DELETE', url: `/posts/${post.id}/publication` });
+
+    const res = await app.inject({ method: 'PATCH', url: `/posts/${post.id}`, payload: { slug: 'new-slug' } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ slug: 'new-slug' });
+  });
+
+  it('a PATCH that waits for a publication in progress sees the post published and returns 409', async () => {
+    const app = setup();
+    const draft = await createDraft(app, 'first-slug');
+    const holder = separateTestDatabase({ applicationName: 'test-holder' });
+    try {
+      let patch: Promise<LightMyRequestResponse> | undefined;
+      await holder.transaction().execute(async (trx) => {
+        await sql`UPDATE posts SET status = 'published', published_at = now() WHERE id = ${draft.id}`.execute(trx);
+        patch = app.inject({ method: 'PATCH', url: `/posts/${draft.id}`, payload: { slug: 'new-slug' } });
+        await waitUntilBlocked(testDatabase());
+      });
+
+      const res = await patch;
+
+      expect(res?.statusCode).toBe(409);
+      expect(await readPost(app, draft.id)).toMatchObject({ slug: 'first-slug', status: 'published' });
+    } finally {
+      await holder.destroy();
+    }
+  });
+});

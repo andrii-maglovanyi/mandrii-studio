@@ -15,7 +15,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 3. Slug freeze
 
-- [ ] 3.1 Freeze the slug of a published post (design §3 and §8). Start with the failing tests "different slug on a published post returns 409 and changes nothing", "same slug on a published post returns 200", "other fields of a published post can change", "slug of an unpublished post can change", and the lock-controlled test: publish in a second open transaction, start `PATCH` with a new slug, wait until it is blocked, commit, and expect 409 and the old slug. Verify the tests pass. Prove the lock-controlled test can fail by moving the check before the lock.
+- [x] 3.1 Freeze the slug of a published post (design §3 and §8). Start with the failing tests "different slug on a published post returns 409 and changes nothing", "same slug on a published post returns 200", "other fields of a published post can change", "slug of an unpublished post can change", and the lock-controlled test: publish in a second open transaction, start `PATCH` with a new slug, wait until it is blocked, commit, and expect 409 and the old slug. Verify the tests pass. Prove the lock-controlled test can fail by moving the check before the lock.
 
 ## 4. Tags on a post
 

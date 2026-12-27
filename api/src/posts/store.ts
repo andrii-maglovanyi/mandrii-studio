@@ -31,7 +31,7 @@ export type PostChanges = Partial<NewPost>;
 
 export type UpdateResult =
   | { ok: true; post: Post }
-  | { ok: false; reason: 'not_found' | 'slug_taken' };
+  | { ok: false; reason: 'not_found' | 'slug_taken' | 'slug_frozen' };
 
 /** Storage boundary for posts. The routes see only this; postgres-store.ts implements it. */
 export interface PostStore {

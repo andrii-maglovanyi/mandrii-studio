@@ -111,7 +111,11 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
 
     async update(id, changes) {
       try {
-        const locked = await withLockedPost(db, id, async (trx) => {
+        const locked = await withLockedPost(db, id, async (trx, current) => {
+          // Checked under the lock, so a publication that was in progress has committed.
+          if (current.status === 'published' && changes.slug !== undefined && changes.slug !== current.slug) {
+            return 'slug_frozen' as const;
+          }
           await trx
             .updateTable('posts')
             .set({
@@ -125,7 +129,8 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
             .execute();
           return readPost(trx, id);
         });
-        return locked.found ? { ok: true, post: locked.value } : { ok: false, reason: 'not_found' };
+        if (!locked.found) return { ok: false, reason: 'not_found' };
+        return locked.value === 'slug_frozen' ? { ok: false, reason: 'slug_frozen' } : { ok: true, post: locked.value };
       } catch (error) {
         if (isSlugTaken(error)) return { ok: false, reason: 'slug_taken' };
         throw error;
