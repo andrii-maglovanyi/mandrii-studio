@@ -1,0 +1,723 @@
+openapi: 3.1.0
+info:
+  title: Mandrii Studio API
+  version: 0.0.0
+  description: >-
+    The Mandrii Studio API: published posts and tags, the owner studio, and the
+    contact form.
+
+
+    Every response carries an `X-Request-Id` header. A request that sends one
+    gets the same value back; otherwise the API makes one up.
+
+
+    Every error is `application/problem+json` (RFC 9457) with `type`, `title`,
+    `status`, `detail`, `instance` and `requestId`, plus `errors` for invalid
+    input. Errors raised before a route is found (a malformed URL, a URL
+    parameter over the length limit, an unknown route) use the same shape.
+
+
+    Routes under `/studio` are intended for owner use and currently
+    unauthenticated.
+components:
+  schemas: {}
+paths:
+  /health:
+    get:
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                additionalProperties: false
+  /posts:
+    get:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^(?:[1-9][0-9]?|100)$
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            maxLength: 400
+            pattern: ^[A-Za-z0-9_-]+$
+          in: query
+          name: cursor
+          required: false
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - nextCursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - title
+                        - publishedAt
+                        - tags
+                      properties:
+                        slug:
+                          type: string
+                        title:
+                          type: string
+                        publishedAt:
+                          type: string
+                        tags:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - slug
+                              - name
+                            properties:
+                              slug:
+                                type: string
+                              name:
+                                type: string
+                            additionalProperties: false
+                      additionalProperties: false
+                  nextCursor:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                additionalProperties: false
+  /posts/{slug}:
+    get:
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: slug
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - slug
+                  - title
+                  - publishedAt
+                  - tags
+                  - body
+                properties:
+                  slug:
+                    type: string
+                  title:
+                    type: string
+                  publishedAt:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - name
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                      additionalProperties: false
+                  body:
+                    type: string
+                additionalProperties: false
+  /tags:
+    get:
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - name
+                        - postCount
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                        postCount:
+                          type: integer
+                      additionalProperties: false
+                additionalProperties: false
+  /tags/{slug}/posts:
+    get:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^(?:[1-9][0-9]?|100)$
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            maxLength: 400
+            pattern: ^[A-Za-z0-9_-]+$
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: string
+          in: path
+          name: slug
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - nextCursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - title
+                        - publishedAt
+                        - tags
+                      properties:
+                        slug:
+                          type: string
+                        title:
+                          type: string
+                        publishedAt:
+                          type: string
+                        tags:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - slug
+                              - name
+                            properties:
+                              slug:
+                                type: string
+                              name:
+                                type: string
+                            additionalProperties: false
+                      additionalProperties: false
+                  nextCursor:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                additionalProperties: false
+  /studio/posts:
+    get:
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - title
+                        - slug
+                        - body
+                        - status
+                        - publishedAt
+                        - tags
+                        - createdAt
+                        - updatedAt
+                      properties:
+                        id:
+                          type: string
+                        title:
+                          type: string
+                        slug:
+                          type: string
+                        body:
+                          type: string
+                        status:
+                          enum:
+                            - draft
+                            - published
+                        publishedAt:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                        tags:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - slug
+                              - name
+                            properties:
+                              slug:
+                                type: string
+                              name:
+                                type: string
+                            additionalProperties: false
+                        createdAt:
+                          type: string
+                        updatedAt:
+                          type: string
+                      additionalProperties: false
+                additionalProperties: false
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - slug
+                - body
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  pattern: ^\s*[^\s\u0000][^\u0000]*$
+                slug:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+                body:
+                  type: string
+                  maxLength: 100000
+                  pattern: ^[^\u0000]*$
+              additionalProperties: false
+      responses:
+        "201":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - title
+                  - slug
+                  - body
+                  - status
+                  - publishedAt
+                  - tags
+                  - createdAt
+                  - updatedAt
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  slug:
+                    type: string
+                  body:
+                    type: string
+                  status:
+                    enum:
+                      - draft
+                      - published
+                  publishedAt:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  tags:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - name
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                      additionalProperties: false
+                  createdAt:
+                    type: string
+                  updatedAt:
+                    type: string
+                additionalProperties: false
+  /studio/posts/{id}:
+    get:
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - title
+                  - slug
+                  - body
+                  - status
+                  - publishedAt
+                  - tags
+                  - createdAt
+                  - updatedAt
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  slug:
+                    type: string
+                  body:
+                    type: string
+                  status:
+                    enum:
+                      - draft
+                      - published
+                  publishedAt:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  tags:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - name
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                      additionalProperties: false
+                  createdAt:
+                    type: string
+                  updatedAt:
+                    type: string
+                additionalProperties: false
+    patch:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  pattern: ^\s*[^\s\u0000][^\u0000]*$
+                slug:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+                body:
+                  type: string
+                  maxLength: 100000
+                  pattern: ^[^\u0000]*$
+              minProperties: 1
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - title
+                  - slug
+                  - body
+                  - status
+                  - publishedAt
+                  - tags
+                  - createdAt
+                  - updatedAt
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  slug:
+                    type: string
+                  body:
+                    type: string
+                  status:
+                    enum:
+                      - draft
+                      - published
+                  publishedAt:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  tags:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - name
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                      additionalProperties: false
+                  createdAt:
+                    type: string
+                  updatedAt:
+                    type: string
+                additionalProperties: false
+    delete:
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /studio/posts/{id}/publication:
+    put:
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - title
+                  - slug
+                  - body
+                  - status
+                  - publishedAt
+                  - tags
+                  - createdAt
+                  - updatedAt
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  slug:
+                    type: string
+                  body:
+                    type: string
+                  status:
+                    enum:
+                      - draft
+                      - published
+                  publishedAt:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  tags:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - name
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                      additionalProperties: false
+                  createdAt:
+                    type: string
+                  updatedAt:
+                    type: string
+                additionalProperties: false
+    delete:
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /studio/posts/{id}/tags:
+    put:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - tags
+              properties:
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 200
+                    pattern: ^[^\u0000]*$
+                  maxItems: 20
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - title
+                  - slug
+                  - body
+                  - status
+                  - publishedAt
+                  - tags
+                  - createdAt
+                  - updatedAt
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  slug:
+                    type: string
+                  body:
+                    type: string
+                  status:
+                    enum:
+                      - draft
+                      - published
+                  publishedAt:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  tags:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - name
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                      additionalProperties: false
+                  createdAt:
+                    type: string
+                  updatedAt:
+                    type: string
+                additionalProperties: false
+  /contact:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - message
+                - turnstileToken
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  pattern: ^\s*[^\s\u0000][^\u0000]*$
+                email:
+                  type: string
+                  minLength: 1
+                  maxLength: 254
+                  pattern: ^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 5000
+                  pattern: ^\s*[^\s\u0000][^\u0000]*$
+                turnstileToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 2048
+                  pattern: ^[^\u0000]*$
+                referenceCode:
+                  type: string
+                  maxLength: 200
+                  pattern: ^[^\u0000]*$
+              additionalProperties: false
+      responses:
+        "200":
+          description: Default Response

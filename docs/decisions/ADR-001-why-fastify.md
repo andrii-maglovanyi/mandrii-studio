@@ -4,6 +4,7 @@
 - Date: 2026-12-22. Recorded after the fact: Fastify was chosen before the first API change (add-posts-api, merged 2026-12-13).
 - Updated 2026-12-26 (add-database): wording on contracts, response schemas, error handling and tests corrected to match the code. The decision is unchanged.
 - Updated 2026-12-27: the plugin list, the scope of the response-schema test and the Fastify-type boundary brought up to date. The decision is unchanged.
+- Updated 2026-12-27 (add-openapi-contract): the OpenAPI document now exists. It's generated from the route schemas into `api/openapi.yaml`, and a test keeps the committed file equal to the code. The decision is unchanged.
 
 ## Context
 
@@ -11,7 +12,7 @@ mandrii-studio needs an HTTP API: posts first, contact and tags later. The const
 
 - Solo developer. The framework should do the routine work (validation, serialization, logging, error handling), so there is less to assemble and maintain.
 - Learning project. The goal is to learn HTTP itself (the request lifecycle, status codes, validation, error formats), not a framework's layers on top of it.
-- Contracts. Services talk only through explicit contracts, never each other's database: OpenAPI for HTTP, and a documented message schema for queue messages. So the API's request and response shapes should come from schemas that can become an OpenAPI document. That document isn't generated yet; it's the intended boundary.
+- Contracts. Services talk only through explicit contracts, never each other's database: OpenAPI for HTTP, and a documented message schema for queue messages. So the API's request and response shapes should come from schemas that can become an OpenAPI document. Since add-openapi-contract it is generated from them with `@fastify/swagger` into `api/openapi.yaml`.
 - Strict input and safe output. Bad input is rejected with a clear error, and internal fields never reach a client.
 - TypeScript strict, Node 26, Vitest. Tests should be fast and not need a running server.
 
@@ -41,7 +42,7 @@ What this gives us:
 
 Easier:
 
-- One schema per route gives validation, TypeScript types and, later, the OpenAPI document.
+- One schema per route gives validation, TypeScript types and the OpenAPI document (`api/openapi.yaml`).
 - Leaking internal fields takes a missing response schema instead of a forgotten manual filter. A test catches that for the posts and tags routes; a new route is covered only once it gets such a test or the guard in the backlog exists.
 - Errors that reach the application all become one problem+json format: thrown errors through the problem handlers, expected outcomes such as 404 and 409 through the same helpers. Malformed HTTP and oversized headers are rejected by Node's HTTP parser before Fastify sees them, so they stay outside that boundary.
 - Route tests run in process through `app.inject()`, with no listening server.
@@ -60,4 +61,4 @@ Learning Fastify is not wasted if NestJS is needed later, because NestJS can run
 - The codebase or team grows to where modules and dependency injection pay off: consider NestJS on its Fastify adapter.
 - The API has to run on edge or non-Node runtimes: consider Hono.
 - Fastify maintenance slows, or a major version breaks the TypeBox type provider or `@fastify/swagger`.
-- OpenAPI generation from route schemas, when it is added, does not produce usable contracts.
+- OpenAPI generation from route schemas stops producing usable contracts (for example, a `@fastify/swagger` release that can't express what the routes declare).

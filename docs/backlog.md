@@ -4,7 +4,7 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 
 - Impeccable UI skill (github.com/pbakaus/impeccable), once web/ has first pages: `npx impeccable install --scope=project`, add its .gitignore block, decide on telemetry, run `/impeccable init`. Kiro has no design hook, so run `npx impeccable detect` manually, or add it as a step in the CI `checks` job. Use `shape` inside OpenSpec design, not instead of it.
 - Playwright: e2e tests (contact form, QR redirects) and visual checks; needed for Impeccable's rendered-page rules.
-- OpenAPI tooling: contract linter (Spectral or Redocly) and type generation (openapi-typescript).
+- OpenAPI tooling, now that `api/openapi.yaml` exists: type generation for `web/` with the web post list (openapi-typescript; its 7.13.0 declares a peer dependency on TypeScript 5, and this repo is on 6.0), and a contract linter (Spectral or Redocly) once a second contract (links/) or an outside client exists.
 - Pre-commit hooks (lefthook or husky): lint, typecheck and secret scanning (gitleaks) before each commit. Platform API keys (Telegram, Meta, YouTube, TikTok) make a leaked key the likeliest costly mistake.
 - Maybe: docs MCP (e.g. Context7) for current library docs, only if agents keep getting APIs wrong; adds tool definitions to every session.
 - Maybe: split TDD into a test-writer agent (test files only) and an implementer agent (no test files), plus a `git diff --name-only` check per role. Kiro custom agents can deny `fs_write` per path (shell needs limiting or the sandbox). Not worth it yet: ~2x tokens per task, and the AGENTS.md TDD rule plus review covers it. Revisit if agents weaken tests anyway or tasks run unattended.

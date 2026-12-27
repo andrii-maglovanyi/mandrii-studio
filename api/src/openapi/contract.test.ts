@@ -1,8 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import { Validator } from '@seriousme/openapi-schema-validator';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import type { PostStore } from '../posts/store.js';
 import { buildOpenApiDocument, type OpenApiDocument } from './document.js';
+
+const contractPath = new URL('../../openapi.yaml', import.meta.url);
 
 let built: OpenApiDocument;
 
@@ -16,6 +19,16 @@ describe('the OpenAPI document', () => {
     const result = await new Validator().validate(built.document);
     expect(result.errors).toBeUndefined();
     expect(result.valid).toBe(true);
+  });
+
+  it('equals the committed api/openapi.yaml', async () => {
+    const committed = await readFile(contractPath, 'utf8').catch(() => '');
+    expect(built.yaml, 'api/openapi.yaml is out of date: run `npm run openapi -w api` and commit it').toBe(committed);
+  });
+
+  it('comes out the same on every build', async () => {
+    const again = await buildOpenApiDocument();
+    expect(again.yaml).toBe(built.yaml);
   });
 
   it('lists exactly the operations the API serves, and no HEAD', () => {

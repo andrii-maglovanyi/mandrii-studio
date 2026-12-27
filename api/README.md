@@ -138,7 +138,7 @@ curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-
 # x-request-id: my-trace-1
 ```
 
-Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx `detail` is never an error's own message. Fastify's client errors (bad or empty JSON, body too large, unsupported media type, wrong `Content-Length`) get a fixed text chosen by their code, a malformed URL gets `The request URL is malformed.` and an overlong URL parameter gets 414 `The request URL is too long.`; anything else gets a generic detail. Field names in `errors` are cut to 200 characters. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The full contract is in `openspec/specs/` (`posts`, `post-publishing`, `post-tags`, `tag-browsing`, `contact-form`, `contact-notifications`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
+Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx `detail` is never an error's own message. Fastify's client errors (bad or empty JSON, body too large, unsupported media type, wrong `Content-Length`) get a fixed text chosen by their code, a malformed URL gets `The request URL is malformed.` and an overlong URL parameter gets 414 `The request URL is too long.`; anything else gets a generic detail. Field names in `errors` are cut to 200 characters. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The HTTP contract (every route, its parameters, bodies, status codes and error responses) is `api/openapi.yaml`; see [Contract](#contract). The behaviour behind it, with its scenarios, is in `openspec/specs/` (`posts`, `post-publishing`, `post-tags`, `tag-browsing`, `contact-form`, `contact-notifications`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
 
 ### Contact form
 
@@ -191,6 +191,17 @@ curl -si -X POST http://127.0.0.1:3000/contact -H 'Content-Type: application/jso
 ```
 
 The check still calls Cloudflare's siteverify, so it needs a network connection.
+
+## Contract
+
+`api/openapi.yaml` is the API's OpenAPI 3.1 document, the contract other services and the web site build against. It's generated from the route schemas, so don't edit it by hand:
+
+```sh
+npm run openapi -w api            # write api/openapi.yaml from the routes
+npm run openapi:validate -w api   # check it against the OpenAPI 3.1 schema
+```
+
+`npm test` fails when the committed file differs from what `npm run openapi -w api` would write, so regenerate and commit it with any route or schema change. The API doesn't serve the document; clients read the file.
 
 ## Database
 
