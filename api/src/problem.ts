@@ -55,10 +55,17 @@ export function sendProblem(
 const noNulMessage = 'must not contain the NUL (U+0000) character';
 
 // Ajv reports a failed `pattern` with the regex itself; say what it means instead.
+const visibleNoNulMessage = 'must have a visible character and no NUL (U+0000) character';
 const patternMessages: Record<string, string> = {
-  title: 'must have a visible character and no NUL (U+0000) character',
+  title: visibleNoNulMessage,
   body: noNulMessage,
   slug: 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen',
+  // POST /contact (contact/schemas.ts).
+  name: visibleNoNulMessage,
+  message: visibleNoNulMessage,
+  email: 'must be an email address such as ann@example.com',
+  turnstileToken: noNulMessage,
+  referenceCode: noNulMessage,
 };
 
 function fieldOf(error: FastifySchemaValidationError): string {
@@ -187,6 +194,8 @@ const clientErrorDetails = new Map([
   ['FST_ERR_CTP_BODY_TOO_LARGE', 'Request body is too large'],
   ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 'Unsupported Media Type'],
   ['FST_ERR_CTP_INVALID_CONTENT_LENGTH', 'Request body size did not match Content-Length'],
+  // contact/routes.ts, from @fastify/rate-limit.
+  ['CONTACT_RATE_LIMITED', 'Too many messages from this address. Please try again later.'],
 ]);
 const genericClientDetail = 'The request could not be processed.';
 

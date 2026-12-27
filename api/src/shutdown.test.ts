@@ -3,13 +3,15 @@ import { connect } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import type { FastifyServerOptions } from 'fastify';
 import { sql } from 'kysely';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { createPostgresContactStore } from './contact/postgres-store.js';
 import { closeDatabaseOnClose } from './db/database.js';
 import { createPostgresPostStore } from './posts/postgres-store.js';
 import { handleShutdown } from './shutdown.js';
 import { captureLogs } from './testing/capture-logs.js';
-import { separateTestDatabase, testStore } from './testing/database.js';
+import { contactOptions, fullContactConfig, storedMessages, useFakeServices, validContact } from './testing/contact-app.js';
+import { resetDatabase, separateTestDatabase, testStore } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
 
 /** An app with a `/slow` route that waits until `finish()` is called. */
@@ -223,5 +225,66 @@ describe('database connections at shutdown', () => {
     expect(await res.json()).toEqual({ one: 1 });
     await closed;
     await expect(sql`SELECT 1`.execute(db)).rejects.toThrow();
+  });
+});
+
+// specs/api-lifecycle "Shutdown waits for notifications in progress".
+describe('notifications at shutdown', () => {
+  const fake = useFakeServices();
+  beforeEach(resetDatabase);
+
+  /** An app on a pool of its own, closed the way server.ts closes it. */
+  function contactAppWithPool(notificationTimeoutMs: number, logger?: FastifyServerOptions['logger']) {
+    const db = separateTestDatabase({});
+    const app = buildApp({
+      logger,
+      store: createPostgresPostStore(db),
+      contact: contactOptions(fake(), {
+        store: createPostgresContactStore(db),
+        config: { turnstileSecretKey: fullContactConfig.turnstileSecretKey, email: fullContactConfig.email },
+        notificationTimeoutMs,
+      }),
+    });
+    closeDatabaseOnClose(app, db, { before: app.drainNotifications });
+    return app;
+  }
+
+  it('lets an email in progress record its time before the pool closes, then exits 0', async () => {
+    const { logger, lines } = captureLogs();
+    fake().email.respond({ status: 200, json: { id: 'sent-late' }, delayMs: 1_000 });
+    const app = contactAppWithPool(3_000, logger);
+    const signals = new EventEmitter();
+    const { exit, exited } = exitSpy();
+    handleShutdown(app, { signals, exit });
+
+    expect((await app.inject({ method: 'POST', url: '/contact', payload: validContact })).statusCode).toBe(202);
+    await waitFor(() => fake().email.requests.length === 1, 'the email to be on its way');
+    signals.emit('SIGTERM');
+
+    expect(await exited).toBe(0);
+    const [row] = await storedMessages();
+    expect(row?.emailed_at).toBeInstanceOf(Date);
+    expect(lines.filter((line) => Number(line.level) >= 40 && line.service !== undefined)).toEqual([]);
+  });
+
+  it('exits 1 when a notification outlives the shutdown deadline, leaving its time empty', async () => {
+    const { logger, errorLines } = captureLogs();
+    fake().email.respond('hang');
+    const app = contactAppWithPool(5_000, logger);
+    const signals = new EventEmitter();
+    const { exit, exited } = exitSpy();
+    handleShutdown(app, { signals, exit, timeoutMs: 200 });
+
+    expect((await app.inject({ method: 'POST', url: '/contact', payload: validContact })).statusCode).toBe(202);
+    await waitFor(() => fake().email.requests.length === 1, 'the email to be on its way');
+    signals.emit('SIGTERM');
+
+    expect(await exited).toBe(1);
+    expect(errorLines()).toMatchObject([{ msg: 'shutdown timed out' }]);
+    const [row] = await storedMessages();
+    expect(row?.emailed_at).toBeNull();
+    // Let the hanging call fail now, so the drain and the pool close finish.
+    await fake().close();
+    await app.drainNotifications();
   });
 });

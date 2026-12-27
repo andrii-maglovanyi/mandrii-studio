@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
+import { createPendingSet } from './contact/notify.js';
+import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
 import { postRoutes } from './posts/routes.js';
 import type { PostStore } from './posts/store.js';
@@ -8,9 +10,17 @@ import { applyRequestId, genReqId } from './request-id.js';
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   store: PostStore;
+  /** POST /contact is registered only when given. */
+  contact?: ContactOptions;
 }
 
-export function buildApp(options: BuildAppOptions): FastifyInstance {
+/** The app, plus a way to wait for notifications still being sent. */
+export type App = FastifyInstance & {
+  /** Resolves once every notification started so far has finished or timed out. */
+  drainNotifications: () => Promise<void>;
+};
+
+export function buildApp(options: BuildAppOptions): App {
   const app = Fastify({
     logger: options.logger ?? false,
     return503OnClosing: false,
@@ -81,6 +91,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   registerProblemHandlers(app);
   void app.register(healthRoutes);
   void app.register(postRoutes, { store: options.store });
+  const notifications = createPendingSet();
+  if (options.contact) void app.register(contactRoutes, { ...options.contact, track: notifications.add });
 
-  return app;
+  return Object.assign(app, { drainNotifications: notifications.drain });
 }

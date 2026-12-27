@@ -33,3 +33,8 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Tag cleanup: tags that no post uses stay in the table. A job, or a delete when the last link goes, once the studio shows tags.
 - If "C++" and "C#" being one tag ever matters: store a slug apart from the name's letters (a new migration).
 - If slug changes ever come from more than one client at once: retry a post transaction more than once on a deadlock (`40P01`). Today one retry covers two posts swapping slugs; a three-way rotation could still give a 500.
+- Contact form: a retry job for unsent notifications (`emailed_at` or `telegram_sent_at` empty, found through `contact_messages_unsent_idx`). A retry can duplicate: Telegram has no idempotency key, and Resend's key only covers 24 hours. Pairs with the attempt-count item above.
+- With the deploy change, before the contact form is exposed: set Fastify's `trustProxy` to the proxy's address (otherwise every visitor shares one rate limit) and set `NODE_ENV=production` explicitly (otherwise the API starts with the Turnstile test secret and no notifications).
+- Contact form with real Turnstile keys: check the siteverify answer's `hostname` (and `action`, if the widget sets one) against our own.
+- Contact form: accept international (non-ASCII) email addresses. Today the email rule is ASCII only.
+- Privacy, with the privacy page: request logs carry every client's IP as `remoteAddress` (`logging.ts`), contact visitors included, and Turnstile sends it to Cloudflare. Decide the log retention, or drop or truncate the address in logs, and say both on the privacy page.

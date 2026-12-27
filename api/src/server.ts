@@ -1,9 +1,7 @@
 import { sql } from 'kysely';
-import { buildApp } from './app.js';
 import { readConfig } from './config.js';
-import { closeDatabaseOnClose, createDatabase } from './db/database.js';
-import { loggerOptions } from './logging.js';
-import { createPostgresPostStore } from './posts/postgres-store.js';
+import { createDatabase } from './db/database.js';
+import { createServerApp } from './server-app.js';
 import { handleShutdown } from './shutdown.js';
 
 const result = readConfig(process.env);
@@ -14,7 +12,7 @@ if (!result.ok) {
   process.stderr.write(`Invalid configuration:\n${lines}`);
   process.exit(1);
 }
-const { mode, port, host, logLevel, databaseUrl } = result.config;
+const { port, host, databaseUrl } = result.config;
 
 // The pool belongs to the process, not the app: the app only gets a store.
 const db = createDatabase(databaseUrl, {
@@ -23,8 +21,7 @@ const db = createDatabase(databaseUrl, {
   // after a query, so `app` below exists by then.
   onPoolError: (error) => app.log.error({ err: error }, 'database connection lost'),
 });
-const app = buildApp({ logger: loggerOptions(mode, logLevel), store: createPostgresPostStore(db) });
-closeDatabaseOnClose(app, db);
+const app = createServerApp(result.config, db);
 
 // Registered before the database check, so a signal at any point after this
 // gets the graceful exit. Startup asks `shutdown.started()` before each step:

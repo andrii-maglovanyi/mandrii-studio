@@ -102,10 +102,19 @@ export function createMigrationDatabase(
 /**
  * Closes the pool when the app closes. Fastify runs onClose hooks after the
  * listener has stopped and requests in flight have finished, so no request
- * loses its connection. The shutdown deadline still applies if this hangs.
+ * loses its connection. `before` runs first, in the same hook: the app's
+ * `drainNotifications`, so a notification still being sent can record its
+ * time. One hook doing both in order means no registration order can close
+ * the pool under it (design.md §4). The shutdown deadline still applies if
+ * this hangs.
  */
-export function closeDatabaseOnClose(app: FastifyInstance, db: Kysely<Database>): void {
+export function closeDatabaseOnClose(
+  app: FastifyInstance,
+  db: Kysely<Database>,
+  options: { before?: () => Promise<void> } = {},
+): void {
   app.addHook('onClose', async () => {
+    await options.before?.();
     await db.destroy();
   });
 }
