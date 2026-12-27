@@ -6,7 +6,7 @@ import { notify, realResendUrl, realTelegramUrl } from './notify.js';
 import { ContactBody } from './schemas.js';
 import type { ContactStore } from './store.js';
 import { realTurnstileUrl, verifyTurnstile } from './turnstile.js';
-import { errors, noBody } from '../openapi/responses.js';
+import { bodyErrors, errors, noBody, problem } from '../openapi/responses.js';
 
 /** What `buildApp` needs for POST /contact. */
 export interface ServiceUrls {
@@ -80,7 +80,21 @@ export const contactRoutes: FastifyPluginAsyncTypebox<ContactPluginOptions> = as
 
   app.post('/contact', {
       bodyLimit,
-      schema: { body: ContactBody, response: { 202: noBody('The message is stored. Also the answer when the honeypot field is filled.'), ...errors() } },
+      schema: {
+        body: ContactBody,
+        response: {
+          202: noBody('The message is stored. Also the answer when the honeypot field is filled.'),
+          ...errors({
+            ...bodyErrors,
+            400: 'A field is missing, unknown or invalid, or the human check rejected the token; `errors` names each one.',
+            503: 'The human check is unavailable right now. Nothing was stored; try again later.',
+          }),
+          429: {
+            ...problem('Too many messages from this address.'),
+            headers: { 'Retry-After': { type: 'string', description: 'Seconds until this address may send again.' } },
+          },
+        },
+      },
       config: { rateLimit: limit },
     }, async (request, reply) => {
     const { name, email, message, referenceCode, turnstileToken } = request.body;

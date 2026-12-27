@@ -215,6 +215,13 @@ describe('error responses', () => {
     expect(problemSchemaOf('get', '/tags/{slug}/posts', '400')).toEqual(problemRef);
   });
 
+  it('documents the contact form errors, with Retry-After on 429', () => {
+    for (const status of ['400', '413', '415', '429', '503']) {
+      expect(problemSchemaOf('post', '/contact', status), status).toEqual(problemRef);
+    }
+    expect(responsesOf('post', '/contact')['429']?.headers).toHaveProperty('Retry-After');
+  });
+
   it('references FieldError from Problem.errors', () => {
     const problem = components().Problem as { properties: { errors: { items: unknown } } };
     expect(problem.properties.errors.items).toEqual({ $ref: '#/components/schemas/FieldError' });

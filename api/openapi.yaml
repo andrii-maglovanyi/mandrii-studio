@@ -721,6 +721,43 @@ paths:
         "202":
           description: The message is stored. Also the answer when the honeypot field is
             filled.
+        "400":
+          description: A field is missing, unknown or invalid, or the human check rejected
+            the token; `errors` names each one.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body is not `application/json`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many messages from this address.
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              description: Seconds until this address may send again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The human check is unavailable right now. Nothing was stored; try
+            again later.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:

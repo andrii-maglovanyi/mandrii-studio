@@ -28,7 +28,8 @@ export const bodyErrors = {
   415: 'The body is not `application/json`.',
 } as const;
 
-function problem(description: string) {
+/** One problem+json response. */
+export function problem(description: string) {
   return { description, content: { 'application/problem+json': { schema: ProblemResponse } } };
 }
 

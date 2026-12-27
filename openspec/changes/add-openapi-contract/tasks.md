@@ -85,7 +85,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
   These pass once the codes are added, so prove each group can fail: remove one 404, one 409 and one 400 from a route, see the matching test go red, then revert. Verify: suite, lint and typecheck pass, and `api/openapi.yaml` is regenerated.
 
-- [ ] 5.4 Explicit 4xx and 503 on `POST /contact`. Start with a failing test: `POST /contact` documents 400, 413, 415, 429 with a `Retry-After` header, and 503, each as problem+json. Add them. Docs: add a `docs/backlog.md` item for a test that fails when a test run sees a status code the document doesn't list for that route (proposal, Out of scope). Verify: the full suite passes, including the rate-limit and Turnstile tests, whose 429 and 503 bodies now go through the schema. `api/openapi.yaml` is regenerated.
+- [x] 5.4 Explicit 4xx and 503 on `POST /contact`. Start with a failing test: `POST /contact` documents 400, 413, 415, 429 with a `Retry-After` header, and 503, each as problem+json. Add them. Docs: add a `docs/backlog.md` item for a test that fails when a test run sees a status code the document doesn't list for that route (proposal, Out of scope). Verify: the full suite passes, including the rate-limit and Turnstile tests, whose 429 and 503 bodies now go through the schema. `api/openapi.yaml` is regenerated.
 
 ## 6. Operation names
 
