@@ -28,7 +28,7 @@ The delete is idempotent: two instances running it at the same time both succeed
 
 ### 3. A `setTimeout` chain every 24 hours, started on `onReady`
 
-The first run happens when the app is ready (after `listen`), then each next run is scheduled 24 hours after the previous one finishes. A chain, unlike `setInterval`, can never start a run while the last one is still going. The timer is `unref`'d, so it never keeps a stopped process alive. On close, the scheduler clears its timer and waits for a run in progress. The close hook then runs in this order: stop the cleanup, drain notifications, destroy the pool.
+The first run happens when the app is ready (Fastify's `onReady`, just before it listens; server.ts has already checked the database), then each next run is scheduled 24 hours after the previous one finishes. A chain, unlike `setInterval`, can never start a run while the last one is still going. The timer is `unref`'d, so it never keeps a stopped process alive. On close, the scheduler clears its timer and waits for a run in progress. The close hook then runs in this order: stop the cleanup, drain notifications, destroy the pool.
 
 A failed run (database down, statement timeout) is caught and logged at error level with the error code only, like other database errors (`logging.ts` redacts row detail). The next run is scheduled as usual. There's no retry before then: a day's delay changes nothing for retention.
 
