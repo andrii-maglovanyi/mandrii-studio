@@ -1,6 +1,6 @@
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
-import type { Post, PostStore, PublishedPost, PublishedPostSummary, TagRef } from './store.js';
+import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, TagRef } from './store.js';
 
 // Ids are UUIDs, and the API only hands out the lowercase form. Anything else
 // can't be a post, so it's "not found" without a query: Postgres would reject
@@ -98,6 +98,45 @@ async function readPost(conn: Kysely<Database>, id: string): Promise<Post> {
 // Anything else can't be a post or tag slug, so it finds nothing without a query. Postgres
 // would reject a NUL (22021), which would become a 500.
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * The exact publication time as text, all six fractional digits kept: a cursor
+ * built from a JavaScript Date (milliseconds) would skip posts at page edges.
+ */
+const publishedAtText = sql<string>`to_char(posts.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('published_at_text');
+
+/**
+ * One page of published posts, newest first, `id` breaking ties (design.md §3).
+ * Reads one row more than the page holds: it is never returned, it only says
+ * whether a next page exists.
+ */
+async function readPublishedPage(db: Kysely<Database>, page: PageRequest): Promise<Page<PublishedPostSummary>> {
+  const { after } = page;
+  let query = db
+    .selectFrom('posts')
+    .select(['posts.id', 'posts.slug', 'posts.title', 'posts.published_at', publishedAtText, tagsColumn])
+    .where('posts.status', '=', 'published');
+  if (after) {
+    query = query.where(
+      sql<boolean>`(posts.published_at, posts.id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`,
+    );
+  }
+  const rows = await query
+    .orderBy('posts.published_at', 'desc')
+    .orderBy('posts.id', 'desc')
+    .limit(page.limit + 1)
+    .execute();
+  const items = rows.slice(0, page.limit);
+  const last = items.at(-1);
+  return {
+    items: items.map((row): PublishedPostSummary => {
+      // The database requires a date on every published post.
+      if (!row.published_at) throw new Error('a published post has no published_at');
+      return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
+    }),
+    next: rows.length > page.limit && last ? { publishedAt: last.published_at_text, id: last.id } : null,
+  };
+}
 
 /** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
 class TagNameTaken extends Error {}
@@ -263,6 +302,10 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
         if (!row.published_at) throw new Error('a published post has no published_at');
         return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
       });
+    },
+
+    listPublishedPosts(page) {
+      return readPublishedPage(db, page);
     },
 
     async getPublishedPost(slug) {

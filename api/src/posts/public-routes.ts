@@ -1,10 +1,23 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { sendRejectedProblem } from '../problem.js';
-import { PublicPostResponse, PublishedPostListResponse, SlugParams, TagListResponse, TagParams } from './schemas.js';
+import { encodeCursor } from './cursor.js';
+import { PublicPostResponse, PublishedPostListResponse, PublishedPostPageResponse, SlugParams, TagListResponse, TagParams } from './schemas.js';
 import type { PostRoutesOptions } from './studio-routes.js';
+
+/** Items per page when the client doesn't choose. */
+const defaultLimit = 20;
 
 /** What any visitor can read: published posts and the tags they carry. Never drafts. */
 export const publicPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app, { store }, done) => {
+  app.get(
+    '/posts',
+    { schema: { response: { 200: PublishedPostPageResponse } } },
+    async () => {
+      const page = await store.listPublishedPosts({ limit: defaultLimit });
+      return { items: page.items, nextCursor: page.next && encodeCursor('posts', page.next) };
+    },
+  );
+
   app.get(
     '/posts/:slug',
     { schema: { params: SlugParams, response: { 200: PublicPostResponse } } },

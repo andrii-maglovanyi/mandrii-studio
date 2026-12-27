@@ -22,6 +22,24 @@ export interface PublishedPostSummary {
   tags: TagRef[];
 }
 
+/** Where a page of a public list ends: the last item's exact publication time (microseconds) and id. */
+export interface Position {
+  publishedAt: string;
+  id: string;
+}
+
+/** Which page of a public list to read: at most `limit` items, after `after` when given. */
+export interface PageRequest {
+  limit: number;
+  after?: Position;
+}
+
+/** A page of a public list. `next` is where the page ends, or null when nothing follows. */
+export interface Page<T> {
+  items: T[];
+  next: Position | null;
+}
+
 /** What a visitor sees of one published post: the summary plus the body. */
 export interface PublishedPost extends PublishedPostSummary {
   body: string;
@@ -79,6 +97,8 @@ export interface PostStore {
   listPublicTags(): Promise<PublicTag[]>;
   /** Published posts that carry the tag, newest first. Empty for an unknown tag or one only drafts carry. */
   listPublishedPostsWithTag(tagSlug: string): Promise<PublishedPostSummary[]>;
+  /** A page of the published posts, newest first. Drafts never appear. */
+  listPublishedPosts(page: PageRequest): Promise<Page<PublishedPostSummary>>;
   /** The published post with that slug. Undefined for an unknown slug, a draft, or a value that can't be a slug. */
   getPublishedPost(slug: string): Promise<PublishedPost | undefined>;
   /** Sets a published post back to a draft, keeping `publishedAt`. Resolves false when no post has that id. */

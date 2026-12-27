@@ -97,6 +97,12 @@ export const PublishedPostListResponse = Type.Object(
   { additionalProperties: false },
 );
 
+/** A page of a public list. `nextCursor` is null on the last page. */
+export const PublishedPostPageResponse = Type.Object(
+  { items: Type.Array(PublishedPostSummaryResponse), nextCursor: Type.Union([Type.String(), Type.Null()]) },
+  { additionalProperties: false },
+);
+
 /** GET /posts/{slug}: the summary plus the body. No id, status or other times. */
 export const PublicPostResponse = Type.Object(
   { ...publishedPostFields, body: Type.String() },

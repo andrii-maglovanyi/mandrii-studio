@@ -44,7 +44,7 @@ describe('POST /contact rate limit', () => {
 
     // More than the contact limit, so a limit on every route would show.
     for (let i = 0; i < 6; i += 1) {
-      const res = await app.inject({ method: 'GET', url: '/studio/posts', remoteAddress: '203.0.113.7' });
+      const res = await app.inject({ method: 'GET', url: '/posts', remoteAddress: '203.0.113.7' });
       expect(res.statusCode).toBe(200);
     }
   });

@@ -82,3 +82,80 @@ describe('GET /posts/{slug}', () => {
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
   });
 });
+
+interface Page {
+  items: { slug: string; title: string; publishedAt: string; tags: { slug: string; name: string }[] }[];
+  nextCursor: string | null;
+}
+
+/** Publishes posts named p1, p2, ... one minute apart, so p1 is the oldest. Returns their ids. */
+async function publishMany(app: App, count: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (let n = 1; n <= count; n++) {
+    const id = await published(app, `p${String(n)}`);
+    await setPublishedAt(id, new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString());
+    ids.push(id);
+  }
+  return ids;
+}
+
+/** GETs a list page, asserting it is a 200. */
+async function getPage(app: App, url: string): Promise<Page> {
+  const res = await app.inject({ method: 'GET', url });
+  expect(res.statusCode).toBe(200);
+  return res.json<Page>();
+}
+
+function slugs(page: Page): string[] {
+  return page.items.map((item) => item.slug);
+}
+
+describe('GET /posts', () => {
+  it('lists published posts newest first, as summaries, with no next page', async () => {
+    const app = setup();
+    const older = await published(app, 'older', ['Go']);
+    const newer = await published(app, 'newer');
+    await createDraft(app, 'draft');
+    await setPublishedAt(older, '2026-01-01T00:00:00Z');
+    await setPublishedAt(newer, '2026-01-05T00:00:00Z');
+
+    const res = await app.inject({ method: 'GET', url: '/posts' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      items: [
+        { slug: 'newer', title: 'Post newer', publishedAt: '2026-01-05T00:00:00.000Z', tags: [] },
+        { slug: 'older', title: 'Post older', publishedAt: '2026-01-01T00:00:00.000Z', tags: [{ slug: 'go', name: 'Go' }] },
+      ],
+      nextCursor: null,
+    });
+  });
+
+  it('with only drafts, responds 200 with no items and no next page', async () => {
+    const app = setup();
+    await createDraft(app, 'draft');
+
+    const res = await app.inject({ method: 'GET', url: '/posts' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('an unpublished post leaves the list', async () => {
+    const app = setup();
+    await published(app, 'stays');
+    await unpublish(app, await published(app, 'goes'));
+
+    expect(slugs(await getPage(app, '/posts'))).toEqual(['stays']);
+  });
+
+  it('gives 20 posts per page by default, with a cursor for the rest', async () => {
+    const app = setup();
+    await publishMany(app, 25);
+
+    const page = await getPage(app, '/posts');
+
+    expect(slugs(page)).toEqual(Array.from({ length: 20 }, (_, i) => `p${String(25 - i)}`));
+    expect(page.nextCursor).toEqual(expect.any(String));
+  });
+});

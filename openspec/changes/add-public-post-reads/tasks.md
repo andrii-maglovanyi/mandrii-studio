@@ -36,7 +36,7 @@ Every task is test first: the named test fails on an assertion before the code c
 
 ## 4. Public post list
 
-- [ ] 4.1 Add `GET /posts` (first page only). Start with a failing test in `public-posts.test.ts`: posts published on 1 Jan and 5 Jan plus a draft give `items` of 5 Jan then 1 Jan, each with exactly `slug`, `title`, `publishedAt` and `tags`, and `nextCursor` null. Then add tests:
+- [x] 4.1 Add `GET /posts` (first page only). Start with a failing test in `public-posts.test.ts`: posts published on 1 Jan and 5 Jan plus a draft give `items` of 5 Jan then 1 Jan, each with exactly `slug`, `title`, `publishedAt` and `tags`, and `nextCursor` null. Then add tests:
   - no published posts: `items: []`, `nextCursor: null`
   - an unpublished post leaves the list
   - 25 posts give 20 items and a string `nextCursor`

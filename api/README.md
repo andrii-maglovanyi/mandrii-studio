@@ -85,6 +85,7 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | `PUT /studio/posts/{id}/publication` | 200 post with `status` `published`. The first call sets `publishedAt`; a later call changes nothing. 404 |
 | `DELETE /studio/posts/{id}/publication` | 204, post back to `draft`, `publishedAt` kept. Repeating it is fine. 404 |
 | `PUT /studio/posts/{id}/tags` | 200 post carrying exactly the tags in `{"tags": ["Name", ...]}`. 400, 404, 409 |
+| `GET /posts` | 200 `{"items": [...], "nextCursor": ...}`: published posts, newest first, 20 per page, as `{slug, title, publishedAt, tags}` (no body). See [Paging](#paging) |
 | `GET /posts/{slug}` | 200 `{slug, title, body, publishedAt, tags}` of a published post. 404 for a draft or an unknown slug (the same answer) |
 | `GET /tags` | 200 `{"items": [{slug, name, postCount}]}`: tags with published posts only |
 | `GET /tags/{slug}/posts` | 200 `{"items": [...]}` of published posts, newest first. 404 for an unknown tag or one only drafts carry |

@@ -490,6 +490,10 @@ describe('internal fields never leave the server', () => {
       listPublicTags: async () => (await inner.listPublicTags()).map((tag) => Object.assign({ internalNote: 'do not publish' }, tag)),
       listPublishedPostsWithTag: async (slug) =>
         (await inner.listPublishedPostsWithTag(slug)).map((item) => Object.assign({ internalNote: 'do not publish' }, item)),
+      listPublishedPosts: async (page) => {
+        const result = await inner.listPublishedPosts(page);
+        return { ...result, items: result.items.map((item) => Object.assign({ internalNote: 'do not publish' }, item)) };
+      },
       getPublishedPost: async (slug) => {
         const post = await inner.getPublishedPost(slug);
         return post && Object.assign({ internalNote: 'do not publish', id: 'internal-id', status: 'published' }, post);
@@ -516,10 +520,11 @@ describe('internal fields never leave the server', () => {
       await app.inject({ method: 'PUT', url: `/studio/posts/${id}/publication` }),
       await app.inject({ method: 'GET', url: '/tags' }),
       await app.inject({ method: 'GET', url: '/tags/go/posts' }),
+      await app.inject({ method: 'GET', url: '/posts' }),
       await app.inject({ method: 'GET', url: '/posts/hello-world' }),
     );
 
-    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200, 200, 200, 200, 200, 200]);
+    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200, 200, 200, 200, 200, 200, 200]);
     // The public post also drops the id and status the store may hold.
     expect(Object.keys(responses.at(-1)?.json<object>() ?? {}).toSorted((a, b) => a.localeCompare(b))).toEqual(['body', 'publishedAt', 'slug', 'tags', 'title']);
     for (const res of responses) {

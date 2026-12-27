@@ -6,11 +6,7 @@
  * reach SQL, where a bad date or uuid would become a 500.
  */
 
-/** Where a page ends in a public list. `publishedAt` keeps Postgres's microseconds. */
-export interface Position {
-  publishedAt: string;
-  id: string;
-}
+import type { Position } from './store.js';
 
 /** Longer input can't be a cursor: a 100-character tag slug gives about 270. */
 const maxLength = 400;
