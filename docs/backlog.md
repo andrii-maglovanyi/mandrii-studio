@@ -32,3 +32,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Transliteration of non-Latin tag names, Ukrainian first (names with no ASCII letter or digit are rejected today), together with the bilingual posts item above. Letters like `Ł` and `ß` also lose a character in the slug today (`Łódź` gives `odz`).
 - Tag cleanup: tags that no post uses stay in the table. A job, or a delete when the last link goes, once the studio shows tags.
 - If "C++" and "C#" being one tag ever matters: store a slug apart from the name's letters (a new migration).
+- If slug changes ever come from more than one client at once: retry a post transaction more than once on a deadlock (`40P01`). Today one retry covers two posts swapping slugs; a three-way rotation could still give a 500.

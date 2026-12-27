@@ -29,6 +29,10 @@ async function writeAfterAWaitingRequest(
       await sql`SELECT 1 FROM posts WHERE id = ${id} FOR UPDATE`.execute(trx);
       pending = send();
       await waitUntilBlocked(testDatabase(), await backendPid(trx));
+      // Times compare in milliseconds here and in microseconds in Postgres. A pause makes the
+      // other write clearly later than the request's transaction start, so the old bug can't
+      // pass by landing in the same millisecond.
+      await sql`SELECT pg_sleep(0.02)`.execute(trx);
       const { rows } = await sql<{ at: Date }>`
         UPDATE posts SET updated_at = clock_timestamp(),
           status = ${setup}, published_at = CASE WHEN ${setup} = 'published' THEN clock_timestamp() ELSE published_at END

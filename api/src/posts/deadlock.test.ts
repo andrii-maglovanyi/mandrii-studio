@@ -20,6 +20,7 @@ describe('two posts swapping slugs at the same time', () => {
       await holder.transaction().execute(async (trx) => {
         // The holder plays the other request, which is changing post b's slug. A long
         // deadlock_timeout here makes Postgres stop the API's transaction, not this one.
+        // Setting it needs a superuser, which the Compose database's `mandrii` role is.
         await sql`SET LOCAL deadlock_timeout = '10s'`.execute(trx);
         // Its change of b is in progress, so whether "b" is free isn't decided yet.
         await sql`UPDATE posts SET slug = 'b-moving' WHERE id = ${b.id}`.execute(trx);
@@ -35,8 +36,10 @@ describe('two posts swapping slugs at the same time', () => {
           holderError = error;
         }
       });
-    } catch {
-      // Committing the failed holder transaction rolls it back, which is the point.
+    } catch (error) {
+      // Committing after the expected unique-slug failure rolls the holder back, which is the
+      // point. Anything else (such as waitUntilBlocked timing out) is a real failure.
+      if (!holderError) throw error;
     } finally {
       await holder.destroy();
     }
