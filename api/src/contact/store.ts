@@ -13,3 +13,9 @@ export interface ContactStore {
   /** Records that a notification was confirmed; a time already set stays. */
   markSent(id: string, kind: NotificationKind): Promise<void>;
 }
+
+/** What the cleanup job needs. Apart from ContactStore, which the route and notifications use. */
+export interface ExpiredMessageStore {
+  /** Deletes every message whose `delete_after` has passed; resolves with how many. */
+  deleteExpired(): Promise<number>;
+}

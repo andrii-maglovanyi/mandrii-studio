@@ -68,3 +68,47 @@ describe('createServerApp', () => {
     expect(lines.filter((line) => line.outcome === 'record-failed')).toEqual([]);
   });
 });
+
+/** Polls `read` until it returns `want` or 3 s pass; resolves with the last value read. */
+async function eventually<T>(read: () => Promise<T>, want: T): Promise<T> {
+  const deadline = Date.now() + 3_000;
+  let value = await read();
+  while (value !== want && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    value = await read();
+  }
+  return value;
+}
+
+describe('createServerApp contact cleanup', () => {
+  const messageCount = async () => (await storedMessages()).length;
+
+  it('deletes an expired message once the app is ready, and keeps one not yet expired', async () => {
+    const db = separateTestDatabase({});
+    await db
+      .insertInto('contact_messages')
+      .values([
+        { name: 'Old', email: 'old@example.com', message: 'Hi', delete_after: sql<Date>`now() - interval '1 minute'` },
+        { name: 'New', email: 'new@example.com', message: 'Hi' },
+      ])
+      .execute();
+    const app = createServerApp(config(), db, { urls: fake().urls, logger: false });
+
+    await app.ready();
+
+    expect(await eventually(messageCount, 1)).toBe(1);
+    expect((await storedMessages())[0]?.name).toBe('New');
+    await app.close();
+  });
+
+  it('stops before the pool closes: no run fails after close', async () => {
+    const { logger, errorLines } = captureLogs();
+    const app = createServerApp(config(), separateTestDatabase({}), { urls: fake().urls, logger, cleanupIntervalMs: 20 });
+    await app.ready();
+
+    await app.close();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(errorLines()).toEqual([]);
+  });
+});

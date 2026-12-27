@@ -2,6 +2,7 @@ import type { FastifyServerOptions } from 'fastify';
 import type { Kysely } from 'kysely';
 import { type App, buildApp } from './app.js';
 import type { Config } from './config.js';
+import { type Cleanup, startContactCleanup } from './contact/cleanup.js';
 import { createPostgresContactStore } from './contact/postgres-store.js';
 import type { ServiceUrls } from './contact/routes.js';
 import { closeDatabaseOnClose } from './db/database.js';
@@ -9,10 +10,11 @@ import type { Database } from './db/types.js';
 import { loggerOptions } from './logging.js';
 import { createPostgresPostStore } from './posts/postgres-store.js';
 
-/** Only tests set these: a logger that writes to memory, and the fake services' URLs. */
+/** Only tests set these: a logger that writes to memory, the fake services' URLs and a short cleanup interval. */
 export interface ServerAppOptions {
   logger?: FastifyServerOptions['logger'];
   urls?: Partial<ServiceUrls>;
+  cleanupIntervalMs?: number;
 }
 
 /**
@@ -21,18 +23,34 @@ export interface ServerAppOptions {
  * still being sent before it destroys the pool (design.md §4). In one
  * place, so tests run the same composition without starting a process.
  * The real Cloudflare, Resend and Telegram URLs and 5 s timeouts are the
- * defaults.
+ * defaults. Expired contact messages are deleted from when the app is ready,
+ * and that stops first on close (add-contact-retention design.md §3).
  */
 export function createServerApp(config: Config, db: Kysely<Database>, options: ServerAppOptions = {}): App {
+  const contactStore = createPostgresContactStore(db);
   const app = buildApp({
     logger: options.logger === undefined ? loggerOptions(config.mode, config.logLevel) : options.logger,
     store: createPostgresPostStore(db),
     contact: {
-      store: createPostgresContactStore(db),
+      store: contactStore,
       config: config.contact,
       ...(options.urls ? { urls: options.urls } : {}),
     },
   });
-  closeDatabaseOnClose(app, db, { before: app.drainNotifications });
+  let cleanup: Cleanup | undefined;
+  app.addHook('onReady', (done) => {
+    cleanup = startContactCleanup({
+      store: contactStore,
+      log: app.log,
+      ...(options.cleanupIntervalMs === undefined ? {} : { intervalMs: options.cleanupIntervalMs }),
+    });
+    done();
+  });
+  closeDatabaseOnClose(app, db, {
+    before: async () => {
+      await cleanup?.stop();
+      await app.drainNotifications();
+    },
+  });
   return app;
 }
