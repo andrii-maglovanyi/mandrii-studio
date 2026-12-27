@@ -197,6 +197,22 @@ describe('the database at startup', { timeout: 15_000 }, () => {
   });
 });
 
+describe('the contact form in the started server', { timeout: 15_000 }, () => {
+  it('answers POST /contact', async () => {
+    const server = startServer({ PORT: '0' });
+    const url = await server.listening();
+
+    // The honeypot path: answered without calling Cloudflare, Resend or Telegram.
+    const res = await fetch(`${url}/contact`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Ann', email: 'ann@example.com', message: 'Hi', turnstileToken: 't', referenceCode: 'bot' }),
+    });
+
+    expect(res.status).toBe(202);
+  });
+});
+
 describe('log format', { timeout: 15_000 }, () => {
   async function linesAfterOneRequest(env: Record<string, string>) {
     const server = startServer({ PORT: '0', HOST: '127.0.0.1', ...env });

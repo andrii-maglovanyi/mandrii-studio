@@ -95,7 +95,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 5. Lifecycle and logging
 
-- [ ] 5.1 Drain before the pool closes (design §4). `closeDatabaseOnClose` takes the drain as a `before` step, and `server.ts` wires the real services, config and that single hook. Start with failing tests in `shutdown.test.ts`:
+- [x] 5.1 Drain before the pool closes (design §4). `closeDatabaseOnClose` takes the drain as a `before` step, and `server.ts` wires the real services, config and that single hook. Start with failing tests in `shutdown.test.ts`:
   - a message is stored, its email answers after 1 s, and SIGTERM arrives: `emailed_at` is set, no closed-pool error is logged, and the exit code is 0;
   - with a short shutdown deadline and an email that never answers, the exit code is 1 and `emailed_at` stays empty.
 

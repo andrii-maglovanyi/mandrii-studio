@@ -17,7 +17,7 @@ export interface BuildAppOptions {
 /** The app, plus a way to wait for notifications still being sent. */
 export type App = FastifyInstance & {
   /** Resolves once every notification started so far has finished or timed out. */
-  drainNotifications(): Promise<void>;
+  drainNotifications: () => Promise<void>;
 };
 
 export function buildApp(options: BuildAppOptions): App {
