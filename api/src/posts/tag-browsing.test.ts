@@ -1,7 +1,8 @@
+import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { resetDatabase, testStore } from '../testing/database.js';
-import { createDraft } from '../testing/post-helpers.js';
+import { resetDatabase, testDatabase, testStore } from '../testing/database.js';
+import { createDraft, expectNotFound } from '../testing/post-helpers.js';
 
 beforeEach(resetDatabase);
 
@@ -75,5 +76,88 @@ describe('GET /tags', () => {
     await post(app, 'one', ['apple'], true);
 
     expect(await testStore().listPublicTags()).toEqual([{ slug: 'apple', name: 'apple', postCount: 1 }]);
+  });
+});
+
+describe('GET /tags/{slug}/posts', () => {
+  async function publishedAt(id: string, time: string) {
+    await sql`UPDATE posts SET published_at = ${time} WHERE id = ${id}`.execute(testDatabase());
+  }
+
+  it('lists the published posts of a tag, newest first, with exactly slug, title, publishedAt and tags', async () => {
+    const app = setup();
+    const older = await post(app, 'older', ['Go'], true);
+    const newer = await post(app, 'newer', ['Go', 'Rust'], true);
+    await post(app, 'draft', ['Go'], false);
+    await post(app, 'other', ['Rust'], true);
+    await publishedAt(older, '2026-01-01T00:00:00Z');
+    await publishedAt(newer, '2026-01-05T00:00:00Z');
+
+    const res = await app.inject({ method: 'GET', url: '/tags/go/posts' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.json()).toEqual({
+      items: [
+        {
+          slug: 'newer',
+          title: 'Post newer',
+          publishedAt: '2026-01-05T00:00:00.000Z',
+          tags: [
+            { slug: 'go', name: 'Go' },
+            { slug: 'rust', name: 'Rust' },
+          ],
+        },
+        {
+          slug: 'older',
+          title: 'Post older',
+          publishedAt: '2026-01-01T00:00:00.000Z',
+          tags: [{ slug: 'go', name: 'Go' }],
+        },
+      ],
+    });
+  });
+
+  it('posts published in the same instant keep a stable order, newest id first', async () => {
+    const app = setup();
+    const first = await post(app, 'first', ['Go'], true);
+    const second = await post(app, 'second', ['Go'], true);
+    await publishedAt(first, '2026-01-01T00:00:00Z');
+    await publishedAt(second, '2026-01-01T00:00:00Z');
+
+    const res = await app.inject({ method: 'GET', url: '/tags/go/posts' });
+
+    // Ids are time-ordered, so the later post has the larger id.
+    expect(res.json<{ items: { slug: string }[] }>().items.map((item) => item.slug)).toEqual(['second', 'first']);
+  });
+
+  it('an unknown tag and a tag only drafts carry get the same 404, which says nothing about drafts', async () => {
+    const app = setup();
+    await post(app, 'draft', ['Secret'], false);
+
+    const unknown = await app.inject({ method: 'GET', url: '/tags/nothing/posts' });
+    const draftOnly = await app.inject({ method: 'GET', url: '/tags/secret/posts' });
+
+    expectNotFound(unknown);
+    expectNotFound(draftOnly);
+    expect(unknown.json()).toMatchObject({ detail: 'No published posts have the tag "nothing".' });
+    expect(draftOnly.json()).toMatchObject({ detail: 'No published posts have the tag "secret".' });
+  });
+
+  it.each(['Not%20A%20Slug', '%00', '-bad-', 'UPPER'])('a slug that can not be a tag slug (%s) gets a 404, not a database error', async (slug) => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/tags/${slug}/posts` });
+
+    expectNotFound(res);
+  });
+
+  it('a slug over 100 characters gets 414 problem+json', async () => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/tags/${'a'.repeat(101)}/posts` });
+
+    expect(res.statusCode).toBe(414);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
   });
 });

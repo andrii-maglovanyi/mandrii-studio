@@ -1,6 +1,6 @@
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
-import type { Post, PostStore, TagRef } from './store.js';
+import type { Post, PostStore, PublishedPostSummary, TagRef } from './store.js';
 
 // Ids are UUIDs, and the API only hands out the lowercase form. Anything else
 // can't be a post, so it's "not found" without a query: Postgres would reject
@@ -79,6 +79,10 @@ async function readPost(conn: Kysely<Database>, id: string): Promise<Post> {
   const row = await conn.selectFrom('posts').select(selection).where('id', '=', id).executeTakeFirstOrThrow();
   return toPost(row);
 }
+
+// Anything else can't be a tag slug, so it finds nothing without a query. Postgres would
+// reject a NUL (22021), which would become a 500.
+const tagSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
 class TagNameTaken extends Error {}
@@ -219,6 +223,30 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
         .execute();
       // pg returns a bigint count as a string.
       return rows.map((row) => ({ slug: row.slug, name: row.name, postCount: Number(row.post_count) }));
+    },
+
+    async listPublishedPostsWithTag(tagSlug) {
+      if (!tagSlugPattern.test(tagSlug)) return [];
+      const rows = await db
+        .selectFrom('posts')
+        .select(['posts.slug', 'posts.title', 'posts.published_at', tagsColumn])
+        .where('posts.status', '=', 'published')
+        .where('posts.id', 'in', (eb) =>
+          eb
+            .selectFrom('post_tags')
+            .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
+            .where('tags.slug', '=', tagSlug)
+            .select('post_tags.post_id'),
+        )
+        // The id breaks ties between posts published in the same instant.
+        .orderBy('posts.published_at', 'desc')
+        .orderBy('posts.id', 'desc')
+        .execute();
+      return rows.map((row): PublishedPostSummary => {
+        // The database requires a date on every published post.
+        if (!row.published_at) throw new Error('a published post has no published_at');
+        return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
+      });
     },
 
     async unpublish(id) {

@@ -14,6 +14,14 @@ export interface PublicTag extends TagRef {
   postCount: number;
 }
 
+/** What a visitor sees of a published post in a list: no body, no ids. */
+export interface PublishedPostSummary {
+  slug: string;
+  title: string;
+  publishedAt: string;
+  tags: TagRef[];
+}
+
 export interface Post {
   id: string;
   title: string;
@@ -64,6 +72,8 @@ export interface PostStore {
   setTags(id: string, tags: NewTag[]): Promise<SetTagsResult>;
   /** Tags with at least one published post, sorted by lowercase name. Drafts never count. */
   listPublicTags(): Promise<PublicTag[]>;
+  /** Published posts that carry the tag, newest first. Empty for an unknown tag or one only drafts carry. */
+  listPublishedPostsWithTag(tagSlug: string): Promise<PublishedPostSummary[]>;
   /** Sets a published post back to a draft, keeping `publishedAt`. Resolves false when no post has that id. */
   unpublish(id: string): Promise<boolean>;
 }

@@ -460,6 +460,7 @@ describe('internal fields never leave the server', () => {
         return result.ok ? { ok: true, post: withNote(result.post) } : result;
       },
       listPublicTags: () => inner.listPublicTags(),
+      listPublishedPostsWithTag: (slug) => inner.listPublishedPostsWithTag(slug),
       unpublish: (id) => inner.unpublish(id),
       remove: (id) => inner.remove(id),
     };

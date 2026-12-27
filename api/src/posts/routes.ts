@@ -2,7 +2,7 @@ import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebo
 import type { FastifyReply } from 'fastify';
 import { type FieldError, sendRejectedProblem } from '../problem.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagListResponse, TagsBody } from './schemas.js';
+import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, PublishedPostListResponse, TagListResponse, TagParams, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -78,6 +78,19 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
     '/tags',
     { schema: { response: { 200: TagListResponse } } },
     async () => ({ items: await store.listPublicTags() }),
+  );
+
+  app.get(
+    '/tags/:slug/posts',
+    { schema: { params: TagParams, response: { 200: PublishedPostListResponse } } },
+    async (request, reply) => {
+      const items = await store.listPublishedPostsWithTag(request.params.slug);
+      // The same answer for an unknown tag and one only drafts carry, so it doesn't reveal drafts.
+      if (items.length === 0) {
+        return sendRejectedProblem(reply, 404, `No published posts have the tag "${request.params.slug}".`);
+      }
+      return { items };
+    },
   );
 
   app.put(

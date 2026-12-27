@@ -79,3 +79,22 @@ export const TagListResponse = Type.Object(
   },
   { additionalProperties: false },
 );
+
+export const TagParams = Type.Object({ slug: Type.String() }, { additionalProperties: false });
+
+export const PublishedPostListResponse = Type.Object(
+  {
+    items: Type.Array(
+      Type.Object(
+        {
+          slug: Type.String(),
+          title: Type.String(),
+          publishedAt: Type.String(),
+          tags: Type.Array(Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false })),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
