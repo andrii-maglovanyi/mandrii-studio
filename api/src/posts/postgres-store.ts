@@ -80,11 +80,8 @@ async function readPost(conn: Kysely<Database>, id: string): Promise<Post> {
   return toPost(row);
 }
 
-/** A new tag's name matches another tag's name ignoring case, but not its slug. */
-function isTagNameTaken(error: unknown): boolean {
-  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
-  return code === '23505' && constraint === 'tags_name_lower_key';
-}
+/** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
+class TagNameTaken extends Error {}
 
 /** Posts in Postgres (design.md §6). Writes of an existing post hold its row lock. */
 export function createPostgresPostStore(db: Kysely<Database>): PostStore {
@@ -167,14 +164,21 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
         const locked = await withLockedPost(db, id, async (trx) => {
           let wantedIds: string[] = [];
           if (tags.length > 0) {
-            // A tag another request is creating makes this insert wait, then do nothing.
-            await trx.insertInto('tags').values(tags).onConflict((conflict) => conflict.column('slug').doNothing()).execute();
+            // A tag another request is creating makes this insert wait, then do nothing. Every
+            // request inserts in slug order, so two of them can't each wait for a tag the other
+            // has already inserted (a deadlock Postgres would end with an error). The conflict
+            // has no target: a tag exists under both unique indexes (slug and lower(name)), and
+            // naming only the slug would let the other index raise an error in a race.
+            const inSlugOrder = tags.toSorted((a, b) => (a.slug < b.slug ? -1 : 1));
+            await trx.insertInto('tags').values(inSlugOrder).onConflict((conflict) => conflict.doNothing()).execute();
             const rows = await trx
               .selectFrom('tags')
               .select('id')
               .where('slug', 'in', tags.map((tag) => tag.slug))
               .execute();
-            wantedIds = rows.map((row) => row.id);
+            // A name that exists under another slug was skipped by the insert and has no row here.
+          if (rows.length < inSlugOrder.length) throw new TagNameTaken();
+          wantedIds = rows.map((row) => row.id);
           }
           const current = await trx.selectFrom('post_tags').select('tag_id').where('post_id', '=', id).execute();
           const currentIds = new Set(current.map((row) => row.tag_id));
@@ -197,7 +201,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
         });
         return locked.found ? { ok: true, post: locked.value } : { ok: false, reason: 'not_found' };
       } catch (error) {
-        if (isTagNameTaken(error)) return { ok: false, reason: 'name_taken' };
+        if (error instanceof TagNameTaken) return { ok: false, reason: 'name_taken' };
         throw error;
       }
     },
