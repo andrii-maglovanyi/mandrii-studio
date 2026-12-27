@@ -17,13 +17,13 @@ export interface PostJson {
 
 /** Creates a draft through the API and returns it. */
 export async function createDraft(app: FastifyInstance, slug = 'hello-world'): Promise<PostJson> {
-  const res = await app.inject({ method: 'POST', url: '/posts', payload: { title: `Post ${slug}`, slug, body: '' } });
+  const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: `Post ${slug}`, slug, body: '' } });
   expect(res.statusCode).toBe(201);
   return res.json<PostJson>();
 }
 
 export async function readPost(app: FastifyInstance, id: string): Promise<PostJson> {
-  const res = await app.inject({ method: 'GET', url: `/posts/${id}` });
+  const res = await app.inject({ method: 'GET', url: `/studio/posts/${id}` });
   expect(res.statusCode).toBe(200);
   return res.json<PostJson>();
 }

@@ -52,7 +52,7 @@ describe('times never move backwards when a write waits for the post', () => {
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'draft', () =>
-      app.inject({ method: 'PATCH', url: `/posts/${draft.id}`, payload: { title: 'Changed' } }),
+      app.inject({ method: 'PATCH', url: `/studio/posts/${draft.id}`, payload: { title: 'Changed' } }),
     );
 
     expect(res.statusCode).toBe(200);
@@ -64,7 +64,7 @@ describe('times never move backwards when a write waits for the post', () => {
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'draft', () =>
-      app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` }),
+      app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` }),
     );
 
     const post = res.json<{ updatedAt: string; publishedAt: string }>();
@@ -77,7 +77,7 @@ describe('times never move backwards when a write waits for the post', () => {
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'published', () =>
-      app.inject({ method: 'DELETE', url: `/posts/${draft.id}/publication` }),
+      app.inject({ method: 'DELETE', url: `/studio/posts/${draft.id}/publication` }),
     );
 
     expect(res.statusCode).toBe(204);
@@ -92,7 +92,7 @@ describe('times never move backwards when a write waits for the post', () => {
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'draft', () =>
-      app.inject({ method: 'PUT', url: `/posts/${draft.id}/tags`, payload: { tags: ['Go'] } }),
+      app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/tags`, payload: { tags: ['Go'] } }),
     );
 
     expect(res.statusCode).toBe(200);

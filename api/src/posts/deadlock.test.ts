@@ -25,7 +25,7 @@ describe('two posts swapping slugs at the same time', () => {
         // Its change of b is in progress, so whether "b" is free isn't decided yet.
         await sql`UPDATE posts SET slug = 'b-moving' WHERE id = ${b.id}`.execute(trx);
         // The request holds post a, changes it to "b", and waits to learn whether "b" is free.
-        patch = app.inject({ method: 'PATCH', url: `/posts/${a.id}`, payload: { slug: 'b' } });
+        patch = app.inject({ method: 'PATCH', url: `/studio/posts/${a.id}`, payload: { slug: 'b' } });
         await waitUntilBlocked(testDatabase(), await backendPid(trx));
         try {
           // The other request now wants "a", which waits for the request's change of a:

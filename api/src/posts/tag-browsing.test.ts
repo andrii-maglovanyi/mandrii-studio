@@ -13,8 +13,8 @@ function setup() {
 /** A post with these tags, published or left as a draft. */
 async function post(app: ReturnType<typeof setup>, slug: string, tags: string[], publish: boolean) {
   const draft = await createDraft(app, slug);
-  await app.inject({ method: 'PUT', url: `/posts/${draft.id}/tags`, payload: { tags } });
-  if (publish) await app.inject({ method: 'PUT', url: `/posts/${draft.id}/publication` });
+  await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/tags`, payload: { tags } });
+  if (publish) await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
   return draft.id;
 }
 
@@ -42,9 +42,9 @@ describe('GET /tags', () => {
     await post(app, 'draft', ['draft-only'], false);
     await post(app, 'published', ['kept'], true);
     await post(app, 'cleared', ['orphan'], true);
-    const cleared = await app.inject({ method: 'GET', url: '/posts' });
+    const cleared = await app.inject({ method: 'GET', url: '/studio/posts' });
     const clearedId = cleared.json<{ items: { id: string; slug: string }[] }>().items.find((item) => item.slug === 'cleared')?.id;
-    await app.inject({ method: 'PUT', url: `/posts/${String(clearedId)}/tags`, payload: { tags: [] } });
+    await app.inject({ method: 'PUT', url: `/studio/posts/${String(clearedId)}/tags`, payload: { tags: [] } });
 
     const res = await app.inject({ method: 'GET', url: '/tags' });
 
@@ -64,7 +64,7 @@ describe('GET /tags', () => {
   it('drops a tag once its last published post is unpublished', async () => {
     const app = setup();
     const id = await post(app, 'only', ['solo'], true);
-    await app.inject({ method: 'DELETE', url: `/posts/${id}/publication` });
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${id}/publication` });
 
     const res = await app.inject({ method: 'GET', url: '/tags' });
 
@@ -168,7 +168,7 @@ describe('public routes never show a draft', () => {
     await post(app, 'visible-post', ['shared'], true);
     await post(app, 'secret-draft', ['shared', 'draft-only-tag'], false);
     const unpublished = await post(app, 'was-public', ['shared', 'old-tag'], true);
-    await app.inject({ method: 'DELETE', url: `/posts/${unpublished}/publication` });
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${unpublished}/publication` });
 
     const responses = [
       await app.inject({ method: 'GET', url: '/tags' }),

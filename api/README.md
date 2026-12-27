@@ -77,19 +77,19 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | Method and path | Result |
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |
-| `POST /posts` | 201 draft post, `Location: /posts/{id}`; 409 if the slug is taken |
-| `GET /posts` | 200 `{"items": [...]}`, oldest first |
-| `GET /posts/{id}` | 200 post, or 404 |
-| `PATCH /posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
-| `DELETE /posts/{id}` | 204, or 404 if already deleted |
-| `PUT /posts/{id}/publication` | 200 post with `status` `published`. The first call sets `publishedAt`; a later call changes nothing. 404 |
-| `DELETE /posts/{id}/publication` | 204, post back to `draft`, `publishedAt` kept. Repeating it is fine. 404 |
-| `PUT /posts/{id}/tags` | 200 post carrying exactly the tags in `{"tags": ["Name", ...]}`. 400, 404, 409 |
+| `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if the slug is taken |
+| `GET /studio/posts` | 200 `{"items": [...]}`, oldest first |
+| `GET /studio/posts/{id}` | 200 post, or 404 |
+| `PATCH /studio/posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
+| `DELETE /studio/posts/{id}` | 204, or 404 if already deleted |
+| `PUT /studio/posts/{id}/publication` | 200 post with `status` `published`. The first call sets `publishedAt`; a later call changes nothing. 404 |
+| `DELETE /studio/posts/{id}/publication` | 204, post back to `draft`, `publishedAt` kept. Repeating it is fine. 404 |
+| `PUT /studio/posts/{id}/tags` | 200 post carrying exactly the tags in `{"tags": ["Name", ...]}`. 400, 404, 409 |
 | `GET /tags` | 200 `{"items": [{slug, name, postCount}]}`: tags with published posts only |
 | `GET /tags/{slug}/posts` | 200 `{"items": [...]}` of published posts, newest first. 404 for an unknown tag or one only drafts carry |
 | `POST /contact` | 202 with no body once the message is stored; 400, 413, 429, 503. See [Contact form](#contact-form) |
 
-Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /posts/{id}/publication`.
+Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
 
 A post also has `publishedAt` (null until it is first published, and kept when it is unpublished) and `tags` (`[{slug, name}]`, sorted by lowercase name). The slug of a published post can't change: `PATCH` with another slug gets 409, until the post is unpublished.
 
@@ -97,14 +97,14 @@ A post also has `publishedAt` (null until it is first published, and kept when i
 
 ```sh
 # Create a draft, publish it, tag it, then read it back through the public routes.
-ID=$(curl -s -X POST http://127.0.0.1:3000/posts -H 'Content-Type: application/json' \
+ID=$(curl -s -X POST http://127.0.0.1:3000/studio/posts -H 'Content-Type: application/json' \
   -d '{"title":"Hello","slug":"hello","body":"First post."}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).id')
-curl -s -X PUT http://127.0.0.1:3000/posts/$ID/publication
-curl -s -X PUT http://127.0.0.1:3000/posts/$ID/tags -H 'Content-Type: application/json' \
+curl -s -X PUT http://127.0.0.1:3000/studio/posts/$ID/publication
+curl -s -X PUT http://127.0.0.1:3000/studio/posts/$ID/tags -H 'Content-Type: application/json' \
   -d '{"tags":["Machine Learning","Go"]}'
 curl -s http://127.0.0.1:3000/tags
 curl -s http://127.0.0.1:3000/tags/go/posts
-curl -si -X DELETE http://127.0.0.1:3000/posts/$ID/publication | head -1   # HTTP/1.1 204 No Content
+curl -si -X DELETE http://127.0.0.1:3000/studio/posts/$ID/publication | head -1   # HTTP/1.1 204 No Content
 ```
 
 Tag names are trimmed, their inner whitespace is collapsed, and each is 1–50 characters (counted as Unicode characters). A name's slug is its lowercase form without accents, with every run of other characters as one hyphen: "Café au lait" is `cafe-au-lait`, and "C++" and "C#" are both `c`, so they are the same tag. A name stands for the existing tag with the same slug and keeps that tag's stored name. A name needs at least one ASCII letter or digit, so Cyrillic or Japanese names are rejected for now. At most 5 different tags per post and 20 names per request; the errors name the bad item as `tags.N`, or `tags` for the count. The tag list replaces the post's whole list, and the call changes nothing when the tags are the same. Tags that no post uses stay in the database but never show on the public routes.

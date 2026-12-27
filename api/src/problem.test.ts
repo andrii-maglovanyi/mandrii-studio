@@ -27,7 +27,7 @@ describe('server error logging', () => {
 
   it.each([
     ['an unexpected failure', 'GET', '/boom', undefined],
-    ['an invalid body', 'POST', '/posts', {}],
+    ['an invalid body', 'POST', '/studio/posts', {}],
   ] as const)('logs the same status it sends for %s', async (_case, method, url, payload) => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
@@ -45,7 +45,7 @@ describe('server error logging', () => {
     const { logger, errorLines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: {} });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: {} });
 
     expect(res.statusCode).toBe(400);
     expect(errorLines()).toEqual([]);
@@ -134,7 +134,7 @@ describe('requestId in problem bodies', () => {
   it('holds the client id on a 400', async () => {
     const app = buildApp({ store: testStore() });
 
-    const res = await app.inject({ method: 'POST', url: '/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ requestId: 'trace-1' });
@@ -175,11 +175,11 @@ describe('client error log lines', () => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
 
-    await app.inject({ method: 'POST', url: '/posts?x=1', payload: {} });
+    await app.inject({ method: 'POST', url: '/studio/posts?x=1', payload: {} });
 
     const rejected = lines.filter((line) => line.msg === 'request rejected');
     expect(rejected).toHaveLength(1);
-    expect(rejected[0]).toMatchObject({ level: 30, status: 400, path: '/posts', code: 'FST_ERR_VALIDATION', invalidFields: 3 });
+    expect(rejected[0]).toMatchObject({ level: 30, status: 400, path: '/studio/posts', code: 'FST_ERR_VALIDATION', invalidFields: 3 });
     expect(rejected[0]).not.toHaveProperty('err');
     expect(JSON.stringify(lines)).not.toContain('    at ');
   });
@@ -190,7 +190,7 @@ describe('client error log lines', () => {
     const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
     for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
 
-    await app.inject({ method: 'POST', url: '/posts', payload });
+    await app.inject({ method: 'POST', url: '/studio/posts', payload });
 
     expect(raw.length).toBeGreaterThan(0);
     expect(Math.max(...raw.map((line) => line.length))).toBeLessThan(2_000);
@@ -217,7 +217,7 @@ describe('4xx details', () => {
   ])("keep Fastify's own message for %s", async (_case, payload, type, status, detail) => {
     const app = buildApp({ store: testStore() });
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload, headers: { 'content-type': type } });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload, headers: { 'content-type': type } });
 
     expect(res.statusCode).toBe(status);
     expect(res.json()).toMatchObject({ detail });
@@ -288,7 +288,7 @@ describe('framework errors', () => {
   it('an overlong URL parameter gets 414 with its own detail', async () => {
     const app = buildApp({ store: testStore() });
 
-    const res = await app.inject({ method: 'GET', url: `/posts/${'a'.repeat(101)}` });
+    const res = await app.inject({ method: 'GET', url: `/studio/posts/${'a'.repeat(101)}` });
 
     expect(res.statusCode).toBe(414);
     expect(res.json()).toMatchObject({ status: 414, detail: 'The request URL is too long.' });

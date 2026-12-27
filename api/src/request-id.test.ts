@@ -119,7 +119,7 @@ describe('log lines of a request', () => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
 
-    await app.inject({ method: 'POST', url: '/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
+    await app.inject({ method: 'POST', url: '/studio/posts', headers: { 'x-request-id': 'trace-1' }, payload: {} });
 
     expect(lines.map((line) => line.msg)).toEqual(['incoming request', 'request rejected', 'request completed']);
     expect(lines.map((line) => line.requestId)).toEqual(['trace-1', 'trace-1', 'trace-1']);

@@ -48,13 +48,41 @@ function expectValidationProblem(res: LightMyRequestResponse, fields: string[]) 
   }
 }
 
-describe('POST /posts', () => {
-  it('valid post returns 201 draft with Location /posts/{id}', async () => {
+describe('owner routes live under /studio', () => {
+  const ownerRoutes = [
+    ['GET', '/posts'],
+    ['POST', '/posts'],
+    ['GET', '/posts/:id'],
+    ['PATCH', '/posts/:id'],
+    ['DELETE', '/posts/:id'],
+    ['PUT', '/posts/:id/publication'],
+    ['DELETE', '/posts/:id/publication'],
+    ['PUT', '/posts/:id/tags'],
+  ] as const;
+
+  it.each(ownerRoutes)('%s /studio%s exists', async (method, url) => {
+    const { app } = setup();
+    await app.ready();
+
+    expect(app.hasRoute({ method, url: `/studio${url}` })).toBe(true);
+  });
+
+  // GET /posts and GET /posts/:param are public routes, so only the writes are checked here.
+  it.each(ownerRoutes.filter(([method]) => method !== 'GET'))('%s %s no longer exists', async (method, url) => {
+    const { app } = setup();
+    await app.ready();
+
+    expect(app.hasRoute({ method, url })).toBe(false);
+  });
+});
+
+describe('POST /studio/posts', () => {
+  it('valid post returns 201 draft with Location /studio/posts/{id}', async () => {
     const { app } = setup();
     // The database clock sets the times (whole milliseconds once in JSON).
     const before = Date.now() - 1;
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: validPost });
 
     expect(res.statusCode).toBe(201);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
@@ -69,13 +97,13 @@ describe('POST /posts', () => {
     expect(created).toBeGreaterThanOrEqual(before);
     expect(created).toBeLessThanOrEqual(Date.now());
     expect(post.id).toEqual(expect.any(String));
-    expect(res.headers.location).toBe(`/posts/${String(post.id)}`);
+    expect(res.headers.location).toBe(`/studio/posts/${String(post.id)}`);
   });
 
   it('accepts an empty body', async () => {
     const { app } = setup();
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, body: '' } });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, body: '' } });
 
     expect(res.statusCode).toBe(201);
   });
@@ -83,7 +111,7 @@ describe('POST /posts', () => {
   describe('rejects invalid input with 400 and stores nothing', () => {
     async function postAndExpectNothingStored(payload: unknown, fields: string[]) {
       const { app, store } = setup();
-      const res = await app.inject({ method: 'POST', url: '/posts', payload: payload as object });
+      const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: payload as object });
       expectValidationProblem(res, fields);
       expect(await store.list()).toEqual([]);
     }
@@ -101,7 +129,7 @@ describe('POST /posts', () => {
 
     it('accepts a 100-character slug', async () => {
       const { app } = setup();
-      const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, slug: 'a'.repeat(100) } });
+      const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, slug: 'a'.repeat(100) } });
       expect(res.statusCode).toBe(201);
     });
 
@@ -132,7 +160,7 @@ describe('POST /posts', () => {
   ])('explains the %s rule in words, not as a regex', async (field, payload) => {
     const { app } = setup();
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload });
 
     const error = res.json<ProblemBody>().errors?.find((e) => e.field === field);
     expect(error?.message).toBeDefined();
@@ -141,12 +169,12 @@ describe('POST /posts', () => {
 
   it('duplicate slug returns 409 and creates nothing', async () => {
     const { app, store } = setup();
-    const first = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const first = await app.inject({ method: 'POST', url: '/studio/posts', payload: validPost });
     expect(first.statusCode).toBe(201);
 
     const res = await app.inject({
       method: 'POST',
-      url: '/posts',
+      url: '/studio/posts',
       payload: { title: 'Another', slug: validPost.slug, body: 'Different body.' },
     });
 
@@ -162,7 +190,7 @@ describe('POST /posts', () => {
 
     const res = await app.inject({
       method: 'POST',
-      url: '/posts',
+      url: '/studio/posts',
       headers: { 'content-type': 'application/json' },
     });
 
@@ -176,7 +204,7 @@ describe('POST /posts', () => {
 
     const res = await app.inject({
       method: 'POST',
-      url: '/posts',
+      url: '/studio/posts',
       headers: { 'content-type': 'application/json' },
       payload: '{"title": ',
     });
@@ -189,16 +217,16 @@ describe('POST /posts', () => {
 });
 
 async function createPost(app: ReturnType<typeof setup>['app'], overrides: Partial<typeof validPost> = {}) {
-  const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, ...overrides } });
+  const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, ...overrides } });
   expect(res.statusCode).toBe(201);
   return res.json<Record<string, unknown>>();
 }
 
-describe('GET /posts', () => {
+describe('GET /studio/posts', () => {
   it('returns empty items when there are no posts', async () => {
     const { app } = setup();
 
-    const res = await app.inject({ method: 'GET', url: '/posts' });
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
@@ -210,7 +238,7 @@ describe('GET /posts', () => {
     const a = await createPost(app, { slug: 'post-a', title: 'A' });
     const b = await createPost(app, { slug: 'post-b', title: 'B' });
 
-    const res = await app.inject({ method: 'GET', url: '/posts' });
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ items: [a, b] });
@@ -223,12 +251,12 @@ function expectNotFoundProblem(res: LightMyRequestResponse) {
   expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Not Found', status: 404 });
 }
 
-describe('GET /posts/{id}', () => {
+describe('GET /studio/posts/{id}', () => {
   it('returns the post', async () => {
     const { app } = setup();
     const post = await createPost(app);
 
-    const res = await app.inject({ method: 'GET', url: `/posts/${String(post.id)}` });
+    const res = await app.inject({ method: 'GET', url: `/studio/posts/${String(post.id)}` });
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
@@ -241,26 +269,26 @@ describe('GET /posts/{id}', () => {
       const { app } = setup();
       await createPost(app);
 
-      const res = await app.inject({ method: 'GET', url: `/posts/${id}` });
+      const res = await app.inject({ method: 'GET', url: `/studio/posts/${id}` });
 
       expectNotFoundProblem(res);
     },
   );
 });
 
-describe('DELETE /posts/{id}', () => {
+describe('DELETE /studio/posts/{id}', () => {
   it('returns 204, then GET is 404 and the list omits it, and a repeated DELETE is 404', async () => {
     const { app } = setup();
     const keep = await createPost(app, { slug: 'keep' });
     const post = await createPost(app);
-    const url = `/posts/${String(post.id)}`;
+    const url = `/studio/posts/${String(post.id)}`;
 
     const res = await app.inject({ method: 'DELETE', url });
 
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
     expectNotFoundProblem(await app.inject({ method: 'GET', url }));
-    expect((await app.inject({ method: 'GET', url: '/posts' })).json()).toEqual({ items: [keep] });
+    expect((await app.inject({ method: 'GET', url: '/studio/posts' })).json()).toEqual({ items: [keep] });
     expectNotFoundProblem(await app.inject({ method: 'DELETE', url }));
   });
 
@@ -270,7 +298,7 @@ describe('DELETE /posts/{id}', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/posts/${String(post.id)}`,
+      url: `/studio/posts/${String(post.id)}`,
       headers: { 'content-type': 'application/json' },
     });
 
@@ -280,19 +308,19 @@ describe('DELETE /posts/{id}', () => {
   it('slug of a deleted post can be reused', async () => {
     const { app } = setup();
     const post = await createPost(app);
-    expect((await app.inject({ method: 'DELETE', url: `/posts/${String(post.id)}` })).statusCode).toBe(204);
+    expect((await app.inject({ method: 'DELETE', url: `/studio/posts/${String(post.id)}` })).statusCode).toBe(204);
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: validPost });
 
     expect(res.statusCode).toBe(201);
   });
 });
 
-describe('PATCH /posts/{id}', () => {
+describe('PATCH /studio/posts/{id}', () => {
   it('title only leaves slug and body unchanged and moves updatedAt', async () => {
     const { app } = setup();
     const post = await createPost(app);
-    const url = `/posts/${String(post.id)}`;
+    const url = `/studio/posts/${String(post.id)}`;
     // Make sure the change happens in a later millisecond than the create.
     await new Promise((resolve) => setTimeout(resolve, 5));
 
@@ -312,7 +340,7 @@ describe('PATCH /posts/{id}', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/posts/${String(post.id)}`,
+      url: `/studio/posts/${String(post.id)}`,
       payload: { slug: 'new-slug', body: '' },
     });
 
@@ -326,7 +354,7 @@ describe('PATCH /posts/{id}', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: `/posts/${String(post.id)}`,
+      url: `/studio/posts/${String(post.id)}`,
       payload: { slug: post.slug },
     });
 
@@ -335,11 +363,11 @@ describe('PATCH /posts/{id}', () => {
   });
 });
 
-describe('PATCH /posts/{id} errors leave the post unchanged', () => {
+describe('PATCH /studio/posts/{id} errors leave the post unchanged', () => {
   async function setupWithPost() {
     const ctx = setup();
     const post = await createPost(ctx.app);
-    const url = `/posts/${String(post.id)}`;
+    const url = `/studio/posts/${String(post.id)}`;
     const expectUnchanged = async () => {
       expect((await ctx.app.inject({ method: 'GET', url })).json()).toEqual(post);
     };
@@ -349,7 +377,7 @@ describe('PATCH /posts/{id} errors leave the post unchanged', () => {
   it('returns 404 for an unknown id', async () => {
     const { app, expectUnchanged } = await setupWithPost();
 
-    const res = await app.inject({ method: 'PATCH', url: '/posts/not-a-post', payload: { title: 'X' } });
+    const res = await app.inject({ method: 'PATCH', url: '/studio/posts/not-a-post', payload: { title: 'X' } });
 
     expectNotFoundProblem(res);
     await expectUnchanged();
@@ -392,7 +420,7 @@ describe('PATCH /posts/{id} errors leave the post unchanged', () => {
     const { app } = setup();
     await createPost(app, { slug: 'first' });
     const second = await createPost(app, { slug: 'second', title: 'Second' });
-    const url = `/posts/${String(second.id)}`;
+    const url = `/studio/posts/${String(second.id)}`;
 
     const res = await app.inject({ method: 'PATCH', url, payload: { slug: 'first', title: 'Changed' } });
 
@@ -407,26 +435,26 @@ describe('problem bodies carry instance', () => {
   it('validation error has instance /posts', async () => {
     const { app } = setup();
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: {} });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: {} });
 
-    expect(res.json()).toMatchObject({ status: 400, instance: '/posts' });
+    expect(res.json()).toMatchObject({ status: 400, instance: '/studio/posts' });
   });
 
   it('409 has instance /posts', async () => {
     const { app } = setup();
     await createPost(app);
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: validPost });
 
-    expect(res.json()).toMatchObject({ status: 409, instance: '/posts' });
+    expect(res.json()).toMatchObject({ status: 409, instance: '/studio/posts' });
   });
 
   it('404 for an unknown post has its path as instance', async () => {
     const { app } = setup();
 
-    const res = await app.inject({ method: 'GET', url: '/posts/nope' });
+    const res = await app.inject({ method: 'GET', url: '/studio/posts/nope' });
 
-    expect(res.json()).toMatchObject({ status: 404, instance: '/posts/nope' });
+    expect(res.json()).toMatchObject({ status: 404, instance: '/studio/posts/nope' });
   });
 });
 
@@ -470,18 +498,18 @@ describe('internal fields never leave the server', () => {
   it('drops a field the store adds from every route that returns posts or tags', async () => {
     const app = buildApp({ store: leakyStore() });
 
-    const created = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const created = await app.inject({ method: 'POST', url: '/studio/posts', payload: validPost });
     const id = created.json<{ id: string }>().id;
     const responses = [
       created,
-      await app.inject({ method: 'GET', url: '/posts' }),
-      await app.inject({ method: 'GET', url: `/posts/${id}` }),
-      await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { title: 'Changed' } }),
+      await app.inject({ method: 'GET', url: '/studio/posts' }),
+      await app.inject({ method: 'GET', url: `/studio/posts/${id}` }),
+      await app.inject({ method: 'PATCH', url: `/studio/posts/${id}`, payload: { title: 'Changed' } }),
     ];
 
     responses.push(
-      await app.inject({ method: 'PUT', url: `/posts/${id}/tags`, payload: { tags: ['Go'] } }),
-      await app.inject({ method: 'PUT', url: `/posts/${id}/publication` }),
+      await app.inject({ method: 'PUT', url: `/studio/posts/${id}/tags`, payload: { tags: ['Go'] } }),
+      await app.inject({ method: 'PUT', url: `/studio/posts/${id}/publication` }),
       await app.inject({ method: 'GET', url: '/tags' }),
       await app.inject({ method: 'GET', url: '/tags/go/posts' }),
     );
@@ -500,7 +528,7 @@ describe('a body with thousands of unknown fields', () => {
     const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
     for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
 
-    const res = await app.inject({ method: 'POST', url: '/posts', payload });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload });
 
     expect(res.statusCode).toBe(400);
     const problem = res.json<{ detail: string; errors: { field: string }[] }>();
@@ -519,14 +547,14 @@ describe('the errors cap at its edge', () => {
   }
 
   it('lists all 20 with the plain detail when exactly 20 fields are invalid', async () => {
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload: withUnknownFields(20) });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload: withUnknownFields(20) });
 
     expect(res.json()).toMatchObject({ detail: 'The body is invalid.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
   });
 
   it('lists 20 and gives the total when 21 fields are invalid', async () => {
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload: withUnknownFields(21) });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload: withUnknownFields(21) });
 
     expect(res.json()).toMatchObject({ detail: 'The body has 21 invalid fields; the first 20 are listed.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
@@ -541,26 +569,26 @@ describe('route rejections in the log', () => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
 
-    await app.inject({ method: 'GET', url: '/posts/not-there' });
+    await app.inject({ method: 'GET', url: '/studio/posts/not-there' });
 
-    expect(rejected(lines)).toMatchObject([{ status: 404, path: '/posts/not-there' }]);
+    expect(rejected(lines)).toMatchObject([{ status: 404, path: '/studio/posts/not-there' }]);
   });
 
   it('a taken slug logs exactly one rejection line with 409', async () => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
-    await app.inject({ method: 'POST', url: '/posts', payload: post });
+    await app.inject({ method: 'POST', url: '/studio/posts', payload: post });
 
-    await app.inject({ method: 'POST', url: '/posts', payload: post });
+    await app.inject({ method: 'POST', url: '/studio/posts', payload: post });
 
-    expect(rejected(lines)).toMatchObject([{ status: 409, path: '/posts' }]);
+    expect(rejected(lines)).toMatchObject([{ status: 409, path: '/studio/posts' }]);
   });
 
   it('a validation error still logs exactly one rejection line', async () => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
 
-    await app.inject({ method: 'POST', url: '/posts', payload: {} });
+    await app.inject({ method: 'POST', url: '/studio/posts', payload: {} });
 
     expect(rejected(lines)).toHaveLength(1);
   });
@@ -571,7 +599,7 @@ describe('a very long unknown field name', () => {
     const name = 'a'.repeat(900_000);
     const payload = { title: 'Hello', slug: 'hello', body: '', [name]: 'x' };
 
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload });
 
     expect(res.statusCode).toBe(400);
     expect(res.json<{ errors: { field: string }[] }>().errors).toEqual([{ field: 'a'.repeat(200), message: 'is not an allowed field' }]);
@@ -582,7 +610,7 @@ describe('a very long unknown field name', () => {
     const start = 'a'.repeat(300);
     const payload = { title: 'Hello', slug: 'hello', body: '', [`${start}1`]: 'x', [`${start}2`]: 'x' };
 
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/posts', payload });
+    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload });
 
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(2);
   });
@@ -599,21 +627,21 @@ describe('the NUL character', () => {
 
   it('POST with a title containing NUL gives 400 naming title, and no post is created', async () => {
     const { app } = setup();
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: `Hello${nul}` } });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, title: `Hello${nul}` } });
     expectValidationProblem(res, ['title']);
     expect(messageFor(res, 'title')).toContain('NUL');
-    const list = await app.inject({ method: 'GET', url: '/posts' });
+    const list = await app.inject({ method: 'GET', url: '/studio/posts' });
     expect(list.json()).toEqual({ items: [] });
   });
 
   it('PATCH with a body containing NUL gives 400 naming body, and the post is unchanged', async () => {
     const { app } = setup();
-    const created = await app.inject({ method: 'POST', url: '/posts', payload: validPost });
+    const created = await app.inject({ method: 'POST', url: '/studio/posts', payload: validPost });
     const { id } = created.json<Post>();
-    const res = await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { body: `a${nul}b` } });
+    const res = await app.inject({ method: 'PATCH', url: `/studio/posts/${id}`, payload: { body: `a${nul}b` } });
     expectValidationProblem(res, ['body']);
     expect(messageFor(res, 'body')).toContain('NUL');
-    const after = await app.inject({ method: 'GET', url: `/posts/${id}` });
+    const after = await app.inject({ method: 'GET', url: `/studio/posts/${id}` });
     expect(after.json()).toEqual(created.json());
   });
 
@@ -624,7 +652,7 @@ describe('the NUL character', () => {
     const title = 'a'.repeat(50_000) + nul;
 
     const started = performance.now();
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title } });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, title } });
     const elapsedMs = performance.now() - started;
 
     expectValidationProblem(res, ['title']);
@@ -633,13 +661,13 @@ describe('the NUL character', () => {
 
   it('a slug containing NUL gives 400 naming slug', async () => {
     const { app } = setup();
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, slug: `hello${nul}` } });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, slug: `hello${nul}` } });
     expectValidationProblem(res, ['slug']);
   });
 
   it('still accepts a title with a visible character and no NUL', async () => {
     const { app } = setup();
-    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: ' x ' } });
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, title: ' x ' } });
     expect(res.statusCode).toBe(201);
   });
 });
@@ -651,7 +679,7 @@ describe('posts in Postgres', () => {
       const { logger, errorLines } = captureLogs();
       const app = buildApp({ logger, store: createPostgresPostStore(testDatabase()) });
 
-      const res = await app.inject({ method: 'GET', url: `/posts/${id}` });
+      const res = await app.inject({ method: 'GET', url: `/studio/posts/${id}` });
 
       expectNotFoundProblem(res);
       expect(errorLines()).toEqual([]);
@@ -666,7 +694,7 @@ describe('posts in Postgres', () => {
     const otherPool = separateTestDatabase({});
     try {
       const second = buildApp({ store: createPostgresPostStore(otherPool) });
-      const res = await second.inject({ method: 'GET', url: `/posts/${String(post.id)}` });
+      const res = await second.inject({ method: 'GET', url: `/studio/posts/${String(post.id)}` });
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual(post);
     } finally {
@@ -688,7 +716,7 @@ describe('posts in Postgres', () => {
       });
     const { app } = setup();
 
-    const res = await app.inject({ method: 'GET', url: '/posts' });
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
     expect(res.json<{ items: Post[] }>().items.map((post) => post.id)).toEqual([earlier, later]);
   });
@@ -703,8 +731,8 @@ describe('posts in Postgres', () => {
     const draft = await db.insertInto('posts').values({ slug: 'wip', title: 'Wip' }).returning('id').executeTakeFirstOrThrow();
     const { app } = setup();
 
-    const one = await app.inject({ method: 'GET', url: `/posts/${published.id}` });
-    const other = await app.inject({ method: 'GET', url: `/posts/${draft.id}` });
+    const one = await app.inject({ method: 'GET', url: `/studio/posts/${published.id}` });
+    const other = await app.inject({ method: 'GET', url: `/studio/posts/${draft.id}` });
 
     expect(one.json()).toMatchObject({ status: 'published' });
     expect(other.json()).toMatchObject({ status: 'draft' });
@@ -718,14 +746,14 @@ describe('posts in Postgres', () => {
     await Promise.all(Array.from({ length: 10 }, () => sql`SELECT pg_sleep(0.05)`.execute(testDatabase())));
     const results = await Promise.all(
       Array.from({ length: 10 }, (_, i) =>
-        app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title: `Title ${i}` } }),
+        app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, title: `Title ${i}` } }),
       ),
     );
 
     const codes = results.map((res) => res.statusCode);
     expect(codes.filter((code) => code === 201)).toHaveLength(1);
     expect(codes.filter((code) => code === 409)).toHaveLength(9);
-    expect((await app.inject({ method: 'GET', url: '/posts' })).json<{ items: Post[] }>().items).toHaveLength(1);
+    expect((await app.inject({ method: 'GET', url: '/studio/posts' })).json<{ items: Post[] }>().items).toHaveLength(1);
   });
 
   it('two PATCHes giving two posts the same slug at once: one 409', async () => {
@@ -735,8 +763,8 @@ describe('posts in Postgres', () => {
     await Promise.all(Array.from({ length: 2 }, () => sql`SELECT pg_sleep(0.05)`.execute(testDatabase())));
 
     const results = await Promise.all([
-      app.inject({ method: 'PATCH', url: `/posts/${String(a.id)}`, payload: { slug: 'same' } }),
-      app.inject({ method: 'PATCH', url: `/posts/${String(b.id)}`, payload: { slug: 'same' } }),
+      app.inject({ method: 'PATCH', url: `/studio/posts/${String(a.id)}`, payload: { slug: 'same' } }),
+      app.inject({ method: 'PATCH', url: `/studio/posts/${String(b.id)}`, payload: { slug: 'same' } }),
     ]);
 
     expect(results.map((res) => res.statusCode).toSorted((x, y) => x - y)).toEqual([200, 409]);
@@ -752,14 +780,14 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
     return { url: `postgres://mandrii:pw@127.0.0.1:${port}/silent_test`, close: () => server.close() };
   }
 
-  it('GET /posts with a database that never answers gives 500 problem+json within 10 s', async () => {
+  it('GET /studio/posts with a database that never answers gives 500 problem+json within 10 s', async () => {
     const silent = await silentServer();
     const db = createDatabase(silent.url);
     try {
       const app = buildApp({ store: createPostgresPostStore(db) });
       const started = Date.now();
 
-      const res = await app.inject({ method: 'GET', url: '/posts' });
+      const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
       expect(res.statusCode).toBe(500);
       expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
@@ -770,7 +798,7 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
     }
   });
 
-  it('GET /posts while posts is locked gives 500 once the statement timeout passes', async () => {
+  it('GET /studio/posts while posts is locked gives 500 once the statement timeout passes', async () => {
     const db = separateTestDatabase({ statementTimeoutMs: 300 });
     const app = buildApp({ store: createPostgresPostStore(db) });
     let release = () => {};
@@ -787,7 +815,7 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
     try {
       await isLocked;
       const started = Date.now();
-      const res = await app.inject({ method: 'GET', url: '/posts' });
+      const res = await app.inject({ method: 'GET', url: '/studio/posts' });
       expect(res.statusCode).toBe(500);
       // The server cancels at 300 ms; without that, only the 6 s client timer would.
       expect(Date.now() - started).toBeLessThan(2_000);
@@ -814,7 +842,7 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
       // As in a real restart, the request comes after the pool has heard that
       // its connections are gone (the database is back by then).
       await waitFor(() => dropped === 2, 'the pool to drop both connections');
-      const res = await app.inject({ method: 'GET', url: '/posts' });
+      const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
       expect(res.statusCode).toBe(200);
     } finally {
@@ -855,7 +883,7 @@ describe('publishedAt and tags in the representation', () => {
     const { app } = setup();
     const post = await createPost(app);
 
-    const res = await app.inject({ method: 'GET', url: `/posts/${String(post.id)}` });
+    const res = await app.inject({ method: 'GET', url: `/studio/posts/${String(post.id)}` });
 
     expect(res.body).toContain('"publishedAt":null');
     expect(res.body).toContain('"tags":[]');
@@ -869,7 +897,7 @@ describe('publishedAt and tags in the representation', () => {
       .executeTakeFirstOrThrow();
     const { app } = setup();
 
-    const res = await app.inject({ method: 'GET', url: `/posts/${row.id}` });
+    const res = await app.inject({ method: 'GET', url: `/studio/posts/${row.id}` });
 
     expect(res.json()).toMatchObject({ status: 'published', publishedAt: '2026-01-05T10:30:00.123Z' });
   });
@@ -878,22 +906,22 @@ describe('publishedAt and tags in the representation', () => {
     const id = await postWithTags('tagged', mixedCase);
     const { app } = setup();
 
-    const list = await app.inject({ method: 'GET', url: '/posts' });
-    const one = await app.inject({ method: 'GET', url: `/posts/${id}` });
-    const changed = await app.inject({ method: 'PATCH', url: `/posts/${id}`, payload: { title: 'Changed' } });
+    const list = await app.inject({ method: 'GET', url: '/studio/posts' });
+    const one = await app.inject({ method: 'GET', url: `/studio/posts/${id}` });
+    const changed = await app.inject({ method: 'PATCH', url: `/studio/posts/${id}`, payload: { title: 'Changed' } });
 
     expect(list.json<{ items: { tags: unknown }[] }>().items[0]?.tags).toEqual(sortedTags);
     expect(one.json<{ tags: unknown }>().tags).toEqual(sortedTags);
     expect(changed.json<{ tags: unknown }>().tags).toEqual(sortedTags);
   });
 
-  it.each([3, 10])('GET /posts for %i tagged posts runs one query', async (count) => {
+  it.each([3, 10])('GET /studio/posts for %i tagged posts runs one query', async (count) => {
     for (let i = 0; i < count; i++) await postWithTags(`post-${i}`, mixedCase);
     const logged = loggedTestDatabase();
     try {
       const app = buildApp({ store: createPostgresPostStore(logged.db) });
 
-      const res = await app.inject({ method: 'GET', url: '/posts' });
+      const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
       expect(res.json<{ items: unknown[] }>().items).toHaveLength(count);
       expect(logged.queries).toHaveLength(1);
@@ -912,7 +940,7 @@ describe('a write waits for the post it changes', () => {
       let patch: Promise<LightMyRequestResponse> | undefined;
       await holder.transaction().execute(async (trx) => {
         await sql`SELECT 1 FROM posts WHERE id = ${String(post.id)} FOR UPDATE`.execute(trx);
-        patch = app.inject({ method: 'PATCH', url: `/posts/${String(post.id)}`, payload: { title: 'Changed' } });
+        patch = app.inject({ method: 'PATCH', url: `/studio/posts/${String(post.id)}`, payload: { title: 'Changed' } });
         await waitUntilBlocked(testDatabase(), await backendPid(trx));
       });
 

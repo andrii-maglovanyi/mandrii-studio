@@ -2,7 +2,8 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController
 import { createPendingSet } from './contact/notify.js';
 import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
-import { postRoutes } from './posts/routes.js';
+import { publicPostRoutes } from './posts/public-routes.js';
+import { studioPostRoutes } from './posts/studio-routes.js';
 import type { PostStore } from './posts/store.js';
 import { frameworkErrorHandler, registerProblemHandlers, sendProblem } from './problem.js';
 import { applyRequestId, genReqId } from './request-id.js';
@@ -90,7 +91,8 @@ export function buildApp(options: BuildAppOptions): App {
 
   registerProblemHandlers(app);
   void app.register(healthRoutes);
-  void app.register(postRoutes, { store: options.store });
+  void app.register(publicPostRoutes, { store: options.store });
+  void app.register(studioPostRoutes, { prefix: '/studio', store: options.store });
   const notifications = createPendingSet();
   if (options.contact) void app.register(contactRoutes, { ...options.contact, track: notifications.add });
 

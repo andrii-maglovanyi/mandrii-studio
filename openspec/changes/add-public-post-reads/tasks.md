@@ -4,7 +4,7 @@ Every task is test first: the named test fails on an assertion before the code c
 
 ## 1. Owner routes under `/studio`
 
-- [ ] 1.1 Move the owner routes. Start with a failing route-table test in `api/src/posts/posts.test.ts`, using `app.hasRoute`: every owner route exists under `/studio` (`GET`/`POST /studio/posts`, `GET`/`PATCH`/`DELETE /studio/posts/:id`, `PUT`/`DELETE /studio/posts/:id/publication`, `PUT /studio/posts/:id/tags`), and none of them exists at the old `/posts` path. Also add a test that `POST /studio/posts` responds 201 with `Location: /studio/posts/{id}`. Split `routes.ts` into `studio-routes.ts` (registered with `{ prefix: '/studio' }`) and `public-routes.ts` (`GET /tags`, `GET /tags/:slug/posts`, unchanged so far).
+- [x] 1.1 Move the owner routes. Start with a failing route-table test in `api/src/posts/posts.test.ts`, using `app.hasRoute`: every owner route exists under `/studio` (`GET`/`POST /studio/posts`, `GET`/`PATCH`/`DELETE /studio/posts/:id`, `PUT`/`DELETE /studio/posts/:id/publication`, `PUT /studio/posts/:id/tags`), and none of them exists at the old `/posts` path. Also add a test that `POST /studio/posts` responds 201 with `Location: /studio/posts/{id}`. Split `routes.ts` into `studio-routes.ts` (registered with `{ prefix: '/studio' }`) and `public-routes.ts` (`GET /tags`, `GET /tags/:slug/posts`, unchanged so far).
   - Move these call sites to `/studio/...`:
     - `api/src/testing/post-helpers.ts`
     - every owner call in `posts.test.ts`, `publication.test.ts`, `post-tags.test.ts`, `post-tags-concurrency.test.ts`, `deadlock.test.ts`, `timestamps.test.ts` and `tag-browsing.test.ts`
