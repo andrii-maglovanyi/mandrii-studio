@@ -202,3 +202,31 @@ describe('the slug of a published post is frozen', () => {
     }
   });
 });
+
+describe('publish and unpublish at the same time', () => {
+  it('an unpublish that waits for a publication in progress runs after it: both succeed and the post ends a draft', async () => {
+    const app = setup();
+    const draft = await createDraft(app);
+    const holder = separateTestDatabase({ applicationName: 'test-holder' });
+    try {
+      let unpublish: Promise<LightMyRequestResponse> | undefined;
+      await holder.transaction().execute(async (trx) => {
+        // The publication: holds the post and has published it, not yet committed.
+        await sql`SELECT 1 FROM posts WHERE id = ${draft.id} FOR UPDATE`.execute(trx);
+        await sql`UPDATE posts SET status = 'published', published_at = statement_timestamp() WHERE id = ${draft.id}`.execute(trx);
+        unpublish = app.inject({ method: 'DELETE', url: `/posts/${draft.id}/publication` });
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
+      });
+
+      const res = await unpublish;
+
+      expect(res?.statusCode).toBe(204);
+      const post = await readPost(app, draft.id);
+      expect(post.status).toBe('draft');
+      expect(post.publishedAt).not.toBeNull();
+    } finally {
+      await holder.destroy();
+    }
+  });
+});
+

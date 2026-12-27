@@ -46,7 +46,8 @@ Lets the owner publish a post and take it back to a draft through the API, keepi
 
 #### Scenario: Publish and unpublish at the same time
 - **WHEN** a client publishes a post while another unpublishes it
-- **THEN** each response shows the state its own request left, and the post ends in the state of the request that ran last
+- **THEN** both succeed, one after the other
+- **AND** the post ends in the state of the request that ran last
 
 #### Scenario: Unpublished post leaves the public routes
 - **WHEN** a post is the only published post with the tag "ml" and is then unpublished
