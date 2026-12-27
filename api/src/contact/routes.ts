@@ -15,7 +15,10 @@ export interface ContactOptions {
  */
 export const contactRoutes: FastifyPluginCallbackTypebox<ContactOptions> = (app, { store }, done) => {
   app.post('/contact', { schema: { body: ContactBody } }, async (request, reply) => {
-    const { name, email, message } = request.body;
+    const { name, email, message, referenceCode } = request.body;
+    // The honeypot: a person leaves it empty. A bot gets the same 202 and
+    // learns nothing; nothing is checked, stored or sent.
+    if (referenceCode) return reply.code(202).send();
     await store.create({ name, email, message });
     // 202: stored, but the owner hasn't been notified yet (RFC 9110 §15.3.3).
     return reply.code(202).send();

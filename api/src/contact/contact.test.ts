@@ -138,3 +138,37 @@ describe('POST /contact', () => {
     });
   });
 });
+
+// specs/contact-form "Honeypot field".
+describe('POST /contact honeypot', () => {
+  it('answers 202 and stores nothing when referenceCode is filled', async () => {
+    const res = await setup().inject({ method: 'POST', url: '/contact', payload: { ...valid, referenceCode: 'X-1234' } });
+
+    expect(res.statusCode).toBe(202);
+    expect(res.body).toBe('');
+    expect(await storedMessages()).toEqual([]);
+  });
+
+  it('stores as usual when referenceCode is empty', async () => {
+    const res = await setup().inject({ method: 'POST', url: '/contact', payload: { ...valid, referenceCode: '' } });
+
+    expect(res.statusCode).toBe(202);
+    expect(await storedMessages()).toHaveLength(1);
+  });
+
+  it.each([
+    ['a number', 1234],
+    ['201 characters', 'r'.repeat(201)],
+  ])('rejects referenceCode as %s, naming it', async (_what, referenceCode) => {
+    const res = await setup().inject({ method: 'POST', url: '/contact', payload: { ...valid, referenceCode } });
+
+    expectValidationProblem(res, ['referenceCode']);
+    expect(await storedMessages()).toEqual([]);
+  });
+
+  it('accepts a referenceCode of 200 characters', async () => {
+    const res = await setup().inject({ method: 'POST', url: '/contact', payload: { ...valid, referenceCode: 'r'.repeat(200) } });
+
+    expect(res.statusCode).toBe(202);
+  });
+});

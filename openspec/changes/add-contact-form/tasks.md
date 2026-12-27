@@ -36,7 +36,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 3. Spam protection
 
-- [ ] 3.1 Honeypot `referenceCode` (design §2). Start with failing tests:
+- [x] 3.1 Honeypot `referenceCode` (design §2). Start with failing tests:
   - filled gives 202 with nothing stored and no service called;
   - "" stores as usual;
   - a number or 201 characters gives 400 naming `referenceCode`.
