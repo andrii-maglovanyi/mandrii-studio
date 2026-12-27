@@ -110,12 +110,25 @@ const publishedAtText = sql<string>`to_char(posts.published_at AT TIME ZONE 'UTC
  * Reads one row more than the page holds: it is never returned, it only says
  * whether a next page exists.
  */
-async function readPublishedPage(db: Kysely<Database>, page: PageRequest): Promise<Page<PublishedPostSummary>> {
+async function readPublishedPage(
+  db: Kysely<Database>,
+  page: PageRequest,
+  tagSlug?: string,
+): Promise<Page<PublishedPostSummary>> {
   const { after } = page;
   let query = db
     .selectFrom('posts')
     .select(['posts.id', 'posts.slug', 'posts.title', 'posts.published_at', publishedAtText, tagsColumn])
     .where('posts.status', '=', 'published');
+  if (tagSlug !== undefined) {
+    query = query.where('posts.id', 'in', (eb) =>
+      eb
+        .selectFrom('post_tags')
+        .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
+        .where('tags.slug', '=', tagSlug)
+        .select('post_tags.post_id'),
+    );
+  }
   if (after) {
     query = query.where(
       sql<boolean>`(posts.published_at, posts.id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`,
@@ -280,28 +293,9 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       return rows.map((row) => ({ slug: row.slug, name: row.name, postCount: Number(row.post_count) }));
     },
 
-    async listPublishedPostsWithTag(tagSlug) {
-      if (!slugPattern.test(tagSlug)) return [];
-      const rows = await db
-        .selectFrom('posts')
-        .select(['posts.slug', 'posts.title', 'posts.published_at', tagsColumn])
-        .where('posts.status', '=', 'published')
-        .where('posts.id', 'in', (eb) =>
-          eb
-            .selectFrom('post_tags')
-            .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
-            .where('tags.slug', '=', tagSlug)
-            .select('post_tags.post_id'),
-        )
-        // The id breaks ties between posts published in the same instant.
-        .orderBy('posts.published_at', 'desc')
-        .orderBy('posts.id', 'desc')
-        .execute();
-      return rows.map((row): PublishedPostSummary => {
-        // The database requires a date on every published post.
-        if (!row.published_at) throw new Error('a published post has no published_at');
-        return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
-      });
+    async listPublishedPostsWithTag(tagSlug, page) {
+      if (!slugPattern.test(tagSlug)) return { items: [], next: null };
+      return readPublishedPage(db, page, tagSlug);
     },
 
     listPublishedPosts(page) {

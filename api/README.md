@@ -88,7 +88,7 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | `GET /posts` | 200 `{"items": [...], "nextCursor": ...}`: published posts, newest first, 20 per page, as `{slug, title, publishedAt, tags}` (no body). See [Paging](#paging) |
 | `GET /posts/{slug}` | 200 `{slug, title, body, publishedAt, tags}` of a published post. 404 for a draft or an unknown slug (the same answer) |
 | `GET /tags` | 200 `{"items": [{slug, name, postCount}]}`: tags with published posts only |
-| `GET /tags/{slug}/posts` | 200 `{"items": [...]}` of published posts, newest first. 404 for an unknown tag or one only drafts carry |
+| `GET /tags/{slug}/posts` | 200 `{"items": [...], "nextCursor": ...}` of published posts with the tag, newest first, paged like `GET /posts`. 404 for an unknown tag or one only drafts carry (on the first page; a later page past the end is 200 with no items) |
 | `POST /contact` | 202 with no body once the message is stored; 400, 413, 429, 503. See [Contact form](#contact-form) |
 
 Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.

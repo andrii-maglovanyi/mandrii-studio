@@ -488,8 +488,10 @@ describe('internal fields never leave the server', () => {
         return result.ok ? { ok: true, post: withNote(result.post) } : result;
       },
       listPublicTags: async () => (await inner.listPublicTags()).map((tag) => Object.assign({ internalNote: 'do not publish' }, tag)),
-      listPublishedPostsWithTag: async (slug) =>
-        (await inner.listPublishedPostsWithTag(slug)).map((item) => Object.assign({ internalNote: 'do not publish' }, item)),
+      listPublishedPostsWithTag: async (slug, page) => {
+        const result = await inner.listPublishedPostsWithTag(slug, page);
+        return { ...result, items: result.items.map((item) => Object.assign({ internalNote: 'do not publish' }, item)) };
+      },
       listPublishedPosts: async (page) => {
         const result = await inner.listPublishedPosts(page);
         return { ...result, items: result.items.map((item) => Object.assign({ internalNote: 'do not publish' }, item)) };

@@ -95,8 +95,8 @@ export interface PostStore {
   setTags(id: string, tags: NewTag[]): Promise<SetTagsResult>;
   /** Tags with at least one published post, sorted by lowercase name. Drafts never count. */
   listPublicTags(): Promise<PublicTag[]>;
-  /** Published posts that carry the tag, newest first. Empty for an unknown tag or one only drafts carry. */
-  listPublishedPostsWithTag(tagSlug: string): Promise<PublishedPostSummary[]>;
+  /** A page of the published posts that carry the tag, newest first. Empty for an unknown tag or one only drafts carry. */
+  listPublishedPostsWithTag(tagSlug: string, page: PageRequest): Promise<Page<PublishedPostSummary>>;
   /** A page of the published posts, newest first. Drafts never appear. */
   listPublishedPosts(page: PageRequest): Promise<Page<PublishedPostSummary>>;
   /** The published post with that slug. Undefined for an unknown slug, a draft, or a value that can't be a slug. */

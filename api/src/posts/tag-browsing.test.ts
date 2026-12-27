@@ -115,6 +115,7 @@ describe('GET /tags/{slug}/posts', () => {
           tags: [{ slug: 'go', name: 'Go' }],
         },
       ],
+      nextCursor: null,
     });
   });
 
@@ -159,6 +160,99 @@ describe('GET /tags/{slug}/posts', () => {
 
     expect(res.statusCode).toBe(414);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+  });
+});
+
+interface Page {
+  items: { slug: string }[];
+  nextCursor: string | null;
+}
+
+describe('GET /tags/{slug}/posts pages', () => {
+  /** Three published posts tagged "go", t1 the oldest. */
+  async function threeTagged(app: ReturnType<typeof setup>): Promise<string[]> {
+    const ids: string[] = [];
+    for (const n of [1, 2, 3]) {
+      const id = await post(app, `t${String(n)}`, ['Go'], true);
+      const at = `2026-01-0${String(n)}T00:00:00Z`;
+      await sql`UPDATE posts SET published_at = ${at} WHERE id = ${id}`.execute(testDatabase());
+      ids.push(id);
+    }
+    return ids;
+  }
+
+  async function getPage(app: ReturnType<typeof setup>, url: string): Promise<Page> {
+    const res = await app.inject({ method: 'GET', url });
+    expect(res.statusCode).toBe(200);
+    return res.json<Page>();
+  }
+
+  it('pages through the posts of a tag', async () => {
+    const app = setup();
+    await threeTagged(app);
+
+    const first = await getPage(app, '/tags/go/posts?limit=2');
+    const second = await getPage(app, `/tags/go/posts?limit=2&cursor=${String(first.nextCursor)}`);
+
+    expect(first.items.map((item) => item.slug)).toEqual(['t3', 't2']);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    expect(second).toEqual({ items: [expect.objectContaining({ slug: 't1' })], nextCursor: null });
+  });
+
+  it('a cursor whose following posts were unpublished gives an empty page, not a 404', async () => {
+    const app = setup();
+    const [oldest, middle] = await threeTagged(app);
+    const first = await getPage(app, '/tags/go/posts?limit=1');
+    for (const id of [oldest, middle]) await app.inject({ method: 'DELETE', url: `/studio/posts/${String(id)}/publication` });
+
+    const res = await app.inject({ method: 'GET', url: `/tags/go/posts?limit=1&cursor=${String(first.nextCursor)}` });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('without a cursor, a tag with no published post is still a 404', async () => {
+    const app = setup();
+    await post(app, 'draft', ['Go'], false);
+
+    expectNotFound(await app.inject({ method: 'GET', url: '/tags/go/posts?limit=5' }));
+  });
+
+  it.each(['%00', 'Not%20A%20Slug'])('a malformed slug (%s) is a 404 even with a well-formed cursor', async (slug) => {
+    const app = setup();
+    await threeTagged(app);
+    const { nextCursor } = await getPage(app, '/tags/go/posts?limit=1');
+
+    expectNotFound(await app.inject({ method: 'GET', url: `/tags/${slug}/posts?cursor=${String(nextCursor)}` }));
+  });
+
+  it('a cursor from GET /posts or from another tag gets 400 naming cursor', async () => {
+    const app = setup();
+    await threeTagged(app);
+    await post(app, 'rusty', ['Rust'], true);
+    await post(app, 'rustier', ['Rust'], true);
+    const fromPosts = (await getPage(app, '/posts?limit=1')).nextCursor;
+    const fromRust = (await getPage(app, '/tags/rust/posts?limit=1')).nextCursor;
+
+    for (const cursor of [fromPosts, fromRust]) {
+      const res = await app.inject({ method: 'GET', url: `/tags/go/posts?cursor=${String(cursor)}` });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ errors: [{ field: 'cursor', message: 'must be a cursor returned as nextCursor' }] });
+    }
+  });
+
+  it('the store finds nothing for a NUL slug instead of failing in Postgres', async () => {
+    expect(await testStore().listPublishedPostsWithTag('go\u0000', { limit: 5 })).toEqual({ items: [], next: null });
+  });
+
+  it('limit=0 gets 400 naming limit', async () => {
+    const app = setup();
+    await threeTagged(app);
+
+    const res = await app.inject({ method: 'GET', url: '/tags/go/posts?limit=0' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ errors: [{ field: 'limit', message: 'must be a whole number from 1 to 100' }] });
   });
 });
 

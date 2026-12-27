@@ -61,7 +61,7 @@ Every task is test first: the named test fails on an assertion before the code c
 
 ## 5. Paged posts of a tag
 
-- [ ] 5.1 Page `GET /tags/:slug/posts`. Start with a failing test in `api/src/posts/tag-browsing.test.ts`: the existing 1 Jan/5 Jan case also has `nextCursor` null. Then add tests:
+- [x] 5.1 Page `GET /tags/:slug/posts`. Start with a failing test in `api/src/posts/tag-browsing.test.ts`: the existing 1 Jan/5 Jan case also has `nextCursor` null. Then add tests:
   - 3 posts with `limit=2`: two pages, the second with `nextCursor` null
   - a cursor whose following posts were unpublished: 200 with `items: []`
   - no cursor and no published post: still 404

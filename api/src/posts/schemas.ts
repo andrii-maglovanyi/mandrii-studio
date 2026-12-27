@@ -6,7 +6,9 @@ import { noNul, visibleNoNul } from '../text-patterns.js';
 // it. No field may hold NUL (see text-patterns.ts).
 const Title = Type.String({ minLength: 1, maxLength: 200, pattern: visibleNoNul });
 // The slug's character set already excludes NUL.
-const Slug = Type.String({ minLength: 1, maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' });
+/** Post and tag slugs: lowercase letters, digits and single hyphens. */
+export const slugPattern = '^[a-z0-9]+(?:-[a-z0-9]+)*$';
+const Slug = Type.String({ minLength: 1, maxLength: 100, pattern: slugPattern });
 const Body = Type.String({ maxLength: 100_000, pattern: noNul });
 
 /** POST /posts body. Unknown fields are rejected, not stripped (design.md §2). */
@@ -91,11 +93,6 @@ const publishedPostFields = {
 
 /** A published post in a public list: no body, no ids. */
 const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
-
-export const PublishedPostListResponse = Type.Object(
-  { items: Type.Array(PublishedPostSummaryResponse) },
-  { additionalProperties: false },
-);
 
 /**
  * `limit` and `cursor` on a public list (design.md §5). Strings, because query
