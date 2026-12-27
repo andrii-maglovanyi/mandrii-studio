@@ -17,6 +17,18 @@ export const NewPostBody = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * PUT /posts/{id}/tags body. The schema bounds the shape and the raw size;
+ * what depends on normalising a name (its length in code points, an empty
+ * slug, the limit of 5) is checked in the route (design.md §4).
+ */
+export const TagsBody = Type.Object(
+  {
+    tags: Type.Array(Type.String({ maxLength: 200, pattern: '^[^\\u0000]*$' }), { maxItems: 20 }),
+  },
+  { additionalProperties: false },
+);
+
 /** PATCH /posts/{id} body: any non-empty subset of the create fields. */
 export const PostChangesBody = Type.Partial(NewPostBody, {
   // An empty change is almost certainly a client bug.

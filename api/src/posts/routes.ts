@@ -1,7 +1,8 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
 import { sendRejectedProblem } from '../problem.js';
-import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse } from './schemas.js';
+import { normalizeTagName, tagSlug } from '../tags/names.js';
+import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
 import type { PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -52,6 +53,16 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
     { schema: { params: IdParams, response: { 200: PostResponse } } },
     async (request, reply) => {
       const post = await store.publish(request.params.id);
+      return post ?? postNotFound(reply, request.params.id);
+    },
+  );
+
+  app.put(
+    '/posts/:id/tags',
+    { schema: { params: IdParams, body: TagsBody, response: { 200: PostResponse } } },
+    async (request, reply) => {
+      const tags = request.body.tags.map((name) => ({ name: normalizeTagName(name), slug: tagSlug(name) }));
+      const post = await store.setTags(request.params.id, tags);
       return post ?? postNotFound(reply, request.params.id);
     },
   );

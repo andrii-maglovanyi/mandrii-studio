@@ -75,6 +75,8 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   if (error.keyword === 'additionalProperties') return 'is not an allowed field';
   if (error.keyword === 'minProperties') return 'must include at least one field to change';
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
+  // A tag name in the list: the only pattern on an array item.
+  if (error.keyword === 'pattern' && field.startsWith('tags.')) return patternMessages.body!;
   return error.message ?? 'is invalid';
 }
 

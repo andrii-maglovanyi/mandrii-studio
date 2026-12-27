@@ -156,6 +156,37 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       return locked.found ? locked.value : undefined;
     },
 
+    async setTags(id, tags) {
+      const locked = await withLockedPost(db, id, async (trx) => {
+        let wantedIds: string[] = [];
+        if (tags.length > 0) {
+          // A tag another request is creating makes this insert wait, then do nothing.
+          await trx.insertInto('tags').values(tags).onConflict((conflict) => conflict.column('slug').doNothing()).execute();
+          const rows = await trx
+            .selectFrom('tags')
+            .select('id')
+            .where('slug', 'in', tags.map((tag) => tag.slug))
+            .execute();
+          wantedIds = rows.map((row) => row.id);
+        }
+        await trx
+          .deleteFrom('post_tags')
+          .where('post_id', '=', id)
+          .$if(wantedIds.length > 0, (query) => query.where('tag_id', 'not in', wantedIds))
+          .execute();
+        if (wantedIds.length > 0) {
+          await trx
+            .insertInto('post_tags')
+            .values(wantedIds.map((tagId) => ({ post_id: id, tag_id: tagId })))
+            .onConflict((conflict) => conflict.doNothing())
+            .execute();
+        }
+        await trx.updateTable('posts').set({ updated_at: sql<Date>`now()` }).where('id', '=', id).execute();
+        return readPost(trx, id);
+      });
+      return locked.found ? locked.value : undefined;
+    },
+
     async unpublish(id) {
       const locked = await withLockedPost(db, id, async (trx, current) => {
         // published_at stays, so publishing again doesn't make the post look new.

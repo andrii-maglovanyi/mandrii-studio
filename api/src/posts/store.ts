@@ -3,6 +3,12 @@ export interface TagRef {
   name: string;
 }
 
+/** A tag as a client named it: the name to show and the slug it stands for. */
+export interface NewTag {
+  name: string;
+  slug: string;
+}
+
 export interface Post {
   id: string;
   title: string;
@@ -44,6 +50,8 @@ export interface PostStore {
   update(id: string, changes: PostChanges): Promise<UpdateResult>;
   /** Publishes a draft; a published post comes back unchanged. Undefined when no post has that id. */
   publish(id: string): Promise<Post | undefined>;
+  /** Makes the post carry exactly these tags, creating the ones that don't exist. Undefined when no post has that id. */
+  setTags(id: string, tags: NewTag[]): Promise<Post | undefined>;
   /** Sets a published post back to a draft, keeping `publishedAt`. Resolves false when no post has that id. */
   unpublish(id: string): Promise<boolean>;
 }

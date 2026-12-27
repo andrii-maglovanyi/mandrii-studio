@@ -455,6 +455,10 @@ describe('internal fields never leave the server', () => {
         const post = await inner.publish(id);
         return post && withNote(post);
       },
+      setTags: async (id, tags) => {
+        const post = await inner.setTags(id, tags);
+        return post && withNote(post);
+      },
       unpublish: (id) => inner.unpublish(id),
       remove: (id) => inner.remove(id),
     };
