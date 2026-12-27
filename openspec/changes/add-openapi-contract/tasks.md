@@ -38,7 +38,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 3. Named components
 
-- [ ] 3.1 Component machinery, with `Post` first. Start with a failing test: the 200 responses of `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` both reference `#/components/schemas/Post` (today the post is inlined). Add `api/src/openapi/components.ts` with its list holding only `["Post", PostResponse]`, and the three pieces from design.md §6:
+- [x] 3.1 Component machinery, with `Post` first. Start with a failing test: the 200 responses of `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` both reference `#/components/schemas/Post` (today the post is inlined). Add `api/src/openapi/components.ts` with its list holding only `["Post", PostResponse]`, and the three pieces from design.md §6:
   - registration of the reference copies with `app.addSchema` in `buildApp`, through one function that derives each copy
   - the `refResolver` naming
   - the identity `transform` for `body` and `response`

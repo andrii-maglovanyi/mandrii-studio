@@ -58,6 +58,35 @@ describe('the OpenAPI document', () => {
   });
 });
 
+/** The operation object for a method and path, failing the test when it's missing. */
+function operation(method: string, path: string): Record<string, unknown> {
+  const paths = built.document.paths as Record<string, Record<string, Record<string, unknown>> | undefined>;
+  const found = paths[path]?.[method];
+  if (!found) throw new Error(`The document has no ${method.toUpperCase()} ${path}.`);
+  return found;
+}
+
+/** The JSON schema of one response's application/json content. */
+function jsonSchemaOf(method: string, path: string, status: string): unknown {
+  const responses = operation(method, path).responses as Record<string, { content?: Record<string, { schema?: unknown }> }>;
+  return responses[status]?.content?.['application/json']?.schema;
+}
+
+function components(): Record<string, unknown> {
+  return ((built.document.components as { schemas?: Record<string, unknown> } | undefined)?.schemas ?? {});
+}
+
+describe('named components', () => {
+  it('names the owner post once and references it from both post responses', () => {
+    expect(jsonSchemaOf('get', '/studio/posts/{id}', '200')).toEqual({ $ref: '#/components/schemas/Post' });
+    expect(jsonSchemaOf('patch', '/studio/posts/{id}', '200')).toEqual({ $ref: '#/components/schemas/Post' });
+  });
+
+  it('has exactly the components the contract names', () => {
+    expect(Object.keys(components()).toSorted((a, b) => a.localeCompare(b))).toEqual(['Post']);
+  });
+});
+
 describe('the API', () => {
   it.each(['/openapi.json', '/openapi.yaml', '/documentation'])('does not serve the document at %s', async (url) => {
     // No request here reaches a store.

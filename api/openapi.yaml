@@ -20,7 +20,54 @@ info:
     Routes under `/studio` are intended for owner use and currently
     unauthenticated.
 components:
-  schemas: {}
+  schemas:
+    Post:
+      type: object
+      required:
+        - id
+        - title
+        - slug
+        - body
+        - status
+        - publishedAt
+        - tags
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        slug:
+          type: string
+        body:
+          type: string
+        status:
+          enum:
+            - draft
+            - published
+        publishedAt:
+          anyOf:
+            - type: string
+            - type: "null"
+        tags:
+          type: array
+          items:
+            type: object
+            required:
+              - slug
+              - name
+            properties:
+              slug:
+                type: string
+              name:
+                type: string
+            additionalProperties: false
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      additionalProperties: false
 paths:
   /health:
     get:
@@ -254,52 +301,7 @@ paths:
                   items:
                     type: array
                     items:
-                      type: object
-                      required:
-                        - id
-                        - title
-                        - slug
-                        - body
-                        - status
-                        - publishedAt
-                        - tags
-                        - createdAt
-                        - updatedAt
-                      properties:
-                        id:
-                          type: string
-                        title:
-                          type: string
-                        slug:
-                          type: string
-                        body:
-                          type: string
-                        status:
-                          enum:
-                            - draft
-                            - published
-                        publishedAt:
-                          anyOf:
-                            - type: string
-                            - type: "null"
-                        tags:
-                          type: array
-                          items:
-                            type: object
-                            required:
-                              - slug
-                              - name
-                            properties:
-                              slug:
-                                type: string
-                              name:
-                                type: string
-                            additionalProperties: false
-                        createdAt:
-                          type: string
-                        updatedAt:
-                          type: string
-                      additionalProperties: false
+                      $ref: "#/components/schemas/Post"
                 additionalProperties: false
     post:
       requestBody:
@@ -334,52 +336,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - id
-                  - title
-                  - slug
-                  - body
-                  - status
-                  - publishedAt
-                  - tags
-                  - createdAt
-                  - updatedAt
-                properties:
-                  id:
-                    type: string
-                  title:
-                    type: string
-                  slug:
-                    type: string
-                  body:
-                    type: string
-                  status:
-                    enum:
-                      - draft
-                      - published
-                  publishedAt:
-                    anyOf:
-                      - type: string
-                      - type: "null"
-                  tags:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - name
-                      properties:
-                        slug:
-                          type: string
-                        name:
-                          type: string
-                      additionalProperties: false
-                  createdAt:
-                    type: string
-                  updatedAt:
-                    type: string
-                additionalProperties: false
+                $ref: "#/components/schemas/Post"
   /studio/posts/{id}:
     get:
       parameters:
@@ -394,52 +351,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - id
-                  - title
-                  - slug
-                  - body
-                  - status
-                  - publishedAt
-                  - tags
-                  - createdAt
-                  - updatedAt
-                properties:
-                  id:
-                    type: string
-                  title:
-                    type: string
-                  slug:
-                    type: string
-                  body:
-                    type: string
-                  status:
-                    enum:
-                      - draft
-                      - published
-                  publishedAt:
-                    anyOf:
-                      - type: string
-                      - type: "null"
-                  tags:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - name
-                      properties:
-                        slug:
-                          type: string
-                        name:
-                          type: string
-                      additionalProperties: false
-                  createdAt:
-                    type: string
-                  updatedAt:
-                    type: string
-                additionalProperties: false
+                $ref: "#/components/schemas/Post"
     patch:
       requestBody:
         required: true
@@ -476,52 +388,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - id
-                  - title
-                  - slug
-                  - body
-                  - status
-                  - publishedAt
-                  - tags
-                  - createdAt
-                  - updatedAt
-                properties:
-                  id:
-                    type: string
-                  title:
-                    type: string
-                  slug:
-                    type: string
-                  body:
-                    type: string
-                  status:
-                    enum:
-                      - draft
-                      - published
-                  publishedAt:
-                    anyOf:
-                      - type: string
-                      - type: "null"
-                  tags:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - name
-                      properties:
-                        slug:
-                          type: string
-                        name:
-                          type: string
-                      additionalProperties: false
-                  createdAt:
-                    type: string
-                  updatedAt:
-                    type: string
-                additionalProperties: false
+                $ref: "#/components/schemas/Post"
     delete:
       parameters:
         - schema:
@@ -546,52 +413,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - id
-                  - title
-                  - slug
-                  - body
-                  - status
-                  - publishedAt
-                  - tags
-                  - createdAt
-                  - updatedAt
-                properties:
-                  id:
-                    type: string
-                  title:
-                    type: string
-                  slug:
-                    type: string
-                  body:
-                    type: string
-                  status:
-                    enum:
-                      - draft
-                      - published
-                  publishedAt:
-                    anyOf:
-                      - type: string
-                      - type: "null"
-                  tags:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - name
-                      properties:
-                        slug:
-                          type: string
-                        name:
-                          type: string
-                      additionalProperties: false
-                  createdAt:
-                    type: string
-                  updatedAt:
-                    type: string
-                additionalProperties: false
+                $ref: "#/components/schemas/Post"
     delete:
       parameters:
         - schema:
@@ -633,52 +455,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - id
-                  - title
-                  - slug
-                  - body
-                  - status
-                  - publishedAt
-                  - tags
-                  - createdAt
-                  - updatedAt
-                properties:
-                  id:
-                    type: string
-                  title:
-                    type: string
-                  slug:
-                    type: string
-                  body:
-                    type: string
-                  status:
-                    enum:
-                      - draft
-                      - published
-                  publishedAt:
-                    anyOf:
-                      - type: string
-                      - type: "null"
-                  tags:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - name
-                      properties:
-                        slug:
-                          type: string
-                        name:
-                          type: string
-                      additionalProperties: false
-                  createdAt:
-                    type: string
-                  updatedAt:
-                    type: string
-                additionalProperties: false
+                $ref: "#/components/schemas/Post"
   /contact:
     post:
       requestBody:
