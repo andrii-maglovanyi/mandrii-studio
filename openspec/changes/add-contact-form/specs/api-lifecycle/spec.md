@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Contact services are configured and never shown
-The API SHALL read `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `CONTACT_EMAIL_FROM`, `CONTACT_EMAIL_TO`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` with the other variables before startup. In production all six SHALL be required. Outside production, `TURNSTILE_SECRET_KEY` SHALL default to Cloudflare's always-pass test secret, and the others MAY be unset. A value with whitespace or a control character SHALL be invalid. No message, log line or error output SHALL contain the value of a key or token.
+The API SHALL read `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `CONTACT_EMAIL_FROM`, `CONTACT_EMAIL_TO`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` with the other variables before startup. In production all six SHALL be required. Outside production, `TURNSTILE_SECRET_KEY` SHALL default to Cloudflare's always-pass test secret, and the others MAY be unset. No message, log line or error output SHALL contain the value of a key or token.
 
 #### Scenario: Production without a key
 - **WHEN** the API starts with `NODE_ENV=production` and no `RESEND_API_KEY`
@@ -13,10 +13,6 @@ The API SHALL read `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `CONTACT_EMAIL_FROM
 - **WHEN** `CONTACT_EMAIL_TO` is set to "owner" (no `@`)
 - **THEN** the API exits with code 1 naming `CONTACT_EMAIL_TO`
 
-#### Scenario: Value with a line break
-- **WHEN** `TELEGRAM_BOT_TOKEN` holds a line break or a space
-- **THEN** the API exits with code 1 naming `TELEGRAM_BOT_TOKEN`, without its value
-
 #### Scenario: Development without keys
 - **WHEN** the API starts in development with none of the six variables
 - **THEN** it starts, using the Turnstile test secret, with both notifications off
@@ -24,6 +20,21 @@ The API SHALL read `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `CONTACT_EMAIL_FROM
 #### Scenario: Secrets never shown
 - **WHEN** the configuration check fails for any reason while the secrets are set
 - **THEN** no output contains the value of `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY` or `TELEGRAM_BOT_TOKEN`
+
+### Requirement: Contact values are safe in URLs and headers
+A contact variable's value with whitespace or a control character SHALL be invalid. The one exception is `CONTACT_EMAIL_FROM`, which MAY contain ASCII spaces in its `Name <address>` form, where the name and the address are checked; tabs, line breaks and other control characters SHALL be invalid there too. `TELEGRAM_BOT_TOKEN` SHALL have the form BotFather gives (digits, a colon, then letters, digits, `_` or `-`), because it is part of a request URL.
+
+#### Scenario: Value with a line break
+- **WHEN** `TELEGRAM_BOT_TOKEN` holds a line break or a space
+- **THEN** the API exits with code 1 naming `TELEGRAM_BOT_TOKEN`, without its value
+
+#### Scenario: Sender with a display name
+- **WHEN** `CONTACT_EMAIL_FROM` is `Mandrii Studio <contact@mandrii.com>`
+- **THEN** the API accepts it, and rejects the same value with a tab or a line break in it
+
+#### Scenario: Bot token that would change the URL
+- **WHEN** `TELEGRAM_BOT_TOKEN` is `123456:abc/def`
+- **THEN** the API exits with code 1 naming `TELEGRAM_BOT_TOKEN`, without its value
 
 ### Requirement: Test secrets never protect production
 In production, `TURNSTILE_SECRET_KEY` SHALL NOT be one of Cloudflare's published test secrets, which pass, fail or report a spent token for every request. Whenever a test secret is in use, the API SHALL log a warning at startup saying the contact form has no real human check.

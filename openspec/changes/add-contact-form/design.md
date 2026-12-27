@@ -61,7 +61,7 @@ The honeypot is `referenceCode`, a string of at most 200 characters. A field nam
 
 - `passed`: a 2xx JSON answer with `success: true`;
 - `rejected`: `success: false` where every error code is one of the token's problems. The route answers 400 naming `turnstileToken`;
-- `unavailable`: everything else. That covers a timeout, a network error, a non-2xx answer, a body that isn't JSON or has no boolean `success`, and an error code about the secret, the request or Cloudflare itself. The route answers 503. Codes about the secret or the request are logged at error level, because they mean our configuration is wrong. The rest are logged at warn level.
+- `unavailable`: everything else. That covers a timeout, a network error, a non-2xx answer, a body that isn't JSON or has no boolean `success`, and an error code about the secret, the request or Cloudflare itself. The route answers 503. Any error code other than the token's own (about the secret, the request, or Cloudflare's `internal-error`) is logged at error level with the codes, because it can mean our configuration is wrong. The other failures (timeout, network, non-2xx, a malformed answer) are logged at warn level.
 
 The response body is always read or cancelled, so the connection can be reused. `remoteip` is sent (Cloudflare uses it as a signal; it isn't stored). The client doesn't check `hostname` or `action` (proposal, out of scope).
 
@@ -76,11 +76,11 @@ The handler stores the message, sends the 202, then starts `notify(message)` wit
 1. calls its service with a timeout (5 s in production, injected in tests) and `redirect: 'error'`, then reads or cancels the response body;
 2. counts it as sent only if the service confirms it. For Resend that is a 2xx JSON answer with a non-empty string `id`. For Telegram it is a 2xx JSON answer with `ok: true`;
 3. if sent, runs `UPDATE contact_messages SET emailed_at = statement_timestamp() WHERE id = $1 AND emailed_at IS NULL` (or the Telegram column);
-4. otherwise logs at warn `{ notification: 'email' | 'telegram', outcome }`. The outcome is `timeout`, `network`, `invalid-response` or `http-<status>`.
+4. otherwise logs at warn `{ service: 'email' | 'telegram', outcome }` (`service` is also the field on Turnstile's lines). The outcome is `timeout`, `network`, `invalid-response` or `http-<status>`.
 
-An unexpected error inside `notify` (for example, the timestamp update failing) is logged as `{ notification, outcome: 'record-failed' }` with the Postgres error code only, then swallowed, so it can't crash the process.
+An unexpected error inside `notify` (for example, the timestamp update failing) is logged as `{ service, outcome: 'record-failed' }` with the Postgres error code only, then swallowed, so it can't crash the process.
 
-**Draining before the pool closes.** `buildApp` returns the app with a `drainNotifications()` method. It resolves once every pending `notify` has settled, and the pending set is tracked as promises are added and removed. `server.ts` replaces `closeDatabaseOnClose(app, db)` with one root `onClose` hook that first awaits `drainNotifications()` and then destroys the pool. Because one hook does both in sequence, no registration order can close the pool under a notification. `closeDatabaseOnClose` takes the drain as an optional `before` step, so tests that build the app without `server.ts` share the same code.
+**Draining before the pool closes.** `buildApp` returns the app with a `drainNotifications()` method. It resolves once every pending `notify` has settled, and the pending set is tracked as promises are added and removed. `createServerApp(config, db)` in `server-app.ts`, which `server.ts` calls, replaces `closeDatabaseOnClose(app, db)` with one root `onClose` hook that first awaits `drainNotifications()` and then destroys the pool. Because one hook does both in sequence, no registration order can close the pool under a notification. `closeDatabaseOnClose` takes the drain as an optional `before` step. Keeping the composition in `createServerApp` lets tests run exactly what `server.ts` runs, with only the service URLs and the logger swapped.
 
 **The deadline.** The total time isn't bounded by one 5 s timeout. A request that arrived just before SIGTERM can spend up to 5 s on Turnstile, then wait for the database, then 5 s per notification, then wait for the timestamp update. So a notification may still be running when the 10 s shutdown deadline passes. Then shutdown exits 1, as it does for any slow request. The notification's time stays empty, and the retry job (next change) sends it later. Resend's idempotency key covers that retry if it comes within 24 hours. The spec promises exactly this, not that every notification finishes.
 
@@ -88,7 +88,7 @@ Why not await the notifications before responding: a slow Telegram would hold ev
 
 ### 5. Email and Telegram content
 
-- **Email**: `from` = `CONTACT_EMAIL_FROM`, `to` = `[CONTACT_EMAIL_TO]`, `reply_to` = `[visitor email]`, `subject` = `Contact form: <name>` with every run of line breaks and control characters replaced by a space, cut to 150 characters on a code point. `text` holds the name, email and message as stored. There is no `html`, so Markdown and any HTML in the message arrive as plain text. Header `Idempotency-Key: contact-message/<id>/email`.
+- **Email**: `from` = `CONTACT_EMAIL_FROM`, `to` = `[CONTACT_EMAIL_TO]`, `reply_to` = `[visitor email]`, `subject` = `Contact form: <name>` with format characters (`\p{Cf}`, such as bidi overrides) removed and every run of line breaks and control characters replaced by a space, cut to 150 characters on a code point. The text body keeps the name as stored. `text` holds the name, email and message as stored. There is no `html`, so Markdown and any HTML in the message arrive as plain text. Header `Idempotency-Key: contact-message/<id>/email`.
 - **Telegram**: `chat_id` = `TELEGRAM_CHAT_ID`, `text` = name, email and message, no `parse_mode`, `link_preview_options: { is_disabled: true }` so a link in spam doesn't preview. If the text is over 4096 characters, the message part is cut and ends with `… (full text in the email)`. The cut walks whole code points (`Array.from`) and stops once the JavaScript length of the result would pass 4096. That way it never splits a surrogate pair, and it stays within Telegram's limit whichever way Telegram counts.
 
 ### 6. Configuration
@@ -100,7 +100,7 @@ Why not await the notifications before responding: a slow Telegram would hold ev
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | required | optional: Telegram is off unless both are set |
 
 - Setting only part of a group outside production is an error naming the missing ones, because it's almost certainly a mistake.
-- Every value is checked for whitespace and control characters, so a pasted line break can't end up in a URL or a header.
+- Every value is checked for whitespace and control characters, so a pasted line break can't end up in a URL or a header. `CONTACT_EMAIL_FROM` may have spaces in its `Name <address>` form only. `TELEGRAM_BOT_TOKEN` must have BotFather's shape (`digits:letters-digits-_-`), because `/`, `?`, `#` or `%` would change the request URL.
 - `CONTACT_EMAIL_TO` must pass the email rule. `CONTACT_EMAIL_FROM` must be an address, alone or as `Name <address>`.
 - Messages about these variables never quote a value.
 - Whenever a test secret is in use, startup logs a warning that the contact form has no real human check.

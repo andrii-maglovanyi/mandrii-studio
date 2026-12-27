@@ -25,7 +25,7 @@ Lets any visitor send the owner a message through the API, while keeping out aut
 - **AND** no message is stored
 
 ### Requirement: Contact field rules
-`name` SHALL be 1 to 100 characters with a visible one. `message` SHALL be 1 to 5000 characters with a visible one. `turnstileToken` SHALL be 1 to 2048 characters. No field SHALL contain the NUL character (U+0000). `email` SHALL follow the email rule below.
+`name` SHALL be 1 to 100 characters with at least one non-whitespace character. `message` SHALL be 1 to 5000 characters with at least one non-whitespace character. `turnstileToken` SHALL be 1 to 2048 characters. No field SHALL contain the NUL character (U+0000). `email` SHALL follow the email rule below.
 
 #### Scenario: Invalid fields
 - **WHEN** a client sends `name` "   " or a `message` of 5001 characters

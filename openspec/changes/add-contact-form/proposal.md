@@ -33,7 +33,7 @@ Visitors have no way to reach the owner. The `contact_messages` table exists, bu
 - Retrying failed notifications, the cleanup job for expired messages, deleting messages by email address, and the privacy page text (next change, plan: 17 Jan).
 - Extra fields (phone, subject, consent tickbox). Data minimisation: email is enough to reply.
 - International (non-ASCII) email addresses.
-- Storing the visitor's IP address. The rate limit keeps addresses in memory only.
+- Storing the visitor's IP address with the message. It is still held in the rate limiter's memory for the window, sent to Cloudflare with the token, and written to the normal request logs as `remoteAddress`. Log retention and the privacy page come with the next change (backlog).
 - Rendering Markdown anywhere. That comes with the studio view of messages.
 - Trusting a proxy's `X-Forwarded-For` (`trustProxy`). That comes with the deploy change, which fixes how the client address reaches the API.
 - Checking Turnstile's `hostname` and `action` against our own values. Hostname management in the Cloudflare dashboard restricts the widget, and test keys can't exercise these checks.
@@ -42,7 +42,7 @@ Visitors have no way to reach the owner. The `contact_messages` table exists, bu
 ## Impact
 
 - New: `api/src/contact/` (routes, schemas, store, Turnstile client, Resend and Telegram notifiers, the background task tracker), tests for each, and a local stand-in HTTP server in `api/src/testing/` for Turnstile, Resend and Telegram.
-- Changed: `api/src/config.ts` (new variables), `api/src/app.ts` (the contact routes, their options and `drainNotifications()`), `api/src/db/database.ts` (`closeDatabaseOnClose` drains first), `api/src/server.ts`, `.env.example`, `api/README.md`.
+- Changed: `api/src/config.ts` (new variables), `api/src/app.ts` (the contact routes, their options and `drainNotifications()`), `api/src/db/database.ts` (`closeDatabaseOnClose` drains first), `api/src/server.ts` (which now calls the new `api/src/server-app.ts`), `.env.example`, `api/README.md`.
 - New dependency (approved): `@fastify/rate-limit` 11.3.1 (MIT, Fastify's official plugin). Its dependencies are `@lukeed/ms`, `ip-address`, `toad-cache` and `fastify-plugin`; `toad-cache` is already in the lockfile through Fastify. Alternatives considered: a hand-written counter (code we'd own, with its edge cases) and no limit until go-live.
 - No migration: the table already has every column.
 - External accounts the owner sets up before go-live: a Turnstile widget (site key and secret), a Resend domain and a sending-only API key, and a Telegram bot with the owner's chat id. Development and tests need none of them.
