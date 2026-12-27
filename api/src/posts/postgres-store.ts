@@ -1,5 +1,5 @@
-import { type Kysely, type Selectable, sql } from 'kysely';
-import type { Database, PostsTable } from '../db/types.js';
+import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
+import type { Database, PostStatus, PostsTable } from '../db/types.js';
 import type { Post, PostStore, TagRef } from './store.js';
 
 // Ids are UUIDs, and the API only hands out the lowercase form. Anything else
@@ -47,7 +47,40 @@ function isSlugTaken(error: unknown): boolean {
   return code === '23505' && constraint === 'posts_slug_key';
 }
 
-/** Posts in Postgres (design.md §6). Every write is one statement. */
+type Locked<T> = { found: true; value: T } | { found: false };
+
+/**
+ * Runs `work` in a transaction that holds the post's row lock (design.md §2).
+ * A second request for the same post waits here, then sees what the first one
+ * committed, so a check ("is it published?") and the write that depends on it
+ * can't be separated by another request. An id that can't be a post, or no
+ * row, is `found: false` and `work` never runs.
+ */
+async function withLockedPost<T>(
+  db: Kysely<Database>,
+  id: string,
+  work: (trx: Transaction<Database>, current: { status: PostStatus; slug: string }) => Promise<T>,
+): Promise<Locked<T>> {
+  if (!postId.test(id)) return { found: false };
+  return db.transaction().execute(async (trx) => {
+    const current = await trx
+      .selectFrom('posts')
+      .select(['status', 'slug'])
+      .where('id', '=', id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!current) return { found: false } as const;
+    return { found: true, value: await work(trx, current) } as const;
+  });
+}
+
+/** One post with its tags, read on the given connection or transaction. */
+async function readPost(conn: Kysely<Database>, id: string): Promise<Post> {
+  const row = await conn.selectFrom('posts').select(selection).where('id', '=', id).executeTakeFirstOrThrow();
+  return toPost(row);
+}
+
+/** Posts in Postgres (design.md §6). Writes of an existing post hold its row lock. */
 export function createPostgresPostStore(db: Kysely<Database>): PostStore {
   return {
     async list() {
@@ -77,21 +110,22 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
     },
 
     async update(id, changes) {
-      if (!postId.test(id)) return { ok: false, reason: 'not_found' };
       try {
-        const row = await db
-          .updateTable('posts')
-          .set({
-            // Field by field, so nothing else (id, status, created_at) can change.
-            ...(changes.title !== undefined && { title: changes.title }),
-            ...(changes.slug !== undefined && { slug: changes.slug }),
-            ...(changes.body !== undefined && { body: changes.body }),
-            updated_at: sql<Date>`now()`,
-          })
-          .where('id', '=', id)
-          .returning(selection)
-          .executeTakeFirst();
-        return row ? { ok: true, post: toPost(row) } : { ok: false, reason: 'not_found' };
+        const locked = await withLockedPost(db, id, async (trx) => {
+          await trx
+            .updateTable('posts')
+            .set({
+              // Field by field, so nothing else (id, status, created_at) can change.
+              ...(changes.title !== undefined && { title: changes.title }),
+              ...(changes.slug !== undefined && { slug: changes.slug }),
+              ...(changes.body !== undefined && { body: changes.body }),
+              updated_at: sql<Date>`now()`,
+            })
+            .where('id', '=', id)
+            .execute();
+          return readPost(trx, id);
+        });
+        return locked.found ? { ok: true, post: locked.value } : { ok: false, reason: 'not_found' };
       } catch (error) {
         if (isSlugTaken(error)) return { ok: false, reason: 'slug_taken' };
         throw error;

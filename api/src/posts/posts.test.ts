@@ -7,6 +7,7 @@ import { buildApp } from '../app.js';
 import { createDatabase } from '../db/database.js';
 import { captureLogs } from '../testing/capture-logs.js';
 import { waitFor } from '../testing/wait-for.js';
+import { waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { loggedTestDatabase, resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post, PostStore } from './store.js';
@@ -865,6 +866,29 @@ describe('publishedAt and tags in the representation', () => {
       expect(logged.queries).toHaveLength(1);
     } finally {
       await logged.destroy();
+    }
+  });
+});
+
+describe('a write waits for the post it changes', () => {
+  it('a PATCH waits while another transaction holds the post, then succeeds', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+    const holder = separateTestDatabase({ applicationName: 'test-holder' });
+    try {
+      let patch: Promise<LightMyRequestResponse> | undefined;
+      await holder.transaction().execute(async (trx) => {
+        await sql`SELECT 1 FROM posts WHERE id = ${String(post.id)} FOR UPDATE`.execute(trx);
+        patch = app.inject({ method: 'PATCH', url: `/posts/${String(post.id)}`, payload: { title: 'Changed' } });
+        await waitUntilBlocked(testDatabase());
+      });
+
+      const res = await patch;
+
+      expect(res?.statusCode).toBe(200);
+      expect(res?.json()).toMatchObject({ title: 'Changed' });
+    } finally {
+      await holder.destroy();
     }
   });
 });
