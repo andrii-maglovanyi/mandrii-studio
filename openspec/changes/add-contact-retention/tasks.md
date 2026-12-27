@@ -2,7 +2,7 @@
 
 ## 1. Delete expired messages
 
-- [ ] 1.1 Add `deleteExpired()` to the contact store, resolving with the number of rows deleted. Starts with a failing test against the test database: messages with `delete_after` one minute in the past are deleted, one minute in the future are kept, an expired message with unsent notifications is deleted too, and the count is returned.
+- [x] 1.1 Add `deleteExpired()` to the contact store, resolving with the number of rows deleted. Starts with a failing test against the test database: messages with `delete_after` one minute in the past are deleted, one minute in the future are kept, an expired message with unsent notifications is deleted too, and the count is returned.
 
 ## 2. Daily scheduler
 
