@@ -617,6 +617,20 @@ describe('the NUL character', () => {
     expect(after.json()).toEqual(created.json());
   });
 
+  // Letters ending in NUL once made the title pattern backtrack quadratically
+  // (about 3.6 s here). allErrors runs `pattern` even after `maxLength` fails.
+  it('rejects a huge title ending in NUL quickly', { timeout: 30_000 }, async () => {
+    const { app } = setup();
+    const title = 'a'.repeat(50_000) + nul;
+
+    const started = performance.now();
+    const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, title } });
+    const elapsedMs = performance.now() - started;
+
+    expectValidationProblem(res, ['title']);
+    expect(elapsedMs).toBeLessThan(500);
+  });
+
   it('a slug containing NUL gives 400 naming slug', async () => {
     const { app } = setup();
     const res = await app.inject({ method: 'POST', url: '/posts', payload: { ...validPost, slug: `hello${nul}` } });

@@ -93,6 +93,21 @@ describe('POST /contact', () => {
     expect(await storedMessages()).toEqual([]);
   });
 
+  // A long run of letters ending in NUL once made the "visible character, no
+  // NUL" pattern backtrack quadratically: about 3.6 s for this input, ~20 min
+  // for a 1 MiB body. allErrors runs `pattern` even after `maxLength` fails.
+  it.each(['name', 'message'])('rejects a huge %s ending in NUL quickly', { timeout: 30_000 }, async (field) => {
+    const app = setup();
+    const value = 'a'.repeat(50_000) + '\u0000';
+
+    const started = performance.now();
+    const res = await app.inject({ method: 'POST', url: '/contact', payload: { ...valid, [field]: value } });
+    const elapsedMs = performance.now() - started;
+
+    expectValidationProblem(res, [field]);
+    expect(elapsedMs).toBeLessThan(500);
+  });
+
   it.each([
     ['name', '   '],
     ['message', ' '],

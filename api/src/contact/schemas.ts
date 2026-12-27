@@ -5,8 +5,11 @@ import { emailPattern, maxEmailLength } from './email.js';
 // messages are replaced with readable ones in problem.ts. No field may hold
 // NUL (U+0000): Postgres can't store it in text, so it's a 400 here, not a
 // 500 in the database. The email pattern's character set excludes NUL.
-// At least one visible character, and no NUL anywhere.
-const visibleNoNul = '^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$';
+// At least one visible character, and no NUL anywhere. Leading whitespace,
+// then the first visible character: the parts can't overlap, so the check is
+// linear. Ajv runs it even past maxLength (allErrors), and the overlapping
+// `^[^\0]*[^\s\0][^\0]*$` took quadratic time on "aaa…\0".
+const visibleNoNul = '^\\s*[^\\s\\u0000][^\\u0000]*$';
 const noNul = '^[^\\u0000]*$';
 
 /** POST /contact body. Unknown fields are rejected, not stripped. */
