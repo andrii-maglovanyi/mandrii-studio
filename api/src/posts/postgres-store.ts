@@ -55,6 +55,10 @@ type Locked<T> = { found: true; value: T } | { found: false };
  * committed, so a check ("is it published?") and the write that depends on it
  * can't be separated by another request. An id that can't be a post, or no
  * row, is `found: false` and `work` never runs.
+ *
+ * Writes inside `work` use `statement_timestamp()`, not `now()`. `now()` is
+ * when the transaction started, before the lock wait, so a request that
+ * waited behind a later writer would write an earlier time than that writer.
  */
 async function withLockedPost<T>(
   db: Kysely<Database>,
@@ -130,7 +134,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
               ...(changes.title !== undefined && { title: changes.title }),
               ...(changes.slug !== undefined && { slug: changes.slug }),
               ...(changes.body !== undefined && { body: changes.body }),
-              updated_at: sql<Date>`now()`,
+              updated_at: sql<Date>`statement_timestamp()`,
             })
             .where('id', '=', id)
             .execute();
@@ -152,8 +156,8 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
             .updateTable('posts')
             .set({
               status: 'published',
-              published_at: sql<Date>`COALESCE(published_at, now())`,
-              updated_at: sql<Date>`now()`,
+              published_at: sql<Date>`COALESCE(published_at, statement_timestamp())`,
+              updated_at: sql<Date>`statement_timestamp()`,
             })
             .where('id', '=', id)
             .execute();
@@ -200,7 +204,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
               .onConflict((conflict) => conflict.doNothing())
               .execute();
           }
-          await trx.updateTable('posts').set({ updated_at: sql<Date>`now()` }).where('id', '=', id).execute();
+          await trx.updateTable('posts').set({ updated_at: sql<Date>`statement_timestamp()` }).where('id', '=', id).execute();
           return readPost(trx, id);
         });
         return locked.found ? { ok: true, post: locked.value } : { ok: false, reason: 'not_found' };
@@ -255,7 +259,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
         if (current.status === 'published') {
           await trx
             .updateTable('posts')
-            .set({ status: 'draft', updated_at: sql<Date>`now()` })
+            .set({ status: 'draft', updated_at: sql<Date>`statement_timestamp()` })
             .where('id', '=', id)
             .execute();
         }
