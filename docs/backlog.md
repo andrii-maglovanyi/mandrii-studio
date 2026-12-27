@@ -28,7 +28,6 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - With the deploy change: production database roles. An owner role runs migrations; the API connects as an app role that can only read and write rows (no DDL, not a superuser).
 - With the deploy change: a readiness endpoint that checks the database, separate from `/health` (liveness), so the host stops routing to an instance that can't reach the database without restarting it.
 - With the contact form's notification retry job: add an attempt count and last error to `contact_messages`, give up after N tries with a warning, and claim rows with `FOR UPDATE SKIP LOCKED` so two job runs can't send twice.
-- Public post list and post by slug, before the 26 Jan OpenAPI contract: today every `/posts` route is an owner route that also shows drafts. Paginate the public list from the start (keyset on `published_at, id`, no full bodies in the list), and `GET /tags/{slug}/posts` too: today both return every row. The owner's `GET /posts` also returns every post with its full body; give it summaries and pages when the studio list is built.
 - Transliteration of non-Latin tag names, Ukrainian first (names with no ASCII letter or digit are rejected today), together with the bilingual posts item above. Letters like `Ł` and `ß` also lose a character in the slug today (`Łódź` gives `odz`).
 - Tag cleanup: tags that no post uses stay in the table. A job, or a delete when the last link goes, once the studio shows tags.
 - If "C++" and "C#" being one tag ever matters: store a slug apart from the name's letters (a new migration).
@@ -44,3 +43,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - With the deploy change: decide whether `/health` probes should write request log lines. Today each probe logs two info lines, a lot of volume at one probe every few seconds.
 - Check `TELEGRAM_CHAT_ID` at startup (a number, or `@channel`), like the other contact variables. Today a typo shows only as a failed send.
 - With the deploy change: in production, require `PORT` to be 1 to 65535. Today `0` is valid in every mode (tests use it for a random port), so a production host could listen on a port nobody knows.
+- With the studio list: the owner's `GET /studio/posts` returns every post with its full body. Give it summaries and keyset pages like the public lists.

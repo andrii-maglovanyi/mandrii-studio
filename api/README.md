@@ -95,6 +95,22 @@ Post fields: `title` 1â€“200 characters with at least one visible one, `slug` 1â
 
 A post also has `publishedAt` (null until it is first published, and kept when it is unpublished) and `tags` (`[{slug, name}]`, sorted by lowercase name). The slug of a published post can't change: `PATCH` with another slug gets 409, until the post is unpublished.
 
+### Paging
+
+The public lists (`GET /posts`, `GET /tags/{slug}/posts`) come in pages, newest first.
+
+- `limit`: how many posts per page, a whole number from 1 to 100 with no leading zero. Default 20.
+- `nextCursor` in the response: pass it back as `cursor` to get the next page. It is `null` on the last page, so stop there, not when a page is shorter than `limit`.
+- The cursor is opaque: don't build or read it, because its format may change. It works only on the list that issued it.
+- 400 problem+json naming the parameter for: a bad `limit`, a malformed cursor or one from another list, a parameter sent twice, or any other query parameter.
+- A post published or unpublished while you page may or may not show up; a post that stays published shows up exactly once.
+
+```sh
+curl -s 'http://127.0.0.1:3000/posts?limit=2'
+# {"items":[...],"nextCursor":"eyJzIjoicG9zdHMiLC..."}
+curl -s 'http://127.0.0.1:3000/posts?limit=2&cursor=eyJzIjoicG9zdHMiLC...'
+```
+
 ### Publishing and tags
 
 ```sh

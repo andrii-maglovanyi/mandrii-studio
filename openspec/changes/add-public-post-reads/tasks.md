@@ -73,7 +73,7 @@ Every task is test first: the named test fails on an assertion before the code c
 
 ## 6. Docs and full checks
 
-- [ ] 6.1 Write the paging section in `api/README.md`: `limit` (1 to 100, default 20), `cursor`, `nextCursor` (`null` on the last page), the cursor is opaque and works only on the list that issued it, and which inputs get 400. Remove the "Public post list and post by slug" backlog item from `docs/backlog.md`. Verify: `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate --all --strict` all pass.
+- [x] 6.1 Write the paging section in `api/README.md`: `limit` (1 to 100, default 20), `cursor`, `nextCursor` (`null` on the last page), the cursor is opaque and works only on the list that issued it, and which inputs get 400. Remove the "Public post list and post by slug" backlog item from `docs/backlog.md`. Verify: `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate --all --strict` all pass.
 
 ## Workflow follow-up
 
