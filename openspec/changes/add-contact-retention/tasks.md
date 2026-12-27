@@ -22,7 +22,7 @@
 
 ## 5. Checks
 
-- [ ] 5.1 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm audit` and `openspec validate --all --strict` under Node 26; all pass.
+- [x] 5.1 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm audit` and `openspec validate --all --strict` under Node 26; all pass.
 
 ## Workflow follow-up
 
