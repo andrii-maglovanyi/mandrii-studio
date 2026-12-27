@@ -42,4 +42,6 @@ export interface PostStore {
   remove(id: string): Promise<boolean>;
   create(input: NewPost): Promise<CreateResult>;
   update(id: string, changes: PostChanges): Promise<UpdateResult>;
+  /** Publishes a draft; a published post comes back unchanged. Undefined when no post has that id. */
+  publish(id: string): Promise<Post | undefined>;
 }

@@ -44,6 +44,15 @@ export const postRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> = (app,
     },
   );
 
+  app.put(
+    '/posts/:id/publication',
+    { schema: { params: IdParams, response: { 200: PostResponse } } },
+    async (request, reply) => {
+      const post = await store.publish(request.params.id);
+      return post ?? postNotFound(reply, request.params.id);
+    },
+  );
+
   app.delete(
     '/posts/:id',
     { schema: { params: IdParams } },

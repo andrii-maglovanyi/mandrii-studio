@@ -10,7 +10,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 2. Publication
 
-- [ ] 2.1 `PUT /posts/{id}/publication` (design §2). Start with the failing tests "draft is published with `publishedAt` and `updatedAt` set", "already published changes nothing", "unknown id, 'abc' and `%00` return 404". Add `publish` to `PostStore`, the store and the route. Verify the tests pass.
+- [x] 2.1 `PUT /posts/{id}/publication` (design §2). Start with the failing tests "draft is published with `publishedAt` and `updatedAt` set", "already published changes nothing", "unknown id, 'abc' and `%00` return 404". Add `publish` to `PostStore`, the store and the route. Verify the tests pass.
 - [ ] 2.2 `DELETE /posts/{id}/publication`. Start with the failing tests "published post becomes a draft and keeps `publishedAt`", "unpublish repeated returns 204 and changes nothing", "republished post keeps the first `publishedAt`", "unknown id, 'abc' and `%00` return 404", and "publish while another transaction holds the row waits and then reports the state it left". Add `unpublish` and the route. Verify the tests pass.
 
 ## 3. Slug freeze
