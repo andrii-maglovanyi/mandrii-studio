@@ -39,6 +39,12 @@ export const PostChangesBody = Type.Partial(NewPostBody, {
 // Ids are opaque: any string is accepted, and an unknown one is a 404.
 export const IdParams = Type.Object({ id: Type.String() }, { additionalProperties: false });
 
+/**
+ * A time the API sends, such as `2026-12-27T08:09:00.000Z`. `format` only
+ * documents it: the serializer writes the string as given.
+ */
+const Timestamp = Type.String({ format: 'date-time' });
+
 /** A tag as a post carries it. One object, so the document names it once (openapi/components.ts). */
 export const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false });
 
@@ -58,10 +64,10 @@ export const PostResponse = Type.Object(
     slug: Type.String(),
     body: Type.String(),
     status: Type.Enum(['draft', 'published']),
-    publishedAt: Type.Union([Type.String(), Type.Null()]),
+    publishedAt: Type.Union([Timestamp, Type.Null()]),
     tags: Type.Array(TagRefResponse),
-    createdAt: Type.String(),
-    updatedAt: Type.String(),
+    createdAt: Timestamp,
+    updatedAt: Timestamp,
   },
   { additionalProperties: false },
 );
@@ -88,7 +94,7 @@ export const TagParams = Type.Object({ slug: Type.String() }, { additionalProper
 const publishedPostFields = {
   slug: Type.String(),
   title: Type.String(),
-  publishedAt: Type.String(),
+  publishedAt: Timestamp,
   tags: Type.Array(TagRefResponse),
 };
 

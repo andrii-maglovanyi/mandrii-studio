@@ -117,6 +117,17 @@ describe('named components', () => {
     expect(parameters('get', '/studio/posts/{id}')).toEqual([{ in: 'path', name: 'id', isRef: false }]);
   });
 
+  it('documents timestamps as date-time strings', () => {
+    const schemas = components() as Record<string, { properties: Record<string, unknown> }>;
+    const dateTime = { type: 'string', format: 'date-time' };
+    const post = schemas.Post?.properties;
+    expect(post?.createdAt).toEqual(dateTime);
+    expect(post?.updatedAt).toEqual(dateTime);
+    expect(post?.publishedAt).toEqual({ anyOf: [dateTime, { type: 'null' }] });
+    expect(schemas.PostSummary?.properties.publishedAt).toEqual(dateTime);
+    expect(schemas.PublicPost?.properties.publishedAt).toEqual(dateTime);
+  });
+
   it('has exactly the components the contract names', () => {
     expect(Object.keys(components()).toSorted((a, b) => a.localeCompare(b))).toEqual([
       'ContactMessage',

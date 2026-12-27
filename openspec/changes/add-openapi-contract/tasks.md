@@ -102,7 +102,7 @@ The contract tests live in `api/src/openapi/contract.test.ts`. The completeness 
 
 ## 7. Timestamps
 
-- [ ] 7.1 Document timestamps as `date-time`. Start with a failing test:
+- [x] 7.1 Document timestamps as `date-time`. Start with a failing test:
   - in the `Post` component, `createdAt` and `updatedAt` are `date-time` strings and `publishedAt` is a `date-time` string or null
   - in `PostSummary` and `PublicPost`, `publishedAt` is a `date-time` string
 

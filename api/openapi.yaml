@@ -60,6 +60,7 @@ components:
         publishedAt:
           anyOf:
             - type: string
+              format: date-time
             - type: "null"
         tags:
           type: array
@@ -67,8 +68,10 @@ components:
             $ref: "#/components/schemas/Tag"
         createdAt:
           type: string
+          format: date-time
         updatedAt:
           type: string
+          format: date-time
       additionalProperties: false
     PostList:
       type: object
@@ -94,6 +97,7 @@ components:
           type: string
         publishedAt:
           type: string
+          format: date-time
         tags:
           type: array
           items:
@@ -129,6 +133,7 @@ components:
           type: string
         publishedAt:
           type: string
+          format: date-time
         tags:
           type: array
           items:
