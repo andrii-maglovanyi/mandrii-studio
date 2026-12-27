@@ -100,7 +100,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - with a short shutdown deadline and an email that never answers, the exit code is 1 and `emailed_at` stays empty.
 
   Prove the first can fail by destroying the pool before the drain. Verify both pass.
-- [ ] 5.2 No contact details or secrets in logs (design §7). Start with failing tests that send recognisable name, email, message, token, API key and bot token values through:
+- [x] 5.2 No contact details or secrets in logs (design §7). Start with failing tests that send recognisable name, email, message, token, API key and bot token values through:
   - a 400;
   - a rejected token;
   - a Turnstile outage and a wrong-secret answer;
