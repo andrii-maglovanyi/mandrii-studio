@@ -19,8 +19,8 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **THEN** the API responds 200 with `status` `"published"` and a `publishedAt` time
 
 #### Scenario: Tags are sorted
-- **WHEN** a post carries the tags "banana", "Apple" and "cherry"
-- **THEN** `tags` lists "Apple", "banana", "cherry": sorted by lowercase name, then slug, comparing characters by code point
+- **WHEN** a post carries the tags "apple", "Banana" and "cherry"
+- **THEN** `tags` lists "apple", "Banana", "cherry": sorted by lowercase name, comparing characters by code point (names are unique ignoring case, so there are no ties)
 
 #### Scenario: Tags on every route
 - **WHEN** a post carries two tags and a client lists, reads or changes that post

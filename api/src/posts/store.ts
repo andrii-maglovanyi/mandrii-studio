@@ -1,3 +1,8 @@
+export interface TagRef {
+  slug: string;
+  name: string;
+}
+
 export interface Post {
   id: string;
   title: string;
@@ -5,6 +10,10 @@ export interface Post {
   body: string;
   /** The API only creates drafts; a post published elsewhere reads as published. */
   status: 'draft' | 'published';
+  /** When the post was first published; kept when it is unpublished. */
+  publishedAt: string | null;
+  /** Sorted by lowercase name. */
+  tags: TagRef[];
   createdAt: string;
   updatedAt: string;
 }

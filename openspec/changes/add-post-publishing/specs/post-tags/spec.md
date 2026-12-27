@@ -11,7 +11,7 @@ Lets the owner set the tags of a post by name through the API, creating tags the
 
 #### Scenario: Tags are set
 - **WHEN** a client sends `PUT /posts/{id}/tags` with `{ "tags": ["Machine Learning", "Go"] }`
-- **THEN** the API responds 200 and the post's `tags` are `[{ "slug": "go", "name": "Go" }, { "slug": "machine-learning", "name": "Machine Learning" }]` (sorted by lowercase name, then slug, comparing characters by code point)
+- **THEN** the API responds 200 and the post's `tags` are `[{ "slug": "go", "name": "Go" }, { "slug": "machine-learning", "name": "Machine Learning" }]` (sorted by lowercase name, comparing characters by code point (names are unique ignoring case, so there are no ties))
 - **AND** `updatedAt` is the time of the request
 
 #### Scenario: List replaces the old tags

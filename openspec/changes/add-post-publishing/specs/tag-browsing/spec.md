@@ -7,7 +7,7 @@ Lets any visitor list the tags readers can browse and the published posts of one
 ## ADDED Requirements
 
 ### Requirement: List tags
-`GET /tags` SHALL respond 200 with `items`, one entry per tag that has at least one published post, each with `slug`, `name` and `postCount` (the number of published posts with that tag), sorted by lowercase name, then slug, comparing characters by code point.
+`GET /tags` SHALL respond 200 with `items`, one entry per tag that has at least one published post, each with `slug`, `name` and `postCount` (the number of published posts with that tag), sorted by lowercase name, comparing characters by code point (names are unique ignoring case, so there are no ties).
 
 #### Scenario: Tags with published posts
 - **WHEN** the tag "Go" is on two published posts and one draft, and the tag "Rust" is on one published post
@@ -22,8 +22,8 @@ Lets any visitor list the tags readers can browse and the published posts of one
 - **THEN** `GET /tags` responds 200 with `items` as an empty array
 
 #### Scenario: Mixed case names
-- **WHEN** published posts carry the tags "banana", "Apple" and "cherry"
-- **THEN** `GET /tags` lists "Apple", "banana", "cherry" in that order
+- **WHEN** published posts carry the tags "apple", "Banana" and "cherry"
+- **THEN** `GET /tags` lists "apple", "Banana", "cherry" in that order
 
 ### Requirement: List the published posts of a tag
 `GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first. Each item holds `slug`, `title`, `publishedAt` and `tags`, and no body. When no published post carries the tag, including when the tag does not exist, it SHALL respond 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.

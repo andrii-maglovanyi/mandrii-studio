@@ -77,13 +77,13 @@ A name finds its tag by slug. The slug rule is the stricter of the two uniquenes
 ```sql
 SELECT p.id, p.title, ..., p.published_at, p.updated_at,
        COALESCE((SELECT json_agg(json_build_object('slug', t.slug, 'name', t.name)
-                                 ORDER BY lower(t.name) COLLATE "C", t.slug)
+                                 ORDER BY lower(t.name) COLLATE "C")
                  FROM post_tags pt JOIN tags t ON t.id = pt.tag_id
                  WHERE pt.post_id = p.id), '[]'::json) AS tags
 FROM posts p
 ```
 
-One statement means one snapshot, so a reader never sees new tags with an old `updatedAt`. `GET /posts` makes one query for any number of posts. The sort is by lowercase name, then slug, with the `C` collation, so it doesn't depend on the database's locale and a mixed-case list is stable. `GET /tags` uses the same ordering.
+One statement means one snapshot, so a reader never sees new tags with an old `updatedAt`. `GET /posts` makes one query for any number of posts. The sort is by lowercase name with the `C` collation (names are unique ignoring case, so there are no ties), so it doesn't depend on the database's locale and a mixed-case list is stable. `GET /tags` uses the same ordering.
 
 Alternatives: two queries (posts, then tags), which can disagree under `READ COMMITTED`; or a repeatable-read transaction on every read, which adds machinery to the common path.
 

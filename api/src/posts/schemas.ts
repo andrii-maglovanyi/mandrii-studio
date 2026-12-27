@@ -43,6 +43,8 @@ export const PostResponse = Type.Object(
     slug: Type.String(),
     body: Type.String(),
     status: Type.Enum(['draft', 'published']),
+    publishedAt: Type.Union([Type.String(), Type.Null()]),
+    tags: Type.Array(Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false })),
     createdAt: Type.String(),
     updatedAt: Type.String(),
   },
