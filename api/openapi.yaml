@@ -742,8 +742,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Post"
         "400":
-          description: The body is invalid, or a tag name is (`errors` names each one by
-            position).
+          description: The body is invalid, or a tag name is invalid (`errors` names each
+            one by position).
           content:
             application/problem+json:
               schema:

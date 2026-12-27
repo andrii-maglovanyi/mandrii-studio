@@ -137,7 +137,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
           200: json('The post carrying exactly the given tags.', PostResponse),
           ...errors({
             ...bodyErrors,
-            400: 'The body is invalid, or a tag name is (`errors` names each one by position).',
+            400: 'The body is invalid, or a tag name is invalid (`errors` names each one by position).',
             404: 'No post has that id.',
             409: 'A tag with the same name already exists under another slug.',
           }),
