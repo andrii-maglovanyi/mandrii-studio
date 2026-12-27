@@ -1,0 +1,149 @@
+# Spec Delta
+
+## Purpose
+
+Gives the API one OpenAPI document that other services and the web site build against, generated from the routes themselves and checked by the tests so it can't drift from what the API does.
+
+## ADDED Requirements
+
+### Requirement: The contract file describes every route
+The repository SHALL hold `api/openapi.yaml`, an OpenAPI 3.1 document listing every route the API serves, each once, by method and path, with path parameters written as `{name}`. Routes Fastify adds on its own (HEAD for each GET) SHALL NOT be listed. The document SHALL list no route the API doesn't serve.
+
+#### Scenario: Public and owner routes
+- **WHEN** a client reads `api/openapi.yaml`
+- **THEN** it lists `GET /posts/{slug}`, `PATCH /studio/posts/{id}`, `POST /contact` and `GET /health`, each once
+
+#### Scenario: No HEAD routes
+- **WHEN** a client reads `api/openapi.yaml`
+- **THEN** no operation uses the method HEAD
+
+#### Scenario: Route without a document entry
+- **WHEN** a route is added to the API and `api/openapi.yaml` isn't regenerated
+- **THEN** `npm test` fails
+
+### Requirement: The committed contract equals the generated one
+`npm run openapi -w api` SHALL write `api/openapi.yaml` from the current routes and schemas, with the same bytes on every run. `npm test` SHALL fail when the committed file differs from what the command would write, and the failure SHALL name the command.
+
+#### Scenario: Up to date
+- **WHEN** `api/openapi.yaml` was written by `npm run openapi -w api` from the current code
+- **THEN** the contract check in `npm test` passes
+
+#### Scenario: Schema changed without regenerating
+- **WHEN** a response schema gains a field and `api/openapi.yaml` isn't regenerated
+- **THEN** `npm test` fails with a message that names `npm run openapi -w api`
+
+#### Scenario: Same output twice
+- **WHEN** `npm run openapi -w api` runs twice with no code change in between
+- **THEN** the second run leaves `api/openapi.yaml` unchanged
+
+### Requirement: The contract is valid OpenAPI 3.1
+The document SHALL declare `openapi: 3.1.0` and validate against the OpenAPI 3.1 schema, including every `$ref` resolving to a component in the document. `npm test` SHALL fail when it doesn't.
+
+#### Scenario: Valid document
+- **WHEN** the contract check validates the generated document
+- **THEN** it reports no errors
+
+#### Scenario: Invalid document
+- **WHEN** the document holds a response without a `description`, or a `$ref` to a component that doesn't exist
+- **THEN** the validity check fails and names the problem
+
+### Requirement: Each operation is identified and described
+Every operation SHALL have an `operationId` unique in the document, exactly one tag out of `public`, `studio`, `contact` and `health`, a `summary`, and a `description` on every response that is not the generator's default text. Every `studio` operation's description SHALL say it is for the owner and not yet protected by login. `npm test` SHALL fail when any of these is missing.
+
+#### Scenario: Complete operation
+- **WHEN** a client reads `GET /posts/{slug}` in the document
+- **THEN** it has an `operationId`, the tag `public`, a `summary`, and a `description` on each response
+
+#### Scenario: Owner route
+- **WHEN** a client reads `DELETE /studio/posts/{id}` in the document
+- **THEN** it has the tag `studio`, its description says it is for the owner and not yet protected by login, and it declares no security requirement
+
+#### Scenario: Missing operationId
+- **WHEN** a route is registered without an `operationId`
+- **THEN** `npm test` fails and names the route
+
+#### Scenario: Duplicate operationId
+- **WHEN** two routes use the same `operationId`
+- **THEN** `npm test` fails and names both routes
+
+### Requirement: Success responses are the ones the API sends
+Every operation SHALL document the success status its route sends, with the response body schema, or with no content when the route sends no body. `npm test` SHALL fail when an operation documents no 2xx response.
+
+#### Scenario: Created post
+- **WHEN** a client reads `POST /studio/posts` in the document
+- **THEN** it documents 201 with the post schema and a `Location` header
+
+#### Scenario: Bodyless success
+- **WHEN** a client reads `DELETE /studio/posts/{id}`, `DELETE /studio/posts/{id}/publication` and `POST /contact` in the document
+- **THEN** they document 204, 204 and 202, each with no content, and none of them documents 200
+
+#### Scenario: Route without a success response
+- **WHEN** a route is registered with no 2xx response schema
+- **THEN** `npm test` fails and names the route
+
+### Requirement: Error responses are documented as problem+json
+Every operation SHALL document a `default` response and explicit responses for the 4xx codes its route decides or that a client sending the documented request can get, each as `application/problem+json` with the one shared `Problem` schema (the members of "Errors use problem+json", `requestId`, and optional `errors`). `npm test` SHALL fail when an operation has no `default` response.
+
+#### Scenario: Request bodies
+- **WHEN** a client reads `POST /studio/posts`, `PATCH /studio/posts/{id}`, `PUT /studio/posts/{id}/tags` and `POST /contact` in the document
+- **THEN** each documents 400, 413 and 415 as problem+json
+
+#### Scenario: Lookups and conflicts
+- **WHEN** a client reads the document
+- **THEN** every operation with an `{id}` path parameter documents 404, `GET /posts/{slug}` and `GET /tags/{slug}/posts` document 404, and `POST /studio/posts`, `PATCH /studio/posts/{id}` and `PUT /studio/posts/{id}/tags` document 409
+
+#### Scenario: Paged lists
+- **WHEN** a client reads `GET /posts` and `GET /tags/{slug}/posts` in the document
+- **THEN** each documents 400 for bad paging input
+
+#### Scenario: Contact form
+- **WHEN** a client reads `POST /contact` in the document
+- **THEN** it documents 429 with a `Retry-After` header and 503
+
+#### Scenario: Operation without a default response
+- **WHEN** a route declares no `default` error response
+- **THEN** `npm test` fails and names the route
+
+### Requirement: Documented error bodies match the ones sent
+Problem bodies SHALL keep exactly the members and values they had before the error responses were documented, for route-decided errors, validation errors with `errors`, and server errors.
+
+#### Scenario: Unknown post
+- **WHEN** a client sends `GET /posts/nothing`
+- **THEN** the API responds 404 with `type`, `title`, `status`, `detail`, `instance` and `requestId`, as before
+
+#### Scenario: Validation error
+- **WHEN** a client sends `POST /studio/posts` with the slug "Bad Slug"
+- **THEN** the 400 body still holds an `errors` entry for `slug`
+
+#### Scenario: Server failure
+- **WHEN** handling `GET /posts` throws an unexpected error
+- **THEN** the API responds 500 with a problem+json body, as before
+
+### Requirement: Shared shapes are named components
+Each shape used by more than one operation, and every request body and problem, SHALL appear once under `components.schemas` with a stable name and be referenced with `$ref` wherever it is used.
+
+#### Scenario: The post
+- **WHEN** a client reads `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` in the document
+- **THEN** both 200 responses reference the same `Post` component
+
+#### Scenario: Problem
+- **WHEN** a client reads any error response in the document
+- **THEN** it references the `Problem` component instead of repeating its fields
+
+### Requirement: Timestamps are documented as date-time
+Every timestamp field (`publishedAt`, `createdAt`, `updatedAt`) SHALL be documented as a string with `format: date-time`; `publishedAt` on the owner's post also allows null. The values the API sends SHALL not change.
+
+#### Scenario: Documented format
+- **WHEN** a client reads the `Post` component
+- **THEN** `createdAt` is a `date-time` string and `publishedAt` is a `date-time` string or null
+
+#### Scenario: Unchanged values
+- **WHEN** a client reads a post after the contract is added
+- **THEN** its timestamps keep the form `2026-12-27T08:09:00.000Z`
+
+### Requirement: The contract is not served over HTTP
+The API SHALL NOT serve the document or a documentation page. Clients read the file from the repository.
+
+#### Scenario: No document route
+- **WHEN** a client sends `GET /openapi.json`, `GET /openapi.yaml` or `GET /documentation`
+- **THEN** the API responds 404 with a problem+json body
