@@ -46,6 +46,20 @@ function startServer(env: Record<string, string>) {
   return { child, exited, listening, stdout: () => stdout, stderr: () => stderr };
 }
 
+/**
+ * Production needs the six contact variables (api-lifecycle spec). Fake
+ * values: nothing in these tests sends a message.
+ */
+const production = {
+  NODE_ENV: 'production',
+  TURNSTILE_SECRET_KEY: '0x4AAAAAAAnot-a-real-secret',
+  RESEND_API_KEY: 'not-a-real-key',
+  CONTACT_EMAIL_FROM: 'contact@example.com',
+  CONTACT_EMAIL_TO: 'owner@example.com',
+  TELEGRAM_BOT_TOKEN: '1:not-a-real-token',
+  TELEGRAM_CHAT_ID: '1',
+};
+
 const running = new Set<ChildProcess>();
 afterEach(() => {
   for (const child of running) child.kill('SIGKILL');
@@ -68,6 +82,22 @@ describe('startup', { timeout: 15_000 }, () => {
     expect(await server.exited).toBe(1);
     expect(server.stderr()).toContain('PORT must be');
     expect(server.stderr()).toContain('NODE_ENV must be');
+  });
+
+  it('exits 1 in production without RESEND_API_KEY, or with a line break in the bot token, never printing it', async () => {
+    const server = startServer({
+      ...production,
+      PORT: '0',
+      HOST: '127.0.0.1',
+      RESEND_API_KEY: '',
+      TELEGRAM_BOT_TOKEN: '1:token-s3cret\nvalue',
+    });
+
+    expect(await server.exited).toBe(1);
+    expect(server.stderr()).toContain('RESEND_API_KEY is required in production.');
+    expect(server.stderr()).toContain('TELEGRAM_BOT_TOKEN must not contain whitespace or control characters.');
+    expect(server.stdout() + server.stderr()).not.toContain('s3cret');
+    expect(server.stdout()).not.toContain('listening');
   });
 
   it('starts with a valid configuration and answers /health', async () => {
@@ -98,7 +128,7 @@ describe('the database at startup', { timeout: 15_000 }, () => {
   it('exits 1 within 10 s when nothing answers at DATABASE_URL, without listening', async () => {
     const started = Date.now();
     const server = startServer({
-      NODE_ENV: 'production',
+      ...production,
       PORT: '0',
       HOST: '127.0.0.1',
       DATABASE_URL: 'postgres://mandrii:pw@127.0.0.1:1/mandrii_test',
@@ -114,7 +144,7 @@ describe('the database at startup', { timeout: 15_000 }, () => {
     const url = new URL(testDatabaseUrl());
     // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- a deliberately wrong password, to check it's never printed
     url.password = 'wrong-s3cret';
-    const server = startServer({ NODE_ENV: 'production', PORT: '0', HOST: '127.0.0.1', DATABASE_URL: url.href });
+    const server = startServer({ ...production, PORT: '0', HOST: '127.0.0.1', DATABASE_URL: url.href });
 
     expect(await server.exited).toBe(1);
     expect(jsonLines(server.stdout()).map((line) => line.msg)).toContain('database unreachable');
@@ -130,7 +160,7 @@ describe('the database at startup', { timeout: 15_000 }, () => {
     const { port } = silent.address() as AddressInfo;
     try {
       const server = startServer({
-        NODE_ENV: 'production',
+        ...production,
         PORT: '0',
         HOST: '127.0.0.1',
         DATABASE_URL: `postgres://mandrii:pw@127.0.0.1:${port}/mandrii_test`,
@@ -187,7 +217,7 @@ describe('log format', { timeout: 15_000 }, () => {
   };
 
   it('is one JSON object per line in production', async () => {
-    const lines = await linesAfterOneRequest({ NODE_ENV: 'production' });
+    const lines = await linesAfterOneRequest(production);
 
     expect(lines.length).toBeGreaterThanOrEqual(3);
     for (const line of lines) {
@@ -215,7 +245,7 @@ describe('LOG_LEVEL at startup', { timeout: 15_000 }, () => {
 
 describe('stopping', { timeout: 15_000 }, () => {
   it('exits 0 on SIGTERM and logs that it shut down', async () => {
-    const server = startServer({ NODE_ENV: 'production', PORT: '0', HOST: '127.0.0.1' });
+    const server = startServer({ ...production, PORT: '0', HOST: '127.0.0.1' });
     await server.listening();
 
     server.child.kill('SIGTERM');
@@ -234,7 +264,7 @@ describe('stopping', { timeout: 15_000 }, () => {
     await new Promise<void>((resolve) => taken.listen(0, '127.0.0.1', resolve));
     const { port } = taken.address() as AddressInfo;
     try {
-      const server = startServer({ NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1' });
+      const server = startServer({ ...production, PORT: String(port), HOST: '127.0.0.1' });
 
       expect(await server.exited).toBe(1);
       const errors = server

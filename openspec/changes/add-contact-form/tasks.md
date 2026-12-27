@@ -4,7 +4,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 1. Configuration
 
-- [ ] 1.1 New variables in `api/src/config.ts` (design §6). Start with failing tests in `config.test.ts`:
+- [x] 1.1 New variables in `api/src/config.ts` (design §6). Start with failing tests in `config.test.ts`:
   - production without each of the six names it;
   - production with each of Cloudflare's three test secrets names `TURNSTILE_SECRET_KEY`;
   - development with none starts with the always-pass secret and both notifications off;
