@@ -7,7 +7,7 @@ import { buildApp } from '../app.js';
 import { createDatabase } from '../db/database.js';
 import { captureLogs } from '../testing/capture-logs.js';
 import { waitFor } from '../testing/wait-for.js';
-import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
+import { loggedTestDatabase, resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post, PostStore } from './store.js';
 
@@ -851,5 +851,20 @@ describe('publishedAt and tags in the representation', () => {
     expect(list.json<{ items: { tags: unknown }[] }>().items[0]?.tags).toEqual(sortedTags);
     expect(one.json<{ tags: unknown }>().tags).toEqual(sortedTags);
     expect(changed.json<{ tags: unknown }>().tags).toEqual(sortedTags);
+  });
+
+  it.each([3, 10])('GET /posts for %i tagged posts runs one query', async (count) => {
+    for (let i = 0; i < count; i++) await postWithTags(`post-${i}`, mixedCase);
+    const logged = loggedTestDatabase();
+    try {
+      const app = buildApp({ store: createPostgresPostStore(logged.db) });
+
+      const res = await app.inject({ method: 'GET', url: '/posts' });
+
+      expect(res.json<{ items: unknown[] }>().items).toHaveLength(count);
+      expect(logged.queries).toHaveLength(1);
+    } finally {
+      await logged.destroy();
+    }
   });
 });
