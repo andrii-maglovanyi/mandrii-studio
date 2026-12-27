@@ -42,7 +42,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - a number or 201 characters gives 400 naming `referenceCode`.
 
   Verify they pass.
-- [ ] 3.2 Turnstile client and check (design §3), with an injected short timeout. Start with failing tests against the fake server:
+- [x] 3.2 Turnstile client and check (design §3), with an injected short timeout. Start with failing tests against the fake server:
   - each token error code gives 400 naming `turnstileToken`;
   - each secret, request or internal error code gives 503 and one error-level line with the codes;
   - a 500, a hang, a non-JSON 200 and a 200 without a boolean `success` each give 503;

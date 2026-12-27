@@ -1,22 +1,21 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../app.js';
 import { createDatabase } from '../db/database.js';
-import { resetDatabase, testDatabase, testStore } from '../testing/database.js';
+import { contactApp, storedMessages as storedRows, useFakeServices, validContact as valid } from '../testing/contact-app.js';
+import { resetDatabase } from '../testing/database.js';
 import { createPostgresContactStore } from './postgres-store.js';
+import type { ContactStore } from './store.js';
 
 beforeEach(resetDatabase);
+const fake = useFakeServices();
 
-const devConfig = { turnstileSecretKey: '1x0000000000000000000000000000000AA' };
-
-function setup(contactStore = createPostgresContactStore(testDatabase())) {
-  return buildApp({ store: testStore(), contact: { store: contactStore, config: devConfig } });
+function setup(store?: ContactStore) {
+  return contactApp(fake(), store ? { store } : {});
 }
 
-const valid = { name: 'Ann', email: 'Ann@Example.com', message: 'Hello **there**', turnstileToken: 'token' };
-
-const storedMessages = () =>
-  testDatabase().selectFrom('contact_messages').select(['name', 'email', 'message', 'emailed_at', 'telegram_sent_at']).execute();
+// The id is random; compare the rest.
+const storedMessages = async () =>
+  (await storedRows()).map((row) => ({ name: row.name, email: row.email, message: row.message, emailed_at: row.emailed_at, telegram_sent_at: row.telegram_sent_at }));
 
 /** Asserts a 400 problem+json whose `errors` name exactly `fields`. */
 function expectValidationProblem(res: LightMyRequestResponse, fields: string[]) {
@@ -147,6 +146,7 @@ describe('POST /contact honeypot', () => {
     expect(res.statusCode).toBe(202);
     expect(res.body).toBe('');
     expect(await storedMessages()).toEqual([]);
+    expect(fake().siteverify.requests).toEqual([]);
   });
 
   it('stores as usual when referenceCode is empty', async () => {
