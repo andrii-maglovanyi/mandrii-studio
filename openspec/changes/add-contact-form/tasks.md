@@ -76,7 +76,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
   - a network failure gives outcome `network`.
 
   Verify they pass.
-- [ ] 4.3 Email and Telegram content (design §5). Start with failing tests on the recorded requests:
+- [x] 4.3 Email and Telegram content (design §5). Start with failing tests on the recorded requests:
   - the email goes to and from the configured addresses, with `reply_to` the one-element visitor array;
   - its subject names the visitor, with line breaks removed and at most 150 characters;
   - its text body holds the message unchanged, there is no `html`, and the idempotency key holds the message id;

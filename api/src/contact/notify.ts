@@ -51,8 +51,20 @@ async function sendEmail(
 ): Promise<SendResult> {
   const answer = await readJson(`${url}/emails`, {
     timeoutMs,
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${email.apiKey}` },
-    body: JSON.stringify({ from: email.from, to: [email.to], subject: 'Contact form', text: message.message }),
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${email.apiKey}`,
+      // A retry within Resend's 24 hours is then a no-op, not a second email.
+      'idempotency-key': `contact-message/${message.id}/email`,
+    },
+    // No `html`: Markdown or HTML in the message arrives as plain text.
+    body: JSON.stringify({
+      from: email.from,
+      to: [email.to],
+      reply_to: [message.email],
+      subject: emailSubject(message.name),
+      text: plainText(message) + message.message,
+    }),
   });
   return confirmed(answer, resendConfirms);
 }
@@ -66,9 +78,56 @@ async function sendTelegram(
   const answer = await readJson(`${url}/bot${telegram.botToken}/sendMessage`, {
     timeoutMs,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: telegram.chatId, text: message.message }),
+    // No parse_mode: the text is shown as is. No preview for links in spam.
+    body: JSON.stringify({
+      chat_id: telegram.chatId,
+      text: telegramText(message),
+      link_preview_options: { is_disabled: true },
+    }),
   });
   return confirmed(answer, telegramConfirms);
+}
+
+// Line breaks (including U+2028 and U+2029) and control characters.
+const breaksAndControls = /[\p{Cc}\p{Zl}\p{Zp}]+/gu;
+const maxSubjectLength = 150;
+
+/**
+ * `Contact form: <name>` with every run of line breaks and control
+ * characters made one space, so a name can't add a header line, and cut
+ * to 150 characters on whole code points (design.md §5).
+ */
+export function emailSubject(name: string): string {
+  const subject = `Contact form: ${name.replace(breaksAndControls, ' ')}`;
+  return Array.from(subject).slice(0, maxSubjectLength).join('');
+}
+
+/** The name, email and message as stored, as plain text. */
+function plainText(message: StoredMessage): string {
+  return `Name: ${message.name}\nEmail: ${message.email}\n\n`;
+}
+
+const telegramLimit = 4096;
+const cutNote = '… (full text in the email)';
+
+/**
+ * The Telegram text, at most 4096 UTF-16 units. A longer message is cut on
+ * whole code points (so no emoji is split) and ends with a note pointing to
+ * the email. Counting UTF-16 units stays within the limit whichever way
+ * Telegram counts.
+ */
+export function telegramText(message: StoredMessage): string {
+  const head = plainText(message);
+  const whole = head + message.message;
+  if (whole.length <= telegramLimit) return whole;
+  const tail = `\n\n${cutNote}`;
+  const budget = telegramLimit - head.length - tail.length;
+  let cut = '';
+  for (const character of message.message) {
+    if (cut.length + character.length > budget) break;
+    cut += character;
+  }
+  return head + cut + tail;
 }
 
 /** A Postgres error code such as 57P01, never the message (it can hold row values). */
