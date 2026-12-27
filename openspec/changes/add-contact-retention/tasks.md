@@ -12,7 +12,7 @@
 
 ## 3. Wire it into the server app
 
-- [ ] 3.1 Start the scheduler on `onReady` in `createServerApp` and stop it first in the close hook, before notifications drain and the pool closes. Starts with a failing test: an expired message inserted before `app.ready()` is gone after it, and `app.close()` completes without a query on a destroyed pool.
+- [x] 3.1 Start the scheduler on `onReady` in `createServerApp` and stop it first in the close hook, before notifications drain and the pool closes. Starts with a failing test: an expired message inserted before `app.ready()` is gone after it, and `app.close()` completes without a query on a destroyed pool.
 
 ## 4. Documentation
 
