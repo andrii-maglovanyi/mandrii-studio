@@ -37,3 +37,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - With the deploy change, before the contact form is exposed: set Fastify's `trustProxy` to the proxy's address (otherwise every visitor shares one rate limit) and set `NODE_ENV=production` explicitly (otherwise the API starts with the Turnstile test secret and no notifications).
 - Contact form with real Turnstile keys: check the siteverify answer's `hostname` (and `action`, if the widget sets one) against our own.
 - Contact form: accept international (non-ASCII) email addresses. Today the email rule is ASCII only.
+- Privacy, with the privacy page: request logs carry every client's IP as `remoteAddress` (`logging.ts`), contact visitors included, and Turnstile sends it to Cloudflare. Decide the log retention, or drop or truncate the address in logs, and say both on the privacy page.

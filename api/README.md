@@ -143,7 +143,7 @@ No field may contain NUL (U+0000), and unknown fields are rejected. Lengths coun
 | 503 | The human check couldn't be done: Cloudflare didn't answer within 5 s, answered with an error, or reported a problem with our secret (logged at error level). Nothing is stored. |
 | 500 | The message couldn't be stored. |
 
-Spam protection runs in this order: the rate limit (before the body is read), the field rules, the honeypot, then Turnstile. Only then is the message stored. The rate limit is counted in memory per process, so a restart resets it.
+Spam protection runs in this order: the rate limit (before the body is read), the field rules, the honeypot, then Turnstile. Only then is the message stored. The rate limit is counted in memory per process, so a restart resets it. The visitor's IP address is not stored with the message. It is held in the rate limiter's memory for the window, sent to Cloudflare with the token (`remoteip`), and written to the normal request log lines as `remoteAddress`, like every request's.
 
 After the message is stored, the API notifies the owner by email (Resend) and by Telegram, in parallel, without delaying the 202. Each is plain text holding the name, email and message; the email's reply-to is the visitor. `emailed_at` and `telegram_sent_at` record each one the service confirmed. A failed or slow notification (5 s timeout) leaves its time empty and logs one warn line with only the service and the outcome (`timeout`, `network`, `invalid-response` or `http-<status>`); nothing retries it yet. On shutdown, notifications already being sent get to finish before the database closes, within the same 10 seconds. Logs never hold the visitor's name, email or message, the token, or any key.
 
