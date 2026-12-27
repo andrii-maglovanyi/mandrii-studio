@@ -245,3 +245,69 @@ describe('GET /posts pages', () => {
     expect(slugs(second)).toEqual(['p2', 'p1']);
   });
 });
+
+/** Asserts a 400 problem+json whose `errors` name exactly `field`, with this message. */
+function expectBadParameter(res: Awaited<ReturnType<App['inject']>>, field: string, message: string) {
+  expect(res.statusCode).toBe(400);
+  expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+  expect(res.json()).toMatchObject({ status: 400, errors: [{ field, message }] });
+}
+
+const limitMessage = 'must be a whole number from 1 to 100';
+const cursorMessage = 'must be a cursor returned as nextCursor';
+
+/** base64url JSON, shaped like a cursor or not. */
+function rawCursor(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+describe('GET /posts paging parameters', () => {
+  it.each(['0', '101', '010', '-1', '1.5', 'abc', ''])('limit=%s gets 400 naming limit', async (limit) => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/posts?limit=${limit}` });
+
+    expectBadParameter(res, 'limit', limitMessage);
+  });
+
+  it.each([
+    ['plain text', 'abc'],
+    ['an empty value', ''],
+    ['characters outside base64url', 'a+b/c='],
+    ['JSON that is not a position', rawCursor({ s: 'posts', t: 'yesterday', i: 'x' })],
+    ['year 0000', rawCursor({ s: 'posts', t: '0000-01-01T00:00:00.000000Z', i: '01940000-abcd-7def-8000-00000000000f' })],
+  ])('a cursor that is %s gets 400 naming cursor', async (_case, cursor) => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: `/posts?cursor=${encodeURIComponent(cursor)}` });
+
+    expectBadParameter(res, 'cursor', cursorMessage);
+  });
+
+  it("a cursor from a tag's list gets 400 naming cursor", async () => {
+    const app = setup();
+    const fromTag = rawCursor({ s: 'tag:go', t: '2026-01-01T00:00:00.000000Z', i: '01940000-abcd-7def-8000-00000000000f' });
+
+    const res = await app.inject({ method: 'GET', url: `/posts?cursor=${fromTag}` });
+
+    expectBadParameter(res, 'cursor', cursorMessage);
+  });
+
+  it('an unknown parameter gets 400 naming it', async () => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: '/posts?page=2' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ errors: [{ field: 'page' }] });
+  });
+
+  it('a parameter sent twice gets 400 naming it', async () => {
+    const app = setup();
+
+    const res = await app.inject({ method: 'GET', url: '/posts?limit=1&limit=2' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ errors: [{ field: 'limit' }] });
+  });
+});

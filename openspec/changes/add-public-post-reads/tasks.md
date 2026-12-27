@@ -50,7 +50,7 @@ Every task is test first: the named test fails on an assertion before the code c
   - post B unpublished between pages: the next page starts after B
 
   Set the times directly in SQL in the test. Verify: tests pass, and the `.123456`/`.123457` test fails when the cursor uses `publishedAt` milliseconds (mutation check).
-- [ ] 4.3 Check paging parameters. Start with a failing test: `GET /posts?limit=0` responds 400 with `errors` naming `limit` and the readable message. Then add tests:
+- [x] 4.3 Check paging parameters. Start with a failing test: `GET /posts?limit=0` responds 400 with `errors` naming `limit` and the readable message. Then add tests:
   - `limit` of `101`, `010`, `-1`, `1.5`, `abc` and empty
   - `cursor=abc`, an empty `cursor`, and a cursor that decodes to a non-position or to year 0000: 400 naming `cursor`
   - a cursor from a tag's list sent to `GET /posts`: 400 naming `cursor`

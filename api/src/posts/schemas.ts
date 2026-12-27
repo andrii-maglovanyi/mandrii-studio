@@ -98,13 +98,19 @@ export const PublishedPostListResponse = Type.Object(
 );
 
 /**
- * `limit` and `cursor` on a public list. Strings, because query values are
- * strings and Ajv doesn't coerce types here (app.ts).
+ * `limit` and `cursor` on a public list (design.md §5). Strings, because query
+ * values are strings and Ajv doesn't coerce types here (app.ts). The pattern
+ * alone bounds `limit` to 1-100 with no leading zero. A parameter sent twice
+ * arrives as an array and fails `type`; an unknown one fails
+ * `additionalProperties`.
  */
-export const PageQuery = Type.Object({
-  limit: Type.Optional(Type.String()),
-  cursor: Type.Optional(Type.String()),
-});
+export const PageQuery = Type.Object(
+  {
+    limit: Type.Optional(Type.String({ pattern: '^(?:[1-9][0-9]?|100)$' })),
+    cursor: Type.Optional(Type.String({ maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' })),
+  },
+  { additionalProperties: false },
+);
 
 /** A page of a public list. `nextCursor` is null on the last page. */
 export const PublishedPostPageResponse = Type.Object(
