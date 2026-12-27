@@ -21,6 +21,17 @@ info:
     unauthenticated.
 components:
   schemas:
+    Tag:
+      type: object
+      required:
+        - slug
+        - name
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+      additionalProperties: false
     Post:
       type: object
       required:
@@ -53,19 +64,106 @@ components:
         tags:
           type: array
           items:
+            $ref: "#/components/schemas/Tag"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      additionalProperties: false
+    PostList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Post"
+      additionalProperties: false
+    PostSummary:
+      type: object
+      required:
+        - slug
+        - title
+        - publishedAt
+        - tags
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        publishedAt:
+          type: string
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+      additionalProperties: false
+    PostPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
+      additionalProperties: false
+    PublicPost:
+      type: object
+      required:
+        - slug
+        - title
+        - publishedAt
+        - tags
+        - body
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        publishedAt:
+          type: string
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        body:
+          type: string
+      additionalProperties: false
+    TagList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
             type: object
             required:
               - slug
               - name
+              - postCount
             properties:
               slug:
                 type: string
               name:
                 type: string
+              postCount:
+                type: integer
             additionalProperties: false
-        createdAt:
-          type: string
-        updatedAt:
+      additionalProperties: false
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
           type: string
       additionalProperties: false
 paths:
@@ -77,13 +175,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - status
-                properties:
-                  status:
-                    type: string
-                additionalProperties: false
+                $ref: "#/components/schemas/Health"
   /posts:
     get:
       parameters:
@@ -106,46 +198,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - items
-                  - nextCursor
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - title
-                        - publishedAt
-                        - tags
-                      properties:
-                        slug:
-                          type: string
-                        title:
-                          type: string
-                        publishedAt:
-                          type: string
-                        tags:
-                          type: array
-                          items:
-                            type: object
-                            required:
-                              - slug
-                              - name
-                            properties:
-                              slug:
-                                type: string
-                              name:
-                                type: string
-                            additionalProperties: false
-                      additionalProperties: false
-                  nextCursor:
-                    anyOf:
-                      - type: string
-                      - type: "null"
-                additionalProperties: false
+                $ref: "#/components/schemas/PostPage"
   /posts/{slug}:
     get:
       parameters:
@@ -160,36 +213,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - slug
-                  - title
-                  - publishedAt
-                  - tags
-                  - body
-                properties:
-                  slug:
-                    type: string
-                  title:
-                    type: string
-                  publishedAt:
-                    type: string
-                  tags:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - name
-                      properties:
-                        slug:
-                          type: string
-                        name:
-                          type: string
-                      additionalProperties: false
-                  body:
-                    type: string
-                additionalProperties: false
+                $ref: "#/components/schemas/PublicPost"
   /tags:
     get:
       responses:
@@ -198,27 +222,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - items
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - name
-                        - postCount
-                      properties:
-                        slug:
-                          type: string
-                        name:
-                          type: string
-                        postCount:
-                          type: integer
-                      additionalProperties: false
-                additionalProperties: false
+                $ref: "#/components/schemas/TagList"
   /tags/{slug}/posts:
     get:
       parameters:
@@ -246,46 +250,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - items
-                  - nextCursor
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - slug
-                        - title
-                        - publishedAt
-                        - tags
-                      properties:
-                        slug:
-                          type: string
-                        title:
-                          type: string
-                        publishedAt:
-                          type: string
-                        tags:
-                          type: array
-                          items:
-                            type: object
-                            required:
-                              - slug
-                              - name
-                            properties:
-                              slug:
-                                type: string
-                              name:
-                                type: string
-                            additionalProperties: false
-                      additionalProperties: false
-                  nextCursor:
-                    anyOf:
-                      - type: string
-                      - type: "null"
-                additionalProperties: false
+                $ref: "#/components/schemas/PostPage"
   /studio/posts:
     get:
       responses:
@@ -294,15 +259,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - items
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Post"
-                additionalProperties: false
+                $ref: "#/components/schemas/PostList"
     post:
       requestBody:
         required: true

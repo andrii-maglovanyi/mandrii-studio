@@ -39,6 +39,9 @@ export const PostChangesBody = Type.Partial(NewPostBody, {
 // Ids are opaque: any string is accepted, and an unknown one is a 404.
 export const IdParams = Type.Object({ id: Type.String() }, { additionalProperties: false });
 
+/** A tag as a post carries it. One object, so the document names it once (openapi/components.ts). */
+export const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false });
+
 /**
  * The post representation. As a response schema it decides which fields
  * leave the server: anything not listed here is dropped by the serializer.
@@ -56,7 +59,7 @@ export const PostResponse = Type.Object(
     body: Type.String(),
     status: Type.Enum(['draft', 'published']),
     publishedAt: Type.Union([Type.String(), Type.Null()]),
-    tags: Type.Array(Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false })),
+    tags: Type.Array(TagRefResponse),
     createdAt: Type.String(),
     updatedAt: Type.String(),
   },
@@ -82,8 +85,6 @@ export const TagListResponse = Type.Object(
 
 export const TagParams = Type.Object({ slug: Type.String() }, { additionalProperties: false });
 
-const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.String() }, { additionalProperties: false });
-
 const publishedPostFields = {
   slug: Type.String(),
   title: Type.String(),
@@ -92,7 +93,7 @@ const publishedPostFields = {
 };
 
 /** A published post in a public list: no body, no ids. */
-const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
+export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
 
 /**
  * `limit` and `cursor` on a public list (design.md §5). Strings, because query

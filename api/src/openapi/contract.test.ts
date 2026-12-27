@@ -82,8 +82,27 @@ describe('named components', () => {
     expect(jsonSchemaOf('patch', '/studio/posts/{id}', '200')).toEqual({ $ref: '#/components/schemas/Post' });
   });
 
+  it('references shared shapes inside other components', () => {
+    const schemas = components() as Record<string, { properties?: Record<string, { items?: unknown }> } | undefined>;
+    const itemsOf = (name: string, property: string) => schemas[name]?.properties?.[property]?.items;
+    expect(itemsOf('PostList', 'items')).toEqual({ $ref: '#/components/schemas/Post' });
+    expect(itemsOf('PostPage', 'items')).toEqual({ $ref: '#/components/schemas/PostSummary' });
+    for (const name of ['Post', 'PostSummary', 'PublicPost']) {
+      expect(itemsOf(name, 'tags'), `${name}.tags`).toEqual({ $ref: '#/components/schemas/Tag' });
+    }
+  });
+
   it('has exactly the components the contract names', () => {
-    expect(Object.keys(components()).toSorted((a, b) => a.localeCompare(b))).toEqual(['Post']);
+    expect(Object.keys(components()).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'Health',
+      'Post',
+      'PostList',
+      'PostPage',
+      'PostSummary',
+      'PublicPost',
+      'Tag',
+      'TagList',
+    ]);
   });
 });
 

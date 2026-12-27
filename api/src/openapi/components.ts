@@ -1,4 +1,13 @@
-import { PostResponse } from '../posts/schemas.js';
+import { HealthResponse } from '../health/routes.js';
+import {
+  PostListResponse,
+  PostResponse,
+  PublicPostResponse,
+  PublishedPostPageResponse,
+  PublishedPostSummaryResponse,
+  TagListResponse,
+  TagRefResponse,
+} from '../posts/schemas.js';
 
 /**
  * The schemas the document names, and their component names (design.md §6).
@@ -7,7 +16,16 @@ import { PostResponse } from '../posts/schemas.js';
  * types work from the objects alone. A spread copy is a new object and
  * loses its name; the contract tests list every expected component.
  */
-const named: readonly (readonly [string, object])[] = [['Post', PostResponse]];
+const named: readonly (readonly [string, object])[] = [
+  ['Tag', TagRefResponse],
+  ['Post', PostResponse],
+  ['PostList', PostListResponse],
+  ['PostSummary', PublishedPostSummaryResponse],
+  ['PostPage', PublishedPostPageResponse],
+  ['PublicPost', PublicPostResponse],
+  ['TagList', TagListResponse],
+  ['Health', HealthResponse],
+];
 
 const nameOf = new Map<object, string>(named.map(([name, schema]) => [schema, name]));
 
