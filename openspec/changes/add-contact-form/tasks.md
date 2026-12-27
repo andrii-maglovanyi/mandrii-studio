@@ -113,7 +113,7 @@ Every task ends with `npm test`, `npm run lint` and `npm run typecheck` passing,
 
 ## 6. Docs and final checks
 
-- [ ] 6.1 Document `POST /contact` in `api/README.md`:
+- [x] 6.1 Document `POST /contact` in `api/README.md`:
   - the fields, including the hidden `referenceCode`;
   - the answers (202, 400, 429, 503);
   - the spam protection;

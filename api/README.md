@@ -33,6 +33,21 @@ Set through environment variables. Empty counts as unset. They're all checked be
 
 `DATABASE_URL` holds the database password, so error messages name it but never show its value.
 
+The contact form adds six more (see [Contact form](#contact-form)). All six are required in production. Outside production each may stay unset.
+
+| Variable | Where to get it | Unset in development and test |
+|---|---|---|
+| `TURNSTILE_SECRET_KEY` | Cloudflare dashboard → Turnstile → your widget's secret key. Restrict the widget to your hostnames there. | Cloudflare's always-pass test secret `1x0000000000000000000000000000000AA` |
+| `RESEND_API_KEY` | Resend → API Keys: a key with **sending access** only, on a verified domain | email off |
+| `CONTACT_EMAIL_FROM` | an address on that verified domain, alone or as `Name <address>` | email off |
+| `CONTACT_EMAIL_TO` | where you want to receive messages | email off |
+| `TELEGRAM_BOT_TOKEN` | Telegram → @BotFather → `/newbot` | Telegram off |
+| `TELEGRAM_CHAT_ID` | your own chat id: send your bot a message, then read `chat.id` from `https://api.telegram.org/bot<token>/getUpdates` | Telegram off |
+
+Email needs all three of its variables and Telegram both of its; setting only part of a group is an error. No value may contain whitespace or control characters (`CONTACT_EMAIL_FROM` may have spaces in its `Name <address>` form). Production refuses Cloudflare's three published test secrets. Error messages name these variables but never show their values. At startup the API logs which notifications are off, and warns whenever a test secret is in use: the form then has no real human check.
+
+**Before the form is exposed in production:** set `NODE_ENV=production` explicitly (an unset `NODE_ENV` means development, which would start with the test secret and no notifications), and set Fastify's `trustProxy` to the proxy's address. Behind a proxy without it, every visitor has the proxy's address and shares one rate limit. Both belong to the deploy change.
+
 ```sh
 PORT=abc npm start -w api
 # Invalid configuration:
@@ -72,6 +87,7 @@ On SIGTERM or SIGINT (Ctrl+C), the server stops accepting connections and lets r
 | `PUT /posts/{id}/tags` | 200 post carrying exactly the tags in `{"tags": ["Name", ...]}`. 400, 404, 409 |
 | `GET /tags` | 200 `{"items": [{slug, name, postCount}]}`: tags with published posts only |
 | `GET /tags/{slug}/posts` | 200 `{"items": [...]}` of published posts, newest first. 404 for an unknown tag or one only drafts carry |
+| `POST /contact` | 202 with no body once the message is stored; 400, 429, 503. See [Contact form](#contact-form) |
 
 Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /posts/{id}/publication`.
 
@@ -103,7 +119,44 @@ curl -si -H 'X-Request-Id: my-trace-1' http://127.0.0.1:3000/health | grep -i x-
 # x-request-id: my-trace-1
 ```
 
-Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx `detail` is never an error's own message. Fastify's client errors (bad or empty JSON, body too large, unsupported media type, wrong `Content-Length`) get a fixed text chosen by their code, a malformed URL gets `The request URL is malformed.` and an overlong URL parameter gets 414 `The request URL is too long.`; anything else gets a generic detail. Field names in `errors` are cut to 200 characters. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The full contract is in `openspec/specs/` (`posts`, `post-publishing`, `post-tags`, `tag-browsing`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
+Errors the API builds are `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance` (the request path, without the query string) and `requestId` (the same value as the `X-Request-Id` header). Invalid input returns 400 with an `errors` list of `{field, message}`, at most 20 entries (`detail` gives the total when there are more). A 4xx `detail` is never an error's own message. Fastify's client errors (bad or empty JSON, body too large, unsupported media type, wrong `Content-Length`) get a fixed text chosen by their code, a malformed URL gets `The request URL is malformed.` and an overlong URL parameter gets 414 `The request URL is too long.`; anything else gets a generic detail. Field names in `errors` are cut to 200 characters. The exception to both: malformed HTTP or oversized headers are rejected by Node's HTTP parser before the API sees a request, with a plain JSON body and no request id. The full contract is in `openspec/specs/` (`posts`, `post-publishing`, `post-tags`, `tag-browsing`, `contact-form`, `contact-notifications`, `api-health`, `api-errors`, `api-logging`, `api-lifecycle`).
+
+### Contact form
+
+`POST /contact` takes a JSON body:
+
+| Field | Rule |
+|---|---|
+| `name` | 1–100 characters, at least one visible |
+| `email` | at most 254 characters, the address form browsers accept for `<input type="email">`, with a dot in the domain and no leading, trailing or double dot before the `@`. ASCII only for now |
+| `message` | 1–5000 characters, at least one visible. Plain text; Markdown is stored exactly as typed and never rendered here |
+| `turnstileToken` | 1–2048 characters: the token the Turnstile widget gives the page |
+| `referenceCode` | optional, at most 200 characters. A hidden honeypot field: the web form hides it (CSS, `tabindex="-1"`, `autocomplete="off"`) and people leave it empty |
+
+No field may contain NUL (U+0000), and unknown fields are rejected. Lengths count Unicode characters.
+
+| Answer | When |
+|---|---|
+| 202, no body | The message is stored. Also the answer when `referenceCode` is filled, though then nothing is stored or sent. |
+| 400 | A field is missing, unknown or invalid (`errors` names each one), or Cloudflare rejected the token (`errors` names `turnstileToken`: it was invalid, expired or already used). |
+| 429 | More than 5 requests from one address in 15 minutes. `Retry-After` gives the seconds to wait. |
+| 503 | The human check couldn't be done: Cloudflare didn't answer within 5 s, answered with an error, or reported a problem with our secret (logged at error level). Nothing is stored. |
+| 500 | The message couldn't be stored. |
+
+Spam protection runs in this order: the rate limit (before the body is read), the field rules, the honeypot, then Turnstile. Only then is the message stored. The rate limit is counted in memory per process, so a restart resets it.
+
+After the message is stored, the API notifies the owner by email (Resend) and by Telegram, in parallel, without delaying the 202. Each is plain text holding the name, email and message; the email's reply-to is the visitor. `emailed_at` and `telegram_sent_at` record each one the service confirmed. A failed or slow notification (5 s timeout) leaves its time empty and logs one warn line with only the service and the outcome (`timeout`, `network`, `invalid-response` or `http-<status>`); nothing retries it yet. On shutdown, notifications already being sent get to finish before the database closes, within the same 10 seconds. Logs never hold the visitor's name, email or message, the token, or any key.
+
+In development nothing needs setting up: the test secret passes every token, and both notifications are off.
+
+```sh
+npm run dev -w api
+curl -si -X POST http://127.0.0.1:3000/contact -H 'Content-Type: application/json' \
+  -d '{"name":"Ann","email":"ann@example.com","message":"Hello **there**","turnstileToken":"XXXX.DUMMY.TOKEN.XXXX"}' | head -1
+# HTTP/1.1 202 Accepted
+```
+
+The check still calls Cloudflare's siteverify, so it needs a network connection.
 
 ## Database
 
