@@ -76,7 +76,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 ## 4. The post page
 
-- [ ] 4.1 Show a post. Start with failing page tests:
+- [x] 4.1 Show a post. Start with failing page tests:
   - "Published post": status 200, the title as the only `h1`, the date, tags and a link back to `/`
   - "Server-rendered HTML": in a JavaScript-disabled context, the `h1`, date, tags and body text are visible
   - "Unknown or unpublished post": the fake API's 404 slug responds 404 with the 404 page

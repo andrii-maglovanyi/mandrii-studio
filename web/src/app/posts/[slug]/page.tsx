@@ -1,0 +1,31 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { postsApi } from '../../../api/posts';
+import { formatDate } from '../../../format/date';
+import styles from '../../posts.module.css';
+
+interface PostPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export default async function PostPage({ params }: Readonly<PostPageProps>) {
+  const { slug } = await params;
+  const post = await postsApi().getPublishedPost(slug);
+  if (post === null) notFound();
+
+  return (
+    <main>
+      <article>
+        <h1>{post.title}</h1>
+        <p className={styles.meta}>
+          <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
+          {post.tags.length > 0 && <span> · {post.tags.map((tag) => tag.name).join(', ')}</span>}
+        </p>
+        <div className={styles.body}>{post.body}</div>
+      </article>
+      <p>
+        <Link href="/">All posts</Link>
+      </p>
+    </main>
+  );
+}

@@ -7,3 +7,8 @@
   color: #555;
   font-size: 0.9rem;
 }
+
+.body {
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
