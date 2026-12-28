@@ -107,6 +107,28 @@ describe('listPosts', () => {
     expect(error.message).not.toContain(secretDetail);
   });
 
+  it('keeps the network error as the cause, for the server log', async () => {
+    const networkError = new TypeError('fetch failed');
+    const { studio } = api(() => Promise.reject(networkError));
+
+    const error = await rejection(studio.listPosts(defaults));
+    expect(error.cause).toBe(networkError);
+  });
+
+  it('keeps the parse error as the cause of a 200 that is not JSON', async () => {
+    const { studio } = api(() => new Response('<html>proxy error</html>', { headers: { 'content-type': 'application/json' } }));
+
+    const error = await rejection(studio.listPosts(defaults));
+    expect(error.cause).toBeInstanceOf(SyntaxError);
+  });
+
+  it('gives an HTTP error no cause, so the problem detail stays out of the log', async () => {
+    const { studio } = api(() => problem(500));
+
+    const error = await rejection(studio.listPosts(defaults));
+    expect(error.cause).toBeUndefined();
+  });
+
   it('throws on a 500 with a cursor, too', async () => {
     const { studio } = api(() => problem(500));
 

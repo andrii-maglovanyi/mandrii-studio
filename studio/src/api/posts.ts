@@ -17,16 +17,21 @@ export interface StudioApiOptions {
 export type ListResult = { kind: 'page'; page: StudioPostPage } | { kind: 'rejected-cursor' };
 
 interface Outcome {
+  error?: unknown;
   response?: Response;
 }
 
 /**
  * The error for an answer the page can't use. Its message names the request and the
  * status, never the API's problem `detail`, so nothing the API wrote can reach a page.
+ * A network error, a timeout or a parse error is kept as the `cause`, so the server log
+ * tells them apart; an HTTP error's `error` is the problem body, so it gets no cause.
  */
-function failure(request: string, { response }: Outcome): Error {
-  if (response === undefined) return new Error(`${request} failed: no response (network error or timeout)`);
-  if (response.ok) return new Error(`${request} failed: ${response.status} with a body that isn't JSON`);
+function failure(request: string, { error, response }: Outcome): Error {
+  if (response === undefined) {
+    return new Error(`${request} failed: no response (network error or timeout)`, { cause: error });
+  }
+  if (response.ok) return new Error(`${request} failed: ${response.status} with a body that isn't JSON`, { cause: error });
   return new Error(`${request} failed: ${response.status}`);
 }
 
