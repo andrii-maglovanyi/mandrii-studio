@@ -1,6 +1,6 @@
 # studio
 
-The owner's studio at `studio.mandrii.com`: a Next.js 16 app (App Router, React 19) for managing the blog's posts. It reads and changes posts only through the API, with the typed client in [`@mandrii/api-client`](../packages/api-client/README.md). Why Next.js, and why a separate app from the public site: `docs/decisions/ADR-004-nextjs-for-web-and-studio.md`.
+The owner's studio: a Next.js 16 app (App Router, React 19) for managing the blog's posts, later at `studio.mandrii.com`. For now it lists posts (filters, sorting, paging) and changes nothing. It talks to the API only, with the typed client in [`@mandrii/api-client`](../packages/api-client/README.md). Why Next.js, and why a separate app from the public site: `docs/decisions/ADR-004-nextjs-for-web-and-studio.md`.
 
 The API's studio routes have no login yet, so the studio runs only on this machine and is not deployed until owner login exists.
 
