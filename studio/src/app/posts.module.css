@@ -123,3 +123,11 @@
 .pages a:last-child {
   margin-left: auto;
 }
+
+.message {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
