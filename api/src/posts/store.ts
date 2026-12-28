@@ -22,22 +22,31 @@ export interface PublishedPostSummary {
   tags: TagRef[];
 }
 
-/** Where a page of a public list ends: the last item's exact publication time (microseconds) and id. */
+/**
+ * Where a page of a list ends: the last item's exact sort value (a time with
+ * microseconds) and id. The value is null only in a list sorted by a time some
+ * posts don't have; the public lists never hold such a post.
+ */
 export interface Position {
-  publishedAt: string;
+  value: string | null;
   id: string;
+}
+
+/** A position whose sort value every post in the list has. */
+export interface DatedPosition extends Position {
+  value: string;
 }
 
 /** Which page of a public list to read: at most `limit` items, after `after` when given. */
 export interface PageRequest {
   limit: number;
-  after?: Position;
+  after?: DatedPosition;
 }
 
 /** A page of a public list. `next` is where the page ends, or null when nothing follows. */
 export interface Page<T> {
   items: T[];
-  next: Position | null;
+  next: DatedPosition | null;
 }
 
 /** What a visitor sees of one published post: the summary plus the body. */

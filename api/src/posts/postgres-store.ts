@@ -131,7 +131,7 @@ async function readPublishedPage(
   }
   if (after) {
     query = query.where(
-      sql<boolean>`(posts.published_at, posts.id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`,
+      sql<boolean>`(posts.published_at, posts.id) < (${after.value}::timestamptz, ${after.id}::uuid)`,
     );
   }
   const rows = await query
@@ -147,7 +147,7 @@ async function readPublishedPage(
       if (!row.published_at) throw new Error('a published post has no published_at');
       return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
     }),
-    next: rows.length > page.limit && last ? { publishedAt: last.published_at_text, id: last.id } : null,
+    next: rows.length > page.limit && last ? { value: last.published_at_text, id: last.id } : null,
   };
 }
 
