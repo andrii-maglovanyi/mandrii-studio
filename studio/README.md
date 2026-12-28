@@ -14,9 +14,12 @@ Start the API (see [api/README.md](../api/README.md)), then:
 API_URL=http://127.0.0.1:3000 npm run dev -w studio
 ```
 
+Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.0.1` only (Next listens on every address by default), on port 3002 unless `PORT` says otherwise. Use `127.0.0.1`, not `localhost`, which can resolve to `::1`, where nothing listens.
+
 | Command | What it does |
 |---|---|
-| `npm run dev -w studio` | Development server |
+| `npm run dev -w studio` | Development server on http://127.0.0.1:3002 |
 | `npm run build -w studio` | Production build |
 | `npm run start -w studio` | Serves the production build (needs `API_URL`) |
 | `npm run typecheck -w studio` | `next typegen` (route types and `next-env.d.ts`), then `tsc -p .` |
+| `npm test -w studio` | Vitest, then `next build`, then the Playwright page tests |

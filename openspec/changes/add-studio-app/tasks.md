@@ -27,7 +27,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 - [x] 2.3 Playwright harness (design.md §8; TDD exception). Add `@playwright/test` 1.66.1, `playwright.config.ts` (the four processes started with `npm run start` and `PORT`, `wait.stdout`, one worker, no reuse), `e2e/fake-api.ts` (strict query checks, canned pages keyed by query, `/empty`, `GET /__requests`) with typed `e2e/fixtures.ts`, Playwright's output in `.gitignore` and the lint ignores, and the `test` script `next build && playwright test`. One smoke test: each server answers `/` and the fake API answers `/__requests`, and the fake API answers 400 to `limit=5` and to `status=draft&status=draft`. Verify: `npm test -w studio` passes; changing a fixture's `status` to `'archived'` fails `npm run typecheck`; revert.
 
-- [ ] 2.4 Listen only on this machine (spec "The studio listens only on this machine"). Start with failing tests:
+- [x] 2.4 Listen only on this machine (spec "The studio listens only on this machine"). Start with failing tests:
   - Vitest `studio/src/scripts.test.ts`: `dev` and `start` both contain `-H 127.0.0.1` and `-p ${PORT:-3002}`. This is the first Vitest test: add `vitest.config.ts` and make the `test` script `vitest run && next build && playwright test`.
   - page test `e2e/binding.test.ts`: the 3200 server answers 200 on `127.0.0.1`, and a connection on `::1` and on every non-internal IPv4 address fails with exactly `ECONNREFUSED` (design.md §8; no skip)
 
