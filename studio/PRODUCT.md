@@ -10,7 +10,7 @@ web
 
 One person: the owner, Mandrii, who writes and manages the blog's posts. Nobody else signs in or sees this app.
 
-The owner uses it on a laptop and on a phone, so both matter.
+The owner will use it on a laptop and on a phone, so both widths matter. Until owner login exists it runs only on the laptop (127.0.0.1), so a phone can't reach it yet.
 
 ## Product Purpose
 

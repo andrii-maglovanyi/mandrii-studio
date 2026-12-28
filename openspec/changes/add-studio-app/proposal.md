@@ -13,7 +13,7 @@ The API can list every post with filters and sorting (`GET /studio/posts`, merge
 - A link with a value the API wouldn't accept shows a short message and a link to all posts, without calling the API. A page link the API rejects (a cursor from another query) shows a message and a link to the first page with the same filters. An empty list says whether there are no posts at all, none match the filters, or no more follow.
 - Every load reads the API fresh: the studio caches nothing.
 - An unknown address (including `/posts/{id}` until the editor change builds it) gets the studio's 404 page. An API failure or a missing `API_URL` gets an error page with status 500 and no technical detail.
-- The layout works at phone and laptop widths, needs no JavaScript, and uses no UI library.
+- The layout works at phone and laptop widths and uses no UI library. The list, its form, tag links, paging and messages work without JavaScript; the 404 and error pages show their text once JavaScript runs, as in `web/` (ADR-004). No phone can reach the studio until it is deployed with login; the phone width prepares for that.
 - The generated API client moves from `web/src/api/gen/` to a new workspace package, `packages/api-client` (`@mandrii/api-client`), with its generator config and drift test. `web/` imports it from there and behaves the same. No build step: Next compiles a workspace package's TypeScript itself.
 - `npm run lint` covers `studio/` with the same Next and accessibility rules as `web/`. `studio/` has its own Vitest tests and Playwright page tests against a fake API. CI runs them without a workflow change.
 - `studio/PRODUCT.md` records the studio's product facts for design work (Impeccable).

@@ -8,7 +8,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 - [ ] 1.1 Move the generated client to `packages/api-client` (design.md §1; TDD exception).
   - `git mv` `web/src/api/gen/` to `packages/api-client/src/gen/`, `web/openapi-ts.config.ts` to the package (input `../../api/openapi.yaml`, output `./src/gen`, `tsConfigPath` the package's), and `web/src/api/gen.test.ts` to `packages/api-client/src/gen.test.ts` (its message names `packages/api-client/src/gen` and `npm run api-client -w @mandrii/api-client`).
-  - Add the package's `package.json`, `tsconfig.json`, `vitest.config.ts` and `README.md`; move `@hey-api/openapi-ts` 0.99.0 from `web/` to it; add `packages/*` to the root `workspaces`; `web/` depends on `@mandrii/api-client` and imports it in `src/api/posts.ts`, `src/api/posts.test.ts` and `e2e/fixtures.ts`; drop `web/`'s `api-client` script.
+  - Add the package's `package.json` (`name`, `version` 0.0.0, `private`, `type: module`, `engines` Node >=26, `exports`, scripts, as `web/`'s), `tsconfig.json` (bundler resolution, DOM lib; `include` covers `src`, `openapi-ts.config.ts` and `vitest.config.ts`, so type-aware lint finds every file), `vitest.config.ts` and `README.md`; move `@hey-api/openapi-ts` 0.99.0 from `web/` to it; add `packages/*` to the root `workspaces`; `web/` depends on `@mandrii/api-client` and imports it in `src/api/posts.ts`, `src/api/posts.test.ts` and `e2e/fixtures.ts`; drop `web/`'s `api-client` script.
   - Update the lint ignore, the `.github/dependabot.yml` comment and `web/README.md` ("The API client").
   - Verify:
     - edit one generated file: the drift test goes red with the new command in its message; revert
@@ -19,7 +19,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 ## 2. The studio workspace
 
 - [ ] 2.1 Create `studio/` with a bare app (design.md §2; TDD exception).
-  - `package.json` named `@mandrii/studio`, with the versions `web/` pins, `@mandrii/api-client`, and scripts `dev` (`next dev`, no host or port yet, so 2.4 can go red), `build`, `start` (`next start`) and `typecheck` (`next typegen && tsc -p .`). No `test` script yet: Vitest exits 1 with no test files, and the root `npm test` skips a workspace without one. `tsconfig.json` as `web/`'s; `next.config.ts` with only `agentRules: false` and `experimental.agentUpgrade: false` (headers come in 2.5); `vitest.config.ts`; a bare `src/app/layout.tsx` and empty `page.tsx`; `studio` in the root `workspaces`; `studio/next-env.d.ts` in `.gitignore`.
+  - `package.json` named `@mandrii/studio`, with the versions `web/` pins, `@mandrii/api-client`, and scripts `dev` (`next dev`, no host or port yet, so 2.4 can go red), `build`, `start` (`next start`) and `typecheck` (`next typegen && tsc -p .`). No `test` script yet: Vitest exits 1 with no test files, and the root `npm test` skips a workspace without one. `tsconfig.json` as `web/`'s; `next.config.ts` with only `agentRules: false` and `experimental.agentUpgrade: false` (headers come in 2.5); a bare `src/app/layout.tsx` and empty `page.tsx`; `studio` in the root `workspaces`; `studio/next-env.d.ts` in `.gitignore`.
   - `studio/README.md`: what it is, that it stays local until login, how to run it (`API_URL=http://127.0.0.1:3000 npm run dev -w studio`, then open `http://127.0.0.1:3002`, not `localhost`, which can resolve to `::1`), the commands table.
   - Verify: `npm ci` passes, `git diff package-lock.json` adds no package that isn't already in the lockfile, `npm run typecheck`, `npm run build -w studio` and `npm test` pass from the root, and `next dev` writes no `studio/AGENTS.md`.
 
@@ -35,12 +35,12 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 - [ ] 2.5 Response headers (spec "Response headers"). Start with a failing page test: `/` and an unknown address both have `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` and no `X-Powered-By`. Then set them in `next.config.ts`. Verify: the test passes.
 
-- [ ] 2.6 Only local host names (spec "Only local host names are served", design.md §2). Start with a failing page test: `request.get('/')` with `Host: evil.example:3200` gets 421 and the fake API records no request; with `Host: localhost:3200` and `Host: 127.0.0.1:3200` it gets 200. Then add `src/proxy.ts`. Verify: the test passes, and so do lint and typecheck.
+- [ ] 2.6 Only local host names (spec "Only local host names are served", design.md §2). Start with a failing page test: `request.get('/')` with `Host: evil.example:3200` gets 421 with the response headers of 2.5 and the fake API records no request; with `Host: localhost:3200` and `Host: 127.0.0.1:3200` it gets 200. Then add `src/proxy.ts`. Verify: the test passes, and so do lint and typecheck.
 
 ## 3. Data and helpers
 
 - [ ] 3.1 Read the address and build links (design.md §4). Start with failing Vitest tests in `studio/src/list/query.test.ts`:
-  - `readListQuery`: no parameters → defaults; each enum value of `status`, `sort` and `order` from typed lists (`satisfies` the generated unions); `tag=go`, `tag=machine-learning`; a cursor with `+`, `/` and `=` kept as it is (opaque); an unknown parameter ignored; a single empty value as not given; invalid for a repeated parameter (also `status=&status=draft`), an unknown enum value, `tag=Go`, `tag=-go`, `tag=a--b`, a 101-character tag and a 401-character cursor
+  - `readListQuery`: no parameters → defaults; each enum value of `status`, `sort` and `order`, read from objects declared `satisfies Record<Union, true>` with the generated unions (design.md §4; prove it: remove one key and see `typecheck` fail, then restore); `tag=go`, `tag=machine-learning`; a cursor with `+`, `/` and `=` kept as it is (opaque); an unknown parameter ignored; a single empty value as not given; invalid for a repeated parameter (also `status=&status=draft`), an unknown enum value, `tag=Go`, `tag=-go`, `tag=a--b`, a 101-character tag and a 401-character cursor
   - `listHref`: defaults → `/`; non-defaults in the fixed order; a cursor with `+`, `/` and `=` URL-encoded
 
   Stubs first (`readListQuery` always returns the defaults, `listHref` returns `/`). Verify: the tests pass, and so do lint and typecheck.
@@ -69,7 +69,7 @@ Read `.agents/skills/impeccable/reference/craft-floor.md` before the first UI ed
 
 - [ ] 4.5 Messages (specs "Links with bad values", "Page links the API rejects", "Empty lists"). Start with failing page tests, JavaScript off: "Unknown status" and "Repeated parameter" (the message, the link to `/`, no recorded request), "Empty value", "Repeated with an empty value", "Cursor from another query" (`cursor=stale`), "No posts" (the 3201 server), "No match" and "Empty later page". Verify: the tests pass.
 
-- [ ] 4.6 404 and error pages, freshness (specs "404 and error pages", "The list is always current"). Start with failing page tests: following a title link gives 404 and the 404 page's text and link (JavaScript on); `tag=boom` and the 3202 server give 500 and the error page; the raw 500 response holds neither the secret `detail` nor a stack; two loads of a query no other test sends record two requests. Add `not-found.tsx` and `error.tsx`. Verify: the tests pass. The freshness test is a characterization test (design.md §8): prove it can fail by wrapping the call in `unstable_cache` and seeing one recorded request, then revert. If the raw-response check passes before `error.tsx` exists (as in `web/`), note it as a characterization test in the commit too.
+- [ ] 4.6 404 and error pages, freshness (specs "404 and error pages", "The list is always current"). Start with failing page tests: following a title link gives 404 and the 404 page's text and link (JavaScript on); `tag=boom` and the 3202 server give 500 and the error page; the raw 500 response holds neither the secret `detail` nor a stack and has the response headers of 2.5; two loads of a query no other test sends record two requests. Add `not-found.tsx` and `error.tsx`. Verify: the tests pass. The freshness test is a characterization test (design.md §8): prove it can fail by wrapping the call in `unstable_cache` and seeing one recorded request, then revert. If the raw-response check passes before `error.tsx` exists (as in `web/`), note it as a characterization test in the commit too.
 
 - [ ] 4.7 Phone and laptop widths (spec "The list works without JavaScript and on phones"). Start with the failing page test at 375 × 812 with the fixture whose title has a 60-character word and 5 tags (no sideways scroll; each post's title, status, date and tags visible) and the "No JavaScript" walk (form, tag, "Next page"). Fix the CSS until they pass. Then take screenshots at 375 and 1280 wide, light and dark, check them against design.md §5 (focus visible, 44 px targets on narrow screens, long titles wrap) and fix what's off. Verify: the tests pass; the screenshots are shown in the task report.
 
@@ -78,13 +78,20 @@ Read `.agents/skills/impeccable/reference/craft-floor.md` before the first UI ed
 - [ ] 5.1 Docs. Root `README.md` lists `studio/` and `packages/api-client`; `studio/README.md` describes the tests and the behaviour worth knowing (fresh reads, no caching, local only, `/posts/{id}` is a 404 until the editor); `docs/backlog.md` gains `GET /studio/tags` for a tag dropdown that includes draft-only tags, and a `Host` check for the API in development (DNS rebinding can reach its unauthenticated write routes on 127.0.0.1 today; design.md §2). Verify: every command in `studio/README.md` and `packages/api-client/README.md` runs as written.
 
 - [ ] 5.2 End to end and the detector.
-  - Against the local API and dev database: start the API and `npm run dev -w studio`, create 3 temporary posts (two drafts with tag `walk-check`, one published), walk the list with each filter, sort and order (paging needs more than 20 posts, so the page tests cover it), then delete only the posts and the tag created. The dev database must end with its 2 posts (`hello`, `integration`).
-  - Run `.agents/skills/impeccable/scripts/impeccable detect --json --changed`; fix or answer each finding.
-  - Run `npm run lint`, `npm run typecheck`, `npm test` and `npm audit` from the root; record the CI run's time on the PR.
-  - Verify: all pass, and the detector output is in the PR description.
+  - Against the local API and dev database:
+    - First record every post's `id`, `slug`, `status` and `updatedAt` (`GET /studio/posts?limit=100`, following `nextCursor`) and every tag row (`SELECT id, slug, name FROM tags ORDER BY slug`).
+    - Start the API and `npm run dev -w studio`. Create 3 temporary posts through the API with unique slugs (`walk-check-<unix time>-1` to `-3`): two drafts with a tag named `walk-check-<unix time>`, and one published. Note their ids.
+    - Walk the list in the studio with each filter, sort and order (paging needs more than 20 posts, so the page tests cover it).
+    - Delete only those 3 posts through the API (`DELETE /studio/posts/{id}`).
+    - The API has no route that deletes a tag and keeps tags no post uses, so remove the one test tag as an operator-only cleanup, not studio behaviour: `printf '%s
+' "DELETE FROM tags WHERE slug = :'slug' AND NOT EXISTS (SELECT 1 FROM post_tags WHERE tag_id = tags.id);" | docker compose exec -T postgres psql -U mandrii -d mandrii -v slug=walk-check-<unix time>` (a psql variable, not text pasted into the SQL), expecting `DELETE 1`.
+    - Verify the posts and tags recorded first are all still there, unchanged, and nothing else is left.
+  - Run `.agents/skills/impeccable/scripts/impeccable detect --json --changed`; fix or answer each finding. Keep its summary in this task's commit message for the PR description later.
+  - Run `npm run lint`, `npm run typecheck`, `npm test` and `npm audit` from the root.
+  - Verify: all pass, and the commit message holds the detector summary.
 
 ## Workflow follow-up
 
 - `requesting-code-review` on the branch's commits.
 - `openspec-archive-change` so the `studio-site` and `ci` specs merge with the code.
-- `finishing-a-development-branch`.
+- `finishing-a-development-branch`: open the PR with the detector summary from task 5.2 in its description, and record the first CI run's duration on the PR.
