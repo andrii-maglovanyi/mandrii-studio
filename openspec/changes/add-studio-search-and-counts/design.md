@@ -65,21 +65,25 @@ This follows the W3C's "Unicode canonical case fold" matching: Unicode full case
 
 A known edge: `casefold` turns `İ` (Turkish dotted capital I) into `i` plus U+0307, so `q=istanbul` doesn't find "İstanbul". It's correct Unicode folding, not Ukrainian, and not worth special code.
 
+Another: NFC can only compose a letter and a mark that Unicode has one character for. A Cyrillic stress mark (а + U+0301) stays two characters, so `q=за` finds "за́мок" (one extra result, never a missed one). Stress marks are rare in prose; no special code.
+
 ### 3. One folded document per row, behind a planner fence, words as parameters
 
-The store folds each post once, as `coalesce(title, '') || E'\n' || body`, in a lateral subquery with `OFFSET 0`, and adds one `strpos(doc, fold($word)) > 0` condition per distinct word:
+The store folds each post once, as `coalesce(title, '') || E'\n' || body`, in a subquery with `OFFSET 0` inside an `EXISTS` condition, with one `strpos(doc, fold($word)) > 0` condition per distinct word:
 
 ```sql
 FROM posts
-CROSS JOIN LATERAL (SELECT fold(coalesce(posts.title, '') || E'\n' || posts.body) AS doc OFFSET 0) AS search
-WHERE ... AND strpos(search.doc, fold($1)) > 0 AND strpos(search.doc, fold($2)) > 0
+WHERE ... AND EXISTS (
+  SELECT FROM (SELECT fold(coalesce(posts.title, '') || E'\n' || posts.body) AS doc OFFSET 0) AS search
+  WHERE strpos(search.doc, fold($1)) > 0 AND strpos(search.doc, fold($2)) > 0
+)
 ```
 
-- **The `OFFSET 0` is required.** Without it Postgres flattens the simple lateral subquery and copies the fold expression into every `strpos` condition, so a 50-word search folds each body 50 times. `EXPLAIN (VERBOSE)` on `postgres:18.7` shows the whole `NORMALIZE(casefold(translate(...)))` repeated in each condition of the flattened plan, and once, under a `Subquery Scan`, with the fence. Measured on 1 000 bodies of 5 000 characters with 50 one-character words: 12.2 s and 17.6 s flattened (two runs), 0.29 to 0.32 s with the fence, 0.65 s with the fence when every word sits at the end of each body. On the store's own SQL (task 1.3, full fold, 50 words of 2-3 characters that all sit at the end of every body, so each `strpos` scans the whole document): 18.4 s without the fence, 1.3 to 1.6 s with it. Postgres doesn't pull up a subquery that has `LIMIT` or `OFFSET`, which is why `OFFSET 0` is the usual fence. The alternative fence, a `MATERIALIZED` CTE, would fold every post before the `status` and `tag` conditions narrow the rows; the lateral fence folds only the rows that pass them. Because the fence depends on planner behaviour, a test pins it (task 1.2): ordinary result tests can't see the regression.
+- **The `OFFSET 0` is required.** Without it Postgres flattens the simple subquery and copies the fold expression into every `strpos` condition, so a 50-word search folds each body 50 times. `EXPLAIN (VERBOSE)` on `postgres:18.7` shows the whole `NORMALIZE(casefold(translate(...)))` repeated in each condition of the flattened plan, and once, under a `Subquery Scan`, with the fence. Measured on 1 000 bodies of 5 000 characters with 50 one-character words: 12.2 s and 17.6 s flattened (two runs), 0.29 to 0.32 s with the fence, 0.65 s with the fence when every word sits at the end of each body. On the store's own SQL (task 1.3, full fold, 50 words of 2-3 characters that all sit at the end of every body, so each `strpos` scans the whole document): 18.4 s without the fence, 1.3 to 1.6 s with it. Postgres doesn't pull up a subquery that has `LIMIT` or `OFFSET`, which is why `OFFSET 0` is the usual fence. The alternative fence, a `MATERIALIZED` CTE, would fold every post before the `status` and `tag` conditions narrow the rows; the fenced subquery folds only the rows that pass them. The planner keeps it per row inside the `EXISTS` (the code review's suggestion, measured the same as the `CROSS JOIN LATERAL` form it replaced: about 330 ms for one word, 1.3 s for 50). As a condition it adds no table to the query builder, so the helper needs no type cast. Because the fence depends on planner behaviour, a test pins it (task 1.2): ordinary result tests can't see the regression.
 - **Words are deduplicated.** The route keeps the first of each exactly repeated word (`q=a a a` searches for `a` once), so a long `q` can't multiply the conditions. The result is the same, since every word is required anyway.
 - Words never contain whitespace, so no word can match across the newline between title and body.
 - Each word is a bound parameter, folded by the same SQL expression as the document, so the API and the database can't disagree on case rules. The route only splits `q` at whitespace (JavaScript `\s`, the same set the `q` pattern uses: spaces, tabs, line breaks and the Unicode spaces) and drops empty pieces.
-- The fold expression and the fenced lateral join live in one Kysely helper in `postgres-store.ts`, used by the list and the counts.
+- The fold expression and the fenced condition live in Kysely helpers in `postgres-store.ts`, used by the list and the counts.
 - `listStudioPosts` gets an optional `words: string[]` in `StudioPostQuery`. The store doesn't parse `q`; the route does.
 
 ### 4. `q` rules and messages
@@ -112,7 +116,7 @@ GET /studio/posts/counts?tag=travel&q=sea
 - **Follows `tag` and `q`, not `status`.** GitHub's issue list does this: the "Open" and "Closed" counts follow the search and labels ([Filtering and searching issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/filtering-and-searching-issues-and-pull-requests)). Counts that follow the search tell the owner which tab holds the results; counts that ignore it (mail folders) suit a sidebar. Both are one request with or without the parameters, so the UI change chooses. `status` is rejected rather than ignored: a count per status filtered by status is meaningless.
 - **Shape `{ draft, published }`.** Fixed keys for the two statuses, both always present, so the client needs no lookup or zero default. A future status (the backlog mentions an "idea" status) adds a key, which is backward compatible. No `all`: the client adds two numbers. Component `StudioPostCounts`, operation `countStudioPosts`.
 - **Path `/studio/posts/counts`.** A fixed sub-path of the collection, like Stripe's `GET /v1/customers/search` next to `GET /v1/customers/{id}` ([Stripe](https://docs.stripe.com/api/customers/search)). Fastify's router tries static segments before parameters, so `counts` never reaches `/:id`; ids are UUIDs, so no post can be named `counts` either. Other methods on `/studio/posts/counts` still reach the `{id}` routes and answer 404, as for any id.
-- **One query:** `SELECT status, count(*) FROM posts [CROSS JOIN LATERAL fold] WHERE [tag] AND [words] GROUP BY status`, missing statuses filled with 0. It shares the tag subquery and the word conditions with the list, so a post counted under `draft` is one `GET /studio/posts?status=draft` with the same `tag` and `q` lists.
+- **One query:** `SELECT status, count(*) FROM posts WHERE [tag] AND [words] GROUP BY status`, missing statuses filled with 0. It shares the tag subquery and the word conditions with the list, so a post counted under `draft` is one `GET /studio/posts?status=draft` with the same `tag` and `q` lists.
 - Query schema `StudioPostCountsQuery`: `tag` and `q` with the same rules and descriptions, `additionalProperties: false`.
 
 ### 7. No index now

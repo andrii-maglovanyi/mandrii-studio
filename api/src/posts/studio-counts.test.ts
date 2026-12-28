@@ -93,10 +93,24 @@ describe('post counts for a search and a tag', () => {
     await insertScenario();
     const app = setup();
 
-    const listed = async (status: string) =>
-      (await app.inject({ method: 'GET', url: `/studio/posts?q=sea&status=${status}&limit=100` })).json<{ items: unknown[] }>().items.length;
+    /** Walks the list one post per page and counts the posts it shows. */
+    const listed = async (status: string) => {
+      let seen = 0;
+      let cursor: string | null = null;
+      do {
+        const after: string = cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+        const page = (await app.inject({ method: 'GET', url: `/studio/posts?q=sea&status=${status}&limit=1${after}` })).json<{
+          items: unknown[];
+          nextCursor: string | null;
+        }>();
+        seen += page.items.length;
+        cursor = page.nextCursor;
+      } while (cursor !== null);
+      return seen;
+    };
 
     expect((await counts(app, 'q=sea')).json()).toEqual({ draft: await listed('draft'), published: await listed('published') });
+    expect(await listed('published')).toBe(2);
   });
 
   it('build the searched document once per post', async () => {

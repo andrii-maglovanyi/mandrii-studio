@@ -1,4 +1,4 @@
-import { type Kysely, type RawBuilder, type Selectable, type SelectQueryBuilder, sql, type Transaction } from 'kysely';
+import { type Kysely, type RawBuilder, type Selectable, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
 import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostSummary, TagRef } from './store.js';
 
@@ -180,28 +180,26 @@ async function readPublishedPage(
   };
 }
 
-/**
- * The studio search (design.md §3): every word appears in the post's title or
- * body. Title and body form one document per post, joined by a newline, which
- * no word contains. Each word is a bound parameter; none becomes a pattern.
- *
- * The document is built in a lateral subquery behind `OFFSET 0`. Without the
- * fence Postgres flattens the subquery and copies the document's expression
- * into every word's condition, building it once per word.
- */
 /** Text as the studio search compares it (design.md §2). */
 function fold(text: RawBuilder<string>): RawBuilder<string> {
   return sql<string>`normalize(casefold(translate(${text}, '’ʼ', '''''') COLLATE pg_unicode_fast), NFC)`;
 }
 
-function searchFor<QB extends SelectQueryBuilder<Database, 'posts', object>>(query: QB, words: string[]): QB {
+/**
+ * The studio search (design.md §3): every word appears in the post's title or
+ * body. Title and body form one document per post, joined by a newline, which
+ * no word contains. Each word is a bound parameter; none becomes a pattern.
+ *
+ * The document is built in a subquery behind `OFFSET 0`. Without the fence
+ * Postgres flattens the subquery and copies the document's expression into
+ * every word's condition, building it once per word. As a condition, not a
+ * join, it leaves the query builder's tables as they are.
+ */
+function matchesWords(words: string[]) {
   const document = sql<string>`coalesce(posts.title, '') || E'\n' || posts.body`;
   const conditions = words.map((word) => sql<boolean>`strpos(search.doc, ${fold(sql.val(word))}) > 0`);
-  return query
-    .crossJoinLateral(
-      sql<{ doc: string }>`(SELECT ${fold(document)} AS doc OFFSET 0)`.as('search'),
-    )
-    .where((eb) => eb.and(conditions)) as unknown as QB;
+  const and = sql` AND `;
+  return sql<boolean>`EXISTS (SELECT FROM (SELECT ${fold(document)} AS doc OFFSET 0) AS search WHERE ${sql.join(conditions, and)})`;
 }
 
 /** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
@@ -221,7 +219,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       const { after, status, tag, words } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
-      if (words !== undefined) select = searchFor(select, words);
+      if (words !== undefined) select = select.where(matchesWords(words));
       // Only published_at can be null. Its posts never published come after the
       // dated ones in both orders, so the cursor condition has two cases.
       const ref = sql.ref(columnPath);
@@ -251,7 +249,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       // The same tag and word conditions as the list, so a count matches what it lists.
       let select = db.selectFrom('posts');
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
-      if (words !== undefined) select = searchFor(select, words);
+      if (words !== undefined) select = select.where(matchesWords(words));
       const rows = await select
         .select(['posts.status', sql<string>`count(*)`.as('count')])
         .groupBy('posts.status')
