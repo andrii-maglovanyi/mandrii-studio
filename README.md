@@ -5,7 +5,7 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 ## Set up on a new machine
 
 1. Clone the repo.
-2. Install the OpenSpec CLI (these files were generated with 2.3.0): see [OpenSpec](https://github.com/Fission-AI/OpenSpec). Check with `openspec --version`.
+2. Install the OpenSpec CLI (these files were generated with 2.4.2): see [OpenSpec](https://github.com/Fission-AI/OpenSpec). Check with `openspec --version`.
 3. Open the project in your AI tool and trust the workspace; untrusted workspaces don't load project skills or steering.
 
 4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root. npm refuses to install on another Node version (`engine-strict` in `.npmrc`).
