@@ -117,10 +117,26 @@ export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { a
  * arrives as an array and fails `type`; an unknown one fails
  * `additionalProperties`.
  */
+const limitRule = { pattern: '^(?:[1-9][0-9]?|100)$' };
+const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
+
 export const PageQuery = Type.Object(
+  { limit: Type.Optional(Type.String(limitRule)), cursor: Type.Optional(Type.String(cursorRule)) },
+  { additionalProperties: false },
+);
+
+/**
+ * The owner's list query (design.md §1). The same rules as PageQuery, in new
+ * objects with their own descriptions, so the public lists' contract doesn't
+ * change. Defaults are code constants in the route, not schema `default`s,
+ * which Ajv would write into the query.
+ */
+export const StudioPostQuery = Type.Object(
   {
-    limit: Type.Optional(Type.String({ pattern: '^(?:[1-9][0-9]?|100)$' })),
-    cursor: Type.Optional(Type.String({ maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' })),
+    limit: Type.Optional(Type.String({ ...limitRule, description: 'Posts per page, 1 to 100. Default 20.' })),
+    cursor: Type.Optional(
+      Type.String({ ...cursorRule, description: 'The `nextCursor` of the previous page, with the same filters and sort.' }),
+    ),
   },
   { additionalProperties: false },
 );

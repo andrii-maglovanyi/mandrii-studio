@@ -27,7 +27,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
 
 ## 3. Paging
 
-- [ ] 3.1 Follow the cursor and choose the page size. Start with a failing test: after 25 posts, `GET /studio/posts?cursor={nextCursor}` returns the other 5 with `nextCursor` null. Add `limit` and `cursor` to a studio querystring schema with `additionalProperties: false`, reusing `PageQuery`'s definitions and messages. Then add tests:
+- [x] 3.1 Follow the cursor and choose the page size. Start with a failing test: after 25 posts, `GET /studio/posts?cursor={nextCursor}` returns the other 5 with `nextCursor` null. Add `limit` and `cursor` to a studio querystring schema with `additionalProperties: false`, reusing `PageQuery`'s definitions and messages. Then add tests:
   - `limit=1` and `limit=100` on 101 posts: 1 and 100 items, each with a string `nextCursor`
   - 4 posts walked with `limit=2`: the second page is full and has `nextCursor` null
   - two posts with an identical `updated_at`, and two at `10:00:00.123456` and `10:00:00.123457` (set in SQL): each seen exactly once when walked with `limit=1`

@@ -262,11 +262,24 @@ export type ListPostsWithTagResponse = ListPostsWithTagResponses[keyof ListPosts
 export type ListStudioPostsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Posts per page, 1 to 100. Default 20.
+         */
+        limit?: string;
+        /**
+         * The `nextCursor` of the previous page, with the same filters and sort.
+         */
+        cursor?: string;
+    };
     url: '/studio/posts';
 };
 
 export type ListStudioPostsErrors = {
+    /**
+     * A bad `limit` or `cursor`, a cursor from another query, a repeated or unknown query parameter.
+     */
+    400: Problem;
     /**
      * Any other error, such as 500 when the server fails.
      */

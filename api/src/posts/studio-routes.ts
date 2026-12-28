@@ -2,10 +2,10 @@ import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebo
 import type { FastifyReply } from 'fastify';
 import { operation } from '../openapi/operations.js';
 import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
-import { type FieldError, sendRejectedProblem } from '../problem.js';
-import { encodeCursor } from './cursor.js';
+import { cursorMessage, type FieldError, sendRejectedProblem } from '../problem.js';
+import { decodeCursor, encodeCursor } from './cursor.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostResponse, StudioPostPageResponse, TagsBody } from './schemas.js';
+import { IdParams, NewPostBody, PostChangesBody, PostResponse, StudioPostPageResponse, StudioPostQuery, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -68,13 +68,25 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('listStudioPosts', 'studio', 'List posts, drafts included'),
-        response: { 200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse), ...errors() },
+        querystring: StudioPostQuery,
+        response: {
+          200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse),
+          ...errors({ 400: 'A bad `limit` or `cursor`, a cursor from another query, a repeated or unknown query parameter.' }),
+        },
       },
     },
-    async () => {
-      // The cursor isn't read yet: the querystring arrives in the paging task.
-      const page = await store.listStudioPosts({ limit: defaultLimit });
-      return { items: page.items, nextCursor: page.next && encodeCursor(studioScope(), page.next) };
+    async (request, reply) => {
+      const { query } = request;
+      const scope = studioScope();
+      const limit = query.limit === undefined ? defaultLimit : Number(query.limit);
+      let after;
+      if (query.cursor !== undefined) {
+        after = decodeCursor(query.cursor, scope);
+        // The same answer as a cursor the schema rejects (problem.ts).
+        if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
+      }
+      const page = await store.listStudioPosts({ limit, after });
+      return { items: page.items, nextCursor: page.next && encodeCursor(scope, page.next) };
     },
   );
 

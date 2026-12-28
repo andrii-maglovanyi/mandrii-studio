@@ -75,6 +75,7 @@ export type StudioPostSummary = Omit<Post, 'body'>;
 /** Which page of the owner's list to read: at most `limit` posts, last updated first. */
 export interface StudioPostQuery {
   limit: number;
+  after?: Position;
 }
 
 export interface NewPost {

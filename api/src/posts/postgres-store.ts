@@ -178,9 +178,12 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       // No body: up to 100 000 characters per post that the list doesn't show.
       // id breaks ties, so every post has one place in the order. One row more
       // than the page says whether a next page exists (design.md §3).
-      const rows = await db
-        .selectFrom('posts')
-        .select([...summaryColumns, tagsColumn, sortValueText])
+      let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText]);
+      const { after } = query;
+      if (after?.value != null) {
+        select = select.where(sql<boolean>`(posts.updated_at, posts.id) < (${after.value}::timestamptz, ${after.id}::uuid)`);
+      }
+      const rows = await select
         .orderBy('updated_at', 'desc')
         .orderBy('id', 'desc')
         .limit(query.limit + 1)

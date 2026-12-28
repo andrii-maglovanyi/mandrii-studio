@@ -54,6 +54,10 @@ interface ProblemBody {
   errors?: { field: string; message: string }[];
 }
 
+function messageFor(res: LightMyRequestResponse, field: string): string | undefined {
+  return res.json<ProblemBody>().errors?.find((e) => e.field === field)?.message;
+}
+
 /** Asserts a 400 problem+json whose `errors` name exactly `fields`, one entry each. */
 function expectValidationProblem(res: LightMyRequestResponse, fields: string[]) {
   expect(res.statusCode).toBe(400);
@@ -321,6 +325,124 @@ function expectNotFoundProblem(res: LightMyRequestResponse) {
   expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
   expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Not Found', status: 404 });
 }
+
+interface StudioPage {
+  items: { id: string }[];
+  nextCursor: string | null;
+}
+
+/** Follows `nextCursor` from `url` to the last page; returns each page's ids. */
+async function walkStudioList(url: string): Promise<string[][]> {
+  const { app } = setup();
+  const pages: string[][] = [];
+  let next: string | null = url;
+  while (next !== null) {
+    const res: LightMyRequestResponse = await app.inject({ method: 'GET', url: next });
+    expect(res.statusCode).toBe(200);
+    const page: StudioPage = res.json<StudioPage>();
+    pages.push(page.items.map((item) => item.id));
+    const separator = url.includes('?') ? '&' : '?';
+    next = page.nextCursor === null ? null : `${url}${separator}cursor=${page.nextCursor}`;
+    expect(pages.length).toBeLessThan(200);
+  }
+  return pages;
+}
+
+/** Inserts a post with exactly this updated_at, written as SQL text so microseconds survive. */
+async function insertPostUpdatedAt(slug: string, updatedAt: string): Promise<string> {
+  const row = await testDatabase()
+    .insertInto('posts')
+    .values({ slug, title: slug, updated_at: sql<Date>`${updatedAt}::timestamptz` })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+describe('GET /studio/posts paging', () => {
+  it('follows nextCursor to the other 5 of 25 posts', async () => {
+    const ids = await insertPostsUpdatedInOrder(25);
+    const { app } = setup();
+    const first = (await app.inject({ method: 'GET', url: '/studio/posts' })).json<StudioPage>();
+
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?cursor=${String(first.nextCursor)}` });
+
+    expect(res.statusCode).toBe(200);
+    const second = res.json<StudioPage>();
+    expect(second.items.map((item) => item.id)).toEqual(ids.toReversed().slice(20));
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('gives 1 and 100 posts for the smallest and largest limit', async () => {
+    await insertPostsUpdatedInOrder(101);
+    const { app } = setup();
+
+    for (const limit of [1, 100]) {
+      const page = (await app.inject({ method: 'GET', url: `/studio/posts?limit=${String(limit)}` })).json<StudioPage>();
+      expect(page.items).toHaveLength(limit);
+      expect(page.nextCursor).toEqual(expect.any(String));
+    }
+  });
+
+  it('ends a walk of 4 posts on a full second page with no cursor', async () => {
+    const ids = await insertPostsUpdatedInOrder(4);
+
+    const pages = await walkStudioList('/studio/posts?limit=2');
+
+    expect(pages).toEqual([ids.toReversed().slice(0, 2), ids.toReversed().slice(2)]);
+  });
+
+  it('shows each of two posts with the same updated_at once', async () => {
+    const a = await insertPostUpdatedAt('a', '2026-01-05T10:00:00.123456Z');
+    const b = await insertPostUpdatedAt('b', '2026-01-05T10:00:00.123456Z');
+
+    const pages = await walkStudioList('/studio/posts?limit=1');
+
+    const byId = (x: string, y: string) => x.localeCompare(y);
+    expect(pages.flat().toSorted(byId)).toEqual([a, b].toSorted(byId));
+    expect(pages.flat()).toHaveLength(2);
+  });
+
+  it('shows each of two posts updated within one millisecond once', async () => {
+    const earlier = await insertPostUpdatedAt('earlier', '2026-01-05T10:00:00.123456Z');
+    const later = await insertPostUpdatedAt('later', '2026-01-05T10:00:00.123457Z');
+
+    const pages = await walkStudioList('/studio/posts?limit=1');
+
+    expect(pages.flat()).toEqual([later, earlier]);
+  });
+
+  it('continues after a post deleted between pages', async () => {
+    const ids = await insertPostsUpdatedInOrder(3);
+    const [c, b, a] = ids.toReversed();
+    const { app } = setup();
+    const first = (await app.inject({ method: 'GET', url: '/studio/posts?limit=2' })).json<StudioPage>();
+    expect(first.items.map((item) => item.id)).toEqual([c, b]);
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${String(b)}` });
+
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?limit=2&cursor=${String(first.nextCursor)}` });
+
+    expect(res.json<StudioPage>().items.map((item) => item.id)).toEqual([a]);
+  });
+
+  it.each(['0', '101', '010', 'abc'])('rejects limit=%s with 400 naming limit', async (limit) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?limit=${limit}` });
+
+    expectValidationProblem(res, ['limit']);
+    expect(messageFor(res, 'limit')).toBe('must be a whole number from 1 to 100');
+  });
+
+  it.each(['abc', ''])('rejects cursor=%j with 400 naming cursor', async (cursor) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?cursor=${cursor}` });
+
+    expectValidationProblem(res, ['cursor']);
+  });
+
+  it('rejects an unknown parameter with 400 naming it', async () => {
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?page=2' });
+
+    expectValidationProblem(res, ['page']);
+  });
+});
 
 describe('GET /studio/posts/{id}', () => {
   it('returns the post', async () => {
@@ -728,10 +850,6 @@ describe('a very long unknown field name', () => {
 // than failing in the database as a 500 (posts spec, "Post field rules").
 describe('the NUL character', () => {
   const nul = '\u0000';
-
-  function messageFor(res: LightMyRequestResponse, field: string): string | undefined {
-    return res.json<ProblemBody>().errors?.find((e) => e.field === field)?.message;
-  }
 
   it('POST with a title containing NUL gives 400 naming title, and no post is created', async () => {
     const { app } = setup();

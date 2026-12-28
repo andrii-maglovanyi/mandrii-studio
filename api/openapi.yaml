@@ -505,6 +505,23 @@ paths:
       tags:
         - studio
       description: Intended for owner use; currently unauthenticated.
+      parameters:
+        - schema:
+            type: string
+            pattern: ^(?:[1-9][0-9]?|100)$
+          in: query
+          name: limit
+          required: false
+          description: Posts per page, 1 to 100. Default 20.
+        - schema:
+            type: string
+            maxLength: 400
+            pattern: ^[A-Za-z0-9_-]+$
+          in: query
+          name: cursor
+          required: false
+          description: The `nextCursor` of the previous page, with the same filters and
+            sort.
       responses:
         "200":
           description: A page of posts of every status, without bodies, last updated first.
@@ -512,6 +529,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StudioPostPage"
+        "400":
+          description: A bad `limit` or `cursor`, a cursor from another query, a repeated
+            or unknown query parameter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:

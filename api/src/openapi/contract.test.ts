@@ -133,6 +133,24 @@ describe('named components', () => {
       { in: 'query', name: 'cursor', isRef: false },
     ]);
     expect(parameters('get', '/studio/posts/{id}')).toEqual([{ in: 'path', name: 'id', isRef: false }]);
+    expect(parameters('get', '/studio/posts')).toEqual([
+      { in: 'query', name: 'limit', isRef: false },
+      { in: 'query', name: 'cursor', isRef: false },
+    ]);
+  });
+
+  it('names the default of each studio list parameter that has one', () => {
+    const described = Object.fromEntries(
+      (operation('get', '/studio/posts').parameters as { name: string; description?: string }[]).map((p) => [p.name, p.description]),
+    );
+    expect(described.limit).toContain('Default 20');
+    expect(described.cursor).toContain('nextCursor');
+  });
+
+  it('leaves the public list parameters without the studio descriptions', () => {
+    for (const p of operation('get', '/posts').parameters as { description?: string }[]) {
+      expect(p.description).toBeUndefined();
+    }
   });
 
   it('documents timestamps as date-time strings', () => {
@@ -240,9 +258,10 @@ describe('error responses', () => {
     }
   });
 
-  it('documents 400 for bad paging input on both paged lists', () => {
+  it('documents 400 for bad paging input on every paged list', () => {
     expect(problemSchemaOf('get', '/posts', '400')).toEqual(problemRef);
     expect(problemSchemaOf('get', '/tags/{slug}/posts', '400')).toEqual(problemRef);
+    expect(problemSchemaOf('get', '/studio/posts', '400')).toEqual(problemRef);
   });
 
   it('documents the contact form errors, with Retry-After on 429', () => {
