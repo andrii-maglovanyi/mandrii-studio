@@ -27,8 +27,8 @@ const defaultLimit = 20;
  * The list a studio cursor belongs to: every option that shapes the list, with
  * defaults filled in, so a cursor only works on the same query (design.md §4).
  */
-function studioScope(query: { status?: string; tag?: string }): string {
-  return `studio:${query.status ?? ''}:${query.tag ?? ''}:updatedAt:desc`;
+function studioScope(query: { status?: string; tag?: string; sort: string; order: string }): string {
+  return `studio:${query.status ?? ''}:${query.tag ?? ''}:${query.sort}:${query.order}`;
 }
 
 /** A post carries at most this many different tags. */
@@ -71,12 +71,12 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         querystring: StudioPostQuery,
         response: {
           200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse),
-          ...errors({ 400: 'A bad `limit`, `cursor`, `status` or `tag`, a cursor from another query, a repeated or unknown query parameter.' }),
+          ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
         },
       },
     },
     async (request, reply) => {
-      const { query } = request;
+      const query = { ...request.query, sort: request.query.sort ?? 'updatedAt', order: request.query.order ?? 'desc' };
       const scope = studioScope(query);
       const limit = query.limit === undefined ? defaultLimit : Number(query.limit);
       let after;
@@ -85,7 +85,8 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         // The same answer as a cursor the schema rejects (problem.ts).
         if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
       }
-      const page = await store.listStudioPosts({ limit, after, status: query.status, tag: query.tag });
+      const { status, tag, sort, order } = query;
+      const page = await store.listStudioPosts({ limit, after, status, tag, sort, order });
       return { items: page.items, nextCursor: page.next && encodeCursor(scope, page.next) };
     },
   );

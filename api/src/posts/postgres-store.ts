@@ -23,8 +23,18 @@ const tagsColumn = sql<TagRef[]>`COALESCE(
 const selection = [...columns, tagsColumn] as const;
 const summaryColumns = columns.filter((column) => column !== 'body');
 
-/** The studio list's sort value as text with all six fractional digits, for its cursor. */
-const sortValueText = sql<string>`to_char(posts.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
+/**
+ * The studio list's sort columns and directions (design.md §3). Only these
+ * fixed keys reach the SQL: the request's text never does.
+ */
+const studioSortColumns = { updatedAt: 'updated_at', createdAt: 'created_at' } as const;
+const studioOrders = { desc: { direction: 'desc', after: '<' }, asc: { direction: 'asc', after: '>' } } as const;
+
+/** A sort column as text with all six fractional digits, for the cursor. */
+function sortValueText(column: string) {
+  const ref = sql.ref(`posts.${column}`);
+  return sql<string>`to_char(${ref} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
+}
 
 type Row = Pick<Selectable<PostsTable>, (typeof columns)[number]> & { tags: TagRef[] };
 
@@ -179,16 +189,21 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       // No body: up to 100 000 characters per post that the list doesn't show.
       // id breaks ties, so every post has one place in the order. One row more
       // than the page says whether a next page exists (design.md §3).
-      let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText]);
+      const column = studioSortColumns[query.sort];
+      const columnPath = `posts.${column}`;
+      const { direction, after: comparison } = studioOrders[query.order];
+      let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText(column)]);
       const { after, status, tag } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
       if (after?.value != null) {
-        select = select.where(sql<boolean>`(posts.updated_at, posts.id) < (${after.value}::timestamptz, ${after.id}::uuid)`);
+        select = select.where(
+          sql<boolean>`(${sql.ref(columnPath)}, posts.id) ${sql.raw(comparison)} (${after.value}::timestamptz, ${after.id}::uuid)`,
+        );
       }
       const rows = await select
-        .orderBy('updated_at', 'desc')
-        .orderBy('id', 'desc')
+        .orderBy(column, direction)
+        .orderBy('id', direction)
         .limit(query.limit + 1)
         .execute();
       const items = rows.slice(0, query.limit);

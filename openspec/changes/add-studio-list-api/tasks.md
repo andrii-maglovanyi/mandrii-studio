@@ -56,7 +56,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
 
 ## 5. Sorting
 
-- [ ] 5.1 Add `sort` (`updatedAt`, `createdAt`) and `order`. Start with a failing test: posts A, B, C created in that order, then A changed, `GET /studio/posts?sort=createdAt&order=asc` gives A, B, C. Then add tests:
+- [x] 5.1 Add `sort` (`updatedAt`, `createdAt`) and `order`. Start with a failing test: posts A, B, C created in that order, then A changed, `GET /studio/posts?sort=createdAt&order=asc` gives A, B, C. Then add tests:
   - `sort=createdAt` (default `desc`) gives C, B, A; `sort=updatedAt&order=asc` gives B, C, A
   - a walk with `order=asc&limit=1` over two posts with an identical `created_at` sees each once
   - `sort=title` and `order=up`: 400 naming the parameter with the allowed values

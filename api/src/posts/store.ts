@@ -72,7 +72,7 @@ export interface Post {
 /** A post in the owner's list: everything but the body. */
 export type StudioPostSummary = Omit<Post, 'body'>;
 
-/** Which page of the owner's list to read: at most `limit` posts, last updated first. */
+/** Which page of the owner's list to read: at most `limit` posts, in the chosen order. */
 export interface StudioPostQuery {
   limit: number;
   after?: Position;
@@ -80,6 +80,8 @@ export interface StudioPostQuery {
   status?: Post['status'];
   /** Only posts carrying the tag with this slug. */
   tag?: string;
+  sort: 'updatedAt' | 'createdAt';
+  order: 'desc' | 'asc';
 }
 
 export interface NewPost {

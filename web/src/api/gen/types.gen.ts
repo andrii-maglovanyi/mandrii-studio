@@ -279,13 +279,21 @@ export type ListStudioPostsData = {
          * Only posts with the tag that has this slug. Default: any tags.
          */
         tag?: string;
+        /**
+         * The time to sort by. Default updatedAt.
+         */
+        sort?: 'updatedAt' | 'createdAt';
+        /**
+         * Newest (desc) or oldest (asc) first. Default desc.
+         */
+        order?: 'desc' | 'asc';
     };
     url: '/studio/posts';
 };
 
 export type ListStudioPostsErrors = {
     /**
-     * A bad `limit`, `cursor`, `status` or `tag`, a cursor from another query, a repeated or unknown query parameter.
+     * A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.
      */
     400: Problem;
     /**

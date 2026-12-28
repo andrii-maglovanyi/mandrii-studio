@@ -138,6 +138,8 @@ describe('named components', () => {
       { in: 'query', name: 'cursor', isRef: false },
       { in: 'query', name: 'status', isRef: false },
       { in: 'query', name: 'tag', isRef: false },
+      { in: 'query', name: 'sort', isRef: false },
+      { in: 'query', name: 'order', isRef: false },
     ]);
   });
 
