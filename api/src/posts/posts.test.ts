@@ -1087,6 +1087,7 @@ describe('internal fields never leave the server', () => {
         const post = await inner.getPublishedPost(slug);
         return post && Object.assign({ internalNote: 'do not publish', id: 'internal-id', status: 'published' }, post);
       },
+      countStudioPosts: async (query) => Object.assign({ internalNote: 'do not publish' }, await inner.countStudioPosts(query)),
       unpublish: (id) => inner.unpublish(id),
       remove: (id) => inner.remove(id),
     };
@@ -1111,11 +1112,12 @@ describe('internal fields never leave the server', () => {
       await app.inject({ method: 'GET', url: '/tags/go/posts' }),
       await app.inject({ method: 'GET', url: '/posts' }),
       await app.inject({ method: 'GET', url: '/posts/hello-world' }),
+      await app.inject({ method: 'GET', url: '/studio/posts/counts' }),
     );
 
-    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200, 200, 200, 200, 200, 200, 200]);
+    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200]);
     // The public post also drops the id and status the store may hold.
-    expect(Object.keys(responses.at(-1)?.json<object>() ?? {}).toSorted((a, b) => a.localeCompare(b))).toEqual(['body', 'publishedAt', 'slug', 'tags', 'title']);
+    expect(Object.keys(responses.at(-2)?.json<object>() ?? {}).toSorted((a, b) => a.localeCompare(b))).toEqual(['body', 'publishedAt', 'slug', 'tags', 'title']);
     for (const res of responses) {
       expect(res.body).not.toContain('internalNote');
       expect(res.body).not.toContain('do not publish');

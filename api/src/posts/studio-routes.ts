@@ -6,7 +6,17 @@ import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
 import { cursorMessage, type FieldError, sendRejectedProblem } from '../problem.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostResponse, StudioPostPageResponse, StudioPostQuery, TagsBody } from './schemas.js';
+import {
+  IdParams,
+  NewPostBody,
+  PostChangesBody,
+  PostResponse,
+  StudioPostCountsQuery,
+  StudioPostCountsResponse,
+  StudioPostPageResponse,
+  StudioPostQuery,
+  TagsBody,
+} from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -105,6 +115,22 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
       const page = await store.listStudioPosts({ limit, after, status, tag, words, sort, order });
       return { items: page.items, nextCursor: page.next && encodeCursor(scope, page.next) };
     },
+  );
+
+  // A static path, so Fastify's router tries it before `/posts/:id` (design.md §6).
+  app.get(
+    '/posts/counts',
+    {
+      schema: {
+        ...operation('countStudioPosts', 'studio', 'Count posts per status'),
+        querystring: StudioPostCountsQuery,
+        response: {
+          200: json('How many posts have each status.', StudioPostCountsResponse),
+          ...errors({ 400: 'A repeated or unknown query parameter.' }),
+        },
+      },
+    },
+    async () => store.countStudioPosts({}),
   );
 
   app.get(

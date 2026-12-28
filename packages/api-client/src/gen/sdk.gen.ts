@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreatePostData, CreatePostErrors, CreatePostResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetPostData, GetPostErrors, GetPostResponses, GetStudioPostData, GetStudioPostErrors, GetStudioPostResponses, ListPostsData, ListPostsErrors, ListPostsResponses, ListPostsWithTagData, ListPostsWithTagErrors, ListPostsWithTagResponses, ListStudioPostsData, ListStudioPostsErrors, ListStudioPostsResponses, ListTagsData, ListTagsErrors, ListTagsResponses, PublishPostData, PublishPostErrors, PublishPostResponses, SendContactMessageData, SendContactMessageErrors, SendContactMessageResponses, SetPostTagsData, SetPostTagsErrors, SetPostTagsResponses, UnpublishPostData, UnpublishPostErrors, UnpublishPostResponses, UpdatePostData, UpdatePostErrors, UpdatePostResponses } from './types.gen';
+import type { CountStudioPostsData, CountStudioPostsErrors, CountStudioPostsResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetPostData, GetPostErrors, GetPostResponses, GetStudioPostData, GetStudioPostErrors, GetStudioPostResponses, ListPostsData, ListPostsErrors, ListPostsResponses, ListPostsWithTagData, ListPostsWithTagErrors, ListPostsWithTagResponses, ListStudioPostsData, ListStudioPostsErrors, ListStudioPostsResponses, ListTagsData, ListTagsErrors, ListTagsResponses, PublishPostData, PublishPostErrors, PublishPostResponses, SendContactMessageData, SendContactMessageErrors, SendContactMessageResponses, SetPostTagsData, SetPostTagsErrors, SetPostTagsResponses, UnpublishPostData, UnpublishPostErrors, UnpublishPostResponses, UpdatePostData, UpdatePostErrors, UpdatePostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -63,6 +63,13 @@ export const createPost = <ThrowOnError extends boolean = false>(options: Option
         ...options.headers
     }
 });
+
+/**
+ * Count posts per status
+ *
+ * Intended for owner use; currently unauthenticated.
+ */
+export const countStudioPosts = <ThrowOnError extends boolean = false>(options?: Options<CountStudioPostsData, ThrowOnError>): RequestResult<CountStudioPostsResponses, CountStudioPostsErrors, ThrowOnError> => (options?.client ?? client).get<CountStudioPostsResponses, CountStudioPostsErrors, ThrowOnError>({ url: '/studio/posts/counts', ...options });
 
 /**
  * Delete a post

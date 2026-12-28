@@ -167,6 +167,15 @@ export const StudioPostQuery = Type.Object(
   { additionalProperties: false },
 );
 
+/** GET /studio/posts/counts: how many posts have each status (design.md §6). */
+export const StudioPostCountsResponse = Type.Object(
+  { draft: Type.Integer(), published: Type.Integer() },
+  { additionalProperties: false },
+);
+
+/** GET /studio/posts/counts query. */
+export const StudioPostCountsQuery = Type.Object({}, { additionalProperties: false });
+
 /** A page of a public list. `nextCursor` is null on the last page. */
 export const PublishedPostPageResponse = Type.Object(
   { items: Type.Array(PublishedPostSummaryResponse), nextCursor: Type.Union([Type.String(), Type.Null()]) },

@@ -37,6 +37,11 @@ export type StudioPostPage = {
     nextCursor: string | null;
 };
 
+export type StudioPostCounts = {
+    draft: number;
+    published: number;
+};
+
 export type PostSummary = {
     slug: string;
     title: string | null;
@@ -357,6 +362,35 @@ export type CreatePostResponses = {
 };
 
 export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
+
+export type CountStudioPostsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/studio/posts/counts';
+};
+
+export type CountStudioPostsErrors = {
+    /**
+     * A repeated or unknown query parameter.
+     */
+    400: Problem;
+    /**
+     * Any other error, such as 500 when the server fails.
+     */
+    default: Problem;
+};
+
+export type CountStudioPostsError = CountStudioPostsErrors[keyof CountStudioPostsErrors];
+
+export type CountStudioPostsResponses = {
+    /**
+     * How many posts have each status.
+     */
+    200: StudioPostCounts;
+};
+
+export type CountStudioPostsResponse = CountStudioPostsResponses[keyof CountStudioPostsResponses];
 
 export type DeletePostData = {
     body?: never;

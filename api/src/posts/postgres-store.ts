@@ -247,6 +247,18 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       };
     },
 
+    async countStudioPosts() {
+      const rows = await db
+        .selectFrom('posts')
+        .select(['posts.status', sql<string>`count(*)`.as('count')])
+        .groupBy('posts.status')
+        .execute();
+      // A status no post has has no row. pg returns a bigint count as a string.
+      const counts = { draft: 0, published: 0 };
+      for (const row of rows) counts[row.status] = Number(row.count);
+      return counts;
+    },
+
     async get(id) {
       if (!postId.test(id)) return undefined;
       const row = await db.selectFrom('posts').select(selection).where('id', '=', id).executeTakeFirst();

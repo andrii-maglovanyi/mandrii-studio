@@ -130,6 +130,17 @@ components:
             - type: string
             - type: "null"
       additionalProperties: false
+    StudioPostCounts:
+      type: object
+      required:
+        - draft
+        - published
+      properties:
+        draft:
+          type: integer
+        published:
+          type: integer
+      additionalProperties: false
     PostSummary:
       type: object
       required:
@@ -642,6 +653,32 @@ paths:
         "415":
           description: The body has a media type the API does not read (it expects
             `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /studio/posts/counts:
+    get:
+      operationId: countStudioPosts
+      summary: Count posts per status
+      tags:
+        - studio
+      description: Intended for owner use; currently unauthenticated.
+      responses:
+        "200":
+          description: How many posts have each status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioPostCounts"
+        "400":
+          description: A repeated or unknown query parameter.
           content:
             application/problem+json:
               schema:

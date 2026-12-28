@@ -64,6 +64,7 @@ describe('the OpenAPI document', () => {
         'GET /tags',
         'GET /tags/{slug}/posts',
         'GET /studio/posts',
+        'GET /studio/posts/counts',
         'POST /studio/posts',
         'GET /studio/posts/{id}',
         'PATCH /studio/posts/{id}',
@@ -119,6 +120,16 @@ describe('named components', () => {
   ])('names the request body of %s %s', (method, path, name) => {
     const body = operation(method, path).requestBody as { content?: Record<string, { schema?: unknown }> };
     expect(body.content?.['application/json']?.schema).toEqual({ $ref: `#/components/schemas/${name}` });
+  });
+
+  it('names the post counts and references them from their response', () => {
+    expect(jsonSchemaOf('get', '/studio/posts/counts', '200')).toEqual({ $ref: '#/components/schemas/StudioPostCounts' });
+    expect(components().StudioPostCounts).toEqual({
+      type: 'object',
+      properties: { draft: { type: 'integer' }, published: { type: 'integer' } },
+      required: ['draft', 'published'],
+      additionalProperties: false,
+    });
   });
 
   it('keeps path and query parameters expanded', () => {
@@ -193,6 +204,7 @@ describe('named components', () => {
       'PostSummary',
       'Problem',
       'PublicPost',
+      'StudioPostCounts',
       'StudioPostPage',
       'StudioPostSummary',
       'Tag',
@@ -350,6 +362,7 @@ describe('operation names', () => {
     ['get', '/tags', 'listTags', 'public'],
     ['get', '/tags/{slug}/posts', 'listPostsWithTag', 'public'],
     ['get', '/studio/posts', 'listStudioPosts', 'studio'],
+    ['get', '/studio/posts/counts', 'countStudioPosts', 'studio'],
     ['post', '/studio/posts', 'createPost', 'studio'],
     ['get', '/studio/posts/{id}', 'getStudioPost', 'studio'],
     ['patch', '/studio/posts/{id}', 'updatePost', 'studio'],

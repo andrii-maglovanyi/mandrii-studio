@@ -40,7 +40,7 @@ Every task that changes a route or schema also regenerates the contract and the 
 
 ## 2. Post counts
 
-- [ ] 2.1 Add `GET /studio/posts/counts` with totals. Start with a failing test in `api/src/posts/studio-counts.test.ts`: 3 drafts and 2 published posts give 200 with exactly `{ "draft": 3, "published": 2 }` ("Totals"; before the route exists it answers 404 from `/:id`, an assertion failure). Then add tests:
+- [x] 2.1 Add `GET /studio/posts/counts` with totals. Start with a failing test in `api/src/posts/studio-counts.test.ts`: 3 drafts and 2 published posts give 200 with exactly `{ "draft": 3, "published": 2 }` ("Totals"; before the route exists it answers 404 from `/:id`, an assertion failure). Then add tests:
   - no posts: `{ "draft": 0, "published": 0 }`
   - a published-then-unpublished post counts as a draft
 
