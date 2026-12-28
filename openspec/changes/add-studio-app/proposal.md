@@ -6,11 +6,11 @@ The API can list every post with filters and sorting (`GET /studio/posts`, merge
 
 ## What Changes
 
-- New npm workspace `studio/`: a Next.js 16 app (React 19, App Router, TypeScript), the same framework and versions as `web/`. Its `dev` and `start` commands listen on `127.0.0.1:3002` only, because the API's studio routes are unauthenticated; Next listens on every address by default.
+- New npm workspace `studio/` (`@mandrii/studio`): a Next.js 16 app (React 19, App Router, TypeScript), the same framework and versions as `web/`. Its `dev` and `start` commands listen on `127.0.0.1:3002` only, because the API's studio routes are unauthenticated; Next listens on every address by default. It also answers only requests whose `Host` is `127.0.0.1` or `localhost` (421 otherwise), so a web page in the owner's browser can't reach it through DNS rebinding.
 - `/` lists posts of every status, 20 per page, last updated first. Each post shows its title (a link to `/posts/{id}`), its status in words, its tag names and the date it is sorted by, with London time.
 - A plain GET form filters by status and sorts by last updated, created or published date, newest or oldest first. Each tag in the list links to the list filtered by that tag; the active tag shows with a link that removes it. Changing a filter starts again from the first page.
 - "Next page" follows the API's `nextCursor` and keeps the filters; later pages also have a "First page" link.
-- A link with a value the API wouldn't accept shows a short message and a link to all posts, without calling the API. A page link the API rejects (a cursor from another query) shows a message and a link to the first page with the same filters. An empty list says whether there are no posts at all or none match the filters.
+- A link with a value the API wouldn't accept shows a short message and a link to all posts, without calling the API. A page link the API rejects (a cursor from another query) shows a message and a link to the first page with the same filters. An empty list says whether there are no posts at all, none match the filters, or no more follow.
 - Every load reads the API fresh: the studio caches nothing.
 - An unknown address (including `/posts/{id}` until the editor change builds it) gets the studio's 404 page. An API failure or a missing `API_URL` gets an error page with status 500 and no technical detail.
 - The layout works at phone and laptop widths, needs no JavaScript, and uses no UI library.
@@ -46,6 +46,6 @@ The API can list every post with filters and sorting (`GET /studio/posts`, merge
 - `eslint.config.js`: Next's rules also for `studio/**`; ignores for the studio's build output and the client's new path.
 - `.gitignore`: the studio's `next-env.d.ts` and Playwright output.
 - `.github/dependabot.yml`: the comment naming the generated client's path.
-- Docs: root `README.md`, `web/README.md` (the client section), new `studio/README.md` and `packages/api-client/README.md`, `docs/backlog.md`.
+- Docs: root `README.md`, `web/README.md` (the client section), new `studio/README.md` and `packages/api-client/README.md`, `docs/backlog.md` (`GET /studio/tags`, and the same `Host` check for the API, which has the DNS-rebinding exposure today).
 - Specs: new `studio-site`; `ci` modified.
 - No API change, no migration, no CI workflow change.

@@ -15,6 +15,16 @@ Checked in explore (2026-12-28), in a scratch worktree of `main` at 6042dc7 with
 - `tsc` passes in the package and in `web/`; `vitest` passes in both (2 and 43 tests); `next build` of `web/` succeeds; all 41 web page tests pass; `eslint .` is clean with the ignore moved. No `transpilePackages` was needed: Next's docs (`next-config-js/transpilePackages.md`, 16.5.3) say Turbopack compiles workspace packages automatically.
 - `en-GB` with `month: 'short'` writes September as `Sept` (ICU's current data). Accepted.
 
+Checked in the plan review (2026-12-28), with `next start` and `PORT=3299`:
+
+| Probe | Without `-H` | With `-H 127.0.0.1` |
+|---|---|---|
+| `127.0.0.1` | connected | connected |
+| `::1` | connected | `ECONNREFUSED` |
+| the machine's LAN IPv4 addresses | connected | `ECONNREFUSED` |
+
+Without `-H`, Next binds a dual-stack wildcard, so `[::1]` tells a loopback-only bind from a wildcard one on macOS and on Linux runners. (`127.0.0.2` times out either way on macOS, so it proves nothing.) The review also found that under `Referrer-Policy: no-referrer` Chromium sends `Origin: null` on a plain `<form method=post>`, and Next 16.5.3's Server Action handler then refuses the request (`action-handler.js`: host `'null'` doesn't match `Host`); `same-origin` keeps the real `Origin`.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -61,6 +71,7 @@ studio/
   playwright.config.ts  testDir: e2e
   PRODUCT.md            product facts for Impeccable
   src/
+    proxy.ts            the Host check (§2)
     app/                layout.tsx, page.tsx, not-found.tsx, error.tsx, *.module.css
     api/posts.ts        the one call the list makes (§3)
     list/query.ts       reading the address and building links (§4)
@@ -70,10 +81,16 @@ studio/
 
 Versions are the ones `web/` pins: `next` 16.5.3, `react` and `react-dom` ^19.3.1, `@types/react`, `@types/react-dom`, `@types/node`, `vitest` and `@playwright/test` 1.66.1. Playwright must stay the same version in both apps: CI installs the Chromium build of one version (ci spec).
 
-**Listening.** `dev` is `next dev -H 127.0.0.1 -p ${PORT:-3002}` and `start` is `next start -H 127.0.0.1 -p ${PORT:-3002}`. npm runs scripts with `sh` on macOS and Linux, which expands the default; Windows isn't a target. 3002 keeps clear of the API (3000) and the site's dev server (3001 in `web/README.md`). The page tests start their servers through `npm run start` with `PORT` set, so the tested command is the real one (§7).
+**Listening.** The package is `@mandrii/studio` (as `web/` is `@mandrii/web`); `-w studio` works by path. `dev` is `next dev -H 127.0.0.1 -p ${PORT:-3002}` and `start` is `next start -H 127.0.0.1 -p ${PORT:-3002}`. npm runs scripts with `sh` on macOS and Linux, which expands the default; Windows isn't a target. 3002 keeps clear of the API (3000) and the site's dev server (3001 in `web/README.md`). The page tests start their servers through `npm run start` with `PORT` set, so the tested command is the real one (§7).
 
 - Over relying on the README to say `-H 127.0.0.1`: one forgotten flag exposes unauthenticated write routes (later) to the network.
-- Over a check in the app (refuse requests not from loopback): the binding already refuses them, with less code.
+- Over a check in the app that refuses clients not on loopback: the binding already refuses them, with less code.
+
+`studio/README.md` says to open `http://127.0.0.1:3002`: `localhost` can resolve to `::1`, which the bind refuses.
+
+**DNS rebinding.** Binding to 127.0.0.1 stops other machines, not a web page open in the owner's browser: its domain can be re-pointed at 127.0.0.1, and its scripts then read `http://evil.example:3002/` as their own origin, drafts included. `next start` doesn't check `Host`. So `src/proxy.ts` (Next 16's name for middleware), with no `matcher` so it runs on every request, answers 421 Misdirected Request in plain text unless the `Host` header's name, without the port, is `127.0.0.1` or `localhost`. Rebinding traffic comes from loopback, so only the `Host` check stops it. The API on 127.0.0.1:3000 has the same exposure today, with write routes; that is outside this change and goes to the backlog. When the studio is deployed, the allowed name becomes its configured host name.
+
+- Over checking only the port, or allowing any `Host` with a loopback IP: an attacker's domain carries the same port and connects over loopback.
 
 ### 3. Calling the API
 
@@ -93,7 +110,7 @@ Versions are the ones `web/` pins: `next` 16.5.3, `react` and `react-dom` ^19.3.
 
 `src/list/query.ts` holds two pure functions, unit-tested:
 
-- `readListQuery(searchParams)` returns `{ kind: 'ok', query }` or `{ kind: 'invalid' }`. It reads only `status`, `tag`, `sort`, `order` and `cursor`; any other parameter is ignored (never forwarded: the API would answer 400). An empty value counts as not given, because the form's "All" option sends `status=`. A repeated parameter, a value outside the contract's enum, a tag or cursor not matching its pattern or over its length is invalid. Patterns are written as plain checks, like `isPossibleSlug` in `web/`, without the nested regex.
+- `readListQuery(searchParams)` returns `{ kind: 'ok', query }` or `{ kind: 'invalid' }`. It reads only `status`, `tag`, `sort`, `order` and `cursor`; any other parameter is ignored (never forwarded: the API would answer 400). Repetition is counted first, empty values included, so `?status=&status=draft` is invalid. A single empty value then counts as not given, because the form's "All" option sends `status=`. A value outside the contract's enum, a tag not matching its pattern (written as plain checks, like `isPossibleSlug` in `web/`, without the nested regex) or over 100 characters, and a cursor over 400 characters are invalid. The cursor's characters aren't checked: `api/README.md` says it is opaque ("don't build or read it"), as `web/` treats it. A mangled cursor gets the API's 400 and so the "no longer works" message with "First page", which suits it better than "isn't valid".
 - `listHref(query)` builds `/` plus the non-default values in a fixed order (`status`, `tag`, `sort`, `order`, `cursor`), each URL-encoded. The tag links, the "remove tag" link, "Next page", "First page" and "Clear filters" all come from it, so they can't disagree about what a default is.
 
 The contract's values are repeated here rather than read from the generated types at run time: the generated client has types, not validators. A test feeds each enum value from a typed list (`satisfies` the generated union), so a contract change that adds a value fails `typecheck`.
@@ -127,8 +144,8 @@ What this page needs (a form, three selects, links, a list) native HTML already 
 - `layout.tsx`: `<html lang="en">`, the header, `metadata.title` template `%s · Mandrii Studio` (default `Mandrii Studio`); the list's title is `Posts`.
 - `page.tsx` reads `searchParams`, runs `readListQuery`, and renders the "isn't valid" message without calling the API when it's invalid. Otherwise it calls `listPosts` and renders the page or the "no longer works" message. Both messages are part of the page with status 200, so they show without JavaScript; a 404 would hide them until hydration (ADR-004, consequences), and status codes matter little to the owner.
 - `not-found.tsx` and `error.tsx` as in `web/`: status 404 and 500 in the first response, text after hydration. `error.tsx` is a Client Component, as Next requires, and shows nothing from the error.
-- `next.config.ts`: `poweredByHeader: false`; `headers()` sends `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` on every path. The studio's addresses carry the owner's filters and, once deployed, its host name; nothing about them needs to reach another site, so no referrer at all (stricter than the site's `strict-origin-when-cross-origin`). The same `agentRules: false` and `experimental.agentUpgrade: false` as `web/`, so `next dev` writes no `studio/AGENTS.md`.
-- Dates: `Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/London' })` gives `27 Dec 2026, 23:30`. The label follows `sort`: "Updated", "Created" or "Published"; a null `publishedAt` gives "Not published".
+- `next.config.ts`: `poweredByHeader: false`; `headers()` sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and `X-Frame-Options: DENY` on every path. The studio's addresses carry the owner's filters and, once deployed, its host name, so no referrer leaves the studio (stricter than the site's `strict-origin-when-cross-origin`). Not `no-referrer`: it makes Chromium send `Origin: null` on plain form posts, which the editor's Server Action forms would need (Context). `DENY` stops another page framing the studio before it has write actions to click. The same `agentRules: false` and `experimental.agentUpgrade: false` as `web/`, so `next dev` writes no `studio/AGENTS.md`.
+- Dates: `Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/London' })` gives `27 Dec 2026, 23:30`. The label follows `sort`: "Updated", "Created" or "First published" (an unpublished post keeps its date, so a draft next to "Published 1 Jan" would contradict its status); a null `publishedAt` gives "Not published".
 
 ### 8. Tests
 
@@ -142,11 +159,13 @@ What this page needs (a form, three selects, links, a list) native HTML already 
 | `npm run start`, `PORT=3201`, `API_URL` → 4020`/empty` | 3201 | the empty list |
 | `npm run start`, `PORT=3202`, `API_URL` → 4029 (nothing listens) | 3202 | the unreachable API |
 
-- The fake API checks the query the way the API does: only the five parameters (no `limit` from the studio either), each at most once, values from the contract, else 400. So a test that passes proves the studio sent a valid request. It records each request (method, path, query) at `GET /__requests`. Scenarios are chosen by the request: a fixed set of posts filtered and sorted in the fake by `status`, `tag` and `sort`; `tag=boom` answers 500 with a secret `detail`; `cursor=stale` answers 400; one cursor has `+`, `/` and `=` (outside the contract, as in `web/`; the fake accepts it so the encoding can be tested). Fixtures are typed with `satisfies StudioPostPage` from `@mandrii/api-client`.
+- The fake API checks the query the way the API does: only the five parameters (no `limit` from the studio either), each at most once, values from the contract, else 400. So a test that passes proves the studio sent a valid request. It records each request (method, path, query) at `GET /__requests`. It doesn't filter or sort: it answers canned pages keyed by the query string the studio is expected to send (as `web/`'s fake keys pages by cursor), and any other valid query gets an empty page. Pages list posts in an order no sort would give, so a test proves the studio keeps the API's order. `tag=boom` answers 500 with a secret `detail`; `cursor=stale` answers 400; one cursor has `+`, `/` and `=` (outside the contract, as in `web/`; the studio doesn't check a cursor's characters, so the encoding can be tested). Fixtures are typed with `satisfies StudioPostPage` from `@mandrii/api-client`.
 - The studio caches nothing, so the fake API's state never matters and tests can run in any order; the suite still uses one worker because tests read the shared request log. Each test that counts requests uses a query no other test sends.
 - Successful pages are checked in a context with JavaScript turned off, as in `web/`. The 404 and error pages are checked with JavaScript on for their text, and with `request.get` for the status and for the absence of `detail` and stack traces.
-- **Binding.** One test opens the 3200 server on a non-loopback IPv4 address of the machine (`os.networkInterfaces()`) and expects the connection refused, and on `127.0.0.1` expects 200. A machine with no other address can't run it: it then fails when `CI` is set (a runner always has one) and is skipped locally, with the reason in the skip message. A Vitest test checks that both `dev` and `start` in `studio/package.json` carry `-H 127.0.0.1` and `${PORT:-3002}`, since only `start` is exercised by the page tests.
-- **Phone width.** One test at 375 × 812 with the longest-title fixture and 5 tags checks `document.documentElement.scrollWidth <= innerWidth` and that each post's title, status, date and tags are visible.
+- **Binding.** One test connects to the 3200 server on `127.0.0.1` (200), and on `::1` and every non-internal IPv4 address of the machine (`os.networkInterfaces()`), expecting exactly `ECONNREFUSED` on each. `::1` exists on macOS and Linux runners, so the test always runs: there is no skip, and a missing `::1` fails on the wrong error code instead of passing. A Vitest test checks that both `dev` and `start` in `studio/package.json` carry `-H 127.0.0.1` and `${PORT:-3002}`, since only `start` is exercised by the page tests.
+- **Host check.** A `request.get` with `Host: evil.example:3200` gets 421 and records no API request; `localhost` and `127.0.0.1` get 200.
+- **Phone width.** One test at 375 × 812 with a fixture whose title has a 60-character word with no break and 5 tags checks `document.documentElement.scrollWidth <= innerWidth` and that each post's title, status, date and tags are visible. Without `overflow-wrap: anywhere` the long word overflows, so the test can go red.
+- **Freshness** is a characterization test: reading `searchParams` already renders per request and Next 16 doesn't cache `fetch` by default, so removing `cache: 'no-store'` leaves it green. It is proven able to fail by wrapping the call in `unstable_cache`, which keeps the first answer.
 
 ### 9. Lint, CI and the detector
 
@@ -160,6 +179,7 @@ These tasks change setup, move code or add test harnesses, with no behaviour of 
 
 - 1.1, moving the client: a refactor that keeps every assertion. The drift test, the 43 web unit tests and the 41 page tests guard it; the drift test is proven able to fail after the move.
 - 2.1, the bare `studio/` workspace; 2.2, the lint config (checked with a probe); 2.3, the Playwright harness and fake API (checked by a smoke test and a fixture type break).
+- 4.6's freshness test is a characterization test (§8), proven able to fail with `unstable_cache`.
 
 ## Risks / Trade-offs
 
@@ -168,6 +188,7 @@ These tasks change setup, move code or add test harnesses, with no behaviour of 
 - [The binding test can't run on a machine with only a loopback address] → It fails in CI rather than skipping, and the package-script test covers the flag everywhere.
 - [The studio's checks duplicate the contract's enums and patterns] → Typed against the generated unions, so a new value fails `typecheck`; a changed pattern would show up as a 400, which the page tests' strict fake API mirrors.
 - [Error and 404 text needs JavaScript (Next streams it)] → Same as `web/` and accepted in ADR-004; the bad-link and stale-link messages are normal page content and work without it.
+- [Playwright and Next pinned in two workspaces can drift apart] → A mismatch fails CI loudly (`npx playwright install` installs one version's browser); Dependabot's grouped PR bumps both together.
 - [`/posts/{id}` links lead to a 404 until the editor exists] → The studio is local and used by the owner only, who knows; the next change builds the page.
 
 ## Migration Plan

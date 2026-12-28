@@ -29,7 +29,7 @@ The studio's development and production commands SHALL listen on `127.0.0.1` onl
 - **THEN** `/` responds 500 with the error page
 
 ### Requirement: Dates show London date and time
-The date of each post SHALL show as day, short month name, year, and 24-hour time (`28 Dec 2026, 14:05`) in the `Europe/London` time zone, whatever time zone the server runs in, labelled with what it is ("Updated", "Created" or "Published"). The `<time>` element's `dateTime` SHALL be the API's value unchanged. A post never published, sorted by publication date, SHALL say "Not published".
+The date of each post SHALL show as day, short month name, year, and 24-hour time (`28 Dec 2026, 14:05`) in the `Europe/London` time zone, whatever time zone the server runs in, labelled with what it is ("Updated", "Created" or "First published", since a post keeps its first publication date when unpublished). The `<time>` element's `dateTime` SHALL be the API's value unchanged. A post never published, sorted by publication date, SHALL say "Not published".
 
 #### Scenario: Winter time
 - **WHEN** a post's `updatedAt` is `2026-12-27T23:30:00.000Z`
@@ -47,8 +47,12 @@ The date of each post SHALL show as day, short month name, year, and 24-hour tim
 The list SHALL have a form, sent with GET to `/`, to choose the status (all, drafts, published), the date to sort by (last updated, created, published) and the order (newest or oldest first). The form SHALL show the current choices and keep an active tag filter. Choosing again SHALL show the first page. The studio SHALL send the API only the choices that differ from its defaults.
 
 #### Scenario: Drafts, oldest created first
-- **WHEN** the owner chooses drafts, created and oldest first, and sends the form
+- **WHEN** the owner, on a page opened with a cursor, chooses drafts, created and oldest first, and sends the form
 - **THEN** the API receives `status=draft`, `sort=createdAt` and `order=asc`, no `cursor`, and the form shows those choices
+
+#### Scenario: Keeps the tag
+- **WHEN** the owner, on `/?tag=go`, chooses drafts and sends the form
+- **THEN** the API receives `status=draft` and `tag=go`
 
 #### Scenario: Defaults
 - **WHEN** the owner sends the form with all statuses, last updated and newest first
@@ -85,7 +89,7 @@ When the API's `nextCursor` is not null, the list SHALL end with a "Next page" l
 - **THEN** the page has no "Next page" link
 
 ### Requirement: Links with bad values
-When `status`, `tag`, `sort`, `order` or `cursor` in the page's address is given more than once or has a value the API's contract doesn't allow, the page SHALL say the link isn't valid, offer a link to all posts and SHALL NOT call the API. An empty value SHALL count as not given.
+When `status`, `tag`, `sort`, `order` or `cursor` in the page's address is given more than once, when `status`, `tag`, `sort` or `order` has a value the API's contract doesn't allow, or when `cursor` is over 400 characters, the page SHALL say the link isn't valid, offer a link to all posts and SHALL NOT call the API. A single empty value SHALL count as not given. The cursor is opaque: its characters are left to the API.
 
 #### Scenario: Unknown status
 - **WHEN** the owner opens `/?status=archived`
@@ -99,15 +103,19 @@ When `status`, `tag`, `sort`, `order` or `cursor` in the page's address is given
 - **WHEN** the owner opens `/?status=&sort=`
 - **THEN** the page shows the default list, and the API receives no `status` or `sort`
 
+#### Scenario: Repeated with an empty value
+- **WHEN** the owner opens `/?status=&status=draft`
+- **THEN** the page says the link isn't valid, and the API receives no request
+
 ### Requirement: Page links the API rejects
 When the API answers 400 to a request with a cursor, the page SHALL say the page link no longer works and offer a "First page" link with the same status, tag, sort and order. A 400 to a request without a cursor SHALL get the error page.
 
 #### Scenario: Cursor from another query
-- **WHEN** the owner opens `/?status=draft&cursor=c` and the API answers 400
+- **WHEN** the owner opens `/?status=draft&cursor=stale` and the API answers 400
 - **THEN** the page says the page link no longer works and links to `/?status=draft`
 
 ### Requirement: Empty lists
-With no posts at all and no filter, the list SHALL say there are no posts yet. With a status or tag filter that matches no post, it SHALL say no posts match the filters and offer a link to all posts.
+On a first page with no filter and no posts, the list SHALL say there are no posts yet. On a first page with a status or tag filter that matches no post, it SHALL say no posts match the filters and offer a link to all posts. On an empty page opened with a cursor, it SHALL say there are no more posts and offer the "First page" link.
 
 #### Scenario: No posts
 - **WHEN** the API returns no posts for `GET /studio/posts`
@@ -116,6 +124,10 @@ With no posts at all and no filter, the list SHALL say there are no posts yet. W
 #### Scenario: No match
 - **WHEN** the API returns no posts for `status=published`
 - **THEN** the page says no posts match the filters and links to `/`
+
+#### Scenario: Empty later page
+- **WHEN** the owner opens a page with a cursor and the API returns no posts and `nextCursor: null` (the posts after the previous page were deleted)
+- **THEN** the page says there are no more posts and has a "First page" link
 
 ### Requirement: The list is always current
 Every load of the list SHALL request the API anew. The studio SHALL NOT serve an earlier answer.
@@ -151,8 +163,23 @@ The list, its form, its tag links and its paging links SHALL work with JavaScrip
 - **THEN** the page is no wider than the screen, and each post's title, status, tags and date are visible
 
 ### Requirement: Response headers
-Every studio response SHALL send `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and no `X-Powered-By`.
+Every studio response SHALL send `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and `X-Frame-Options: DENY`, and no `X-Powered-By`.
 
 #### Scenario: List page headers
 - **WHEN** a client fetches `/`
-- **THEN** the response has `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and no `X-Powered-By`
+- **THEN** the response has `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` and no `X-Powered-By`
+
+#### Scenario: 404 page headers
+- **WHEN** a client fetches an address the studio doesn't have
+- **THEN** the 404 response has the same headers
+
+### Requirement: Only local host names are served
+The studio SHALL answer a request only when its `Host` names `127.0.0.1` or `localhost` (any port). Any other `Host` SHALL get status 421 with a short plain-text body and SHALL NOT reach a page or the API, so a web page in the owner's browser can't read the studio by pointing its own domain at 127.0.0.1 (DNS rebinding).
+
+#### Scenario: Local host name
+- **WHEN** a client sends `GET /` with `Host: 127.0.0.1:3002` or `Host: localhost:3002`
+- **THEN** the studio answers as usual
+
+#### Scenario: Other host name
+- **WHEN** a client connected to 127.0.0.1 sends `GET /` with `Host: evil.example:3002`
+- **THEN** the studio responds 421, and the API receives no request
