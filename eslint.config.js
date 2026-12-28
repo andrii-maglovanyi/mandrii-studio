@@ -45,6 +45,8 @@ export default defineConfig(
       // Next ships these as warnings, which leave `eslint .` at exit 0, so CI wouldn't enforce them.
       '@next/next/no-img-element': 'error',
       'jsx-a11y/alt-text': ['error', { elements: ['img'], img: ['Image'] }],
+      // `const { node, ...rest } = props` is how a prop is left out of a spread.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
     },
   },
   {

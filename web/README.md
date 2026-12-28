@@ -39,7 +39,7 @@ npm run build -w web
 npx -w web playwright test e2e/post.test.ts
 ```
 
-Each `next start` clears Next's data cache (`.next/cache/fetch-cache`) first, so a rerun never sees an earlier run's API answers.
+Each `next start` clears Next's data cache (`.next/cache/fetch-cache`) first, so a rerun never sees an earlier run's API answers. `e2e/refresh.test.ts` waits past the 60-second cache window, so the page tests take a little over a minute.
 
 ## The API client
 
@@ -47,6 +47,6 @@ Each `next start` clears Next's data cache (`.next/cache/fetch-cache`) first, so
 
 ## Behaviour worth knowing
 
-- API answers are cached for 60 seconds per server, then refreshed in the background, so a published or unpublished post can take a little longer than that to show its new state.
-- Only successful API answers are cached. A 404, 414 or 400 (an unknown post, a bad cursor) reaches the API on every request, so a crawler trying random addresses reaches it each time. Slugs of `.`, `..` or over 100 characters get the 404 page without calling the API.
+- API results are cached for 60 seconds per server, then refreshed in the background, so a published or unpublished post can take a little longer than that to show its new state.
+- The site caches what each API answer means, not the HTTP response (`unstable_cache` in `src/api/posts.ts`): a post, a page of posts, or "not found". So an unpublished post turns into a 404 after the window, like an edit shows. A 5xx, a timeout (8 s) or a network error isn't cached: the previous result goes on being served. (Next's fetch cache stores only 200 responses, which would keep an unpublished post up for good.) Slugs of `.`, `..` or over 100 characters, and cursors over 400, get the 404 page without calling the API.
 - The 404 and error pages have the right status code in the first response, but their text appears only after the page's JavaScript runs (Next sends it in the React payload).

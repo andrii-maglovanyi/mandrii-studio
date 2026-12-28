@@ -13,7 +13,8 @@ const components: Components = {
   // The default urlTransform empties unsafe URLs (javascript:, data:, ...). An empty
   // href would still link to this page, so such a link is shown as its text. Other
   // properties pass through: GFM footnotes need their ids, aria-* and data-footnote-*.
-  a: ({ node: _node, href, children, ...rest }) =>
+  // `node` is react-markdown's syntax tree node, not an HTML attribute.
+  a: ({ node, href, children, ...rest }) =>
     href ? (
       <a href={href} {...rest}>
         {children}
