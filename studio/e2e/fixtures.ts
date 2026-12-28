@@ -29,6 +29,17 @@ export const posts = {
     createdAt: '2026-11-30T09:00:00.000Z',
     updatedAt: '2026-12-27T23:30:00.000Z',
   },
+  // Updated last of all but listed last: the studio must keep the API's order.
+  zebra: {
+    id: '00000000-0000-4000-8000-000000000003',
+    title: 'Zebra',
+    slug: 'zebra',
+    status: 'published',
+    publishedAt: '2027-01-02T10:00:00.000Z',
+    tags: [],
+    createdAt: '2027-01-02T09:00:00.000Z',
+    updatedAt: '2027-01-02T10:00:00.000Z',
+  },
 } satisfies Record<string, StudioPostSummary>;
 
 /**
@@ -37,7 +48,7 @@ export const posts = {
  * an empty page.
  */
 export const pages = {
-  '': { items: [posts.plans, posts.hello], nextCursor: null },
+  '': { items: [posts.plans, posts.hello, posts.zebra], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;
 
 export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;

@@ -59,7 +59,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 Read `.agents/skills/impeccable/reference/craft-floor.md` before the first UI edit in this group.
 
-- [ ] 4.1 Show the posts (spec "The post list shows every post"). Start with failing page tests, JavaScript off: "Drafts and published posts" (order, `/posts/{id}` links, "Draft" and "Published", tag names, `Updated` dates with `<time dateTime>`), one `h1`, `lang="en"`, the title `Posts · Mandrii Studio`. Then add the layout, the list and its CSS Module (design.md §5). Verify: the tests pass.
+- [x] 4.1 Show the posts (spec "The post list shows every post"). Start with failing page tests, JavaScript off: "Drafts and published posts" (order, `/posts/{id}` links, "Draft" and "Published", tag names, `Updated` dates with `<time dateTime>`), one `h1`, `lang="en"`, the title `Posts · Mandrii Studio`. Then add the layout, the list and its CSS Module (design.md §5). Verify: the tests pass.
 
 - [ ] 4.2 Status filter and sort (spec "Status filter and sort"). Start with failing page tests, JavaScript off: "Drafts, oldest created first" sent from a page opened with a cursor (the API's recorded query has no cursor; the form's selected options; `Created` dates), "Keeps the tag", "Defaults" (no query parameters sent) and "Unknown query parameter". Then add the form. Verify: the tests pass.
 

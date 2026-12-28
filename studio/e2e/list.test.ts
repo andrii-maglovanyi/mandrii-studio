@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+import { posts } from './fixtures.ts';
+
+// Successful pages must work from the server's HTML alone.
+test.use({ javaScriptEnabled: false });
+
+test('the page has one h1, the language and the title', async ({ page }) => {
+  const res = await page.goto('/');
+
+  expect(res?.status()).toBe(200);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page).toHaveTitle('Posts · Mandrii Studio');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posts');
+  await expect(page.locator('h1')).toHaveCount(1);
+});
+
+test('drafts and published posts are listed in the API’s order, with status, tags and date', async ({ page }) => {
+  await page.goto('/');
+  const items = page.locator('main ol > li');
+
+  await expect(items).toHaveCount(3);
+  await expect(items.getByRole('link', { name: /^(Plans|Hello|Zebra)$/ })).toHaveText(['Plans', 'Hello', 'Zebra']);
+
+  const plans = items.nth(0);
+  await expect(plans.getByRole('link', { name: 'Plans' })).toHaveAttribute('href', `/posts/${posts.plans.id}`);
+  await expect(plans).toContainText('Draft');
+  await expect(plans).toContainText('Go');
+  await expect(plans).toContainText('Updated 28 Dec 2026, 14:05');
+  await expect(plans.locator('time')).toHaveAttribute('datetime', posts.plans.updatedAt);
+
+  const hello = items.nth(1);
+  await expect(hello.getByRole('link', { name: 'Hello' })).toHaveAttribute('href', `/posts/${posts.hello.id}`);
+  await expect(hello).toContainText('Published');
+  await expect(hello).toContainText('Go');
+  await expect(hello).toContainText('Notes');
+  await expect(hello).toContainText('Updated 27 Dec 2026, 23:30');
+  await expect(hello.locator('time')).toHaveAttribute('datetime', posts.hello.updatedAt);
+});

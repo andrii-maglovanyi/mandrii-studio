@@ -1,0 +1,73 @@
+/* The studio's few design tokens (design.md §5): system fonts, one neutral palette with
+   one accent for links and focus, light and dark from the system setting. */
+:root {
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text: #1c1d1f;
+  --muted: #5a5e66;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --border: #d9dce1;
+  --accent: #0b57d0;
+  --focus: #0b57d0;
+  --draft-bg: #fff4d6;
+  --draft-text: #5c4300;
+  --published-bg: #e3f3e7;
+  --published-text: #1d5b2c;
+  --step-0: 1rem;
+  --step--1: 0.889rem;
+  --step-1: 1.125rem;
+  --step-2: 1.266rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e6e7ea;
+    --muted: #a4a9b2;
+    --surface: #16181b;
+    --surface-2: #202328;
+    --border: #363a41;
+    --accent: #8ab4f8;
+    --focus: #8ab4f8;
+    --draft-bg: #3d3000;
+    --draft-text: #ffe08a;
+    --published-bg: #163a21;
+    --published-text: #a8dcb5;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
