@@ -1,10 +1,21 @@
 import js from '@eslint/js';
+import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/node_modules/', '**/dist/', '**/coverage/', '.agents/', '.history/', 'openspec/', 'web/.next/']),
+  globalIgnores([
+    '**/node_modules/',
+    '**/dist/',
+    '**/coverage/',
+    '.agents/',
+    '.history/',
+    'openspec/',
+    // Next's build output and its generated type file.
+    'web/.next/',
+    'web/next-env.d.ts',
+  ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   // SonarSource's curated rule set. To turn a rule off, add a comment saying why.
@@ -15,6 +26,19 @@ export default defineConfig(
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
+    },
+  },
+  {
+    // Next's rules (React, hooks, imports, accessibility, Core Web Vitals) for the public site only.
+    files: ['web/**/*.{ts,tsx}'],
+    extends: [nextCoreWebVitals],
+    settings: {
+      next: { rootDir: 'web/' },
+    },
+    rules: {
+      // Next ships these as warnings, which leave `eslint .` at exit 0, so CI wouldn't enforce them.
+      '@next/next/no-img-element': 'error',
+      'jsx-a11y/alt-text': ['error', { elements: ['img'], img: ['Image'] }],
     },
   },
   {

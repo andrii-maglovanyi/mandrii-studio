@@ -17,7 +17,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
     - `npm audit` reports nothing moderate or higher
     - `npm run typecheck`, `npm run build -w web` and `npm test` pass from the root
 
-- [ ] 1.2 Lint `web/` from the root config (design.md §8). Start with a temporary `web/src/lint-probe.tsx` holding an unawaited promise, a `void` on a non-promise value (`void count`), an `<img>` and an image without `alt`. Run `npm run lint` and see it report nothing for the Next and accessibility rules. Then add the config. Verify:
+- [x] 1.2 Lint `web/` from the root config (design.md §8). Start with a temporary `web/src/lint-probe.tsx` holding an unawaited promise, a `void` on a non-promise value (`void count`), an `<img>` and an image without `alt`. Run `npm run lint` and see it report nothing for the Next and accessibility rules. Then add the config. Verify:
   - `npm run lint` reports `@typescript-eslint/no-floating-promises`, `sonarjs/void-use`, `@next/next/no-img-element` and `jsx-a11y/alt-text` on the probe, all four as errors (exit code 1), and no "Pages directory cannot be found"
   - delete the probe; `npm run lint` passes
 
