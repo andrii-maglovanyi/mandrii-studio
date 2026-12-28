@@ -46,7 +46,7 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Contract coverage: a test that fails when a test run sees a status code `api/openapi.yaml` doesn't list explicitly for that route (today `default` covers anything unlisted). Needs a test-only response hook in `buildApp`, or collecting statuses across test files.
 - Meetups planning: a big feature, the owner's idea still to be discussed. Plan it after the blog (public site and studio) and the contact page are done.
 - Cross-posting from the studio: choose per post which platforms it goes to (Telegram, Facebook, Threads, Substack, ...), sent by the `publisher/` service. After the blog works end to end.
-- Instant refresh on publish: the API (or the studio) calls a web route that runs `revalidateTag('posts')` and `revalidateTag('post:{slug}')`; the fetches are already tagged. Until then a change shows after the 60-second cache window. Natural with the studio change.
+- Instant refresh on publish: the API (or the studio) calls a web route that runs `revalidateTag('posts')` and `revalidateTag('post:{slug}')`; the cached results (`unstable_cache` in `web/src/api/posts.ts`) are already tagged. Until then a change shows after the 60-second cache window. Natural with the studio change.
 - Tag pages on the site (`/tags/{slug}`, from `GET /tags/{slug}/posts`); tags are plain text today.
 - An excerpt in the post list: a new API field (`excerpt` or a summary of the body).
 - `og:url` and canonical URLs, once the site's public address is configured (`metadataBase`).
@@ -56,4 +56,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Next itself answers 500 for a malformed percent-escape in the path (`/posts/%E0%A4%A`), before any page code runs. A 400 or 404 would be more accurate.
 - Images in post bodies: decide on remote images (`next/image`, allowed hosts, sizes). Today an image shows as its alt text and nothing is fetched.
 - Remove the root `overrides` for `@hey-api/shared` and `@hey-api/json-schema-ref-parser` once an `@hey-api/openapi-ts` release ships fixed `cross-spawn`, `semver` and `js-yaml`.
-- With the deploy change, the web result cache (`unstable_cache` in `web/src/api/posts.ts`): a maximum age for stale results, a back-off while the API fails (today each request past the window retries, up to 8 s, and logs a stack), and a bound on "not found" entries for random slugs (a size-limited cache handler, or clearing `.next/cache` on deploy).
+- With the deploy change, the web result cache (`unstable_cache` in `web/src/api/posts.ts`): a maximum age for stale results, a back-off while the API fails (today each request past the window retries, up to 8 s, and logs a stack), and a bound on "not found" entries: one per well-formed slug the API doesn't know and one per cursor it rejects (a size-limited cache handler, or clearing `.next/cache` on deploy).

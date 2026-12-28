@@ -22,12 +22,16 @@ export interface PostsApiOptions {
 }
 
 /**
- * Whether any post could have this slug. `.` and `..` pass through encodeURIComponent and
- * fetch resolves them, which would send the request to /posts/ or the API's root; past
- * 100 characters the API answers 414 (public-posts spec).
+ * Whether any post could have this slug: the contract's pattern
+ * `^[a-z0-9]+(?:-[a-z0-9]+)*$` (lower-case letters, digits, single inner hyphens), at most
+ * 100 characters (past that the API answers 414). Written without the nested regex. This
+ * also rules out `.` and `..`, which pass through encodeURIComponent and which fetch would
+ * resolve to /posts/ or the API's root.
  */
 function isPossibleSlug(slug: string) {
-  return slug !== '.' && slug !== '..' && slug.length <= maxSlugLength;
+  if (slug === '' || slug.length > maxSlugLength) return false;
+  if (!/^[a-z0-9-]+$/.test(slug)) return false;
+  return !slug.startsWith('-') && !slug.endsWith('-') && !slug.includes('--');
 }
 
 interface Outcome {
@@ -96,8 +100,9 @@ const listPublishedPosts = cache((baseUrl: string | undefined, cursor: string | 
 );
 
 const getPublishedPost = cache((baseUrl: string | undefined, slug: string) =>
-  // A slug no post can have is answered before the cache, so random addresses add no
-  // entries (nothing evicts them) and no over-long tags.
+  // A slug no post can have (see isPossibleSlug) is answered before the cache, so such
+  // addresses add no entries (nothing evicts them) and no over-long tags. A well-formed
+  // slug the API doesn't know still caches one "not found" entry.
   isPossibleSlug(slug)
     ? unstable_cache(() => createPostsApi({ baseUrl }).getPublishedPost(slug), ['post', baseUrl ?? '', slug], {
         revalidate: revalidateSeconds,

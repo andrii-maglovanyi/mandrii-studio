@@ -1,3 +1,4 @@
+/* Safari drops list semantics from a <ul> with list-style: none, so page.tsx sets role="list". */
 .list {
   list-style: none;
   padding: 0;

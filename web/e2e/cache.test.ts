@@ -30,11 +30,11 @@ test('the list: two loads within 60 s make one API request', async ({ request })
   expect(await apiCalls('/posts', '?cursor=cache-probe')).toBe(1);
 });
 
-test('slugs longer than any post\'s get 404 without adding cache entries', async ({ request }) => {
+test('slugs no post can have get 404 without adding cache entries', async ({ request }) => {
   // Each distinct slug would otherwise leave a file in Next's cache that nothing evicts.
   // (`.` and `..` are covered by unit tests: HTTP clients resolve them before sending.)
   const before = await cacheEntries();
-  for (const slug of ['x'.repeat(150), 'y'.repeat(150), 'z'.repeat(150)]) {
+  for (const slug of ['x'.repeat(150), 'y'.repeat(150), 'Hello-World', 'caf%C3%A9', 'a.b', 'hello--world']) {
     expect((await request.get(`/posts/${slug}`)).status(), slug).toBe(404);
   }
   expect(await cacheEntries()).toBe(before);

@@ -24,7 +24,7 @@ export default async function HomePage({ searchParams }: Readonly<HomePageProps>
       {page.items.length === 0 ? (
         <p>No posts yet.</p>
       ) : (
-        <ul className={styles.list}>
+        <ul className={styles.list} role="list">
           {page.items.map((post) => (
             <li key={post.slug}>
               <article>

@@ -15,9 +15,18 @@ const body = (page: import('@playwright/test').Page) => page.locator('main artic
 
 test('renders bold, lists, GFM tables, and ## as h3', async ({ page }) => {
   await expect(body(page).locator('strong')).toHaveText('bold');
-  await expect(body(page).locator('ul > li')).toHaveText(['one', 'two']);
+  await expect(body(page).locator('ul:not(.contains-task-list) > li')).toHaveText(['one', 'two']);
   await expect(body(page).locator('table td')).toHaveText(['1', '2']);
   await expect(body(page).getByRole('heading', { level: 3, name: 'Heading', exact: true })).toHaveCount(1);
+});
+
+test('renders GFM strikethrough and task lists', async ({ page }) => {
+  await expect(body(page).locator('del')).toHaveText('deleted');
+  const boxes = body(page).locator('input[type="checkbox"]');
+  await expect(boxes).toHaveCount(2);
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(boxes.nth(1)).not.toBeChecked();
+  await expect(boxes.nth(0)).toBeDisabled();
 });
 
 test('drops raw HTML: no elements from it and none of it as text', async ({ page }) => {

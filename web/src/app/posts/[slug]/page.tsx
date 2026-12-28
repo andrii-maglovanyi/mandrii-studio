@@ -10,7 +10,7 @@ interface PostPageProps {
   params: Promise<{ slug: string }>;
 }
 
-// The page and this call ask for the same URL with the same options, so Next makes one API request.
+// The page and this call share one API request: postsApi() wraps the call in React's cache().
 export async function generateMetadata({ params }: Readonly<PostPageProps>): Promise<Metadata> {
   const post = await postsApi().getPublishedPost((await params).slug);
   if (post === null) return {};

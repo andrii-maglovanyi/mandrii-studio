@@ -79,6 +79,8 @@ export const posts = {
       '# One',
       '##### Five',
       '###### Six',
+      '~~deleted~~ text',
+      '- [x] done\n- [ ] to do',
       '[site](https://example.com/)',
       'Bare link: https://example.org/page',
       'Text with a note.[^1]',

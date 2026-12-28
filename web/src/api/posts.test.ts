@@ -135,6 +135,15 @@ describe('getPublishedPost', () => {
     ['a dot', '.'],
     ['two dots', '..'],
     ['a slug longer than the API accepts', 'a'.repeat(101)],
+    // Shapes the contract's slug pattern (^[a-z0-9]+(?:-[a-z0-9]+)*$) rules out.
+    ['capitals', 'Hello-World'],
+    ['a non-ASCII letter', 'café'],
+    ['a dot inside', 'a.b'],
+    ['a leading hyphen', '-hello'],
+    ['a trailing hyphen', 'hello-'],
+    ['a double hyphen', 'hello--world'],
+    ['a space', 'hello world'],
+    ['nothing', ''],
   ])('returns null for %s without calling the API', async (_name, slug) => {
     // `.` and `..` survive encodeURIComponent and fetch resolves them, so the request
     // would go to /posts/ or the API's root, which can answer 200 with something else.
@@ -142,6 +151,14 @@ describe('getPublishedPost', () => {
 
     await expect(posts.getPublishedPost(slug)).resolves.toBeNull();
     expect(calls).toEqual([]);
+  });
+
+  it.each(['hello-world', 'a', '2026-notes', 'a'.repeat(100)])('calls the API for the valid slug %s', async (slug) => {
+    const { posts, calls } = api(() => Response.json(post));
+
+    await posts.getPublishedPost(slug);
+
+    expect(calls).toHaveLength(1);
   });
 
   it.each([404, 414])('returns null (not found) on %i', async (status) => {
