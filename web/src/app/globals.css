@@ -1,0 +1,10 @@
+/* Tailwind's theme and utilities, without its reset (Preflight): the site has no design
+   yet and shows post bodies with the browser's own styles (add-tailwind design.md §3).
+   Turning Preflight on belongs to the site's design change. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* remark-gfm writes class="sr-only" on the footnotes heading (there for screen readers,
+   hidden on screen). Tailwind never scans node_modules, so name the class here. */
+@source inline('sr-only');

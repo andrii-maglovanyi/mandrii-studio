@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import './globals.css';
 
 export const metadata: Metadata = {
   // A page's own title becomes "Its title · Mandrii"; pages without one get "Mandrii".

@@ -13,6 +13,16 @@ updates:
         # Pinned exactly and pre-1.0: an upgrade can change the generated client, so it
         # gets its own PR with the regenerated packages/api-client/src/gen diff.
         exclude-patterns: ["@hey-api/openapi-ts"]
+      # tailwindcss and its Turbopack loader (@tailwindcss/turbopack, which pins its own
+      # tailwindcss) must stay on one version. Minor and patch updates already share the
+      # group above; these keep a major or a security fix for them in one PR too. A
+      # dependency joins the first group it matches.
+      tailwind-major:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
+        update-types: [major]
+      tailwind-security:
+        applies-to: security-updates
+        patterns: ["tailwindcss", "@tailwindcss/*"]
     ignore:
       # TypeScript stays on 6.x until typescript-eslint supports 7.
       - dependency-name: typescript

@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Tailwind CSS v4 through its Turbopack loader (the Next.js CSS guide's setup).
+  turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   // Without these two, `next dev` writes a studio/AGENTS.md on every run; the repo keeps
   // one AGENTS.md at its root.
   agentRules: false,

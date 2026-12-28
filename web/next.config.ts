@@ -1,7 +1,9 @@
 import type { NextConfig } from 'next';
 
-// Settings arrive with the tasks that test them (add-web-app tasks.md).
+// Each setting arrives with the change and test that need it.
 const nextConfig: NextConfig = {
+  // Tailwind CSS v4 through its Turbopack loader (the Next.js CSS guide's setup).
+  turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   // Put <title> and Open Graph tags in <head> for every user agent. By default Next streams
   // metadata into <body> for agents not on its bot list (Threads, Substack, Bluesky...),
   // and a freshly shared post is exactly that first, uncached request. The pages already
