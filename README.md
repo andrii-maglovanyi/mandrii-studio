@@ -21,6 +21,22 @@ Nothing else is needed: the Superpowers, OpenSpec and Impeccable skills are comm
 - `studio/`: the owner's studio (Next.js): the post list with filters, sorting and paging, reading only the API. Runs on 127.0.0.1 only until owner login exists. How to run and test it: [studio/README.md](studio/README.md).
 - `packages/api-client`: the typed API client both front ends use, generated from `api/openapi.yaml`: [packages/api-client/README.md](packages/api-client/README.md).
 
+## Run everything locally
+
+```sh
+npm run dev
+```
+
+This starts PostgreSQL (`docker compose up -d --wait postgres`), then runs the API, the studio and the public site together in one terminal, with their logs mixed:
+
+| Service | Address |
+|---|---|
+| API | http://127.0.0.1:3000 |
+| Studio | http://127.0.0.1:3002 (use `127.0.0.1`, not `localhost`) |
+| Public site | http://localhost:3001 |
+
+Ctrl+C stops all three; the database keeps running (`docker compose stop` stops it). If one of them stops on its own, the others go on; to run one alone, use its own command from its README.
+
 ## How work is done
 
 - Agent rules and the development workflow: `AGENTS.md`.
