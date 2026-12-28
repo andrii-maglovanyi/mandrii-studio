@@ -71,6 +71,11 @@ describe('posts table', () => {
     await rejected(insertPost({ title }), '23514', 'posts_title_format');
   });
 
+  it('stores a post without a title (NULL)', async () => {
+    const post = await insertPost({ title: null });
+    expect(post.title).toBeNull();
+  });
+
   it('accepts a 200-character title', async () => {
     await expect(insertPost({ title: 'x'.repeat(200) })).resolves.toBeDefined();
   });

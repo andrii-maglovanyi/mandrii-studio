@@ -8,7 +8,7 @@ The order keeps every commit type-checking: `title` becomes `string | null` in t
 
 ## 1. Database
 
-- [ ] 1.1 Add migration `api/src/db/migrations/0005-make-post-title-optional.ts` (`ALTER TABLE posts ALTER COLUMN title DROP NOT NULL`, design.md §6). Leave `title` a `string` in `api/src/db/types.ts` until 2.1. Start with a failing test in `api/src/db/schema.test.ts`: a post inserted directly with a NULL title is stored ("Untitled post stored"). Add a guard test that an empty title `''` is still rejected naming `posts_title_format`, next to the existing blank-title one, and prove it can fail by dropping the `\S` part of that check in a scratch database. If Kysely's insert types refuse a NULL `title` before 2.1, write that insert with `sql`. Verify: `npm test -w api -- src/db` passes, and `npm run migrate` applies 0005 to the dev database.
+- [x] 1.1 Add migration `api/src/db/migrations/0005-make-post-title-optional.ts` (`ALTER TABLE posts ALTER COLUMN title DROP NOT NULL`, design.md §6). Leave `title` a `string` in `api/src/db/types.ts` until 2.1. Start with a failing test in `api/src/db/schema.test.ts`: a post inserted directly with a NULL title is stored ("Untitled post stored"). Add a guard test that an empty title `''` is still rejected naming `posts_title_format`, next to the existing blank-title one, and prove it can fail by dropping the `\S` part of that check in a scratch database. If Kysely's insert types refuse a NULL `title` before 2.1, write that insert with `sql`. Verify: `npm test -w api -- src/db` passes, and `npm run migrate` applies 0005 to the dev database.
 
 ## 2. Owner routes
 
