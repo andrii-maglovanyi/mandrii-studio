@@ -1,0 +1,23 @@
+{
+  "name": "@mandrii/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": "./src/gen/index.ts",
+    "./client": "./src/gen/client/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "api-client": "openapi-ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
+  }
+}

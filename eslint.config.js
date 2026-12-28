@@ -20,7 +20,7 @@ export default defineConfig(
     'web/playwright-report/',
     'web/blob-report/',
     // Generated from api/openapi.yaml; never edited by hand.
-    'web/src/api/gen/',
+    'packages/api-client/src/gen/',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,

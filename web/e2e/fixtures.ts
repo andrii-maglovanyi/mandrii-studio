@@ -1,6 +1,6 @@
 // What the fake API serves. Typed by the generated contract, so a contract change that
 // breaks a fixture fails `npm run typecheck`.
-import type { PostPage, PostSummary, PublicPost } from '../src/api/gen';
+import type { PostPage, PostSummary, PublicPost } from '@mandrii/api-client';
 
 /** The `detail` the fake API puts in every problem; no page may show it. */
 export const secretDetail = 'fake-api-secret-detail';

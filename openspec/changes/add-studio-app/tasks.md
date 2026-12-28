@@ -6,7 +6,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 ## 1. The shared client
 
-- [ ] 1.1 Move the generated client to `packages/api-client` (design.md §1; TDD exception).
+- [x] 1.1 Move the generated client to `packages/api-client` (design.md §1; TDD exception).
   - `git mv` `web/src/api/gen/` to `packages/api-client/src/gen/`, `web/openapi-ts.config.ts` to the package (input `../../api/openapi.yaml`, output `./src/gen`, `tsConfigPath` the package's), and `web/src/api/gen.test.ts` to `packages/api-client/src/gen.test.ts` (its message names `packages/api-client/src/gen` and `npm run api-client -w @mandrii/api-client`).
   - Add the package's `package.json` (`name`, `version` 0.0.0, `private`, `type: module`, `engines` Node >=26, `exports`, scripts, as `web/`'s), `tsconfig.json` (bundler resolution, DOM lib; `include` covers `src`, `openapi-ts.config.ts` and `vitest.config.ts`, so type-aware lint finds every file), `vitest.config.ts` and `README.md`; move `@hey-api/openapi-ts` 0.99.0 from `web/` to it; add `packages/*` to the root `workspaces`; `web/` depends on `@mandrii/api-client` and imports it in `src/api/posts.ts`, `src/api/posts.test.ts` and `e2e/fixtures.ts`; drop `web/`'s `api-client` script.
   - Update the lint ignore, the `.github/dependabot.yml` comment and `web/README.md` ("The API client").

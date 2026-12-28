@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@hey-api/openapi-ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { apiClientConfig } from '../../openapi-ts.config.ts';
+import { apiClientConfig } from '../openapi-ts.config.ts';
 
 const committedDir = fileURLToPath(new URL('./gen', import.meta.url));
 
@@ -46,7 +46,7 @@ afterAll(async () => {
 describe('the generated API client', () => {
   it('equals a fresh generation from api/openapi.yaml', async () => {
     const committed = await readTree(committedDir);
-    const message = 'web/src/api/gen is out of date: run `npm run api-client -w web` and commit it';
+    const message = 'packages/api-client/src/gen is out of date: run `npm run api-client -w @mandrii/api-client` and commit it';
 
     const byPath = (a: string, b: string) => a.localeCompare(b);
     expect([...committed.keys()].toSorted(byPath), message).toEqual([...fresh.keys()].toSorted(byPath));
