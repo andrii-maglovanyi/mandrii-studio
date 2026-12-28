@@ -80,7 +80,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
 
 ## 7. Backlog and integration check
 
-- [ ] 7.1 Update `docs/backlog.md`: remove the "With the studio list" item, and add title search and per-status counts for the studio list. Then run the full checks from the repo root (`npm ci`, `npm audit`, `npm test`, `npm run lint`, `npm run typecheck`, `openspec validate add-studio-list-api --strict`) and walk the README's `curl` example against `npm run dev -w api` with a few posts: a filtered, sorted walk ends with `nextCursor` null and lists each post once. Verify: all commands pass, and the output is in the task's commit message or the PR.
+- [x] 7.1 Update `docs/backlog.md`: remove the "With the studio list" item, and add title search and per-status counts for the studio list. Then run the full checks from the repo root (`npm ci`, `npm audit`, `npm test`, `npm run lint`, `npm run typecheck`, `openspec validate add-studio-list-api --strict`) and walk the README's `curl` example against `npm run dev -w api` with a few posts: a filtered, sorted walk ends with `nextCursor` null and lists each post once. Verify: all commands pass, and the output is in the task's commit message or the PR.
 
 ## Workflow follow-up
 

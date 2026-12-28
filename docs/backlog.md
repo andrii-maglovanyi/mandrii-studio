@@ -42,7 +42,6 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - With the deploy change: decide whether `/health` probes should write request log lines. Today each probe logs two info lines, a lot of volume at one probe every few seconds.
 - Check `TELEGRAM_CHAT_ID` at startup (a number, or `@channel`), like the other contact variables. Today a typo shows only as a failed send.
 - With the deploy change: in production, require `PORT` to be 1 to 65535. Today `0` is valid in every mode (tests use it for a random port), so a production host could listen on a port nobody knows.
-- With the studio list: the owner's `GET /studio/posts` returns every post with its full body. Give it summaries and keyset pages like the public lists.
 - Contract coverage: a test that fails when a test run sees a status code `api/openapi.yaml` doesn't list explicitly for that route (today `default` covers anything unlisted). Needs a test-only response hook in `buildApp`, or collecting statuses across test files.
 - Meetups planning: a big feature, the owner's idea still to be discussed. Plan it after the blog (public site and studio) and the contact page are done.
 - Cross-posting from the studio: choose per post which platforms it goes to (Telegram, Facebook, Threads, Substack, ...), sent by the `publisher/` service. After the blog works end to end.
@@ -57,3 +56,5 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Images in post bodies: decide on remote images (`next/image`, allowed hosts, sizes). Today an image shows as its alt text and nothing is fetched.
 - Remove the root `overrides` for `@hey-api/shared` and `@hey-api/json-schema-ref-parser` once an `@hey-api/openapi-ts` release ships fixed `cross-spawn`, `semver` and `js-yaml`.
 - With the deploy change, the web result cache (`unstable_cache` in `web/src/api/posts.ts`): a maximum age for stale results, a back-off while the API fails (today each request past the window retries, up to 8 s, and logs a stack), and a bound on "not found" entries: one per well-formed slug the API doesn't know and one per cursor it rejects (a size-limited cache handler, or clearing `.next/cache` on deploy).
+- Studio list: title search (`q`), once filters by status and tag aren't enough. Decide the matching rules first: case, Ukrainian letters, whole words or substrings.
+- Studio list: post counts per status ("Drafts (3)") for the studio's tabs, as a separate small endpoint or a field on the first page.
