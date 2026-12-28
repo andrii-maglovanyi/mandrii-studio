@@ -29,7 +29,7 @@ The order keeps every commit type-checking: `title` becomes `string | null` in t
   - the no-JavaScript test gets the untitled case ("Untitled post without JavaScript")
 
   Change `web/src/app/posts/[slug]/page.tsx` (heading, metadata) using `formatDate`. Verify: `npm test` passes in `api/` and `web/`. Mutation check: rendering the date line under an untitled heading breaks the "appears once" test.
-- [x] 3.2 The home list names an untitled post by its date. Start with a failing Playwright test in `web/e2e/home.test.ts`: the fake API lists a post with `title` null published at `2027-01-05T10:00:00.000Z` with the tag "Sea"; its link to `/posts/{slug}` reads "5 January 2027", "Sea" follows, and the date isn't shown a second time in that item. Change `web/src/app/page.tsx`. Verify: `npm test -w @mandrii/web` passes, and a titled post in the same list still shows its title and date line. Mutation check: keeping the date line for untitled posts breaks the test.
+- [x] 3.2 The home list names an untitled post by its date. Start with a failing Playwright test in `web/e2e/home.test.ts`: the fake API lists a post with `title` null published at `2026-12-27T23:30:00.000Z` with the tag "Sea"; its link to `/posts/{slug}` reads "27 December 2026", "Sea" follows, and the date isn't shown a second time in that item. Change `web/src/app/page.tsx`. Verify: `npm test -w @mandrii/web` passes, and a titled post in the same list still shows its title and date line. Mutation check: keeping the date line for untitled posts breaks the test.
 
 ## 4. The studio list
 

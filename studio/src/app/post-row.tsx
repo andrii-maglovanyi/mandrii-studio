@@ -34,7 +34,7 @@ export function PostRow({ post, query }: Readonly<{ post: StudioPostSummary; que
           {post.title ?? (
             <>
               <span className="sr-only">Untitled: </span>
-              {formatDate(untitledDate(post))}
+              <time dateTime={untitledDate(post)}>{formatDate(untitledDate(post))}</time>
             </>
           )}
         </Link>

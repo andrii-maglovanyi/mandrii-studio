@@ -71,3 +71,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each (
 - Maybe: limit Tailwind's class scan to each app's `src/` with `source()` on the import. Today it also reads READMEs and e2e files and emits a few unused rules (a few hundred bytes).
 - With the studio editor and the Studio AI service: a "Suggest a title" button that proposes a title (later also an excerpt) from the post's text; the owner accepts or edits it, nothing is published unreviewed. Decide a local or a hosted model when the service is planned, comparing quality (Ukrainian too), cost and privacy on real posts.
 - With the studio editor: for a post without a title, suggest a slug from its date (`28-december-2026`, or with a suffix when that slug is taken).
+- With the studio editor: readable messages for wrong-type fields. A `title` of `42` gets Ajv's raw "must be string,null" today; `patternMessages` in `api/src/problem.ts` covers patterns only.

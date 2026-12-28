@@ -316,7 +316,7 @@ describe('posts without a title', () => {
     expect(messageFor(res, 'title')).toMatch(/visible character/);
   });
 
-  it('rejects a title of the wrong type, naming it once', async () => {
+  it('rejects a title of the wrong type with 400 naming it', async () => {
     const { app } = setup();
 
     const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...untitled, title: 42 } });

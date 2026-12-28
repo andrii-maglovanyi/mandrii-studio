@@ -10,8 +10,8 @@
 - **THEN** `/` responds 200 and shows "Second post" before "First post", each linking to its `/posts/{slug}`, with its date and tag names
 
 #### Scenario: Untitled post
-- **WHEN** the API lists a post with `title` null published at `2027-01-05T10:00:00.000Z`, with the tag "Sea"
-- **THEN** `/` shows "5 January 2027" as that post's link to its `/posts/{slug}`, followed by "Sea", and doesn't show the date a second time
+- **WHEN** the API lists a post with `title` null published at `2026-12-27T23:30:00.000Z`, with the tag "Sea"
+- **THEN** `/` shows "27 December 2026" as that post's link to its `/posts/{slug}`, followed by "Sea", and doesn't show the date a second time
 
 #### Scenario: No posts
 - **WHEN** the API returns no posts

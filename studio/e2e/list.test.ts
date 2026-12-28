@@ -45,6 +45,7 @@ test('a post without a title is named by its date, in italics and muted, with it
   const draftLink = draft.getByRole('link', { name: 'Untitled: 27 December 2026' });
   await expect(draftLink).toHaveText('Untitled: 27 December 2026');
   await expect(draftLink).toHaveAttribute('href', `/posts/${posts.untitledDraft.id}`);
+  await expect(draftLink.locator('time')).toHaveAttribute('datetime', posts.untitledDraft.createdAt);
   await expect(items.nth(1).getByRole('link', { name: 'Untitled: 5 January 2027' })).toBeVisible();
 
   // The same colour as any muted text, and italic, so it differs by more than colour.

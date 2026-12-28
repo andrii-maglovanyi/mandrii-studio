@@ -32,8 +32,9 @@ test.describe('a post without a title, without JavaScript', () => {
     await expect(heading.locator('time')).toHaveAttribute('datetime', '2026-12-27T23:30:00.000Z');
     const article = page.locator('main article');
     await expect(article.getByText('27 December 2026')).toHaveCount(1);
-    await expect(article).toContainText('Sea');
-    await expect(article).toContainText('Went to the sea today.');
+    // The tags come right after the heading (no date line), then the body.
+    await expect(article.locator('h1 + p')).toHaveText('Sea');
+    await expect(article.locator('h1 + p + div')).toContainText('Went to the sea today.');
   });
 });
 
