@@ -93,7 +93,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
   Then add `post-body.tsx`. Prove each safety rule matters, one at a time, and restore after each: remove `skipHtml` (raw-HTML test goes red), pass `urlTransform={(url) => url}` (script-link test goes red), remove `components.a` (script-link test goes red on the empty `href`), remove `components.img` (image test goes red). Verify: the tests pass.
 
-- [ ] 4.3 Titles and preview tags. Start with failing tests from "Pages carry their own title and preview tags", using `request.get` with a crawler user agent that isn't on Next's bot list (`ExampleCrawler/1.0`) and reading the response's `<head>`:
+- [x] 4.3 Titles and preview tags. Start with failing tests from "Pages carry their own title and preview tags", using `request.get` with a crawler user agent that isn't on Next's bot list (`ExampleCrawler/1.0`) and reading the response's `<head>`:
   - "Post page tags" on a slug no other test requests (a cache miss): `<title>` `Hello world · Mandrii`, `og:title` `Hello world`, `og:type` `article`, `article:published_time`, all inside `<head>`
   - the home page's title `Mandrii`
   - "Unknown post title": a 404 post page's title isn't a post's title

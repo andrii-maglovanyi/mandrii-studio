@@ -1,6 +1,12 @@
 import type { NextConfig } from 'next';
 
 // Settings arrive with the tasks that test them (add-web-app tasks.md).
-const nextConfig: NextConfig = {};
+const nextConfig: NextConfig = {
+  // Put <title> and Open Graph tags in <head> for every user agent. By default Next streams
+  // metadata into <body> for agents not on its bot list (Threads, Substack, Bluesky...),
+  // and a freshly shared post is exactly that first, uncached request. The pages already
+  // wait for their data before rendering, so blocking costs nothing.
+  htmlLimitedBots: /.*/,
+};
 
 export default nextConfig;

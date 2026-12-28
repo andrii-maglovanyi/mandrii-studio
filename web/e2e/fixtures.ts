@@ -44,6 +44,14 @@ export const posts = {
     tags: [go],
     body: 'Hello from the first page of the site.',
   },
+  // Requested only by the preview-tag test, so its first request is a cache miss.
+  'link-preview': {
+    slug: 'link-preview',
+    title: 'Link preview',
+    publishedAt: '2026-12-26T08:30:00.000Z',
+    tags: [],
+    body: 'A post shared on another site.',
+  },
   // Every Markdown rule the post page applies. Blank lines keep the raw HTML in its own
   // paragraphs: on one line, `<script>` would start an HTML block that swallows the text.
   markdown: {
