@@ -32,7 +32,7 @@ export function PostRow({ post, query }: Readonly<{ post: StudioPostSummary; que
           )}
         </span>
         {post.tags.length > 0 && (
-          <ul className={styles.tags} aria-label="Tags">
+          <ul className={styles.tags} role="list" aria-label="Tags">
             {post.tags.map((tag) => (
               <li key={tag.slug}>
                 <Link href={listHref({ ...query, tag: tag.slug, cursor: undefined })}>{tag.name}</Link>

@@ -36,3 +36,12 @@ test('drafts and published posts are listed in the API’s order, with status, t
   await expect(hello).toContainText('Updated 27 Dec 2026, 23:30');
   await expect(hello.locator('time')).toHaveAttribute('datetime', posts.hello.updatedAt);
 });
+
+// WebKit (Safari, VoiceOver) drops the list role from a list styled with list-style: none
+// unless it is set explicitly. Chromium keeps it either way, so the attribute is checked.
+test('the post list and each tag list keep their list role', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page.locator('main ol')).toHaveAttribute('role', 'list');
+  await expect(page.locator('main ol > li').first().locator('ul')).toHaveAttribute('role', 'list');
+});

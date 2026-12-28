@@ -64,7 +64,7 @@ function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPost
       {page.items.length === 0 ? (
         <EmptyList query={query} />
       ) : (
-        <ol className={styles.list}>
+        <ol className={styles.list} role="list">
           {page.items.map((post) => (
             <PostRow key={post.id} post={post} query={query} />
           ))}
