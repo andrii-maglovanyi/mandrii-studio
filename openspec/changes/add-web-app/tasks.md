@@ -131,7 +131,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 ## 7. Integration check
 
-- [ ] 7.1 Run everything once more on the finished branch: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` (API and web), `npm audit` and `openspec validate --all --strict`. Record how long `npm test -w web` takes, to compare with CI's 10-minute limit. Run `npm run api-client -w web` and `npm test -w web`, and check that `git status` stays clean (no rewritten `tsconfig.json`, no `next-env.d.ts`). Open `/` and a post with `npm run dev -w web` against the local API and look at them once.
+- [x] 7.1 Run everything once more on the finished branch: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` (API and web), `npm audit` and `openspec validate --all --strict`. Record how long `npm test -w web` takes, to compare with CI's 10-minute limit. Run `npm run api-client -w web` and `npm test -w web`, and check that `git status` stays clean (no rewritten `tsconfig.json`, no `next-env.d.ts`). Open `/` and a post with `npm run dev -w web` against the local API and look at them once.
 
 ## Workflow follow-up
 
