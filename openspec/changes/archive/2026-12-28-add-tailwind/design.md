@@ -2,7 +2,7 @@
 
 ## Context
 
-- `studio/` has a token set in `src/app/globals.css` (13 colours with dark values from `prefers-color-scheme`, a type scale `--step--1` to `--step-2`, spacing `--space-1` to `--space-8`) and two CSS Modules (`posts.module.css` 153 lines, `layout.module.css` 24 lines). Every control is native HTML; pages work without JavaScript.
+- `studio/` has a token set in `src/app/globals.css` (11 colours, each with a dark value from `prefers-color-scheme`, a type scale `--step--1` to `--step-2`, spacing `--space-1` to `--space-8`) and two CSS Modules (`posts.module.css` 153 lines, `layout.module.css` 24 lines). Every control is native HTML; pages work without JavaScript.
 - `web/` has no global CSS: pages rely on the browser's default styles, including the Markdown post body (heading sizes, list bullets, link underlines). Its one CSS Module (27 lines) removes list bullets, greys the dates, sets the body's line height and hides remark-gfm's "Footnotes" heading (class `sr-only`, which remark-gfm writes into the HTML).
 - Both apps build with Turbopack (`next build`, Next 16.5.3). Tests run the production build in Playwright, studio pages with JavaScript off.
 - A trial install in a scratch worktree: Tailwind's loader built `web/` with a 4.8 kB stylesheet, `sr-only` was generated through `@source inline`, `npm audit` reported 0 vulnerabilities, and the only package with an install script is still `esbuild` (already denied in `allowScripts`).
@@ -36,14 +36,14 @@ Alternatives also rejected: Sass (no scale or theme, only nicer CSS), CSS-in-JS 
 
 - As the Next.js guide shows for Turbopack: `tailwindcss` and `@tailwindcss/turbopack` as devDependencies, and `turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } }` in each `next.config.ts`. No PostCSS config (that path is for webpack and Rspack builds).
 - Installed in `web/` and `studio/`, not at the root: each app builds its own CSS, and npm hoists one copy anyway.
-- Exact `4.3.5` for both: the loader and `tailwindcss` must stay on the same version. Dependabot's existing `npm-minor-patch` group updates them together in one PR for minor and patch releases. A major release, or a security update outside the group, can arrive as two PRs; they must be merged together (backlog).
+- Exact `4.3.5` for both: the loader and `tailwindcss` must stay on the same version. Dependabot's existing `npm-minor-patch` group updates them together in one PR for minor and patch releases. A major release or a security update would have arrived as two PRs, so the code review added `tailwind-major` and `tailwind-security` groups that keep the two together; minor and patch updates stay in `npm-minor-patch`, as the supply-chain-security spec requires one PR for those.
 - Tailwind scans each app's own folder for class names (it skips `node_modules` and git-ignored files), so `web/` and `studio/` generate classes from their own files only. That includes READMEs, comments and e2e files, so a few unused utilities end up in the CSS (a few hundred bytes; narrowing the scan with `source()` is in the backlog).
 
 ### 3. The reset: on in the studio, off on the site
 
 Tailwind's base layer (Preflight) removes browser defaults: heading sizes, margins, list bullets, link colour and underline.
 
-- **Studio: on.** The studio already resets most of this itself, and it is the app that will grow components. Its base layer puts back what the studio relies on: links in the primary colour, underlined, with `text-underline-offset: 0.15em`; the 2 px focus outline in the ring colour; the text selection colour; `tabular-nums` on the body; `color-scheme: light dark`.
+- **Studio: on.** The studio already resets most of this itself, and it is the app that will grow components. Its base layer puts back what the studio relies on: links in the primary colour, underlined, with `text-underline-offset: 0.15em`; the 2 px focus outline in the ring colour; the browser's tap highlight (Preflight makes it transparent, and with no JavaScript it is a tap's only feedback while the next page loads); the text selection colour; `tabular-nums` on the body; `color-scheme: light dark`.
 - **Site: off.** With Preflight on, a post body would lose its heading sizes, bullets and link underlines; putting them back means either `@tailwindcss/typography` (a third package) or hand-written prose styles, and both are design decisions for the site's own design change. `web/src/app/globals.css` imports only the theme and utilities layers:
 
   ```css
@@ -89,6 +89,7 @@ The rest uses Tailwind's defaults, which match today's values exactly or nearly:
 - The `h1` 20.3 px → 20 px, so everything below it moves up by 1 px.
 - The tag slug in "Tag: `long`" uses Tailwind's monospace font stack instead of the browser's `monospace`, and grows from about 13 px to 16 px: Preflight gives `code` `font-size: 1em`.
 - The narrow-screen touch-target rules used `max-width: 40rem`, which includes exactly 640 px; `max-sm:` means below 640 px. At exactly 640 px wide, the title, tag, "Remove tag" and message links lose their 44 px minimum height. Accepted: one width, on a laptop-sized window.
+- `hover:` applies only on devices that can hover (Tailwind v4 wraps it in `@media (hover: hover)`), so the button's hover colour no longer sticks after a tap on a phone. An improvement.
 - On the site, the dates' grey `#555` → about `#525252` (`text-neutral-600`) and 0.9 rem → `text-sm`; the post body's line height 1.6 → `leading-relaxed` (1.625). The dates' line height becomes `text-sm`'s 1.43 instead of the browser's `normal`.
 
 Anything else that shows up in the before/after screenshots (§6) is a bug in the migration and is fixed, not accepted.
@@ -97,7 +98,7 @@ Anything else that shows up in the before/after screenshots (§6) is a bug in th
 
 The migration is a refactor, so the existing Playwright and Vitest suites must stay green unchanged. They check content, links and layout bounds, not styles, so the change adds style guards first:
 
-- `studio/e2e/styles.test.ts`: at 375 px, the title, tag links, "Remove tag", message links, page links, the three selects and the button are at least 44 px tall; links are underlined and in the primary colour; a focused link has a 2 px outline in the ring colour; the Draft and Published words, the "Show" button (background, text and border) and the grey labels have their colours, each in light and in dark (Playwright's `colorScheme`); text uses `system-ui` first; the post list shows no bullets; at 1280 px `main` is 960 px wide and centred.
+- `studio/e2e/styles.test.ts`: at 375 px, the title, tag links, "Remove tag", message links, page links, the three selects and the button are at least 44 px tall; links are underlined and in the primary colour; a focused link has a 2 px outline in the ring colour; the Draft and Published words, the "Show" button (background, text and border), a select (background, text and border) and the grey labels have their colours, each in light and in dark (Playwright's `colorScheme`); `color-scheme` is `light dark`; text uses `system-ui` first; the tap highlight isn't transparent; the post list shows no bullets; at 1280 px `main` is 960 px wide and centred.
 - `web/e2e/styles.test.ts`: the post list shows no bullets; the dates are smaller than body text and grey; in a post body a heading (`##`, shifted to `h3`) is larger than the body text, a `ul` shows bullets and links are underlined (guards against Preflight sneaking in); the existing footnote-heading check stays.
 
 Each guard passes on today's CSS Modules and is then proven able to fail by breaking the rule it guards (AGENTS.md TDD rule). Turning Preflight on in the studio before its base layer exists is the first real red: the link-underline and colour guards fail.
@@ -116,7 +117,7 @@ Tailwind's advice for repeated styles is a component or a loop, and `@apply` onl
 - [A typo in a class name generates no CSS and no error] → the style guards cover the properties that matter, the screenshots cover the rest; a Tailwind lint plugin goes to the backlog.
 - [Long class lists are harder to read than a named CSS class] → §7 extracts the repeated ones; elements with many classes get a line break per group.
 - [The site's unstyled-by-default look depends on Preflight staying off] → the web style guards fail if it is turned on by accident.
-- [Two packages pinned exactly drift from patch releases] → the existing Dependabot group proposes both together each week; majors and out-of-group security updates come as two PRs to merge together.
+- [Two packages pinned exactly drift from patch releases] → the existing Dependabot group proposes both together each week; the `tailwind-major` and `tailwind-security` groups keep majors and security fixes in one PR too.
 
 ## Migration Plan
 

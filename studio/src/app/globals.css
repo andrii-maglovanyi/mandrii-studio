@@ -27,6 +27,9 @@
 @layer base {
   :root {
     color-scheme: light dark;
+    /* Preflight hides the tap highlight; with no JavaScript, it is the only feedback a
+       tap on a link or the button gets while the next page loads. Back to the browser's. */
+    -webkit-tap-highlight-color: revert;
   }
 
   @media (prefers-color-scheme: dark) {

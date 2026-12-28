@@ -7,6 +7,8 @@ test.use({ javaScriptEnabled: false });
 
 const light = {
   background: 'rgb(255, 255, 255)',
+  text: 'rgb(28, 29, 31)',
+  border: 'rgb(217, 220, 225)',
   link: 'rgb(11, 87, 208)',
   muted: 'rgb(90, 94, 102)',
   button: { bg: 'rgb(11, 87, 208)', text: 'rgb(255, 255, 255)' },
@@ -15,6 +17,8 @@ const light = {
 };
 const dark = {
   background: 'rgb(22, 24, 27)',
+  text: 'rgb(230, 231, 234)',
+  border: 'rgb(54, 58, 65)',
   link: 'rgb(138, 180, 248)',
   muted: 'rgb(164, 169, 178)',
   button: { bg: 'rgb(138, 180, 248)', text: 'rgb(22, 24, 27)' },
@@ -39,7 +43,8 @@ test.describe('at 375 CSS pixels wide', () => {
     const main = page.getByRole('main');
     const first = list(page).locator('> li').first();
 
-    await expectAtLeast44Tall(first.getByRole('link').first(), 'title');
+    // A one-line title: the long first title wraps to about 94 px whatever its min-height.
+    await expectAtLeast44Tall(list(page).getByRole('link', { name: 'Hello', exact: true }), 'one-line title');
     await expectAtLeast44Tall(first.getByRole('list', { name: 'Tags' }).getByRole('link').first(), 'tag link');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Remove tag' }), 'Remove tag');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Next page' }), 'Next page');
@@ -88,6 +93,11 @@ for (const [scheme, colours] of [
       await expect(button).toHaveCSS('color', colours.button.text);
       await expect(button).toHaveCSS('border-top-color', colours.button.bg);
       await expect(main.getByText('Sort by', { exact: true })).toHaveCSS('color', colours.muted);
+
+      const select = main.getByLabel('Status');
+      await expect(select).toHaveCSS('background-color', colours.background);
+      await expect(select).toHaveCSS('color', colours.text);
+      await expect(select).toHaveCSS('border-top-color', colours.border);
     });
 
     test('a link focused from the keyboard has a 2 px outline in the link colour', async ({ page }) => {
@@ -108,6 +118,22 @@ test('text uses the system UI font first, as before the move to Tailwind', async
 
   const family = await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily);
   expect(family.split(',')[0]?.trim()).toBe('system-ui');
+});
+
+test('native controls and scrollbars may follow the theme (color-scheme)', async ({ page }) => {
+  await page.goto('/');
+
+  const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  expect(scheme).toBe('light dark');
+});
+
+test("touch devices show the browser's tap highlight on links and buttons", async ({ page }) => {
+  await page.goto('/');
+
+  const highlight = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('-webkit-tap-highlight-color'),
+  );
+  expect(highlight).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('the post list shows no bullets', async ({ page }) => {

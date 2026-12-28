@@ -1,6 +1,6 @@
 # Backlog
 
-Ideas, bugs and improvements noticed outside the current change. One line each, newest at the bottom. Turn an item into an OpenSpec change when it's ready to be planned.
+Ideas, bugs and improvements noticed outside the current change. One line each (a planned sequence may be one item with numbered sub-lines), newest at the bottom. Turn an item into an OpenSpec change when it's ready to be planned.
 
 - Impeccable detector in CI: once web/ has real styling, add `npx impeccable@<version> detect` on the built pages as a step in the `checks` job (Kiro has no design hook, so today it runs only by hand).
 - Playwright: e2e tests (contact form, QR redirects) and visual checks; needed for Impeccable's rendered-page rules.
@@ -70,4 +70,3 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Maybe: a Tailwind class lint (for example `eslint-plugin-better-tailwindcss`), if misspelt class names ever slip through. Tailwind generates nothing for an unknown class and reports no error; the style guards and screenshots catch only what they look at.
 - With the shadcn/ui studio change: add the tokens its components use that the studio lacks (`card`, `popover`, `secondary`, `accent`, `destructive`, `input`, and `white`/`black` for overlays such as `bg-black/50`). The studio's `@theme` switches the default palette off, so a shadcn class naming a missing token generates nothing and reports no error.
 - Maybe: limit Tailwind's class scan to each app's `src/` with `source()` on the import. Today it also reads READMEs and e2e files and emits a few unused rules (a few hundred bytes).
-- Dependabot: a Tailwind major release arrives as two PRs (`tailwindcss`, `@tailwindcss/turbopack`), because the `npm-minor-patch` group excludes majors; the two must move together. Merge them as one, or add a `tailwind` group by pattern.
