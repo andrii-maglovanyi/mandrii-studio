@@ -19,7 +19,8 @@ Run `openspec update` after upgrading the OpenSpec CLI.
 
 [Impeccable](https://github.com/pbakaus/impeccable) is installed with its Codex layout so it lands in `.agents/skills/impeccable/`; `.kiro/skills/impeccable` is a relative symlink to it. The installer also writes Codex subagents to `.codex/agents/`. Telemetry is off in `.impeccable/config.json`.
 
-- Update: `DO_NOT_TRACK=1 npx impeccable@<version> install --providers=codex --scope=project --yes --no-hooks`, then review with `git diff`. Don't edit its skill files by hand.
+- Installed: 4.13.21 (also in `.agents/skills/impeccable/scripts/VERSION`). Reinstall it with `DO_NOT_TRACK=1 npx impeccable@4.13.21 install --providers=codex --scope=project --yes --no-hooks`.
+- Upgrade: change the version in that command (in this file, in the same commit), run it, review with `git diff`, and refresh `.agents/impeccable/LICENSE` and `NOTICE.md` from the release. Don't edit its skill files by hand. Its generated `impeccable.cmd` has CRLF line endings, so `git diff --check` flags it; leave it.
 - Kiro has no design hook: run `.agents/skills/impeccable/scripts/impeccable detect <url-or-dir>` by hand.
 - Claude Code: add a symlink `.claude/skills/impeccable -> ../../.agents/skills/impeccable` (the Superpowers script links only its own skills).
 

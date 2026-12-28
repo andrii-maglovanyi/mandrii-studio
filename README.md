@@ -56,3 +56,5 @@ Configured in GitHub settings, not in the repo:
 The code is MIT-licensed (see `LICENSE`). Posts, images, videos and other content, and the Mandrii name and logo, are © Andrii Maglovanyi, all rights reserved, and are not covered by the MIT licence.
 
 The vendored Superpowers skills in `.agents/skills/` are © Jesse Vincent, under their own MIT licence (`.agents/superpowers/LICENSE`).
+
+The Impeccable skill in `.agents/skills/impeccable/` (and its Codex agents in `.codex/agents/`) is © 2025 Paul Bakaus, under the Apache License 2.0 (`.agents/impeccable/LICENSE`, notices in `.agents/impeccable/NOTICE.md`). It is installed unmodified.
