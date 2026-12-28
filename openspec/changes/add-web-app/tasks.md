@@ -65,7 +65,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
   Then render the list. Verify: the tests pass, and so do lint and typecheck.
 
-- [ ] 3.4 Page through older posts. Start with failing page tests:
+- [x] 3.4 Page through older posts. Start with failing page tests:
   - "Next page": follow "Older posts" from `/`, land on `/?cursor=...`, see the second page
   - "Cursor with reserved characters": follow the link whose cursor has `+`, `/` and `=`; the fake API received exactly that cursor. Prove the encoding matters: build the href without `encodeURIComponent`, see it go red, restore.
   - "Last page": no link. It passes once the link exists; prove it by rendering the link unconditionally and seeing it go red.

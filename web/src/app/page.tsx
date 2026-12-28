@@ -1,14 +1,21 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { connection } from 'next/server';
 import { postsApi } from '../api/posts';
+import { readCursor } from '../format/cursor';
 import { formatDate } from '../format/date';
 import styles from './posts.module.css';
 
-export default async function HomePage() {
-  // Render per request: the API address is read at run time, and the build never calls the API.
-  await connection();
-  const page = await postsApi().listPublishedPosts();
+interface HomePageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function HomePage({ searchParams }: Readonly<HomePageProps>) {
+  // Reading searchParams renders the page per request, so the build never calls the API.
+  // Only `cursor` is read: other parameters (utm_source, fbclid) are ignored, never forwarded.
+  const param = readCursor((await searchParams).cursor);
+  if (param.kind === 'invalid') notFound();
+
+  const page = await postsApi().listPublishedPosts(param.kind === 'cursor' ? param.cursor : undefined);
   if (page === null) notFound();
 
   return (
@@ -32,6 +39,12 @@ export default async function HomePage() {
             </li>
           ))}
         </ul>
+      )}
+      {page.nextCursor !== null && (
+        <nav aria-label="More posts">
+          {/* The cursor is opaque: encode it so +, / or = survive the round trip. */}
+          <Link href={`/?cursor=${encodeURIComponent(page.nextCursor)}`}>Older posts</Link>
+        </nav>
       )}
     </main>
   );
