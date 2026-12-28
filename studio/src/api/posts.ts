@@ -1,0 +1,77 @@
+import { listStudioPosts, type ListStudioPostsData, type StudioPostPage } from '@mandrii/api-client';
+import { createClient, createConfig } from '@mandrii/api-client/client';
+import { defaultOrder, defaultSort, type ListQuery } from '../list/query.ts';
+
+/** How long one API call may take before it counts as failed. */
+const defaultTimeoutMs = 8_000;
+
+export interface StudioApiOptions {
+  /** The API's base URL; `API_URL` on the server. */
+  baseUrl: string | undefined;
+  /** Replaces the global fetch (tests). */
+  fetch?: typeof fetch;
+  /** Replaces the 8-second timeout (tests). */
+  timeoutMs?: number;
+}
+
+export type ListResult = { kind: 'page'; page: StudioPostPage } | { kind: 'rejected-cursor' };
+
+interface Outcome {
+  response?: Response;
+}
+
+/**
+ * The error for an answer the page can't use. Its message names the request and the
+ * status, never the API's problem `detail`, so nothing the API wrote can reach a page.
+ */
+function failure(request: string, { response }: Outcome): Error {
+  if (response === undefined) return new Error(`${request} failed: no response (network error or timeout)`);
+  if (response.ok) return new Error(`${request} failed: ${response.status} with a body that isn't JSON`);
+  return new Error(`${request} failed: ${response.status}`);
+}
+
+/**
+ * The query for the API: only the values that differ from its defaults, and never
+ * `limit`, so the page size is the API's 20 (design.md §3).
+ */
+function apiQuery(query: ListQuery): NonNullable<ListStudioPostsData['query']> {
+  return {
+    ...(query.status && { status: query.status }),
+    ...(query.tag && { tag: query.tag }),
+    ...(query.sort !== defaultSort && { sort: query.sort }),
+    ...(query.order !== defaultOrder && { order: query.order }),
+    ...(query.cursor && { cursor: query.cursor }),
+  };
+}
+
+/**
+ * The studio's API calls. Nothing is cached: the owner must see an edit at once. A
+ * network error, a timeout or an answer the page can't use throws, so Next renders the
+ * error page with status 500.
+ */
+export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }: StudioApiOptions) {
+  function request() {
+    if (!baseUrl) throw new Error('API_URL is not set: the studio has no API address');
+    // The client appends `/studio/posts`, so a trailing slash would give `//studio/posts`.
+    let base = baseUrl;
+    while (base.endsWith('/')) base = base.slice(0, -1);
+    const client = createClient(createConfig({ baseUrl: base, ...(fetch && { fetch }) }));
+    return { client, cache: 'no-store' as const, signal: AbortSignal.timeout(timeoutMs) };
+  }
+
+  return {
+    async listPosts(query: ListQuery): Promise<ListResult> {
+      const result = await listStudioPosts({ ...request(), query: apiQuery(query) });
+      if (result.error === undefined) return { kind: 'page', page: result.data };
+      // A cursor from another query, or one mangled in the address: the API answers 400.
+      // Without a cursor, a 400 means the studio sent something the contract forbids.
+      if (query.cursor !== undefined && result.response?.status === 400) return { kind: 'rejected-cursor' };
+      throw failure('GET /studio/posts', result);
+    },
+  };
+}
+
+/** The calls the pages use, with the server's `API_URL`, read when a request runs. */
+export function studioApi() {
+  return createStudioApi({ baseUrl: process.env.API_URL });
+}

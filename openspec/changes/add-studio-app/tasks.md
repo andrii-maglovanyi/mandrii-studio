@@ -47,7 +47,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 - [x] 3.2 London date and time (spec "Dates show London date and time"). Start with failing Vitest tests: `2026-12-27T23:30:00.000Z` → `27 Dec 2026, 23:30`; `2026-06-30T23:30:00.000Z` → `1 Jul 2026, 00:30`; the label for each sort ("Updated", "Created", "First published") and `Not published` for a null `publishedAt`, with `TZ=America/Los_Angeles`. Stub returns `''` first. Verify: the tests pass.
 
-- [ ] 3.3 The API call (design.md §3). Start with failing Vitest tests in `studio/src/api/posts.test.ts`, with a recording fake `fetch`:
+- [x] 3.3 The API call (design.md §3). Start with failing Vitest tests in `studio/src/api/posts.test.ts`, with a recording fake `fetch`:
   - 200 → the page; 400 with a cursor → rejected cursor
   - 400 without a cursor, 500, a network error, a 200 that isn't JSON and a missing `API_URL` each throw, with no problem `detail` in the message
   - the request has only the non-default parameters, never `limit`, and `cache: 'no-store'`; a trailing `/` in the base URL gives no `//`
