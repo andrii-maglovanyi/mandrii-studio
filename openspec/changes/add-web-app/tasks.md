@@ -6,7 +6,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 ## 1. Workspace and tooling
 
-- [ ] 1.1 Create the `web/` workspace with a bare app (TDD exception).
+- [x] 1.1 Create the `web/` workspace with a bare app (TDD exception).
   - Add `next` 16.5.3, `react` and `react-dom` 19.3.1, `@types/react`, `@types/react-dom`, and `eslint-config-next` 16.5.3 (root dev dependency).
   - Add `web/package.json` (engines Node 26; scripts `dev`, `build`, `start`, `typecheck`; no `test` script until 2.1), `tsconfig.json` (design.md §1, with `include` covering `src/`, `e2e/` and the config files), a minimal `next.config.ts` that sets nothing (`htmlLimitedBots` comes in 4.3, `poweredByHeader` and `headers()` in 5.3, so their tests can go red), `web` to the root `workspaces`, and `web/next-env.d.ts` to `.gitignore`.
   - Add a bare `src/app/layout.tsx` (`<html><body>{children}</body></html>`, no `lang`, no title) and an empty `src/app/page.tsx`, so `next typegen` and `next build` have an app directory. Props are typed `Readonly<...>`.

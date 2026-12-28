@@ -4,7 +4,7 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/node_modules/', '**/dist/', '**/coverage/', '.agents/', '.history/', 'openspec/']),
+  globalIgnores(['**/node_modules/', '**/dist/', '**/coverage/', '.agents/', '.history/', 'openspec/', 'web/.next/']),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   // SonarSource's curated rule set. To turn a rule off, add a comment saying why.
