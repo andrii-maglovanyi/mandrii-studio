@@ -1,7 +1,8 @@
 import type { LightMyRequestResponse } from 'fastify';
+import { CompiledQuery } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { resetDatabase, testDatabase } from '../testing/database.js';
+import { loggedTestDatabase, resetDatabase, testDatabase } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 
 beforeEach(resetDatabase);
@@ -24,6 +25,23 @@ async function insertPost(title: string | null, body: string): Promise<string> {
     .returning('id')
     .executeTakeFirstOrThrow();
   return row.id;
+}
+
+/** Publishes the post directly in storage, dated `day` of January 2026. */
+async function publish(id: string, day = 1): Promise<void> {
+  await testDatabase()
+    .updateTable('posts')
+    .set({ status: 'published', published_at: new Date(Date.UTC(2026, 0, day)) })
+    .where('id', '=', id)
+    .execute();
+}
+
+/** Gives the post the tag with this slug, creating the tag when needed. */
+async function tag(id: string, slug: string): Promise<void> {
+  const db = testDatabase();
+  await db.insertInto('tags').values({ slug, name: slug }).onConflict((c) => c.doNothing()).execute();
+  const row = await db.selectFrom('tags').select('id').where('slug', '=', slug).executeTakeFirstOrThrow();
+  await db.insertInto('post_tags').values({ post_id: id, tag_id: row.id }).execute();
 }
 
 interface Page {
@@ -95,5 +113,107 @@ describe('studio search value', () => {
     ['sent twice', 'q=sea&q=trip'],
   ])('rejects a q that is %s, naming q', async (_case, query) => {
     expect(qError(await search(setup(), query))).toEqual([{ field: 'q', message: qMessage }]);
+  });
+});
+
+describe('studio search with several words', () => {
+  it('needs every word, in the title or the body', async () => {
+    const a = await insertPost('sea', 'A long trip.');
+    await insertPost('sea', 'Calm water.');
+
+    expect(await idsFor(setup(), 'q=sea%20trip')).toEqual([a]);
+  });
+
+  it('splits words at any whitespace', async () => {
+    const a = await insertPost('sea', 'A long trip.');
+    await insertPost('sea', 'Calm water.');
+
+    expect(await idsFor(setup(), 'q=sea%09%20%20trip')).toEqual([a]);
+  });
+
+  it('finds a post that holds a repeated word once', async () => {
+    const post = await insertPost('sea', 'Calm water.');
+
+    expect(await idsFor(setup(), 'q=sea%20sea')).toEqual([post]);
+  });
+
+  it('finds words in any order', async () => {
+    const post = await insertPost(null, 'A trip to the sea.');
+
+    expect(await idsFor(setup(), 'q=sea%20trip')).toEqual([post]);
+  });
+
+  it('combines with status and tag', async () => {
+    const draft = await insertPost('sea', 'Travel notes.');
+    const published = await insertPost('sea', 'Travel notes.');
+    const untagged = await insertPost('sea', 'Other notes.');
+    await tag(draft, 'travel');
+    await tag(published, 'travel');
+    await publish(published);
+    await publish(untagged);
+
+    expect(await idsFor(setup(), 'q=sea&status=published&tag=travel')).toEqual([published]);
+  });
+
+  it('pages through the matching posts only', async () => {
+    const one = await insertPost('sea one', '');
+    await insertPost('Hills', '');
+    const two = await insertPost('sea two', '');
+    await insertPost('Lakes', '');
+    const three = await insertPost('sea three', '');
+    const app = setup();
+
+    const first = (await search(app, 'q=sea&limit=2')).json<Page>();
+    const cursor = encodeURIComponent(first.nextCursor ?? '');
+    const second = (await search(app, `q=sea&limit=2&cursor=${cursor}`)).json<Page>();
+
+    expect([...first.items, ...second.items].map((item) => item.id)).toEqual([three, two, one]);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('treats % and _ as plain characters', async () => {
+    const percent = await insertPost(null, '50% off');
+    await insertPost(null, '50 off');
+    const underscore = await insertPost(null, 'a_b');
+    await insertPost(null, 'axb');
+    const app = setup();
+
+    expect(await idsFor(app, 'q=50%25')).toEqual([percent]);
+    expect(await idsFor(app, 'q=a_b')).toEqual([underscore]);
+  });
+});
+
+describe('the studio search query', () => {
+  /** The plan Postgres chooses for the store's last statement, as text. */
+  async function planOfSearch(q: string): Promise<{ plan: string; parameters: readonly unknown[] }> {
+    const logged = loggedTestDatabase();
+    try {
+      const app = buildApp({ store: createPostgresPostStore(logged.db) });
+      const res = await app.inject({ method: 'GET', url: `/studio/posts?q=${encodeURIComponent(q)}` });
+      expect(res.statusCode, res.body).toBe(200);
+      const last = logged.queries.at(-1);
+      if (!last) throw new Error('no query was logged');
+      const explained = await logged.db.executeQuery<{ 'QUERY PLAN': string }>(
+        CompiledQuery.raw(`EXPLAIN (VERBOSE, COSTS OFF) ${last.sql}`, [...last.parameters]),
+      );
+      return { plan: explained.rows.map((row) => row['QUERY PLAN']).join('\n'), parameters: last.parameters };
+    } finally {
+      await logged.destroy();
+    }
+  }
+
+  it('builds the searched document once per post, however many words', async () => {
+    await insertPost('sea', 'A long trip.');
+
+    const { plan } = await planOfSearch('sea trip calm');
+
+    // The document's expression, `... || posts.body`; the scan's output column list names the bare column too.
+    expect(plan.match(/\|\| posts\.body/g)).toHaveLength(1);
+  });
+
+  it('searches for a repeated word once', async () => {
+    const { parameters } = await planOfSearch('sea sea sea');
+
+    expect(parameters.filter((value) => value === 'sea')).toHaveLength(1);
   });
 });

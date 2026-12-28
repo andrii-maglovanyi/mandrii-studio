@@ -31,6 +31,15 @@ function studioScope(query: { status?: string; tag?: string; sort: string; order
   return `studio:${query.status ?? ''}:${query.tag ?? ''}:${query.sort}:${query.order}`;
 }
 
+/**
+ * The words of a studio search (design.md §3): `q` split at whitespace, the
+ * same `\s` the schema's pattern uses, each word once. Every word must match
+ * anyway, so a repeat would only add work.
+ */
+function searchWords(q: string): string[] {
+  return [...new Set(q.split(/\s+/).filter((word) => word !== ''))];
+}
+
 /** A post carries at most this many different tags. */
 const maxTagsPerPost = 5;
 
@@ -87,7 +96,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
       }
       const { status, tag, sort, order } = query;
-      const words = query.q === undefined ? undefined : [query.q];
+      const words = query.q === undefined ? undefined : searchWords(query.q);
       const page = await store.listStudioPosts({ limit, after, status, tag, words, sort, order });
       return { items: page.items, nextCursor: page.next && encodeCursor(scope, page.next) };
     },

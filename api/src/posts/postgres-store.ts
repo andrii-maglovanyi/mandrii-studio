@@ -1,4 +1,4 @@
-import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
+import { type Kysely, type Selectable, type SelectQueryBuilder, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
 import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostSummary, TagRef } from './store.js';
 
@@ -182,14 +182,20 @@ async function readPublishedPage(
 
 /**
  * The studio search (design.md §3): every word appears in the post's title or
- * body. Title and body form one document, joined by a newline, which no word
- * contains. Each word is a bound parameter; none becomes a pattern.
+ * body. Title and body form one document per post, joined by a newline, which
+ * no word contains. Each word is a bound parameter; none becomes a pattern.
+ *
+ * The document is built in a lateral subquery behind `OFFSET 0`. Without the
+ * fence Postgres flattens the subquery and copies the document's expression
+ * into every word's condition, building it once per word.
  */
-function matchesWords(words: string[]) {
-  const doc = sql`(coalesce(posts.title, '') || E'\n' || posts.body)`;
-  const conditions = words.map((word) => sql`strpos(${doc}, ${word}) > 0`);
-  const and = sql` AND `;
-  return sql<boolean>`(${sql.join(conditions, and)})`;
+function searchFor<QB extends SelectQueryBuilder<Database, 'posts', object>>(query: QB, words: string[]): QB {
+  const conditions = words.map((word) => sql<boolean>`strpos(search.doc, ${word}) > 0`);
+  return query
+    .crossJoinLateral(
+      sql<{ doc: string }>`(SELECT coalesce(posts.title, '') || E'\n' || posts.body AS doc OFFSET 0)`.as('search'),
+    )
+    .where((eb) => eb.and(conditions)) as unknown as QB;
 }
 
 /** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
@@ -209,7 +215,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       const { after, status, tag, words } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
-      if (words !== undefined) select = select.where(matchesWords(words));
+      if (words !== undefined) select = searchFor(select, words);
       // Only published_at can be null. Its posts never published come after the
       // dated ones in both orders, so the cursor condition has two cases.
       const ref = sql.ref(columnPath);
