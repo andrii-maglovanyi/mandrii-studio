@@ -18,10 +18,13 @@ dist/
 build/
 .next/
 web/next-env.d.ts
+studio/next-env.d.ts
 # Playwright output
 web/test-results/
 web/playwright-report/
 web/blob-report/
+studio/test-results/
+studio/playwright-report/
 *.tsbuildinfo
 coverage/
 npm-debug.log*

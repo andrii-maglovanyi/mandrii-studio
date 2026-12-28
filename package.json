@@ -8,7 +8,8 @@
   "workspaces": [
     "api",
     "web",
-    "packages/*"
+    "packages/*",
+    "studio"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",

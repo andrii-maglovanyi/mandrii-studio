@@ -18,7 +18,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 ## 2. The studio workspace
 
-- [ ] 2.1 Create `studio/` with a bare app (design.md §2; TDD exception).
+- [x] 2.1 Create `studio/` with a bare app (design.md §2; TDD exception).
   - `package.json` named `@mandrii/studio`, with the versions `web/` pins, `@mandrii/api-client`, and scripts `dev` (`next dev`, no host or port yet, so 2.4 can go red), `build`, `start` (`next start`) and `typecheck` (`next typegen && tsc -p .`). No `test` script yet: Vitest exits 1 with no test files, and the root `npm test` skips a workspace without one. `tsconfig.json` as `web/`'s; `next.config.ts` with only `agentRules: false` and `experimental.agentUpgrade: false` (headers come in 2.5); a bare `src/app/layout.tsx` and empty `page.tsx`; `studio` in the root `workspaces`; `studio/next-env.d.ts` in `.gitignore`.
   - `studio/README.md`: what it is, that it stays local until login, how to run it (`API_URL=http://127.0.0.1:3000 npm run dev -w studio`, then open `http://127.0.0.1:3002`, not `localhost`, which can resolve to `::1`), the commands table.
   - Verify: `npm ci` passes, `git diff package-lock.json` adds no package that isn't already in the lockfile, `npm run typecheck`, `npm run build -w studio` and `npm test` pass from the root, and `next dev` writes no `studio/AGENTS.md`.
