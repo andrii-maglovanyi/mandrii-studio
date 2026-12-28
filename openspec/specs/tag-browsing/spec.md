@@ -33,6 +33,10 @@ Lets any visitor list the tags readers can browse and the published posts of one
 - **THEN** `GET /tags/go/posts` responds 200 with the 5 Jan post, then the 1 Jan post, and `nextCursor` null
 - **AND** each item has exactly `slug`, `title`, `publishedAt` and `tags`
 
+#### Scenario: Untitled post of a tag
+- **WHEN** the tag "go" is on a published post without a title
+- **THEN** its item in `GET /tags/go/posts` has `title` null
+
 #### Scenario: Posts of a tag in pages
 - **WHEN** the tag "go" is on 3 published posts and a client sends `GET /tags/go/posts?limit=2`
 - **THEN** the API responds 200 with the 2 newest and a `nextCursor` string
