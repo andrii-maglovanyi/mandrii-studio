@@ -45,7 +45,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
   Stubs first (`readListQuery` always returns the defaults, `listHref` returns `/`). Verify: the tests pass, and so do lint and typecheck.
 
-- [ ] 3.2 London date and time (spec "Dates show London date and time"). Start with failing Vitest tests: `2026-12-27T23:30:00.000Z` → `27 Dec 2026, 23:30`; `2026-06-30T23:30:00.000Z` → `1 Jul 2026, 00:30`; the label for each sort ("Updated", "Created", "First published") and `Not published` for a null `publishedAt`, with `TZ=America/Los_Angeles`. Stub returns `''` first. Verify: the tests pass.
+- [x] 3.2 London date and time (spec "Dates show London date and time"). Start with failing Vitest tests: `2026-12-27T23:30:00.000Z` → `27 Dec 2026, 23:30`; `2026-06-30T23:30:00.000Z` → `1 Jul 2026, 00:30`; the label for each sort ("Updated", "Created", "First published") and `Not published` for a null `publishedAt`, with `TZ=America/Los_Angeles`. Stub returns `''` first. Verify: the tests pass.
 
 - [ ] 3.3 The API call (design.md §3). Start with failing Vitest tests in `studio/src/api/posts.test.ts`, with a recording fake `fetch`:
   - 200 → the page; 400 with a cursor → rejected cursor
