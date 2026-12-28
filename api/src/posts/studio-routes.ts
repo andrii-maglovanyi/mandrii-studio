@@ -240,7 +240,8 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
       },
     },
     async (request, reply) => {
-      const result = await store.create(request.body);
+      // Leaving the title out creates an untitled post, the same as null.
+      const result = await store.create({ ...request.body, title: request.body.title ?? null });
       if (!result.ok) return slugTaken(reply, request.body.slug);
       return reply.code(201).header('location', `/studio/posts/${result.post.id}`).send(result.post);
     },

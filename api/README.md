@@ -87,13 +87,13 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 | `PUT /studio/posts/{id}/publication` | 200 post with `status` `published`. The first call sets `publishedAt`; a later call changes nothing. 404 |
 | `DELETE /studio/posts/{id}/publication` | 204, post back to `draft`, `publishedAt` kept. Repeating it is fine. 404 |
 | `PUT /studio/posts/{id}/tags` | 200 post carrying exactly the tags in `{"tags": ["Name", ...]}`. 400, 404, 409 |
-| `GET /posts` | 200 `{"items": [...], "nextCursor": ...}`: published posts, newest first, 20 per page, as `{slug, title, publishedAt, tags}` (no body). See [Paging](#paging) |
-| `GET /posts/{slug}` | 200 `{slug, title, body, publishedAt, tags}` of a published post. 404 for a draft or an unknown slug (the same answer) |
+| `GET /posts` | 200 `{"items": [...], "nextCursor": ...}`: published posts, newest first, 20 per page, as `{slug, title, publishedAt, tags}` (no body; `title` is `null` for a post without one). See [Paging](#paging) |
+| `GET /posts/{slug}` | 200 `{slug, title, body, publishedAt, tags}` of a published post (`title` is `null` for a post without one). 404 for a draft or an unknown slug (the same answer) |
 | `GET /tags` | 200 `{"items": [{slug, name, postCount}]}`: tags with published posts only |
-| `GET /tags/{slug}/posts` | 200 `{"items": [...], "nextCursor": ...}` of published posts with the tag, newest first, paged like `GET /posts`. 404 for an unknown tag or one only drafts carry (on the first page; a later page past the end is 200 with no items) |
+| `GET /tags/{slug}/posts` | 200 `{"items": [...], "nextCursor": ...}` of published posts with the tag, newest first, with the same items as `GET /posts` (`title` may be `null`) and paged like it. 404 for an unknown tag or one only drafts carry (on the first page; a later page past the end is 200 with no items) |
 | `POST /contact` | 202 with no body once the message is stored; 400, 413, 429, 503. See [Contact form](#contact-form) |
 
-Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
+Post fields: `title` 1–200 characters with at least one visible one, or `null` for a post without a title (leave it out or send `null` on create; send `null` in a `PATCH` to remove it), `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
 
 A post also has `publishedAt` (null until it is first published, and kept when it is unpublished) and `tags` (`[{slug, name}]`, sorted by lowercase name). The slug of a published post can't change: `PATCH` with another slug gets 409, until the post is unpublished.
 

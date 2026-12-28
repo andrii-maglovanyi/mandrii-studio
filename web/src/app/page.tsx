@@ -25,19 +25,28 @@ export default async function HomePage({ searchParams }: Readonly<HomePageProps>
       ) : (
         // Safari drops list semantics from a list with list-style: none, hence role="list".
         <ul className="list-none p-0" role="list">
-          {page.items.map((post) => (
-            <li key={post.slug}>
-              <article>
-                <h2>
-                  <Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link>
-                </h2>
-                <p className="text-sm text-neutral-600">
-                  <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
-                  {post.tags.length > 0 && <span> · {post.tags.map((tag) => tag.name).join(', ')}</span>}
-                </p>
-              </article>
-            </li>
-          ))}
+          {page.items.map((post) => {
+            const date = <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>;
+            const tagNames = post.tags.map((tag) => tag.name).join(', ');
+            return (
+              <li key={post.slug}>
+                <article>
+                  <h2>
+                    {/* A post without a title is named by its date, so the date isn't repeated below. */}
+                    <Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title ?? date}</Link>
+                  </h2>
+                  {post.title === null ? (
+                    post.tags.length > 0 && <p className="text-sm text-neutral-600">{tagNames}</p>
+                  ) : (
+                    <p className="text-sm text-neutral-600">
+                      {date}
+                      {post.tags.length > 0 && <span> · {tagNames}</span>}
+                    </p>
+                  )}
+                </article>
+              </li>
+            );
+          })}
         </ul>
       )}
       {page.nextCursor !== null && (

@@ -19,6 +19,25 @@ test.describe('without JavaScript', () => {
   });
 });
 
+test.describe('a post without a title, without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('is headed by its London publication date, shown once, with its tags and body below', async ({ page }) => {
+    const res = await page.goto('/posts/untitled');
+
+    expect(res?.status()).toBe(200);
+    const heading = page.locator('h1');
+    await expect(heading).toHaveCount(1);
+    await expect(heading).toHaveText('27 December 2026');
+    await expect(heading.locator('time')).toHaveAttribute('datetime', '2026-12-27T23:30:00.000Z');
+    const article = page.locator('main article');
+    await expect(article.getByText('27 December 2026')).toHaveCount(1);
+    // The tags come right after the heading (no date line), then the body.
+    await expect(article.locator('h1 + p')).toHaveText('Sea');
+    await expect(article.locator('h1 + p + div')).toContainText('Went to the sea today.');
+  });
+});
+
 // The 404 page's text arrives in the React payload, so these run with JavaScript.
 for (const [name, slug] of [
   ['an unknown or unpublished post', 'nope'],

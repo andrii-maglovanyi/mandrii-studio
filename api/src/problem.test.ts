@@ -179,7 +179,7 @@ describe('client error log lines', () => {
 
     const rejected = lines.filter((line) => line.msg === 'request rejected');
     expect(rejected).toHaveLength(1);
-    expect(rejected[0]).toMatchObject({ level: 30, status: 400, path: '/studio/posts', code: 'FST_ERR_VALIDATION', invalidFields: 3 });
+    expect(rejected[0]).toMatchObject({ level: 30, status: 400, path: '/studio/posts', code: 'FST_ERR_VALIDATION', invalidFields: 2 });
     expect(rejected[0]).not.toHaveProperty('err');
     expect(JSON.stringify(lines)).not.toContain('    at ');
   });

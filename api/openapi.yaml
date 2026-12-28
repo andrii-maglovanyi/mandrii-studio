@@ -48,7 +48,9 @@ components:
         id:
           type: string
         title:
-          type: string
+          type:
+            - string
+            - "null"
         slug:
           type: string
         status:
@@ -88,7 +90,9 @@ components:
         id:
           type: string
         title:
-          type: string
+          type:
+            - string
+            - "null"
         slug:
           type: string
         status:
@@ -137,7 +141,9 @@ components:
         slug:
           type: string
         title:
-          type: string
+          type:
+            - string
+            - "null"
         publishedAt:
           type: string
           format: date-time
@@ -173,7 +179,9 @@ components:
         slug:
           type: string
         title:
-          type: string
+          type:
+            - string
+            - "null"
         publishedAt:
           type: string
           format: date-time
@@ -217,13 +225,13 @@ components:
     NewPost:
       type: object
       required:
-        - title
         - slug
         - body
       properties:
         title:
-          type: string
-          minLength: 1
+          type:
+            - string
+            - "null"
           maxLength: 200
           pattern: ^\s*[^\s\u0000][^\u0000]*$
         slug:
@@ -240,8 +248,9 @@ components:
       type: object
       properties:
         title:
-          type: string
-          minLength: 1
+          type:
+            - string
+            - "null"
           maxLength: 200
           pattern: ^\s*[^\s\u0000][^\u0000]*$
         slug:

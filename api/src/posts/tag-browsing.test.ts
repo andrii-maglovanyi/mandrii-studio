@@ -84,6 +84,16 @@ describe('GET /tags/{slug}/posts', () => {
     await sql`UPDATE posts SET published_at = ${time} WHERE id = ${id}`.execute(testDatabase());
   }
 
+  it('gives a post without a title title null', async () => {
+    const app = setup();
+    const id = await post(app, 'sea-walk', ['Go'], true);
+    await sql`UPDATE posts SET title = NULL WHERE id = ${id}`.execute(testDatabase());
+
+    const res = await app.inject({ method: 'GET', url: '/tags/go/posts' });
+
+    expect(res.json()).toMatchObject({ items: [{ slug: 'sea-walk', title: null }] });
+  });
+
   it('lists the published posts of a tag, newest first, with exactly slug, title, publishedAt and tags', async () => {
     const app = setup();
     const older = await post(app, 'older', ['Go'], true);

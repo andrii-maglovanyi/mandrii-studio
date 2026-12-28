@@ -4,7 +4,12 @@ import { noNul, visibleNoNul } from '../text-patterns.js';
 // Field rules from specs/posts "Post field rules". TypeBox output is plain
 // JSON Schema, so Fastify's Ajv (with our options in app.ts) still validates
 // it. No field may hold NUL (see text-patterns.ts).
-const Title = Type.String({ minLength: 1, maxLength: 200, pattern: visibleNoNul });
+// A title is optional: null (or, on create, leaving it out) means the post has
+// none (design.md §1-2). One schema with a type array, not anyOf: string
+// keywords don't apply to null, and Ajv reports one error for a bad title
+// instead of one per branch. No minLength: visibleNoNul already needs a
+// visible character, so "" gets one error, not two.
+const Title = Type.Unsafe<string | null>({ type: ['string', 'null'], maxLength: 200, pattern: visibleNoNul });
 // The slug's character set already excludes NUL.
 /** Post and tag slugs: lowercase letters, digits and single hyphens. */
 export const slugPattern = '^[a-z0-9]+(?:-[a-z0-9]+)*$';
@@ -14,7 +19,7 @@ const Body = Type.String({ maxLength: 100_000, pattern: noNul });
 
 /** POST /posts body. Unknown fields are rejected, not stripped (design.md §2). */
 export const NewPostBody = Type.Object(
-  { title: Title, slug: Slug, body: Body },
+  { title: Type.Optional(Title), slug: Slug, body: Body },
   { additionalProperties: false },
 );
 
@@ -61,9 +66,12 @@ export const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.Stri
  * of `const`): the serializer would write the constant whatever the handler
  * returned.
  */
+/** A post's title as the API sends it: null for a post without one, never left out. */
+const TitleResponse = Type.Unsafe<string | null>({ type: ['string', 'null'] });
+
 const ownerPostFields = {
   id: Type.String(),
-  title: Type.String(),
+  title: TitleResponse,
   slug: Type.String(),
   status: Type.Enum(['draft', 'published']),
   publishedAt: Type.Union([Timestamp, Type.Null()]),
@@ -103,7 +111,7 @@ export const TagParams = Type.Object({ slug: Type.String() }, { additionalProper
 
 const publishedPostFields = {
   slug: Type.String(),
-  title: Type.String(),
+  title: TitleResponse,
   publishedAt: Timestamp,
   tags: Type.Array(TagRefResponse),
 };

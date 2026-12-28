@@ -14,6 +14,10 @@ Lets any visitor read the published posts: the list in pages and one post by its
 - **THEN** `GET /posts` responds 200 with `items` holding the 5 Jan post, then the 1 Jan post
 - **AND** each item has exactly `slug`, `title`, `publishedAt` and `tags`
 
+#### Scenario: Untitled post in the list
+- **WHEN** a published post has no title
+- **THEN** its item has `title` null, not missing and not an empty string
+
 #### Scenario: No published posts
 - **WHEN** no post is published, though drafts exist
 - **THEN** `GET /posts` responds 200 with `items` as an empty array and `nextCursor` null
@@ -28,6 +32,10 @@ Lets any visitor read the published posts: the list in pages and one post by its
 #### Scenario: Published post
 - **WHEN** a published post has the slug "hello-world"
 - **THEN** `GET /posts/hello-world` responds 200 with exactly `slug`, `title`, `body`, `publishedAt` and `tags`
+
+#### Scenario: Untitled published post
+- **WHEN** a published post has no title
+- **THEN** `GET /posts/{slug}` responds 200 with `title` null
 
 #### Scenario: Unknown slug
 - **WHEN** no post has the slug "nothing"

@@ -17,7 +17,8 @@ export interface PublicTag extends TagRef {
 /** What a visitor sees of a published post in a list: no body, no ids. */
 export interface PublishedPostSummary {
   slug: string;
-  title: string;
+  /** Null for a post without a title. */
+  title: string | null;
   publishedAt: string;
   tags: TagRef[];
 }
@@ -56,7 +57,8 @@ export interface PublishedPost extends PublishedPostSummary {
 
 export interface Post {
   id: string;
-  title: string;
+  /** Null for a post without a title. */
+  title: string | null;
   slug: string;
   body: string;
   /** Created as a draft; `publish` and `unpublish` change it. */
@@ -85,7 +87,8 @@ export interface StudioPostQuery {
 }
 
 export interface NewPost {
-  title: string;
+  /** Null for a post without a title. */
+  title: string | null;
   slug: string;
   body: string;
 }

@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { resetDatabase, testDatabase, testStore } from '../testing/database.js';
-import { createDraft, expectNotFound, readPost, unknownIds } from '../testing/post-helpers.js';
+import { createDraft, createUntitledDraft, expectNotFound, readPost, unknownIds } from '../testing/post-helpers.js';
 
 beforeEach(resetDatabase);
 
@@ -34,6 +34,16 @@ function expectBadRequest(res: Awaited<ReturnType<typeof putTags>>, fields: stri
 }
 
 describe('PUT /studio/posts/{id}/tags', () => {
+  it('keeps the title of a post without one null', async () => {
+    const app = setup();
+    const draft = await createUntitledDraft(app);
+
+    const res = await putTags(app, draft.id, { tags: ['Sea'] });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ title: null, tags: [{ slug: 'sea', name: 'Sea' }] });
+  });
+
   it('sets the tags, sorted by name, creates them and moves updatedAt', async () => {
     const app = setup();
     const draft = await createDraft(app);

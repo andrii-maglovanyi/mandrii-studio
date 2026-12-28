@@ -29,6 +29,21 @@ async function setPublishedAt(id: string, at: string): Promise<void> {
   await sql`UPDATE posts SET published_at = ${at}::timestamptz WHERE id = ${id}`.execute(testDatabase());
 }
 
+describe('a published post without a title', () => {
+  it('has title null in the list and on its own read', async () => {
+    const app = setup();
+    const id = await published(app, 'sea-walk');
+    await sql`UPDATE posts SET title = NULL WHERE id = ${id}`.execute(testDatabase());
+
+    const list = await app.inject({ method: 'GET', url: '/posts' });
+    const one = await app.inject({ method: 'GET', url: '/posts/sea-walk' });
+
+    expect(list.json()).toMatchObject({ items: [{ slug: 'sea-walk', title: null }] });
+    expect(one.statusCode).toBe(200);
+    expect(one.json()).toMatchObject({ slug: 'sea-walk', title: null });
+  });
+});
+
 describe('GET /posts/{slug}', () => {
   it('a published post responds 200 with exactly slug, title, body, publishedAt and tags', async () => {
     const app = setup();
@@ -100,7 +115,7 @@ describe('GET /posts/{slug}', () => {
 });
 
 interface Page {
-  items: { slug: string; title: string; publishedAt: string; tags: { slug: string; name: string }[] }[];
+  items: { slug: string; title: string | null; publishedAt: string; tags: { slug: string; name: string }[] }[];
   nextCursor: string | null;
 }
 

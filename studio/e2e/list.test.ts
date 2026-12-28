@@ -37,6 +37,52 @@ test('drafts and published posts are listed in the API’s order, with status, t
   await expect(hello.locator('time')).toHaveAttribute('datetime', posts.hello.updatedAt);
 });
 
+test('a post without a title is named by its date, in italics and muted, with its slug', async ({ page }) => {
+  await page.goto('/?tag=untitled');
+  const items = page.locator('main ol > li');
+
+  const draft = items.nth(0);
+  const draftLink = draft.getByRole('link', { name: 'Untitled: 27 December 2026' });
+  await expect(draftLink).toHaveText('Untitled: 27 December 2026');
+  await expect(draftLink).toHaveAttribute('href', `/posts/${posts.untitledDraft.id}`);
+  await expect(draftLink.locator('time')).toHaveAttribute('datetime', posts.untitledDraft.createdAt);
+  await expect(items.nth(1).getByRole('link', { name: 'Untitled: 5 January 2027' })).toBeVisible();
+
+  // The same colour as any muted text, and italic, so it differs by more than colour.
+  const muted = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.className = 'text-muted-foreground';
+    document.body.append(probe);
+    return getComputedStyle(probe).color;
+  });
+  const styleOf = (link: typeof draftLink) =>
+    link.evaluate((el) => ({ color: getComputedStyle(el).color, fontStyle: getComputedStyle(el).fontStyle }));
+  expect(await styleOf(draftLink)).toEqual({ color: muted, fontStyle: 'italic' });
+
+  // "Untitled: " is for screen readers only: in the accessible name, not on screen.
+  const prefix = draftLink.getByText('Untitled:');
+  expect(
+    await prefix.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { position: style.position, width: style.width, height: style.height, overflow: style.overflow };
+    }),
+  ).toEqual({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' });
+
+  // The slug comes right after the link, in the muted colour.
+  expect(
+    await draftLink.evaluate((el) => {
+      const next = el.nextElementSibling;
+      return next && { text: next.textContent, color: getComputedStyle(next).color };
+    }),
+  ).toEqual({ text: 'sea-walk', color: muted });
+
+  const hello = items.nth(2).getByRole('link', { name: 'Hello', exact: true });
+  const helloStyle = await styleOf(hello);
+  expect(helloStyle.fontStyle).toBe('normal');
+  expect(helloStyle.color).not.toBe(muted);
+  await expect(items.nth(2)).not.toContainText(posts.hello.slug);
+});
+
 // WebKit (Safari, VoiceOver) drops the list role from a list styled with list-style: none
 // unless it is set explicitly. Chromium keeps it either way, so the attribute is checked.
 test('the post list and each tag list keep their list role', async ({ page }) => {

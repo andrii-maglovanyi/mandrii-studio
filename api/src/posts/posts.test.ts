@@ -142,8 +142,8 @@ describe('POST /studio/posts', () => {
       expect(await storedIds(store)).toEqual([]);
     }
 
-    it('lists each missing field for an empty object', async () => {
-      await postAndExpectNothingStored({}, ['title', 'slug', 'body']);
+    it('lists each missing required field for an empty object, and not the optional title', async () => {
+      await postAndExpectNothingStored({}, ['slug', 'body']);
     });
 
     it.each(['Hello World', '-hello', 'hello-', 'hello--world', 'héllo', '', 'a'.repeat(101)])(
@@ -242,11 +242,88 @@ describe('POST /studio/posts', () => {
   });
 });
 
-async function createPost(app: ReturnType<typeof setup>['app'], overrides: Partial<typeof validPost> = {}) {
+async function createPost(
+  app: ReturnType<typeof setup>['app'],
+  overrides: Partial<Record<keyof typeof validPost, string | null>> = {},
+) {
   const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, ...overrides } });
   expect(res.statusCode).toBe(201);
   return res.json<Record<string, unknown>>();
 }
+
+describe('posts without a title', () => {
+  const untitled = { slug: 'sea-walk', body: 'Went to the sea today.' };
+
+  it('POST without a title creates a post whose title is null on every read', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: untitled });
+
+    expect(res.statusCode).toBe(201);
+    const post = res.json<Record<string, unknown>>();
+    expect(post).toMatchObject({ ...untitled, title: null });
+    expect((await app.inject({ method: 'GET', url: `/studio/posts/${String(post.id)}` })).json()).toMatchObject({ title: null });
+    expect((await app.inject({ method: 'GET', url: '/studio/posts' })).json()).toMatchObject({ items: [{ id: post.id, title: null }] });
+  });
+
+  it('POST with title null creates an untitled post', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...untitled, title: null } });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ title: null });
+  });
+
+  it('PATCH with title null removes the title', async () => {
+    const { app } = setup();
+    const post = await createPost(app, { title: 'Hello' });
+    const url = `/studio/posts/${String(post.id)}`;
+
+    const res = await app.inject({ method: 'PATCH', url, payload: { title: null } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ title: null, slug: post.slug, body: post.body });
+    expect((await app.inject({ method: 'GET', url })).json()).toMatchObject({ title: null });
+  });
+
+  it('PATCH with a title gives an untitled post one', async () => {
+    const { app } = setup();
+    const post = await createPost(app, { title: null });
+
+    const res = await app.inject({ method: 'PATCH', url: `/studio/posts/${String(post.id)}`, payload: { title: 'Hello' } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ title: 'Hello' });
+  });
+
+  it('PATCH without a title leaves an untitled post untitled', async () => {
+    const { app } = setup();
+    const post = await createPost(app, { title: null });
+
+    const res = await app.inject({ method: 'PATCH', url: `/studio/posts/${String(post.id)}`, payload: { body: 'New body.' } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ title: null, body: 'New body.' });
+  });
+
+  it.each(['', '   '])('still rejects the title %j with the visible-character message', async (title) => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...untitled, title } });
+
+    expectValidationProblem(res, ['title']);
+    expect(messageFor(res, 'title')).toMatch(/visible character/);
+  });
+
+  it('rejects a title of the wrong type with 400 naming it', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...untitled, title: 42 } });
+
+    expectValidationProblem(res, ['title']);
+  });
+});
 
 describe('GET /studio/posts', () => {
   it('returns empty items when there are no posts', async () => {
@@ -899,7 +976,10 @@ describe('PATCH /studio/posts/{id} errors leave the post unchanged', () => {
   it.each([
     [{ slug: 'Bad Slug' }, ['slug']],
     [{ title: '   ' }, ['title']],
-    [{ title: null }, ['title']],
+    [{ title: '' }, ['title']],
+    [{ title: 42 }, ['title']],
+    [{ slug: null }, ['slug']],
+    [{ body: null }, ['body']],
     [{ body: 42 }, ['body']],
     [{ title: 'Fine', slug: '-bad' }, ['slug']],
   ])('returns 400 for invalid value %j', async (payload, fields) => {

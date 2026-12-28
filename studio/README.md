@@ -53,6 +53,6 @@ Tailwind CSS v4, built by its Turbopack loader (`next.config.ts`). The theme is 
 - Every page load asks the API again; nothing is cached, so an edit shows at once.
 - The list sends the API only the choices that differ from its defaults, and never `limit`: a page holds the API's 20 posts.
 - A link with a value the API wouldn't accept says "This link isn't valid." without calling the API. A page link the API rejects (a cursor from another query) says "This page link no longer works." with a "First page" link that keeps the filters.
-- A post's title links to `/posts/{id}`, which shows the 404 page until the editor exists.
+- A post's title links to `/posts/{id}`, which shows the 404 page until the editor exists. A post without a title is listed by its date (first publication, or creation if never published) in italics and muted, followed by its slug; screen readers hear "Untitled:" first.
 - Requests whose `Host` isn't `127.0.0.1` or `localhost` get 421 (`src/proxy.ts`), so a web page can't reach the studio through DNS rebinding. Deploying the studio needs owner login and that check set to its real host name.
 - The 404 and error pages have the right status code in the first response, but their text appears only after the page's JavaScript runs (Next sends it in the React payload), as on the public site.

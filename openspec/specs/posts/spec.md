@@ -14,6 +14,10 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **THEN** the object contains exactly `id`, `title`, `slug`, `body`, `status`, `publishedAt`, `tags`, `createdAt` and `updatedAt`
 - **AND** `status` is `"draft"` or `"published"`
 
+#### Scenario: Untitled post
+- **WHEN** a client reads a post that has no title
+- **THEN** `title` is null, not missing and not an empty string
+
 #### Scenario: New draft
 - **WHEN** a client creates a post
 - **THEN** the post has `publishedAt` null and `tags` as an empty array
@@ -36,10 +40,14 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **THEN** no response contains that field
 
 ### Requirement: Post field rules
-`title` SHALL be a string of 1 to 200 characters that is not only whitespace. `slug` SHALL be 1 to 100 characters of lowercase letters `a-z`, digits and single hyphens, not starting or ending with a hyphen. `body` SHALL be a string of at most 100 000 characters and MAY be empty. No field SHALL contain the NUL character (U+0000), which the database can't store.
+`title` SHALL be null, or a string of 1 to 200 characters that is not only whitespace. `slug` SHALL be 1 to 100 characters of lowercase letters `a-z`, digits and single hyphens, not starting or ending with a hyphen. `body` SHALL be a string of at most 100 000 characters and MAY be empty. No field SHALL contain the NUL character (U+0000), which the database can't store.
 
 #### Scenario: Valid fields
 - **WHEN** a client sends `title` "Hello world", `slug` "hello-world" and `body` ""
+- **THEN** the fields are accepted
+
+#### Scenario: No title
+- **WHEN** a client sends `title` null, `slug` "28-december" and `body` "Went to the sea."
 - **THEN** the fields are accepted
 
 #### Scenario: Invalid slug
@@ -47,8 +55,12 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **THEN** the API responds 400 with a problem+json body naming the `slug` field
 
 #### Scenario: Blank title
-- **WHEN** a client sends `title` "   "
-- **THEN** the API responds 400 with a problem+json body naming the `title` field
+- **WHEN** a client sends `title` "   " or ""
+- **THEN** the API responds 400 with a problem+json body naming the `title` field, with a message saying it needs a visible character
+
+#### Scenario: Title of the wrong type
+- **WHEN** a client sends `title` 42
+- **THEN** the API responds 400 with a problem+json body naming the `title` field once
 
 #### Scenario: NUL character
 - **WHEN** a client sends `POST /studio/posts` or `PATCH /studio/posts/{id}` with a `title` or `body` containing U+0000
@@ -56,7 +68,7 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **AND** no post is created or changed
 
 ### Requirement: Create a draft post
-`POST /studio/posts` with a JSON body holding `title`, `slug` and `body` SHALL create a post with `status` `"draft"` and respond 201 with the created post and a `Location` header of `/studio/posts/{id}`.
+`POST /studio/posts` with a JSON body holding `slug`, `body` and, optionally, `title` SHALL create a post with `status` `"draft"` and respond 201 with the created post and a `Location` header of `/studio/posts/{id}`. A `title` that is omitted or null SHALL create a post without a title.
 
 #### Scenario: Valid post is created
 - **WHEN** a client sends `POST /studio/posts` with a valid `title`, `slug` and `body`
@@ -64,8 +76,12 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **AND** the body is the new post with `status` `"draft"` and `createdAt` equal to `updatedAt`
 - **AND** the `Location` header is `/studio/posts/{id}` using the new post's `id`
 
+#### Scenario: Post without a title
+- **WHEN** a client sends `POST /studio/posts` with a valid `slug` and `body` and no `title`, and again with `title` null
+- **THEN** the API responds 201 both times with `title` null
+
 #### Scenario: Required field missing
-- **WHEN** a client sends `POST /studio/posts` without `title`, `slug` or `body`
+- **WHEN** a client sends `POST /studio/posts` without `slug` or `body`
 - **THEN** the API responds 400 with a problem+json body naming each missing field
 - **AND** no post is created
 
@@ -116,6 +132,10 @@ No two posts SHALL share a slug. A create or change that would give a post the s
 - **WHEN** a client sends `GET /studio/posts` and a post is listed
 - **THEN** its item contains exactly `id`, `title`, `slug`, `status`, `publishedAt`, `tags`, `createdAt` and `updatedAt`, with the same values `GET /studio/posts/{id}` returns
 
+#### Scenario: Untitled post in the list
+- **WHEN** a post has no title
+- **THEN** its item has `title` null, as `GET /studio/posts/{id}` has
+
 #### Scenario: Drafts and published posts
 - **WHEN** one post is a draft and another is published
 - **THEN** `GET /studio/posts` lists both
@@ -137,13 +157,26 @@ No two posts SHALL share a slug. A create or change that would give a post the s
 - **THEN** the API responds 404 with a problem+json body
 
 ### Requirement: Change a post
-`PATCH /studio/posts/{id}` with a JSON body holding one or more of `title`, `slug` and `body` SHALL change only the fields sent, set `updatedAt` to the time of the change, and respond 200 with the updated post. `id`, `status` and `createdAt` SHALL NOT change. The `slug` of a published post SHALL NOT change: a different slug gets 409.
+`PATCH /studio/posts/{id}` with a JSON body holding one or more of `title`, `slug` and `body` SHALL change only the fields sent, set `updatedAt` to the time of the change, and respond 200 with the updated post. `title` null SHALL remove the post's title. `id`, `status` and `createdAt` SHALL NOT change. The `slug` of a published post SHALL NOT change: a different slug gets 409.
 
 #### Scenario: Only the sent field changes
 - **WHEN** a client sends `PATCH /studio/posts/{id}` with only `title` "New title"
 - **THEN** the API responds 200
 - **AND** the post's `title` is "New title" while `slug` and `body` keep their previous values
 - **AND** `updatedAt` is later than or equal to the previous `updatedAt` and `createdAt` is unchanged
+
+#### Scenario: Title removed
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with `title` null for a post titled "Hello"
+- **THEN** the API responds 200 with `title` null
+- **AND** `GET /studio/posts/{id}` then returns `title` null
+
+#### Scenario: Title added
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with `title` "Hello" for a post without a title
+- **THEN** the API responds 200 with `title` "Hello"
+
+#### Scenario: Title not sent
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with only `body` for a post without a title
+- **THEN** the API responds 200 and `title` is still null
 
 #### Scenario: Post keeps its own slug
 - **WHEN** a client sends `PATCH /studio/posts/{id}` with the post's current `slug`
@@ -154,7 +187,7 @@ No two posts SHALL share a slug. A create or change that would give a post the s
 - **THEN** the API responds 404 with a problem+json body
 
 #### Scenario: Empty or invalid change
-- **WHEN** a client sends `PATCH /studio/posts/{id}` with an empty object, an invalid field value, or a field other than `title`, `slug` and `body`
+- **WHEN** a client sends `PATCH /studio/posts/{id}` with an empty object, an invalid field value (such as `slug` null or `body` null), or a field other than `title`, `slug` and `body`
 - **THEN** the API responds 400 with a problem+json body
 - **AND** the post is unchanged
 
@@ -204,7 +237,7 @@ Posts SHALL be stored in the database, so a post created through the API SHALL s
 - **THEN** the API responds 200
 
 ### Requirement: Stored post rules
-The database SHALL enforce the post field rules (title, slug and body limits, and unique slugs) and SHALL reject any `status` other than `draft` or `published`. A post with status `published` SHALL have a `published_at` time. A draft MAY keep a `published_at` from an earlier publication.
+The database SHALL enforce the post field rules (title, slug and body limits, and unique slugs) and SHALL reject any `status` other than `draft` or `published`. A post's title MAY be NULL. A post with status `published` SHALL have a `published_at` time. A draft MAY keep a `published_at` from an earlier publication.
 
 #### Scenario: Published without a date
 - **WHEN** a post with status `published` and no `published_at` is written to the database
@@ -223,11 +256,15 @@ The database SHALL enforce the post field rules (title, slug and body limits, an
 - **THEN** the database rejects it
 
 #### Scenario: Rule broken outside the API
-- **WHEN** a post with slug "Hello World", a blank title or a 100 001-character body is written to the database directly
+- **WHEN** a post with slug "Hello World", a blank or empty title or a 100 001-character body is written to the database directly
 - **THEN** the database rejects it
 
 #### Scenario: Valid values pass the database rules
 - **WHEN** a post with title "Hello", which has no letter S, slug "hello" and an empty body is written to the database directly
+- **THEN** it is stored
+
+#### Scenario: Untitled post stored
+- **WHEN** a post with a NULL title is written to the database directly
 - **THEN** it is stored
 
 ### Requirement: A post body is Markdown source
