@@ -66,10 +66,12 @@ export const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.Stri
  * of `const`): the serializer would write the constant whatever the handler
  * returned.
  */
+/** A post's title as the API sends it: null for a post without one, never left out. */
+const TitleResponse = Type.Unsafe<string | null>({ type: ['string', 'null'] });
+
 const ownerPostFields = {
   id: Type.String(),
-  // Null for a post without a title; always present.
-  title: Type.Unsafe<string | null>({ type: ['string', 'null'] }),
+  title: TitleResponse,
   slug: Type.String(),
   status: Type.Enum(['draft', 'published']),
   publishedAt: Type.Union([Timestamp, Type.Null()]),
@@ -109,7 +111,7 @@ export const TagParams = Type.Object({ slug: Type.String() }, { additionalProper
 
 const publishedPostFields = {
   slug: Type.String(),
-  title: Type.String(),
+  title: TitleResponse,
   publishedAt: Timestamp,
   tags: Type.Array(TagRefResponse),
 };

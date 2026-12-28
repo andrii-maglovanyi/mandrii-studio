@@ -60,6 +60,22 @@ export const posts = {
     tags: [],
     body: 'A post shared on another site.',
   },
+  // Posts without a title, named by their London publication day (23:30 UTC is still the
+  // 27th in winter, already 1 July in summer). Each is requested by its own tests only.
+  untitled: {
+    slug: 'untitled',
+    title: null,
+    publishedAt: '2026-12-27T23:30:00.000Z',
+    tags: [{ slug: 'sea', name: 'Sea' }],
+    body: 'Went to the sea today.',
+  },
+  'untitled-summer': {
+    slug: 'untitled-summer',
+    title: null,
+    publishedAt: '2026-06-30T23:30:00.000Z',
+    tags: [],
+    body: 'A summer night.',
+  },
   // Every Markdown rule the post page applies. Blank lines keep the raw HTML in its own
   // paragraphs: on one line, `<script>` would start an HTML block that swallows the text.
   markdown: {

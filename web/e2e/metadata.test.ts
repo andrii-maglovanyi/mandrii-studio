@@ -29,6 +29,16 @@ test('a post page has its title and Open Graph tags in <head> on its first reque
   expect(metaIn(head, 'article:published_time')).toBe('2026-12-26T08:30:00.000Z');
 });
 
+test('a post without a title is titled by its London publication date', async ({ request }) => {
+  const winter = await headOf(request, '/posts/untitled');
+  const summer = await headOf(request, '/posts/untitled-summer');
+
+  expect(titleIn(winter.head)).toBe('27 December 2026 · Mandrii');
+  expect(metaIn(winter.head, 'og:title')).toBe('27 December 2026');
+  expect(titleIn(summer.head)).toBe('1 July 2026 · Mandrii');
+  expect(metaIn(summer.head, 'og:title')).toBe('1 July 2026');
+});
+
 test('the home page is titled Mandrii', async ({ request }) => {
   const { head } = await headOf(request, '/');
 

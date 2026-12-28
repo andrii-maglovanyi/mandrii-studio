@@ -39,7 +39,7 @@ export type StudioPostPage = {
 
 export type PostSummary = {
     slug: string;
-    title: string;
+    title: string | null;
     publishedAt: string;
     tags: Array<Tag>;
 };
@@ -51,7 +51,7 @@ export type PostPage = {
 
 export type PublicPost = {
     slug: string;
-    title: string;
+    title: string | null;
     publishedAt: string;
     tags: Array<Tag>;
     body: string;

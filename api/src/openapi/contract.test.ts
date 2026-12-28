@@ -171,9 +171,9 @@ describe('named components', () => {
     expect(schemas.PublicPost?.properties.publishedAt).toEqual(dateTime);
   });
 
-  it('documents the owner title as a string or null, and doesn\'t require it on create', () => {
+  it('documents every post title as a string or null, and doesn\'t require it on create', () => {
     const schemas = components() as Record<string, { properties: Record<string, { type?: unknown }>; required?: string[] }>;
-    for (const name of ['Post', 'StudioPostSummary', 'NewPost', 'PostChanges']) {
+    for (const name of ['Post', 'StudioPostSummary', 'NewPost', 'PostChanges', 'PostSummary', 'PublicPost']) {
       expect(schemas[name]?.properties.title?.type, name).toEqual(['string', 'null']);
     }
     expect(schemas.NewPost?.required).toEqual(['slug', 'body']);

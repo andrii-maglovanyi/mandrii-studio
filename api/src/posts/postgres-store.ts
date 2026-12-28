@@ -174,8 +174,7 @@ async function readPublishedPage(
     items: items.map((row): PublishedPostSummary => {
       // The database requires a date on every published post.
       if (!row.published_at) throw new Error('a published post has no published_at');
-      // Until the public title may be null (add-optional-post-titles task 3.1).
-      return { slug: row.slug, title: row.title ?? '', publishedAt: row.published_at.toISOString(), tags: row.tags };
+      return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
     }),
     next: rows.length > page.limit && last ? { value: last.published_at_text, id: last.id } : null,
   };
@@ -373,8 +372,7 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       if (!row) return undefined;
       // The database requires a date on every published post.
       if (!row.published_at) throw new Error('a published post has no published_at');
-      // Until the public title may be null (add-optional-post-titles task 3.1).
-      return { slug: row.slug, title: row.title ?? '', body: row.body, publishedAt: row.published_at.toISOString(), tags: row.tags } satisfies PublishedPost;
+      return { slug: row.slug, title: row.title, body: row.body, publishedAt: row.published_at.toISOString(), tags: row.tags } satisfies PublishedPost;
     },
 
     async unpublish(id) {

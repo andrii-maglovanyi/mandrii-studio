@@ -17,7 +17,8 @@ export interface PublicTag extends TagRef {
 /** What a visitor sees of a published post in a list: no body, no ids. */
 export interface PublishedPostSummary {
   slug: string;
-  title: string;
+  /** Null for a post without a title. */
+  title: string | null;
   publishedAt: string;
   tags: TagRef[];
 }

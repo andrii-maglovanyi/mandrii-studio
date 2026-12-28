@@ -141,7 +141,9 @@ components:
         slug:
           type: string
         title:
-          type: string
+          type:
+            - string
+            - "null"
         publishedAt:
           type: string
           format: date-time
@@ -177,7 +179,9 @@ components:
         slug:
           type: string
         title:
-          type: string
+          type:
+            - string
+            - "null"
         publishedAt:
           type: string
           format: date-time
