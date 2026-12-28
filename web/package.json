@@ -10,7 +10,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "next typegen && tsc -p ."
+    "typecheck": "next typegen && tsc -p .",
+    "api-client": "openapi-ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -18,8 +20,10 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "vitest": "^5.1.2"
   }
 }

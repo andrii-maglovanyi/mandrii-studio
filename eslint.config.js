@@ -15,6 +15,8 @@ export default defineConfig(
     // Next's build output and its generated type file.
     'web/.next/',
     'web/next-env.d.ts',
+    // Generated from api/openapi.yaml; never edited by hand.
+    'web/src/api/gen/',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,

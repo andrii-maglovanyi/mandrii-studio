@@ -25,7 +25,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 ## 2. Contract client
 
-- [ ] 2.1 Generate the client (design.md §2).
+- [x] 2.1 Generate the client (design.md §2).
   - Add `@hey-api/openapi-ts` exactly `0.99.0` (dev), with `output.module.extension: null` and `output.tsConfigPath` set to `web/tsconfig.json` in `openapi-ts.config.ts` (design.md §2), the root `overrides` for `@hey-api/shared` (`cross-spawn` 7.1.2, `semver` 7.8.6) and `@hey-api/json-schema-ref-parser` (`js-yaml` 4.3.3) with a comment on when to remove them, `vitest` ^5.1.2 and `@types/node` ^26.6.12 to `web/` dev dependencies, `openapi-ts.config.ts`, `vitest.config.ts` (`include: ['src/**/*.test.ts']`), and the scripts `api-client` and `test` (`vitest run`).
   - Right after installing: `npm audit` reports nothing moderate or higher, and `npm ls cross-spawn semver js-yaml` shows the overridden versions under the `@hey-api` packages and no `invalid`.
   - Start with the drift test in `web/src/api/gen.test.ts`: generate into a temporary directory and compare the file set and contents with `src/api/gen/`, treating a missing directory as empty, failing with `npm run api-client -w web`. It goes red on the comparison because `src/api/gen/` doesn't exist yet. Then generate and commit.
