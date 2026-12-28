@@ -1,4 +1,4 @@
-import { type Kysely, type Selectable, type SelectQueryBuilder, sql, type Transaction } from 'kysely';
+import { type Kysely, type RawBuilder, type Selectable, type SelectQueryBuilder, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
 import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostSummary, TagRef } from './store.js';
 
@@ -189,11 +189,17 @@ async function readPublishedPage(
  * fence Postgres flattens the subquery and copies the document's expression
  * into every word's condition, building it once per word.
  */
+/** Text as the studio search compares it (design.md §2). */
+function fold(text: RawBuilder<string>): RawBuilder<string> {
+  return sql<string>`normalize(casefold(translate(${text}, '’ʼ', '''''') COLLATE pg_unicode_fast), NFC)`;
+}
+
 function searchFor<QB extends SelectQueryBuilder<Database, 'posts', object>>(query: QB, words: string[]): QB {
-  const conditions = words.map((word) => sql<boolean>`strpos(search.doc, ${word}) > 0`);
+  const document = sql<string>`coalesce(posts.title, '') || E'\n' || posts.body`;
+  const conditions = words.map((word) => sql<boolean>`strpos(search.doc, ${fold(sql.val(word))}) > 0`);
   return query
     .crossJoinLateral(
-      sql<{ doc: string }>`(SELECT coalesce(posts.title, '') || E'\n' || posts.body AS doc OFFSET 0)`.as('search'),
+      sql<{ doc: string }>`(SELECT ${fold(document)} AS doc OFFSET 0)`.as('search'),
     )
     .where((eb) => eb.and(conditions)) as unknown as QB;
 }

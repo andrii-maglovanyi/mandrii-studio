@@ -207,13 +207,77 @@ describe('the studio search query', () => {
 
     const { plan } = await planOfSearch('sea trip calm');
 
-    // The document's expression, `... || posts.body`; the scan's output column list names the bare column too.
-    expect(plan.match(/\|\| posts\.body/g)).toHaveLength(1);
+    // The document's expression starts `COALESCE(posts.title`; the scan's
+    // column list names the bare columns, so they can't be counted.
+    expect(plan.match(/COALESCE\(posts\.title/g)).toHaveLength(1);
   });
 
   it('searches for a repeated word once', async () => {
     const { parameters } = await planOfSearch('sea sea sea');
 
     expect(parameters.filter((value) => value === 'sea')).toHaveLength(1);
+  });
+});
+
+describe('studio search ignores case only', () => {
+  const q = (text: string) => `q=${encodeURIComponent(text)}`;
+
+  it('ignores case', async () => {
+    const post = await insertPost('Їжак у Києві', '');
+    const app = setup();
+
+    expect(await idsFor(app, q('їжак'))).toEqual([post]);
+    expect(await idsFor(app, q('КИЄВІ'))).toEqual([post]);
+  });
+
+  it('folds a letter whose other case is longer', async () => {
+    const post = await insertPost('Straße', '');
+    const app = setup();
+
+    expect(await idsFor(app, q('STRASSE'))).toEqual([post]);
+    expect(await idsFor(app, q('straße'))).toEqual([post]);
+  });
+
+  it('matches the three apostrophes with each other', async () => {
+    const ascii = await insertPost(null, "м'ята");
+    const right = await insertPost(null, 'м’ята');
+    const modifier = await insertPost(null, 'мʼята');
+    await insertPost(null, 'мята');
+    const app = setup();
+
+    for (const spelling of ["м'ята", 'м’ята', 'мʼята']) {
+      expect(await idsFor(app, q(spelling)), spelling).toEqual([modifier, right, ascii]);
+    }
+  });
+
+  it('matches a letter stored as a base letter and a combining mark', async () => {
+    const post = await insertPost(null, '\u0456\u0308жак');
+    const app = setup();
+
+    expect(await idsFor(app, q('ї'))).toEqual([post]);
+    expect(await idsFor(app, q('і'))).toEqual([]);
+  });
+
+  it('keeps Ukrainian letters distinct', async () => {
+    const yizhak = await insertPost(null, 'їжак');
+    const ganok = await insertPost(null, 'ґанок');
+    const yenot = await insertPost(null, 'єнот');
+    const yty = await insertPost(null, 'йти');
+    const app = setup();
+
+    for (const other of ['іжак', 'ганок', 'енот', 'ити']) {
+      expect(await idsFor(app, q(other)), other).toEqual([]);
+    }
+    expect(await idsFor(app, q('їжак'))).toEqual([yizhak]);
+    expect(await idsFor(app, q('ґанок'))).toEqual([ganok]);
+    expect(await idsFor(app, q('єнот'))).toEqual([yenot]);
+    expect(await idsFor(app, q('йти'))).toEqual([yty]);
+  });
+
+  it('keeps accents', async () => {
+    const accented = await insertPost(null, 'café');
+    await insertPost(null, 'cafe');
+
+    expect(await idsFor(setup(), q('café'))).toEqual([accented]);
   });
 });
