@@ -42,7 +42,7 @@ The order keeps every commit type-checking: `title` becomes `string | null` in t
 
 ## 5. Backlog and integration check
 
-- [ ] 5.1 Update `docs/backlog.md`: remove the "Optional post titles" sub-item from the studio roadmap and renumber the rest; add "With the studio editor: for a post without a title, suggest a slug from its date" (design.md §7). Then run from the repo root: `npm ci`, `npm audit`, `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate add-optional-post-titles --strict`. With `npm run dev`, create an untitled post with `curl`, publish it, and check `title` null on `GET /studio/posts` and `GET /posts`, the dated heading on the site's post and home pages, and the italic muted row with its slug in the studio. Run the Impeccable detector on the changed pages (the site's post page and home page, the studio list). Verify: all commands pass; their output goes in the commit message or the PR.
+- [x] 5.1 Update `docs/backlog.md`: remove the "Optional post titles" sub-item from the studio roadmap and renumber the rest; add "With the studio editor: for a post without a title, suggest a slug from its date" (design.md §7). Then run from the repo root: `npm ci`, `npm audit`, `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate add-optional-post-titles --strict`. With `npm run dev`, create an untitled post with `curl`, publish it, and check `title` null on `GET /studio/posts` and `GET /posts`, the dated heading on the site's post and home pages, and the italic muted row with its slug in the studio. Run the Impeccable detector on the changed pages (the site's post page and home page, the studio list). Verify: all commands pass; their output goes in the commit message or the PR.
 
 ## Workflow follow-up
 
