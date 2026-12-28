@@ -1,3 +1,7 @@
 export default function HomePage() {
-  return null;
+  return (
+    <main>
+      <h1>Posts</h1>
+    </main>
+  );
 }
