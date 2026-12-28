@@ -47,11 +47,19 @@ test('says there are no posts yet when the API has none', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Older posts' })).toHaveCount(0);
 });
 
-test('ignores query parameters other than cursor and never sends them to the API', async ({ page }) => {
+test('ignores query parameters other than cursor on the first page', async ({ page }) => {
   const res = await page.goto('/?utm_source=telegram&fbclid=abc');
 
   expect(res?.status()).toBe(200);
   await expect(page.locator('main article').first()).toContainText('Second post');
-  const forwarded = (await recordedRequests()).filter((r) => r.query.includes('utm_source') || r.query.includes('fbclid'));
-  expect(forwarded).toEqual([]);
+});
+
+test('sends the API only the cursor, in exactly one request', async ({ page }) => {
+  // A cursor no other test uses, so this page's API call is a cache miss we can count.
+  const before = (await recordedRequests()).length;
+  const res = await page.goto('/?cursor=utm-probe&utm_source=telegram&fbclid=abc');
+
+  expect(res?.status()).toBe(200);
+  await expect(page.locator('main article')).toContainText('First post');
+  expect((await recordedRequests()).slice(before)).toEqual([{ method: 'GET', path: '/posts', query: '?cursor=utm-probe' }]);
 });

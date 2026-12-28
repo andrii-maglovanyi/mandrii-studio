@@ -98,6 +98,8 @@ export const pages = {
   'page-2': { items: [summary(posts['older-post'])], nextCursor: 'page+3/=' },
   // Outside the contract's cursor pattern, to check the site encodes the link.
   'page+3/=': { items: [summary(posts['oldest-post'])], nextCursor: null },
+  // Requested only by the tracking-parameter test.
+  'utm-probe': { items: [summary(posts['first-post'])], nextCursor: null },
   // Requested only by the cache test.
   'cache-probe': { items: [summary(posts['cache-probe'])], nextCursor: null },
 } satisfies Record<string, PostPage>;
