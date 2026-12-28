@@ -43,7 +43,7 @@ Both front ends use Next.js, as two separate apps in this repository: `web/` for
 
 Easier:
 
-- Successful post pages arrive as complete HTML with their meta tags, so link previews and search work without extra services.
+- Successful post pages arrive as complete HTML with their meta tags in `<head>` (with `htmlLimitedBots` set for every user agent, since Next otherwise streams metadata to crawlers it doesn't recognise), so link previews and search work without extra services.
 - One framework and one programming model (routing, loading data, server and client components) across both front ends.
 - The two front ends build and deploy independently: a studio deploy doesn't replace or restart the public site, and admin code never ships to `mandrii.com`. A shared host or the shared API can still take both down.
 
@@ -52,6 +52,7 @@ Harder:
 - Server components and Next's caching rules are a learning curve: what runs on the server, what is cached and for how long, and that only serializable values pass from server to client components.
 - Async server components can't be rendered by Vitest, so pages are tested in a browser (Playwright), which is slower than unit tests and needs a browser in CI.
 - Two apps mean two builds and two deploys, and a little configuration per app.
+- A page that calls `notFound()` or throws gets the right status code, but its 404 or error text is sent in the React payload and shows only after JavaScript runs; the server HTML body is empty. Crawlers rely on the status, so this is accepted for now.
 - Some Next.js features (image optimisation, caching across several instances) need setup when self-hosted. One instance with writable, persistent local storage can use the default in-memory and disk cache; the deploy change has to check that this holds.
 
 ## Revisit when

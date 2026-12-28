@@ -10,7 +10,7 @@ The API can serve published posts (`GET /posts`, `GET /posts/{slug}`), but nothi
 - `/` lists published posts, newest first, 20 per page, each with its title (linking to the post), publication date (the London calendar day) and tags. An "Older posts" link follows the API's `nextCursor` (`/?cursor=...`). Other query parameters, such as tracking parameters added by sharing sites, are ignored.
 - `/posts/{slug}` shows one published post: title, date, tags and the body rendered as Markdown (CommonMark plus GFM). Raw HTML and images in a body are not rendered; unsafe links show as plain text. Each post page has its own `<title>` and Open Graph tags for link previews.
 - An unknown post, a draft, a malformed or overlong slug, a cursor the API rejects, and an empty or repeated cursor get a 404 page. An API failure gets an error page with status 500 and no technical detail. The status is right in the first response; the two pages' text shows once their JavaScript runs.
-- Pages send `X-Content-Type-Options` and `Referrer-Policy`, and no `X-Powered-By`.
+- Pages send `X-Content-Type-Options` and `Referrer-Policy`, and no `X-Powered-By`. Title and preview tags are always in `<head>`, for every crawler (`htmlLimitedBots`).
 - API responses are cached by Next.js for 60 seconds per server, then refreshed in the background (stale-while-revalidate). Instant refresh on publish waits for the studio.
 - A typed client generated from `api/openapi.yaml` with `@hey-api/openapi-ts` (its Next.js client, so Next's cache options reach `fetch`). `npm test` fails when the generated code is out of date.
 - Page tests in a real browser with Playwright (Chromium) against the production build and a small fake API whose fixtures are typed by the generated contract types.
@@ -21,7 +21,7 @@ The API can serve published posts (`GET /posts`, `GET /posts/{slug}`), but nothi
   - runtime in `web/`: `next` 16.5.3, `react` and `react-dom` 19.3.1, `react-markdown` 10.1.0, `remark-gfm` 4.0.1
   - dev: `@types/react`, `@types/react-dom`, `eslint-config-next` 16.5.3, `@hey-api/openapi-ts` 0.99.0 (exact), `@playwright/test` 1.66.1 (exact)
   - also declared in `web/` at the versions the repo already uses (no new package): `vitest` ^5.1.2, `@types/node` ^26.6.12
-  - transitive, not used by this change: `next` brings optional native packages (`sharp` and its `@img/*` binaries for image optimisation, the `@next/swc-*` compilers) and `@next/safe-image-optimization`; Playwright brings `playwright` and `playwright-core`. None runs an install script.
+  - transitive, not used by this change: `next` brings optional native packages (`sharp` and its `@img/*` binaries for image optimisation, the `@next/swc-*` compilers) and `@next/safe-image-optimization` with about 12 native sub-packages; Playwright brings `playwright` and `playwright-core`. None runs an install script.
 - Root `overrides`, scoped to the generator's own packages, raise three of its pinned transitive dependencies to patched releases in the same major version: `cross-spawn` 7.1.2 and `semver` 7.8.6 under `@hey-api/shared`, `js-yaml` 4.3.3 under `@hey-api/json-schema-ref-parser`. Without them `npm audit` reports 2 critical, 3 high and 1 moderate advisory, and the dependency review check fails. 0.99.0 is the latest release. Checked in scratch: with the overrides, `npm audit` finds 0 vulnerabilities and the generator still runs.
 
 ## Capabilities

@@ -34,7 +34,7 @@ Checked in explore and in the plan review (2026-12-28), with Next 16.5.3 builds 
 ```
 web/
   package.json            scripts: dev, build, start, typecheck, test, api-client
-  next.config.ts          poweredByHeader: false, headers() (§6)
+  next.config.ts          poweredByHeader: false, headers(), htmlLimitedBots (§6)
   tsconfig.json           extends ../tsconfig.base.json; jsx, bundler resolution, DOM lib, Next plugin
   openapi-ts.config.ts    the generator's config
   vitest.config.ts        include: src/**/*.test.ts
@@ -63,7 +63,7 @@ The explore spike generated from the real `api/openapi.yaml` (0.99.0, TypeScript
 - Generation succeeds and `tsc` passes. Two runs give identical output (`diff -r` clean). The output is self-contained, 104 KB, with no runtime dependency.
 - `listPosts`, `getPost` and the other 12 operations come out as named functions with typed `data` (`PostPage`, `PublicPost`) and typed `error` (`Problem`). `query.limit` is a `string`, matching the wire; passing `20` is a type error. Path parameters are passed through `encodeURIComponent`.
 - **The default fetch client drops Next's options.** It builds a `Request` and calls `fetch(request)`, so `next: { revalidate, tags }` never reaches `fetch`, and its types say `next?: never` with a pointer to the Next.js client. With `@hey-api/client-next` it calls `fetch(url, init)` and the spike's recording `fetch` received `{"revalidate":60,"tags":["posts"]}`. So the Next.js client is the one to use.
-- The generator walks up from its working directory looking for a `tsconfig.json`; `web/tsconfig.json` ends that walk.
+- **The generator picks its import style from a tsconfig it finds by walking up from its own install directory**, not from `web/` (`findTsConfigPath(__dirname)` in `@hey-api/shared`). Installed in the root `node_modules`, it can find `tsconfig.base.json` (`module: NodeNext`) and then writes `./client.gen.js` imports: `tsc` passes, but `next build` fails with `Can't resolve './client.gen.js'` (reproduced in the plan review). So `openapi-ts.config.ts` sets `output.module.extension: null` (extensionless imports, which bundler resolution needs) and `output.tsConfigPath` to `web/tsconfig.json`. Checked in scratch: the output imports `./client.gen`, and `tsc` and `next build` pass. A Vitest test asserts that no generated file imports a relative path ending in `.js`, so a config change that brings them back fails `npm test` before any page needs the client.
 
 Pinned to exactly `0.99.0`: it's pre-1.0, and a release can change the generated source without an API change. Dependabot keeps it out of the grouped minor/patch PR (`exclude-patterns`), so an upgrade arrives as its own PR with its generated-code diff.
 
@@ -78,7 +78,7 @@ The drift check is a Vitest test in `web/` that generates into a temporary direc
 
 ### 3. Two calls, and what each API answer means for a page
 
-`src/api/posts.ts` wraps the generated functions, so pages never handle raw responses:
+`src/api/posts.ts` wraps the generated functions, so pages never handle raw responses. `@hey-api/client-next` doesn't throw: a network error comes back as `{ error, response: undefined }`, and a 200 whose body isn't JSON as an `error` with `response.ok` true. The wrapper decides from `response` and `error` together, and anything it doesn't map below throws:
 
 | Call | API answer | Result for the page |
 |---|---|---|
@@ -122,15 +122,16 @@ There is no `loading.tsx` and no `<Suspense>` around the data. With a loading bo
 - `layout.tsx`: `<html lang="en">`, the site name linking to `/`, and `metadata` with the title template `%s · Mandrii` (default `Mandrii`).
 - `page.tsx` (`/`): `h1` "Posts", one list item per post with the title link, `<time dateTime={publishedAt}>` and the tag names, then the "Older posts" link when `nextCursor` isn't null; "No posts yet." when the list is empty.
 - `posts/[slug]/page.tsx`: the title as `h1`, the date and tags, the body, a link back to `/`. `generateMetadata` calls the same `getPublishedPost`, which Next memoizes within one request, so the API is called once; it sets `title` (so `<title>` is `Hello world · Mandrii`), `openGraph.title` (the title alone), `openGraph.type: 'article'` and `openGraph.publishedTime`.
-- Links are built with `encodeURIComponent`: `/posts/${encodeURIComponent(slug)}` and `/?cursor=${encodeURIComponent(nextCursor)}`. The cursor is opaque and may hold `+`, `/` or `=`.
+- Links are built with `encodeURIComponent`: `/posts/${encodeURIComponent(slug)}` and `/?cursor=${encodeURIComponent(nextCursor)}`. The contract limits both to URL-safe characters (the cursor pattern is `^[A-Za-z0-9_-]+$`), so this is defensive: the cursor is opaque to the site, and a future encoding change in the API must not break paging silently.
 - Dates show as `27 December 2026`, formatted by a pure helper with `Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Europe/London' })`: the author's calendar day, whatever the server's time zone. The helper has Vitest tests for a winter and a summer date near midnight.
 - `not-found.tsx` and `error.tsx` (a Client Component, as Next requires) show a short message and a link home, and nothing from the error. Their text shows after hydration (Context).
-- `next.config.ts` sets `poweredByHeader: false` and, through `headers()` for every path, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. A Content-Security-Policy needs per-request nonces in Next; backlog.
+- `next.config.ts` sets `htmlLimitedBots: /.*/`. By default Next streams metadata for user agents not on its list of HTML-limited bots, and on a cache miss `<title>` and `og:*` then land in `<body>`, not `<head>` (reproduced: a `HeadlessChrome` agent got them in `<body>` on the first request, in `<head>` on the second). Threads, Substack, `meta-externalagent` and Bluesky aren't on the list, and a freshly shared post is a cache miss. The pages already await their data before rendering, so blocking metadata costs nothing (https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots).
+- `next.config.ts` also sets `poweredByHeader: false` and, through `headers()` for every path, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. A Content-Security-Policy needs per-request nonces in Next; backlog.
 - Tags are plain text: tag pages are out of scope.
 
 ### 7. Page tests: Playwright, a built app and a fake API
 
-`npm test -w web` runs `vitest run`, then `next build`, then deletes `.next/cache/fetch-cache` (a small Node script, so no earlier run's data is cached), then `playwright test`. Playwright's `webServer` starts:
+`npm test -w web` runs `vitest run`, then `next build`, then `playwright test`. Each `next start` server's `webServer.command` first runs `e2e/clear-fetch-cache.ts`, which deletes `.next/cache/fetch-cache`, so no earlier run's data is cached, also when one test file is rerun on its own. No server takes requests until all are ready, so the deletes can't race a test. Playwright's `webServer` starts:
 
 | Process | Port | Serves |
 |---|---|---|
@@ -139,11 +140,13 @@ There is no `loading.tsx` and no `<Suspense>` around the data. With a loading bo
 | `next start`, `API_URL` → `http://127.0.0.1:4010/empty` | 3101 | the empty list |
 | `next start`, `API_URL` → port 4019 (nothing listens) | 3102 | the unreachable API |
 
-- Each server is ready when its output matches a pattern (`wait: { stdout: /.../ }`: the fake API prints its port, `next start` prints "Ready"), not by polling a URL, because the 3102 server answers 500 on every page. `reuseExistingServer: false`, `workers: 1`, `fullyParallel: false`, Chromium only, all servers on `127.0.0.1`, each with its own `env`. Tests for 3101 and 3102 set `test.use({ baseURL })` in their own file.
+- Each server is ready when its output matches a pattern (`wait: { stdout: /.../ }`: the fake API prints its port, `next start` prints "Ready in"; checked with 1.66.1), not by polling a URL, because the 3102 server answers 500 on every page. `reuseExistingServer: false`, `workers: 1`, `fullyParallel: false`, Chromium only, all servers on `127.0.0.1`, each with its own `env`. Tests for 3101 and 3102 set `test.use({ baseURL })` in their own file.
 - If the generated client doesn't keep a path in `baseUrl` (`/empty`), task 3.1 falls back to a second fake API port; it checks this first.
 - The fake API is a small Node `http` server in `e2e/fake-api.ts`, run by Node 26's built-in type stripping. Its fixtures are declared `satisfies PostPage` and `satisfies PublicPost` with `import type` from `src/api/gen/`, so a contract change that breaks them fails `typecheck`. It records every request's method, path and query and exposes them at `GET /__requests` (that route isn't recorded). Every scenario is chosen by URL or by server, never by changing the fake API's state between tests, because the data cache would serve the earlier answer.
 - **Which response a test reads.** Successful pages are checked in a browser context with JavaScript disabled, by what is visible (headings, body text) and by the `<head>` (title, Open Graph tags): text that is only inside the React payload's inline script doesn't count. The 404 and error pages are checked with JavaScript on: status from `page.goto()`, text after hydration. A raw `request.get()` is used only for status codes, headers, and to check that no `detail`, error message or stack appears anywhere in an error response.
-- **Cache tests are isolated.** Each uses a cursor or slug that no other test requests and no page links to (so link prefetching can't touch it), counts requests for that exact path and query, and asserts exact counts: one after the first load, still one after the second.
+- **Cache tests are isolated.** Each uses a cursor or slug that no other test requests and no page links to (so link prefetching can't touch it), counts requests for that probe's path, and asserts exact counts: one after the first load, still one after the second.
+- **Metadata tests use `request.get` with a crawler user agent that isn't on Next's list**, on a slug no other test requests, so the request is a cache miss and the `<head>` check doesn't depend on test order.
+- **Element checks are scoped to the post body's container** (`article`), because the page itself carries Next's scripts.
 - One production build, tested as `next start`. No `next dev` mode for the suite: Next refuses a second `next dev` in one directory, and dev differs in caching and error pages.
 - Vitest's `include` is `src/**/*.test.ts` and Playwright's `testDir` is `e2e`, so neither picks up the other's files.
 
@@ -152,9 +155,11 @@ There is no `loading.tsx` and no `<Suspense>` around the data. With a loading bo
 
 ### 8. Lint: one root config
 
-`eslint.config.js` adds `eslint-config-next/core-web-vitals` for `web/**/*.{ts,tsx}`, with `settings.next.rootDir: 'web/'`, and ignores `web/.next/`, `web/src/api/gen/`, `web/next-env.d.ts` and Playwright's output. `eslint-config-next` is a root dev dependency, because the root config imports it.
+`eslint.config.js` adds `eslint-config-next/core-web-vitals` for `web/**/*.{ts,tsx}`, with `settings.next.rootDir: 'web/'`, raises `@next/next/no-img-element` and `jsx-a11y/alt-text` from warnings to errors there (warnings leave `eslint .` at exit 0, so CI wouldn't enforce them), and ignores `web/.next/`, `web/src/api/gen/`, `web/next-env.d.ts` and Playwright's output. `eslint-config-next` is a root dev dependency, because the root config imports it.
 
-A spike in scratch with this repo's exact config versions showed all three rule families firing on one `web/` file: type-aware typescript-eslint (`require-await`, `no-floating-promises`), SonarJS (`void-use`), Next (`no-img-element`) and accessibility (`jsx-a11y/alt-text`). Without `rootDir`, Next's rule printed "Pages directory cannot be found"; the setting removes that.
+A spike in scratch with this repo's exact config versions showed all three rule families firing on one `web/` file: type-aware typescript-eslint (`require-await`, `no-floating-promises`), SonarJS (`void-use`), Next (`no-img-element`) and accessibility (`jsx-a11y/alt-text`). Without `rootDir`, Next's rule printed "Pages directory cannot be found"; the setting removes that once `web/src/app` exists (the plan review found it also prints while the directory is missing, so task 1.1 adds a bare layout). `sonarjs/void-use` flags `void x` and `void 0`, not `void promise()`.
+
+Standard Next code trips two existing rules, handled in code rather than by turning them off: `sonarjs/prefer-read-only-props` (page and layout props are typed `Readonly<...>`) and `@typescript-eslint/require-await` (`headers()` in `next.config.ts` returns `Promise.resolve([...])` from a plain function).
 
 - Over a separate `eslint` run inside `web/`: two configs to keep in step and a root script that calls both.
 

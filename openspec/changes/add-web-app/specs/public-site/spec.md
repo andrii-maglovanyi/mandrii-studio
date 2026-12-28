@@ -40,7 +40,7 @@ When the API's `nextCursor` is not null, the list SHALL end with an "Older posts
 - **THEN** the URL is `/?cursor={nextCursor}` and the page shows the next posts from the API
 
 #### Scenario: Cursor with reserved characters
-- **WHEN** the API's `nextCursor` contains `+`, `/` or `=`
+- **WHEN** the API's `nextCursor` contains `+`, `/` or `=` (outside the current contract, which allows only `A-Z`, `a-z`, `0-9`, `_` and `-`; the site treats the cursor as opaque)
 - **THEN** following "Older posts" sends the API exactly that cursor
 
 #### Scenario: Last page
@@ -85,7 +85,7 @@ A post body SHALL be rendered as CommonMark plus GitHub Flavored Markdown (table
 Raw HTML in a body SHALL be dropped: neither rendered as elements nor shown as text. A link whose URL the renderer treats as unsafe (such as `javascript:`) SHALL render as plain text, not as a link. Images SHALL NOT be rendered or fetched; their alt text SHALL show in their place.
 
 #### Scenario: Raw HTML
-- **WHEN** a body holds `<script>alert(1)</script>` and `hi <b>bold</b> end`
+- **WHEN** a body holds `<script>alert(1)</script>` and, in a separate paragraph, `hi <b>bold</b> end`
 - **THEN** the page's visible text contains `hi bold end` and contains neither `<script>`, `alert(1)` nor `<b>`, and the page has no `script` or `b` element from the body
 
 #### Scenario: Script link
@@ -102,6 +102,10 @@ Every page SHALL have a `<title>` and `lang="en"`. A post page's `<title>` SHALL
 #### Scenario: Post page tags
 - **WHEN** a crawler fetches `/posts/hello-world` without running JavaScript
 - **THEN** the HTML has `<title>Hello world · Mandrii</title>`, `og:title` "Hello world", `og:type` `article`, and `article:published_time` equal to the post's `publishedAt`
+
+#### Scenario: Crawler not on Next's bot list
+- **WHEN** a crawler whose user agent Next doesn't recognise as a bot fetches a post page nobody has requested yet
+- **THEN** the `<title>` and `og:*` tags are inside `<head>`
 
 #### Scenario: Unknown post title
 - **WHEN** a crawler fetches a post page the API answers 404 for
