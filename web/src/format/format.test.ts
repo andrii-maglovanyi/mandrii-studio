@@ -9,6 +9,8 @@ describe('readCursor', () => {
     ['empty', '', { kind: 'invalid' }],
     ['repeated', ['a', 'b'], { kind: 'invalid' }],
     ['repeated with one value', ['a'], { kind: 'invalid' }],
+    ['longer than the API accepts (400)', 'a'.repeat(401), { kind: 'invalid' }],
+    ['at the API\'s limit', 'a'.repeat(400), { kind: 'cursor', cursor: 'a'.repeat(400) }],
   ])('%s', (_name, value, expected) => {
     expect(readCursor(value)).toEqual(expected);
   });

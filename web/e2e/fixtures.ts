@@ -100,5 +100,27 @@ export const pages = {
 
 export const emptyPage = { items: [], nextCursor: null } satisfies PostPage;
 
+/**
+ * Posts whose answer changes after the fake API's first request for them, for the
+ * refresh test: one is unpublished (404), one is edited, and for one the API breaks
+ * (500). Each is requested by that test only.
+ */
+const firstVersion = (slug: string, title: string): PublicPost => ({
+  slug,
+  title,
+  publishedAt: '2026-10-01T09:00:00.000Z',
+  tags: [],
+  body: 'The first version.',
+});
+
+export const changingPosts = {
+  unpublished: { first: firstVersion('unpublished', 'Unpublished later'), later: 404 },
+  edited: {
+    first: firstVersion('edited', 'Edited later'),
+    later: { ...firstVersion('edited', 'Edited later'), body: 'The second version.' },
+  },
+  'api-breaks': { first: firstVersion('api-breaks', 'API breaks later'), later: 500 },
+} satisfies Record<string, { first: PublicPost; later: PublicPost | 404 | 500 }>;
+
 /** A cursor the fake API answers with 500. */
 export const failingCursor = 'boom';

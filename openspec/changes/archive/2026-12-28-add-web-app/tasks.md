@@ -133,6 +133,13 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 - [x] 7.1 Run everything once more on the finished branch: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` (API and web), `npm audit` and `openspec validate --all --strict`. Record how long `npm test -w web` takes, to compare with CI's 10-minute limit. Run `npm run api-client -w web` and `npm test -w web`, and check that `git status` stays clean (no rewritten `tsconfig.json`, no `next-env.d.ts`). Open `/` and a post with `npm run dev -w web` against the local API and look at them once.
 
+## 8. Fixes from the PR review (PR #27)
+
+- [x] 8.1 Cache the wrapper's result with `unstable_cache` instead of the fetch response, so an unpublished post stops showing after the window (design.md §3). Page test first: cached 200, then the API answers 404, an edited post, or 500; after 60 s the first two follow the API and the third keeps the old post.
+- [x] 8.2 An 8-second timeout on each API call; a trailing `/` in `API_URL` dropped; cursors over 400 characters invalid; `getPublishedPost` tests for 400 and a 200 that isn't JSON.
+- [ ] 8.3 Markdown: safe links and GFM autolinks keep working, footnotes keep their ids, backlinks and accessible names, and the footnotes heading is visually hidden.
+- [ ] 8.4 Tests: the tracking-parameter test counts its own API request; the smoke test asserts each server's status.
+
 ## Workflow follow-up
 
 - Request code review (`requesting-code-review`), then archive the change (`openspec-archive-change`), change ADR-004's status to Accepted, then finish the branch and open the PR (`finishing-a-development-branch`).

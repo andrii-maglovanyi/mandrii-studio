@@ -36,13 +36,14 @@ function problem(status: number) {
 interface Call {
   url: string;
   next: unknown;
+  cache: RequestCache | undefined;
 }
 
 /** A fetch that records each call and answers with `respond`. */
 function recordingFetch(respond: () => Response | Promise<Response>) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit & { next?: unknown }) => {
-    calls.push({ url: input instanceof Request ? input.url : String(input), next: init?.next });
+    calls.push({ url: input instanceof Request ? input.url : String(input), next: init?.next, cache: init?.cache });
     return respond();
   }) as typeof globalThis.fetch;
   return { calls, fetch };
@@ -63,11 +64,12 @@ async function expectRejectionWithoutDetail(promise: Promise<unknown>) {
 }
 
 describe('listPublishedPosts', () => {
-  it('returns the page from a 200 and asks Next to cache it for 60 s under the posts tag', async () => {
+  it('returns the page from a 200, fetched without Next\'s fetch cache', async () => {
+    // postsApi() caches the result instead: Next's fetch cache never stores a 404.
     const { posts, calls } = api(() => Response.json(page));
 
     await expect(posts.listPublishedPosts()).resolves.toEqual(page);
-    expect(calls).toEqual([{ url: 'http://api.test/posts', next: { revalidate: 60, tags: ['posts'] } }]);
+    expect(calls).toEqual([{ url: 'http://api.test/posts', next: undefined, cache: 'no-store' }]);
   });
 
   it('sends the cursor', async () => {
@@ -110,13 +112,23 @@ describe('listPublishedPosts', () => {
 });
 
 describe('getPublishedPost', () => {
-  it('returns the post from a 200 and caches it under its own tag', async () => {
+  it('returns the post from a 200, fetched without Next\'s fetch cache', async () => {
     const { posts, calls } = api(() => Response.json(post));
 
     await expect(posts.getPublishedPost('hello-world')).resolves.toEqual(post);
-    expect(calls).toEqual([
-      { url: 'http://api.test/posts/hello-world', next: { revalidate: 60, tags: ['post:hello-world'] } },
-    ]);
+    expect(calls).toEqual([{ url: 'http://api.test/posts/hello-world', next: undefined, cache: 'no-store' }]);
+  });
+
+  it('throws on a 400, which no slug should get', async () => {
+    const { posts } = api(() => problem(400));
+
+    await expectRejectionWithoutDetail(posts.getPublishedPost('hello-world'));
+  });
+
+  it('throws on a 200 whose body is not JSON', async () => {
+    const { posts } = api(() => new Response('<html>proxy error</html>', { headers: { 'content-type': 'application/json' } }));
+
+    await expectRejectionWithoutDetail(posts.getPublishedPost('hello-world'));
   });
 
   it.each([
@@ -148,6 +160,44 @@ describe('getPublishedPost', () => {
     const { posts } = api(() => Promise.reject(new TypeError('fetch failed')));
 
     await expectRejectionWithoutDetail(posts.getPublishedPost('hello-world'));
+  });
+});
+
+describe('the API address', () => {
+  it('drops a trailing slash, since the client appends /posts', async () => {
+    const { calls, fetch } = recordingFetch(() => Response.json(page));
+    const posts = createPostsApi({ baseUrl: 'http://api.test/base//', fetch });
+
+    await posts.listPublishedPosts();
+
+    expect(calls.map((call) => call.url)).toEqual(['http://api.test/base/posts']);
+  });
+});
+
+describe('a hung API', () => {
+  /** A fetch that never answers, and rejects only when its signal aborts. */
+  function hungFetch() {
+    return ((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+      })) as typeof globalThis.fetch;
+  }
+
+  /** How a call settles within `ms`: its error, 'resolved', or 'still waiting'. */
+  function settleWithin(promise: Promise<unknown>, ms: number) {
+    const waiting = new Promise<string>((resolve) => setTimeout(() => resolve('still waiting'), ms));
+    return Promise.race([promise.then(() => 'resolved', (error: unknown) => error), waiting]);
+  }
+
+  it('times out and throws, for the list and for a post', async () => {
+    const posts = createPostsApi({ baseUrl, fetch: hungFetch(), timeoutMs: 20 });
+
+    const list = await settleWithin(posts.listPublishedPosts(), 1_000);
+    const post = await settleWithin(posts.getPublishedPost('hello-world'), 1_000);
+
+    expect(list).toBeInstanceOf(Error);
+    expect(post).toBeInstanceOf(Error);
+    expect(String(list)).not.toContain(secretDetail);
   });
 });
 

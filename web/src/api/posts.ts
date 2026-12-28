@@ -1,8 +1,13 @@
+import { unstable_cache } from 'next/cache';
+import { cache } from 'react';
 import { getPost, listPosts, type PostPage, type PublicPost } from './gen';
 import { createClient, createConfig } from './gen/client';
 
-/** How long Next's data cache keeps an API response before refreshing it in the background. */
+/** How long a result is served from the cache before it is refreshed in the background. */
 const revalidateSeconds = 60;
+
+/** How long one API call may take before it counts as failed. */
+const defaultTimeoutMs = 8_000;
 
 /** The longest path parameter the API accepts before answering 414. */
 const maxSlugLength = 100;
@@ -12,6 +17,8 @@ export interface PostsApiOptions {
   baseUrl: string | undefined;
   /** Replaces the global fetch (tests). */
   fetch?: typeof fetch;
+  /** Replaces the 8-second timeout (tests). */
+  timeoutMs?: number;
 }
 
 interface Outcome {
@@ -24,29 +31,31 @@ interface Outcome {
  * status, never the API's problem `detail`, so nothing the API wrote can reach a page.
  */
 function failure(request: string, { response }: Outcome): Error {
-  if (response === undefined) return new Error(`${request} failed: no response (network error)`);
+  if (response === undefined) return new Error(`${request} failed: no response (network error or timeout)`);
   if (response.ok) return new Error(`${request} failed: ${response.status} with a body that isn't JSON`);
   return new Error(`${request} failed: ${response.status}`);
 }
 
 /**
- * The two API calls the public pages make. `null` means "not found": the page shows
- * its 404. Anything else the API answers, or a network error, throws, so Next renders
- * the error page with status 500.
+ * The two API calls the public pages make, uncached. `null` means "not found": the page
+ * shows its 404. Anything else the API answers, a network error or a timeout throws, so
+ * Next renders the error page with status 500.
  */
-export function createPostsApi({ baseUrl, fetch }: PostsApiOptions) {
-  function client() {
+export function createPostsApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }: PostsApiOptions) {
+  function request() {
     if (!baseUrl) throw new Error('API_URL is not set: the site has no API address');
-    return createClient(createConfig({ baseUrl, ...(fetch && { fetch }) }));
+    // The client appends `/posts`, so a trailing slash would give `//posts`.
+    let base = baseUrl;
+    while (base.endsWith('/')) base = base.slice(0, -1);
+    const client = createClient(createConfig({ baseUrl: base, ...(fetch && { fetch }) }));
+    // Not Next's fetch cache: it stores only 200s, so a post unpublished later would stay
+    // cached for good. postsApi() caches the result instead.
+    return { client, cache: 'no-store' as const, signal: AbortSignal.timeout(timeoutMs) };
   }
 
   return {
     async listPublishedPosts(cursor?: string): Promise<PostPage | null> {
-      const result = await listPosts({
-        client: client(),
-        ...(cursor !== undefined && { query: { cursor } }),
-        next: { revalidate: revalidateSeconds, tags: ['posts'] },
-      });
+      const result = await listPosts({ ...request(), ...(cursor !== undefined && { query: { cursor } }) });
       if (result.error === undefined) return result.data;
       // A cursor is the only thing a visitor controls here; the API rejects a bad one with 400.
       if (cursor !== undefined && result.response?.status === 400) return null;
@@ -57,14 +66,9 @@ export function createPostsApi({ baseUrl, fetch }: PostsApiOptions) {
       // `.` and `..` pass through encodeURIComponent and fetch resolves them, which would
       // send the request to /posts/ or the API's root. No post can have either slug.
       if (slug === '.' || slug === '..') return null;
-      // The API answers 414 past 100 characters (public-posts spec); skip the call, and the
-      // over-long cache tag Next would warn about.
+      // The API answers 414 past 100 characters (public-posts spec); skip the call.
       if (slug.length > maxSlugLength) return null;
-      const result = await getPost({
-        client: client(),
-        path: { slug },
-        next: { revalidate: revalidateSeconds, tags: [`post:${slug}`] },
-      });
+      const result = await getPost({ ...request(), path: { slug } });
       if (result.error === undefined) return result.data;
       // 404: unknown, draft or malformed slug. 414: a slug longer than the API accepts.
       const status = result.response?.status;
@@ -74,7 +78,34 @@ export function createPostsApi({ baseUrl, fetch }: PostsApiOptions) {
   };
 }
 
-/** The calls with the server's `API_URL`, read when a request runs, never at build time. */
+// The results, `null` included, are cached for 60 seconds, then refreshed in the
+// background on the next request. A refresh that throws (5xx, timeout, network error)
+// leaves the previous result in place. The API address is part of the cache key, as the
+// URL was in Next's fetch cache: another API means other data. `cache()` makes the page
+// and generateMetadata share one call within a request.
+const listPublishedPosts = cache((baseUrl: string | undefined, cursor: string | undefined) =>
+  unstable_cache(() => createPostsApi({ baseUrl }).listPublishedPosts(cursor), ['posts-list', baseUrl ?? '', cursor ?? ''], {
+    revalidate: revalidateSeconds,
+    tags: ['posts'],
+  })(),
+);
+
+const getPublishedPost = cache((baseUrl: string | undefined, slug: string) =>
+  unstable_cache(() => createPostsApi({ baseUrl }).getPublishedPost(slug), ['post', baseUrl ?? '', slug], {
+    revalidate: revalidateSeconds,
+    // No post tag for a slug no post can have: Next ignores tags over 256 characters, with a warning.
+    tags: slug.length > maxSlugLength ? ['posts'] : ['posts', `post:${slug}`],
+  })(),
+);
+
+/**
+ * The cached calls the pages use, with the server's `API_URL`, read when a request runs,
+ * never at build time.
+ */
 export function postsApi() {
-  return createPostsApi({ baseUrl: process.env.API_URL });
+  const baseUrl = process.env.API_URL;
+  return {
+    listPublishedPosts: (cursor?: string) => listPublishedPosts(baseUrl, cursor),
+    getPublishedPost: (slug: string) => getPublishedPost(baseUrl, slug),
+  };
 }
