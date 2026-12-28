@@ -44,6 +44,27 @@ export const posts = {
     tags: [go],
     body: 'Hello from the first page of the site.',
   },
+  // Every Markdown rule the post page applies. Blank lines keep the raw HTML in its own
+  // paragraphs: on one line, `<script>` would start an HTML block that swallows the text.
+  markdown: {
+    slug: 'markdown',
+    title: 'Markdown',
+    publishedAt: '2026-12-28T10:00:00.000Z',
+    tags: [],
+    body: [
+      '**bold** text',
+      '## Heading',
+      '- one\n- two',
+      '| a | b |\n| --- | --- |\n| 1 | 2 |',
+      '<script>alert(1)</script>',
+      'hi <b>bold</b> end',
+      '[click](javascript:alert(1))',
+      '![A diagram](http://127.0.0.1:4010/diagram.png)',
+      '# One',
+      '##### Five',
+      '###### Six',
+    ].join('\n\n'),
+  },
 } satisfies Record<string, PublicPost>;
 
 function summary({ slug, title, publishedAt, tags }: PublicPost): PostSummary {

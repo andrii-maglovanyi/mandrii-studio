@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { postsApi } from '../../../api/posts';
 import { formatDate } from '../../../format/date';
+import { PostBody } from '../../../markdown/post-body';
 import styles from '../../posts.module.css';
 
 interface PostPageProps {
@@ -21,7 +22,9 @@ export default async function PostPage({ params }: Readonly<PostPageProps>) {
           <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
           {post.tags.length > 0 && <span> · {post.tags.map((tag) => tag.name).join(', ')}</span>}
         </p>
-        <div className={styles.body}>{post.body}</div>
+        <div className={styles.body}>
+          <PostBody markdown={post.body} />
+        </div>
       </article>
       <p>
         <Link href="/">All posts</Link>

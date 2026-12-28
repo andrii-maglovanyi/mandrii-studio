@@ -84,7 +84,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
   Render the body as plain text for now. Verify: the tests pass.
 
-- [ ] 4.2 Render the body as Markdown (design.md §5). Add `react-markdown` and `remark-gfm`. Start with failing page tests from "Post bodies render as Markdown" and "Post bodies render no raw HTML, unsafe links or images", in a JavaScript-disabled context:
+- [x] 4.2 Render the body as Markdown (design.md §5). Add `react-markdown` and `remark-gfm`. Start with failing page tests from "Post bodies render as Markdown" and "Post bodies render no raw HTML, unsafe links or images", in a JavaScript-disabled context:
   - "Markdown formatting": bold, the `##` heading as `h3`, a list, a GFM table
   - "Raw HTML": the fixture puts `<script>alert(1)</script>` and `hi <b>bold</b> end` in separate paragraphs (on one line they form a single HTML block and the text is dropped too). The visible text contains `hi bold end` and none of `<script>`, `alert(1)`, `<b>`; no `script` or `b` element inside the post's `article`
   - "Script link": "click" is plain text; no link in the body has a `javascript:` or empty `href`
