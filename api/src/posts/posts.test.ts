@@ -20,6 +20,28 @@ function setup() {
   return { app, store };
 }
 
+/**
+ * Inserts `count` posts whose updated_at rises one minute per post, and returns
+ * their ids in that order (oldest update first).
+ */
+async function insertPostsUpdatedInOrder(count: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const row = await testDatabase()
+      .insertInto('posts')
+      .values({ slug: `post-${String(i)}`, title: `Post ${String(i)}`, updated_at: new Date(Date.UTC(2026, 0, 1, 0, i)) })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    ids.push(row.id);
+  }
+  return ids;
+}
+
+/** The ids of the stored posts, read through the store's list. */
+async function storedIds(store: PostStore): Promise<string[]> {
+  return (await store.listStudioPosts({ limit: 100, sort: 'updatedAt', order: 'desc' })).items.map((post) => post.id);
+}
+
 const isoTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 const validPost = { title: 'Hello world', slug: 'hello-world', body: 'First post.' };
@@ -30,6 +52,10 @@ interface ProblemBody {
   status: number;
   detail: string;
   errors?: { field: string; message: string }[];
+}
+
+function messageFor(res: LightMyRequestResponse, field: string): string | undefined {
+  return res.json<ProblemBody>().errors?.find((e) => e.field === field)?.message;
 }
 
 /** Asserts a 400 problem+json whose `errors` name exactly `fields`, one entry each. */
@@ -113,7 +139,7 @@ describe('POST /studio/posts', () => {
       const { app, store } = setup();
       const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: payload as object });
       expectValidationProblem(res, fields);
-      expect(await store.list()).toEqual([]);
+      expect(await storedIds(store)).toEqual([]);
     }
 
     it('lists each missing field for an empty object', async () => {
@@ -182,7 +208,7 @@ describe('POST /studio/posts', () => {
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Conflict', status: 409 });
     expect(res.json<ProblemBody>().detail).toContain('hello-world');
-    expect(await store.list()).toEqual([first.json()]);
+    expect(await storedIds(store)).toEqual([first.json<{ id: string }>().id]);
   });
 
   it('rejects a JSON content type with an empty body with 400 problem+json', async () => {
@@ -196,7 +222,7 @@ describe('POST /studio/posts', () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
-    expect(await store.list()).toEqual([]);
+    expect(await storedIds(store)).toEqual([]);
   });
 
   it('rejects malformed JSON with 400 problem+json', async () => {
@@ -212,7 +238,7 @@ describe('POST /studio/posts', () => {
     expect(res.statusCode).toBe(400);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Bad Request', status: 400 });
-    expect(await store.list()).toEqual([]);
+    expect(await storedIds(store)).toEqual([]);
   });
 });
 
@@ -230,18 +256,67 @@ describe('GET /studio/posts', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
-    expect(res.json()).toEqual({ items: [] });
+    expect(res.json()).toEqual({ items: [], nextCursor: null });
   });
 
-  it('lists posts oldest first', async () => {
+  it('lists each post as the post without its body, and no next page', async () => {
+    const { app } = setup();
+    const created = await createPost(app, { body: 'A long body the list leaves out.' });
+    const { body, ...withoutBody } = (await app.inject({ method: 'GET', url: `/studio/posts/${String(created.id)}` })).json<
+      Record<string, unknown>
+    >();
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
+
+    expect(body).toBe('A long body the list leaves out.');
+    expect(res.json()).toEqual({ items: [withoutBody], nextCursor: null });
+    expect(Object.keys(withoutBody).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'createdAt',
+      'id',
+      'publishedAt',
+      'slug',
+      'status',
+      'tags',
+      'title',
+      'updatedAt',
+    ]);
+  });
+
+  it('lists posts last updated first', async () => {
     const { app } = setup();
     const a = await createPost(app, { slug: 'post-a', title: 'A' });
     const b = await createPost(app, { slug: 'post-b', title: 'B' });
+    const c = await createPost(app, { slug: 'post-c', title: 'C' });
+    await app.inject({ method: 'PATCH', url: `/studio/posts/${String(a.id)}`, payload: { title: 'A changed' } });
 
     const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ items: [a, b] });
+    expect(res.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toEqual([a.id, c.id, b.id]);
+  });
+
+  it('lists drafts and published posts', async () => {
+    const { app } = setup();
+    const draft = await createPost(app, { slug: 'draft' });
+    const published = await createPost(app, { slug: 'published' });
+    await app.inject({ method: 'PUT', url: `/studio/posts/${String(published.id)}/publication` });
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
+
+    expect(res.json<{ items: { id: string; status: string }[] }>().items.map((item) => [item.id, item.status])).toEqual([
+      [published.id, 'published'],
+      [draft.id, 'draft'],
+    ]);
+  });
+
+  it('gives the 20 last updated and a next cursor when 25 posts exist', async () => {
+    const ids = await insertPostsUpdatedInOrder(25);
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts' });
+
+    const page = res.json<{ items: { id: string }[]; nextCursor: string | null }>();
+    expect(page.items.map((item) => item.id)).toEqual(ids.toReversed().slice(0, 20));
+    expect(page.nextCursor).toEqual(expect.any(String));
   });
 });
 
@@ -250,6 +325,415 @@ function expectNotFoundProblem(res: LightMyRequestResponse) {
   expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
   expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Not Found', status: 404 });
 }
+
+interface StudioPage {
+  items: { id: string }[];
+  nextCursor: string | null;
+}
+
+/** Follows `nextCursor` from `url` to the last page; returns each page's ids. */
+async function walkStudioList(url: string): Promise<string[][]> {
+  const { app } = setup();
+  const pages: string[][] = [];
+  let next: string | null = url;
+  while (next !== null) {
+    const res: LightMyRequestResponse = await app.inject({ method: 'GET', url: next });
+    expect(res.statusCode).toBe(200);
+    const page: StudioPage = res.json<StudioPage>();
+    pages.push(page.items.map((item) => item.id));
+    const separator = url.includes('?') ? '&' : '?';
+    next = page.nextCursor === null ? null : `${url}${separator}cursor=${page.nextCursor}`;
+    expect(pages.length).toBeLessThan(200);
+  }
+  return pages;
+}
+
+/** Inserts a post with exactly this updated_at, written as SQL text so microseconds survive. */
+async function insertPostUpdatedAt(slug: string, updatedAt: string): Promise<string> {
+  const row = await testDatabase()
+    .insertInto('posts')
+    .values({ slug, title: slug, updated_at: sql<Date>`${updatedAt}::timestamptz` })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+describe('GET /studio/posts paging', () => {
+  it('follows nextCursor to the other 5 of 25 posts', async () => {
+    const ids = await insertPostsUpdatedInOrder(25);
+    const { app } = setup();
+    const first = (await app.inject({ method: 'GET', url: '/studio/posts' })).json<StudioPage>();
+
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?cursor=${String(first.nextCursor)}` });
+
+    expect(res.statusCode).toBe(200);
+    const second = res.json<StudioPage>();
+    expect(second.items.map((item) => item.id)).toEqual(ids.toReversed().slice(20));
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('gives 1 and 100 posts for the smallest and largest limit', async () => {
+    await insertPostsUpdatedInOrder(101);
+    const { app } = setup();
+
+    for (const limit of [1, 100]) {
+      const page = (await app.inject({ method: 'GET', url: `/studio/posts?limit=${String(limit)}` })).json<StudioPage>();
+      expect(page.items).toHaveLength(limit);
+      expect(page.nextCursor).toEqual(expect.any(String));
+    }
+  });
+
+  it('ends a walk of 4 posts on a full second page with no cursor', async () => {
+    const ids = await insertPostsUpdatedInOrder(4);
+
+    const pages = await walkStudioList('/studio/posts?limit=2');
+
+    expect(pages).toEqual([ids.toReversed().slice(0, 2), ids.toReversed().slice(2)]);
+  });
+
+  it('shows each of two posts with the same updated_at once', async () => {
+    const a = await insertPostUpdatedAt('a', '2026-01-05T10:00:00.123456Z');
+    const b = await insertPostUpdatedAt('b', '2026-01-05T10:00:00.123456Z');
+
+    const pages = await walkStudioList('/studio/posts?limit=1');
+
+    const byId = (x: string, y: string) => x.localeCompare(y);
+    expect(pages.flat().toSorted(byId)).toEqual([a, b].toSorted(byId));
+    expect(pages.flat()).toHaveLength(2);
+  });
+
+  it('shows each of two posts updated within one millisecond once', async () => {
+    const earlier = await insertPostUpdatedAt('earlier', '2026-01-05T10:00:00.123456Z');
+    const later = await insertPostUpdatedAt('later', '2026-01-05T10:00:00.123457Z');
+
+    const pages = await walkStudioList('/studio/posts?limit=1');
+
+    expect(pages.flat()).toEqual([later, earlier]);
+  });
+
+  it('continues after a post deleted between pages', async () => {
+    const ids = await insertPostsUpdatedInOrder(3);
+    const [c, b, a] = ids.toReversed();
+    const { app } = setup();
+    const first = (await app.inject({ method: 'GET', url: '/studio/posts?limit=2' })).json<StudioPage>();
+    expect(first.items.map((item) => item.id)).toEqual([c, b]);
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${String(b)}` });
+
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?limit=2&cursor=${String(first.nextCursor)}` });
+
+    expect(res.json<StudioPage>().items.map((item) => item.id)).toEqual([a]);
+  });
+
+  it.each(['0', '101', '010', 'abc'])('rejects limit=%s with 400 naming limit', async (limit) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?limit=${limit}` });
+
+    expectValidationProblem(res, ['limit']);
+    expect(messageFor(res, 'limit')).toBe('must be a whole number from 1 to 100');
+  });
+
+  it.each(['abc', ''])('rejects cursor=%j with 400 naming cursor', async (cursor) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?cursor=${cursor}` });
+
+    expectValidationProblem(res, ['cursor']);
+    expect(messageFor(res, 'cursor')).toBe('must be a cursor returned as nextCursor');
+  });
+
+  it('rejects an unknown parameter with 400 naming it', async () => {
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?page=2' });
+
+    expectValidationProblem(res, ['page']);
+  });
+});
+
+describe('GET /studio/posts filters', () => {
+  async function publish(app: ReturnType<typeof setup>['app'], id: unknown) {
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${String(id)}/publication` });
+    expect(res.statusCode).toBe(200);
+  }
+
+  const idsOf = (res: LightMyRequestResponse) => res.json<StudioPage>().items.map((item) => item.id);
+
+  it('status=draft lists only the drafts', async () => {
+    const { app } = setup();
+    const first = await createPost(app, { slug: 'first' });
+    const second = await createPost(app, { slug: 'second' });
+    const published = await createPost(app, { slug: 'published' });
+    await publish(app, published.id);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?status=draft' });
+
+    expect(res.statusCode).toBe(200);
+    expect(idsOf(res)).toEqual([second.id, first.id]);
+  });
+
+  it('counts a published-then-unpublished post as a draft', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+    await publish(app, post.id);
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${String(post.id)}/publication` });
+
+    const drafts = await app.inject({ method: 'GET', url: '/studio/posts?status=draft' });
+    const published = await app.inject({ method: 'GET', url: '/studio/posts?status=published' });
+
+    expect(idsOf(drafts)).toEqual([post.id]);
+    expect(idsOf(published)).toEqual([]);
+  });
+
+  it('pages through the drafts only', async () => {
+    const { app } = setup();
+    const drafts = [];
+    for (const slug of ['d1', 'p1', 'd2', 'p2', 'd3']) {
+      const post = await createPost(app, { slug });
+      if (slug.startsWith('p')) await publish(app, post.id);
+      else drafts.push(post.id);
+    }
+
+    const pages = await walkStudioList('/studio/posts?status=draft&limit=2');
+
+    expect(pages).toEqual([[drafts[2], drafts[1]], [drafts[0]]]);
+  });
+
+  it.each(['status=archived', 'status=draft&status=published'])('rejects %s with 400 naming status', async (query) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${query}` });
+
+    expectValidationProblem(res, ['status']);
+    expect(messageFor(res, 'status')).toBe('must be one of: draft, published');
+  });
+
+  async function tag(app: ReturnType<typeof setup>['app'], id: unknown, names: string[]) {
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${String(id)}/tags`, payload: { tags: names } });
+    expect(res.statusCode).toBe(200);
+  }
+
+  it('tag=go lists the posts with that tag, drafts included', async () => {
+    const { app } = setup();
+    const draft = await createPost(app, { slug: 'draft' });
+    const published = await createPost(app, { slug: 'published' });
+    const other = await createPost(app, { slug: 'other' });
+    await tag(app, draft.id, ['Go']);
+    await tag(app, published.id, ['Go', 'Rust']);
+    await tag(app, other.id, ['Rust']);
+    await publish(app, published.id);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?tag=go' });
+
+    expect(res.statusCode).toBe(200);
+    expect(idsOf(res)).toEqual([published.id, draft.id]);
+  });
+
+  it('status and tag together list the posts matching both', async () => {
+    const { app } = setup();
+    const draft = await createPost(app, { slug: 'draft' });
+    const published = await createPost(app, { slug: 'published' });
+    await tag(app, draft.id, ['Go']);
+    await tag(app, published.id, ['Go']);
+    await publish(app, published.id);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?status=published&tag=go' });
+
+    expect(idsOf(res)).toEqual([published.id]);
+  });
+
+  it('gives an empty list for a tag no post carries', async () => {
+    const { app } = setup();
+    await createPost(app);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?tag=rust' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ items: [], nextCursor: null });
+  });
+
+  it.each([
+    ['a value that is not a slug', 'tag=Not%20A%20Slug'],
+    ['a NUL', 'tag=%00'],
+    ['a 101-character tag', `tag=${'a'.repeat(101)}`],
+    ['two tags', 'tag=go&tag=rust'],
+  ])('rejects %s with 400 naming tag', async (_case, query) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${query}` });
+
+    expectValidationProblem(res, ['tag']);
+    expect(messageFor(res, 'tag')).toBe('must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen');
+  });
+
+  it("rejects a cursor from one tag's list on another tag", async () => {
+    const { app } = setup();
+    for (const slug of ['a', 'b']) {
+      const post = await createPost(app, { slug });
+      await tag(app, post.id, ['Go', 'Rust']);
+    }
+    const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?tag=go&limit=1' })).json<StudioPage>().nextCursor;
+    expect(cursor).toEqual(expect.any(String));
+
+    expectValidationProblem(await app.inject({ method: 'GET', url: `/studio/posts?tag=rust&cursor=${String(cursor)}` }), ['cursor']);
+  });
+
+  it('rejects a cursor from the drafts list on another status', async () => {
+    const { app } = setup();
+    for (const slug of ['a', 'b']) await createPost(app, { slug });
+    const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?status=draft&limit=1' })).json<StudioPage>().nextCursor;
+    expect(cursor).toEqual(expect.any(String));
+
+    for (const url of [`/studio/posts?cursor=${String(cursor)}`, `/studio/posts?status=published&cursor=${String(cursor)}`]) {
+      expectValidationProblem(await app.inject({ method: 'GET', url }), ['cursor']);
+    }
+  });
+});
+
+describe('GET /studio/posts sorting', () => {
+  const idsOf = (res: LightMyRequestResponse) => res.json<StudioPage>().items.map((item) => item.id);
+
+  /** Posts A, B, C created in that order, then A changed. */
+  async function createThenChangeFirst() {
+    const { app } = setup();
+    const a = await createPost(app, { slug: 'a' });
+    const b = await createPost(app, { slug: 'b' });
+    const c = await createPost(app, { slug: 'c' });
+    await app.inject({ method: 'PATCH', url: `/studio/posts/${String(a.id)}`, payload: { title: 'A changed' } });
+    return { app, a: a.id, b: b.id, c: c.id };
+  }
+
+  it('sort=createdAt&order=asc lists oldest created first', async () => {
+    const { app, a, b, c } = await createThenChangeFirst();
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?sort=createdAt&order=asc' });
+
+    expect(res.statusCode).toBe(200);
+    expect(idsOf(res)).toEqual([a, b, c]);
+  });
+
+  it('sort=createdAt lists newest created first', async () => {
+    const { app, a, b, c } = await createThenChangeFirst();
+
+    expect(idsOf(await app.inject({ method: 'GET', url: '/studio/posts?sort=createdAt' }))).toEqual([c, b, a]);
+  });
+
+  it('sort=updatedAt&order=asc lists least recently updated first', async () => {
+    const { app, a, b, c } = await createThenChangeFirst();
+
+    expect(idsOf(await app.inject({ method: 'GET', url: '/studio/posts?sort=updatedAt&order=asc' }))).toEqual([b, c, a]);
+  });
+
+  it('shows each of two posts created at the same time once, smaller id first', async () => {
+    // One transaction gives both rows the same created_at. The larger id is
+    // written first, so storage order alone would list it first: only the id
+    // tie-breaker puts the smaller id first and lets the cursor find the other.
+    const smaller = '01900000-0000-7000-8000-000000000001';
+    const larger = '01900000-0000-7000-8000-000000000002';
+    await testDatabase()
+      .transaction()
+      .execute(async (trx) => {
+        await trx.insertInto('posts').values({ id: larger, slug: 'b', title: 'B' }).execute();
+        await trx.insertInto('posts').values({ id: smaller, slug: 'a', title: 'A' }).execute();
+      });
+
+    const pages = await walkStudioList('/studio/posts?sort=createdAt&order=asc&limit=1');
+
+    expect(pages).toEqual([[smaller], [larger]]);
+  });
+
+  /** Inserts a post with this status and published_at (null: never published). */
+  async function insertPublished(slug: string, status: 'draft' | 'published', publishedAt: string | null): Promise<string> {
+    const row = await testDatabase()
+      .insertInto('posts')
+      .values({ slug, title: slug, status, published_at: publishedAt === null ? null : new Date(publishedAt) })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return row.id;
+  }
+
+  it('sort=publishedAt lists newest published first, never published last', async () => {
+    const a = await insertPublished('a', 'published', '2026-01-01T00:00:00Z');
+    const b = await insertPublished('b', 'published', '2026-01-05T00:00:00Z');
+    const c = await insertPublished('c', 'draft', null);
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt' });
+
+    expect(res.statusCode).toBe(200);
+    expect(idsOf(res)).toEqual([b, a, c]);
+  });
+
+  it('sort=publishedAt&order=asc lists oldest published first, never published still last', async () => {
+    const a = await insertPublished('a', 'published', '2026-01-01T00:00:00Z');
+    const b = await insertPublished('b', 'published', '2026-01-05T00:00:00Z');
+    const c = await insertPublished('c', 'draft', null);
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt&order=asc' });
+
+    expect(idsOf(res)).toEqual([a, b, c]);
+  });
+
+  it('places an unpublished post by the date it was published', async () => {
+    const never = await insertPublished('never', 'draft', null);
+    const unpublished = await insertPublished('unpublished', 'draft', '2026-01-01T00:00:00Z');
+    const published = await insertPublished('published', 'published', '2026-01-05T00:00:00Z');
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt' });
+
+    expect(idsOf(res)).toEqual([published, unpublished, never]);
+  });
+
+  it.each(['desc', 'asc'])('pages one at a time past the posts never published (%s)', async (order) => {
+    const published = await insertPublished('published', 'published', '2026-01-05T00:00:00Z');
+    const never = [];
+    for (const slug of ['n1', 'n2', 'n3']) never.push(await insertPublished(slug, 'draft', null));
+
+    const pages = await walkStudioList(`/studio/posts?sort=publishedAt&order=${order}&limit=1`);
+
+    expect(pages).toHaveLength(4);
+    expect(pages[0]).toEqual([published]);
+    expect(pages.slice(1).flat().toSorted((x, y) => x.localeCompare(y))).toEqual(never.toSorted((x, y) => x.localeCompare(y)));
+  });
+
+  it.each([
+    ['sort', 'title', 'must be one of: updatedAt, createdAt, publishedAt'],
+    ['order', 'up', 'must be one of: desc, asc'],
+  ])('rejects %s=%s with 400 naming it', async (name, value, message) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${name}=${value}` });
+
+    expectValidationProblem(res, [name]);
+    expect(messageFor(res, name)).toBe(message);
+  });
+
+  it('rejects a cursor sent with another sort or order', async () => {
+    const { app } = setup();
+    for (const slug of ['a', 'b']) await createPost(app, { slug });
+    const fromDrafts = (await app.inject({ method: 'GET', url: '/studio/posts?status=draft&limit=1' })).json<StudioPage>().nextCursor;
+    const fromAsc = (await app.inject({ method: 'GET', url: '/studio/posts?order=asc&limit=1' })).json<StudioPage>().nextCursor;
+
+    for (const url of [`/studio/posts?status=draft&sort=createdAt&cursor=${String(fromDrafts)}`, `/studio/posts?cursor=${String(fromAsc)}`]) {
+      expectValidationProblem(await app.inject({ method: 'GET', url }), ['cursor']);
+    }
+  });
+});
+
+describe('GET /studio/posts cursor scope', () => {
+  it('accepts a cursor from the default list on the same list with the defaults written out', async () => {
+    const ids = await insertPostsUpdatedInOrder(3);
+    const { app } = setup();
+    const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?limit=2' })).json<StudioPage>().nextCursor;
+
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?sort=updatedAt&order=desc&limit=2&cursor=${String(cursor)}` });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<StudioPage>().items.map((item) => item.id)).toEqual([ids[0]]);
+  });
+
+  it('rejects a public list cursor on the studio list, and a studio cursor on the public list', async () => {
+    const { app } = setup();
+    for (const slug of ['a', 'b']) {
+      const post = await createPost(app, { slug });
+      await app.inject({ method: 'PUT', url: `/studio/posts/${String(post.id)}/publication` });
+    }
+    const publicCursor = (await app.inject({ method: 'GET', url: '/posts?limit=1' })).json<StudioPage>().nextCursor;
+    const studioCursor = (await app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt&limit=1' })).json<StudioPage>().nextCursor;
+    expect(publicCursor).toEqual(expect.any(String));
+    expect(studioCursor).toEqual(expect.any(String));
+
+    expectValidationProblem(await app.inject({ method: 'GET', url: `/studio/posts?sort=publishedAt&cursor=${String(publicCursor)}` }), ['cursor']);
+    expectValidationProblem(await app.inject({ method: 'GET', url: `/posts?cursor=${String(studioCursor)}` }), ['cursor']);
+  });
+});
 
 describe('GET /studio/posts/{id}', () => {
   it('returns the post', async () => {
@@ -307,7 +791,8 @@ describe('DELETE /studio/posts/{id}', () => {
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
     expectNotFoundProblem(await app.inject({ method: 'GET', url }));
-    expect((await app.inject({ method: 'GET', url: '/studio/posts' })).json()).toEqual({ items: [keep] });
+    const listed = (await app.inject({ method: 'GET', url: '/studio/posts' })).json<{ items: { id: string }[] }>();
+    expect(listed.items.map((item) => item.id)).toEqual([keep.id]);
     expectNotFoundProblem(await app.inject({ method: 'DELETE', url }));
   });
 
@@ -483,9 +968,12 @@ describe('internal fields never leave the server', () => {
   // between that field and the client.
   function leakyStore(): PostStore {
     const inner = createPostgresPostStore(testDatabase());
-    const withNote = (post: Post): Post => Object.assign({ internalNote: 'do not publish' }, post);
+    const withNote = <T extends object>(post: T): T => Object.assign({ internalNote: 'do not publish' }, post);
     return {
-      list: async () => (await inner.list()).map(withNote),
+      listStudioPosts: async (query) => {
+        const page = await inner.listStudioPosts(query);
+        return { ...page, items: page.items.map(withNote) };
+      },
       get: async (id) => {
         const post = await inner.get(id);
         return post && withNote(post);
@@ -654,17 +1142,13 @@ describe('a very long unknown field name', () => {
 describe('the NUL character', () => {
   const nul = '\u0000';
 
-  function messageFor(res: LightMyRequestResponse, field: string): string | undefined {
-    return res.json<ProblemBody>().errors?.find((e) => e.field === field)?.message;
-  }
-
   it('POST with a title containing NUL gives 400 naming title, and no post is created', async () => {
     const { app } = setup();
     const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { ...validPost, title: `Hello${nul}` } });
     expectValidationProblem(res, ['title']);
     expect(messageFor(res, 'title')).toContain('NUL');
     const list = await app.inject({ method: 'GET', url: '/studio/posts' });
-    expect(list.json()).toEqual({ items: [] });
+    expect(list.json()).toEqual({ items: [], nextCursor: null });
   });
 
   it('PATCH with a body containing NUL gives 400 naming body, and the post is unchanged', async () => {
@@ -733,25 +1217,6 @@ describe('posts in Postgres', () => {
     } finally {
       await otherPool.destroy();
     }
-  });
-
-  it('orders posts with the same created_at by id', async () => {
-    // One transaction gives both rows the same created_at. Ids from one
-    // connection ascend with creation, so the id decides the order; here the
-    // rows are written larger id first, so storage order alone would be wrong.
-    const later = '01900000-0000-7000-8000-000000000002';
-    const earlier = '01900000-0000-7000-8000-000000000001';
-    await testDatabase()
-      .transaction()
-      .execute(async (trx) => {
-        await trx.insertInto('posts').values({ id: later, slug: 'b', title: 'B' }).execute();
-        await trx.insertInto('posts').values({ id: earlier, slug: 'a', title: 'A' }).execute();
-      });
-    const { app } = setup();
-
-    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
-
-    expect(res.json<{ items: Post[] }>().items.map((post) => post.id)).toEqual([earlier, later]);
   });
 
   it('returns each post with its stored status', async () => {

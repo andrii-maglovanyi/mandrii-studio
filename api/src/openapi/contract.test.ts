@@ -104,9 +104,9 @@ describe('named components', () => {
   it('references shared shapes inside other components', () => {
     const schemas = components() as Record<string, { properties?: Record<string, { items?: unknown }> } | undefined>;
     const itemsOf = (name: string, property: string) => schemas[name]?.properties?.[property]?.items;
-    expect(itemsOf('PostList', 'items')).toEqual({ $ref: '#/components/schemas/Post' });
+    expect(itemsOf('StudioPostPage', 'items')).toEqual({ $ref: '#/components/schemas/StudioPostSummary' });
     expect(itemsOf('PostPage', 'items')).toEqual({ $ref: '#/components/schemas/PostSummary' });
-    for (const name of ['Post', 'PostSummary', 'PublicPost']) {
+    for (const name of ['Post', 'StudioPostSummary', 'PostSummary', 'PublicPost']) {
       expect(itemsOf(name, 'tags'), `${name}.tags`).toEqual({ $ref: '#/components/schemas/Tag' });
     }
   });
@@ -133,6 +133,31 @@ describe('named components', () => {
       { in: 'query', name: 'cursor', isRef: false },
     ]);
     expect(parameters('get', '/studio/posts/{id}')).toEqual([{ in: 'path', name: 'id', isRef: false }]);
+    expect(parameters('get', '/studio/posts')).toEqual([
+      { in: 'query', name: 'limit', isRef: false },
+      { in: 'query', name: 'cursor', isRef: false },
+      { in: 'query', name: 'status', isRef: false },
+      { in: 'query', name: 'tag', isRef: false },
+      { in: 'query', name: 'sort', isRef: false },
+      { in: 'query', name: 'order', isRef: false },
+    ]);
+  });
+
+  it('names the default of each studio list parameter that has one', () => {
+    const described = Object.fromEntries(
+      (operation('get', '/studio/posts').parameters as { name: string; description?: string }[]).map((p) => [p.name, p.description]),
+    );
+    expect(described.limit).toContain('Default 20');
+    expect(described.status).toContain('Default: every status');
+    expect(described.tag).toContain('Default: any tags');
+    expect(described.sort).toContain('Default updatedAt');
+    expect(described.order).toContain('Default desc');
+  });
+
+  it('leaves the public list parameters without the studio descriptions', () => {
+    for (const p of operation('get', '/posts').parameters as { description?: string }[]) {
+      expect(p.description).toBeUndefined();
+    }
   });
 
   it('documents timestamps as date-time strings', () => {
@@ -154,11 +179,12 @@ describe('named components', () => {
       'NewPost',
       'Post',
       'PostChanges',
-      'PostList',
       'PostPage',
       'PostSummary',
       'Problem',
       'PublicPost',
+      'StudioPostPage',
+      'StudioPostSummary',
       'Tag',
       'TagList',
       'TagsUpdate',
@@ -239,9 +265,10 @@ describe('error responses', () => {
     }
   });
 
-  it('documents 400 for bad paging input on both paged lists', () => {
+  it('documents 400 for bad paging input on every paged list', () => {
     expect(problemSchemaOf('get', '/posts', '400')).toEqual(problemRef);
     expect(problemSchemaOf('get', '/tags/{slug}/posts', '400')).toEqual(problemRef);
+    expect(problemSchemaOf('get', '/studio/posts', '400')).toEqual(problemRef);
   });
 
   it('documents the contact form errors, with Retry-After on 429', () => {

@@ -22,22 +22,31 @@ export interface PublishedPostSummary {
   tags: TagRef[];
 }
 
-/** Where a page of a public list ends: the last item's exact publication time (microseconds) and id. */
+/**
+ * Where a page of a list ends: the last item's exact sort value (a time with
+ * microseconds) and id. The value is null only in a list sorted by a time some
+ * posts don't have; the public lists never hold such a post.
+ */
 export interface Position {
-  publishedAt: string;
+  value: string | null;
   id: string;
+}
+
+/** A position whose sort value every post in the list has. */
+export interface DatedPosition extends Position {
+  value: string;
 }
 
 /** Which page of a public list to read: at most `limit` items, after `after` when given. */
 export interface PageRequest {
   limit: number;
-  after?: Position;
+  after?: DatedPosition;
 }
 
 /** A page of a public list. `next` is where the page ends, or null when nothing follows. */
-export interface Page<T> {
+export interface Page<T, P extends Position = DatedPosition> {
   items: T[];
-  next: Position | null;
+  next: P | null;
 }
 
 /** What a visitor sees of one published post: the summary plus the body. */
@@ -58,6 +67,21 @@ export interface Post {
   tags: TagRef[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** A post in the owner's list: everything but the body. */
+export type StudioPostSummary = Omit<Post, 'body'>;
+
+/** Which page of the owner's list to read: at most `limit` posts, in the chosen order. */
+export interface StudioPostQuery {
+  limit: number;
+  after?: Position;
+  /** Only posts with this status; every status when absent. */
+  status?: Post['status'];
+  /** Only posts carrying the tag with this slug. */
+  tag?: string;
+  sort: 'updatedAt' | 'createdAt' | 'publishedAt';
+  order: 'desc' | 'asc';
 }
 
 export interface NewPost {
@@ -82,8 +106,8 @@ export type SetTagsResult =
 
 /** Storage boundary for posts. The routes see only this; postgres-store.ts implements it. */
 export interface PostStore {
-  /** All posts, oldest first. */
-  list(): Promise<Post[]>;
+  /** A page of the owner's list: posts of every status, without their bodies. */
+  listStudioPosts(query: StudioPostQuery): Promise<Page<StudioPostSummary, Position>>;
   get(id: string): Promise<Post | undefined>;
   /** Resolves false when no post has that id. */
   remove(id: string): Promise<boolean>;

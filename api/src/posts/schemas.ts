@@ -8,7 +8,8 @@ const Title = Type.String({ minLength: 1, maxLength: 200, pattern: visibleNoNul 
 // The slug's character set already excludes NUL.
 /** Post and tag slugs: lowercase letters, digits and single hyphens. */
 export const slugPattern = '^[a-z0-9]+(?:-[a-z0-9]+)*$';
-const Slug = Type.String({ minLength: 1, maxLength: 100, pattern: slugPattern });
+const slugRule = { minLength: 1, maxLength: 100, pattern: slugPattern };
+const Slug = Type.String(slugRule);
 const Body = Type.String({ maxLength: 100_000, pattern: noNul });
 
 /** POST /posts body. Unknown fields are rejected, not stripped (design.md §2). */
@@ -60,23 +61,29 @@ export const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.Stri
  * of `const`): the serializer would write the constant whatever the handler
  * returned.
  */
-export const PostResponse = Type.Object(
-  {
-    id: Type.String(),
-    title: Type.String(),
-    slug: Type.String(),
-    body: Type.String(),
-    status: Type.Enum(['draft', 'published']),
-    publishedAt: Type.Union([Timestamp, Type.Null()]),
-    tags: Type.Array(TagRefResponse),
-    createdAt: Timestamp,
-    updatedAt: Timestamp,
-  },
-  { additionalProperties: false },
-);
+const ownerPostFields = {
+  id: Type.String(),
+  title: Type.String(),
+  slug: Type.String(),
+  status: Type.Enum(['draft', 'published']),
+  publishedAt: Type.Union([Timestamp, Type.Null()]),
+  tags: Type.Array(TagRefResponse),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+};
 
-export const PostListResponse = Type.Object(
-  { items: Type.Array(PostResponse) },
+export const PostResponse = Type.Object({ ...ownerPostFields, body: Type.String() }, { additionalProperties: false });
+
+/**
+ * A post in the owner's list: every field but `body` (design.md §2). Built
+ * from the same field objects as PostResponse, so `tags` keeps its reference
+ * to the Tag component.
+ */
+export const StudioPostSummaryResponse = Type.Object(ownerPostFields, { additionalProperties: false });
+
+/** A page of the owner's list. `nextCursor` is null on the last page. */
+export const StudioPostPageResponse = Type.Object(
+  { items: Type.Array(StudioPostSummaryResponse), nextCursor: Type.Union([Type.String(), Type.Null()]) },
   { additionalProperties: false },
 );
 
@@ -104,6 +111,9 @@ const publishedPostFields = {
 /** A published post in a public list: no body, no ids. */
 export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
 
+const limitRule = { pattern: '^(?:[1-9][0-9]?|100)$' };
+const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
+
 /**
  * `limit` and `cursor` on a public list (design.md §5). Strings, because query
  * values are strings and Ajv doesn't coerce types here (app.ts). The pattern
@@ -112,9 +122,30 @@ export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { a
  * `additionalProperties`.
  */
 export const PageQuery = Type.Object(
+  { limit: Type.Optional(Type.String(limitRule)), cursor: Type.Optional(Type.String(cursorRule)) },
+  { additionalProperties: false },
+);
+
+/**
+ * The owner's list query (design.md §1). The same rules as PageQuery, in new
+ * objects with their own descriptions, so the public lists' contract doesn't
+ * change. Defaults are code constants in the route, not schema `default`s,
+ * which Ajv would write into the query.
+ */
+export const StudioPostQuery = Type.Object(
   {
-    limit: Type.Optional(Type.String({ pattern: '^(?:[1-9][0-9]?|100)$' })),
-    cursor: Type.Optional(Type.String({ maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' })),
+    limit: Type.Optional(Type.String({ ...limitRule, description: 'Posts per page, 1 to 100. Default 20.' })),
+    cursor: Type.Optional(
+      Type.String({ ...cursorRule, description: 'The `nextCursor` of the previous page, with the same filters and sort.' }),
+    ),
+    status: Type.Optional(Type.Enum(['draft', 'published'], { description: 'Only posts with this status. Default: every status.' })),
+    tag: Type.Optional(Type.String({ ...slugRule, description: 'Only posts with the tag that has this slug. Default: any tags.' })),
+    sort: Type.Optional(
+      Type.Enum(['updatedAt', 'createdAt', 'publishedAt'], {
+        description: 'The time to sort by; posts never published come last by publishedAt. Default updatedAt.',
+      }),
+    ),
+    order: Type.Optional(Type.Enum(['desc', 'asc'], { description: 'Newest (desc) or oldest (asc) first. Default desc.' })),
   },
   { additionalProperties: false },
 );

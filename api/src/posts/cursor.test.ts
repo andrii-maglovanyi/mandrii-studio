@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeCursor, encodeCursor } from './cursor.js';
 
 const id = '01940000-abcd-7def-8000-00000000000f';
-const position = { publishedAt: '2026-01-05T10:00:00.123456Z', id };
+const position = { value: '2026-01-05T10:00:00.123456Z', id };
 
 /** A cursor as the API would build it, from any JSON value, to test what decoding accepts. */
 function raw(value: unknown): string {
@@ -29,7 +29,7 @@ describe('cursor', () => {
 
   it('accepts a leap day and a tag scope with a 100-character slug', () => {
     const scope = `tag:${'a'.repeat(100)}`;
-    const leapDay = { publishedAt: '2028-02-29T23:59:59.999999Z', id };
+    const leapDay = { value: '2028-02-29T23:59:59.999999Z', id };
 
     const cursor = encodeCursor(scope, leapDay);
 
@@ -38,9 +38,31 @@ describe('cursor', () => {
   });
 
   it('accepts the first and last years Postgres and the pattern allow', () => {
-    for (const publishedAt of ['0001-01-01T00:00:00.000000Z', '9999-12-31T23:59:59.999999Z']) {
-      expect(decodeCursor(raw({ s: 'posts', t: publishedAt, i: id }), 'posts')).toEqual({ publishedAt, id });
+    for (const value of ['0001-01-01T00:00:00.000000Z', '9999-12-31T23:59:59.999999Z']) {
+      expect(decodeCursor(raw({ s: 'posts', t: value, i: id }), 'posts')).toEqual({ value, id });
     }
+  });
+
+  it('a null value comes back unchanged when the list allows one', () => {
+    const scope = 'studio:::publishedAt:desc';
+    const undated = { value: null, id };
+
+    expect(decodeCursor(encodeCursor(scope, undated), scope, { nullable: true })).toEqual(undated);
+  });
+
+  it('rejects a null value when the list sorts by a time every post has', () => {
+    const cursor = raw({ s: 'posts', t: null, i: id });
+
+    expect(decodeCursor(cursor, 'posts')).toBeUndefined();
+    expect(decodeCursor(cursor, 'posts', { nullable: false })).toBeUndefined();
+  });
+
+  it('keeps the longest studio cursor within 400 characters', () => {
+    const scope = `studio:published:${'a'.repeat(100)}:publishedAt:desc`;
+    const cursor = encodeCursor(scope, position);
+
+    expect(cursor.length).toBeLessThanOrEqual(400);
+    expect(decodeCursor(cursor, scope, { nullable: true })).toEqual(position);
   });
 
   it('rejects a well-formed cursor over 400 characters', () => {
@@ -61,13 +83,13 @@ describe('cursor', () => {
     ['plain text', 'abc'],
     ['an empty string', ''],
     ['base64url of something other than JSON', Buffer.from('not json').toString('base64url')],
-    ['a JSON array', raw(['posts', position.publishedAt, id])],
+    ['a JSON array', raw(['posts', position.value, id])],
     ['JSON null', raw(null)],
-    ['a missing key', raw({ s: 'posts', t: position.publishedAt })],
-    ['an extra key', raw({ s: 'posts', t: position.publishedAt, i: id, x: 1 })],
+    ['a missing key', raw({ s: 'posts', t: position.value })],
+    ['an extra key', raw({ s: 'posts', t: position.value, i: id, x: 1 })],
     ['a time that is not a string', raw({ s: 'posts', t: 1_767_607_200_000, i: id })],
-    ['an uppercase uuid', raw({ s: 'posts', t: position.publishedAt, i: id.toUpperCase() })],
-    ['a malformed uuid', raw({ s: 'posts', t: position.publishedAt, i: 'not-a-uuid' })],
+    ['an uppercase uuid', raw({ s: 'posts', t: position.value, i: id.toUpperCase() })],
+    ['a malformed uuid', raw({ s: 'posts', t: position.value, i: 'not-a-uuid' })],
     ['milliseconds only', raw({ s: 'posts', t: '2026-01-05T10:00:00.123Z', i: id })],
     ['no time zone', raw({ s: 'posts', t: '2026-01-05T10:00:00.123456', i: id })],
     ['year 0000', raw({ s: 'posts', t: '0000-01-01T00:00:00.123456Z', i: id })],

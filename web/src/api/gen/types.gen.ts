@@ -13,7 +13,18 @@ export type Post = {
     id: string;
     title: string;
     slug: string;
+    status: 'draft' | 'published';
+    publishedAt: string | null;
+    tags: Array<Tag>;
+    createdAt: string;
+    updatedAt: string;
     body: string;
+};
+
+export type StudioPostSummary = {
+    id: string;
+    title: string;
+    slug: string;
     status: 'draft' | 'published';
     publishedAt: string | null;
     tags: Array<Tag>;
@@ -21,8 +32,9 @@ export type Post = {
     updatedAt: string;
 };
 
-export type PostList = {
-    items: Array<Post>;
+export type StudioPostPage = {
+    items: Array<StudioPostSummary>;
+    nextCursor: string | null;
 };
 
 export type PostSummary = {
@@ -250,11 +262,40 @@ export type ListPostsWithTagResponse = ListPostsWithTagResponses[keyof ListPosts
 export type ListStudioPostsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Posts per page, 1 to 100. Default 20.
+         */
+        limit?: string;
+        /**
+         * The `nextCursor` of the previous page, with the same filters and sort.
+         */
+        cursor?: string;
+        /**
+         * Only posts with this status. Default: every status.
+         */
+        status?: 'draft' | 'published';
+        /**
+         * Only posts with the tag that has this slug. Default: any tags.
+         */
+        tag?: string;
+        /**
+         * The time to sort by; posts never published come last by publishedAt. Default updatedAt.
+         */
+        sort?: 'updatedAt' | 'createdAt' | 'publishedAt';
+        /**
+         * Newest (desc) or oldest (asc) first. Default desc.
+         */
+        order?: 'desc' | 'asc';
+    };
     url: '/studio/posts';
 };
 
 export type ListStudioPostsErrors = {
+    /**
+     * A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.
+     */
+    400: Problem;
     /**
      * Any other error, such as 500 when the server fails.
      */
@@ -265,9 +306,9 @@ export type ListStudioPostsError = ListStudioPostsErrors[keyof ListStudioPostsEr
 
 export type ListStudioPostsResponses = {
     /**
-     * Every post, drafts included, oldest first.
+     * A page of posts of every status, without bodies, last updated first.
      */
-    200: PostList;
+    200: StudioPostPage;
 };
 
 export type ListStudioPostsResponse = ListStudioPostsResponses[keyof ListStudioPostsResponses];

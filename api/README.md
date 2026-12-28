@@ -80,7 +80,7 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |
 | `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if the slug is taken |
-| `GET /studio/posts` | 200 `{"items": [...]}`, oldest first |
+| `GET /studio/posts` | 200 `{"items": [...], "nextCursor": ...}`: posts of every status, without `body`, last updated first, 20 per page. Filters and sort: see [The studio list](#the-studio-list) |
 | `GET /studio/posts/{id}` | 200 post, or 404 |
 | `PATCH /studio/posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /studio/posts/{id}` | 204, or 404 if already deleted |
@@ -111,6 +111,28 @@ The public lists (`GET /posts`, `GET /tags/{slug}/posts`) come in pages, newest 
 curl -s 'http://127.0.0.1:3000/posts?limit=2'
 # {"items":[...],"nextCursor":"eyJzIjoicG9zdHMiLC..."}
 curl -s 'http://127.0.0.1:3000/posts?limit=2&cursor=eyJzIjoicG9zdHMiLC...'
+```
+
+### The studio list
+
+`GET /studio/posts` pages the same way (`limit`, `cursor`, `nextCursor`), and takes these optional parameters:
+
+| Parameter | Values | Default |
+|---|---|---|
+| `status` | `draft` or `published` (an unpublished post is a draft) | every status |
+| `tag` | a tag slug, such as `go`; a tag no post carries gives an empty list | any tags |
+| `sort` | `updatedAt`, `createdAt` or `publishedAt` | `updatedAt` |
+| `order` | `desc` (newest first) or `asc` | `desc` |
+
+- Sorted by `publishedAt`, posts never published come last in both orders. An unpublished post keeps its date.
+- A cursor works only with the same `status`, `tag`, `sort` and `order` it came from (leaving a parameter out and sending its default are the same). Anything else gets 400 naming `cursor`.
+- A bad value, a parameter sent twice or an unknown parameter gets 400 naming it.
+- A post that exists for the whole walk and isn't changed (tags included), deleted, published or unpublished shows up exactly once. Editing a post moves it to the top of the default order.
+
+```sh
+curl -s 'http://127.0.0.1:3000/studio/posts?status=draft&tag=go&sort=createdAt&order=asc&limit=10'
+# {"items":[{"id":"...","title":"...","slug":"...","status":"draft",...}],"nextCursor":"eyJzIjoic3R1ZGlv..."}
+curl -s 'http://127.0.0.1:3000/studio/posts?status=draft&tag=go&sort=createdAt&order=asc&limit=10&cursor=eyJzIjoic3R1ZGlv...'
 ```
 
 ### Publishing and tags

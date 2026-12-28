@@ -38,7 +38,47 @@ components:
         - id
         - title
         - slug
+        - status
+        - publishedAt
+        - tags
+        - createdAt
+        - updatedAt
         - body
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        slug:
+          type: string
+        status:
+          enum:
+            - draft
+            - published
+        publishedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        body:
+          type: string
+      additionalProperties: false
+    StudioPostSummary:
+      type: object
+      required:
+        - id
+        - title
+        - slug
         - status
         - publishedAt
         - tags
@@ -50,8 +90,6 @@ components:
         title:
           type: string
         slug:
-          type: string
-        body:
           type: string
         status:
           enum:
@@ -73,15 +111,20 @@ components:
           type: string
           format: date-time
       additionalProperties: false
-    PostList:
+    StudioPostPage:
       type: object
       required:
         - items
+        - nextCursor
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Post"
+            $ref: "#/components/schemas/StudioPostSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
       additionalProperties: false
     PostSummary:
       type: object
@@ -458,17 +501,76 @@ paths:
   /studio/posts:
     get:
       operationId: listStudioPosts
-      summary: List every post, drafts included
+      summary: List posts, drafts included
       tags:
         - studio
       description: Intended for owner use; currently unauthenticated.
+      parameters:
+        - schema:
+            type: string
+            pattern: ^(?:[1-9][0-9]?|100)$
+          in: query
+          name: limit
+          required: false
+          description: Posts per page, 1 to 100. Default 20.
+        - schema:
+            type: string
+            maxLength: 400
+            pattern: ^[A-Za-z0-9_-]+$
+          in: query
+          name: cursor
+          required: false
+          description: The `nextCursor` of the previous page, with the same filters and
+            sort.
+        - schema:
+            enum:
+              - draft
+              - published
+          in: query
+          name: status
+          required: false
+          description: "Only posts with this status. Default: every status."
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          in: query
+          name: tag
+          required: false
+          description: "Only posts with the tag that has this slug. Default: any tags."
+        - schema:
+            enum:
+              - updatedAt
+              - createdAt
+              - publishedAt
+          in: query
+          name: sort
+          required: false
+          description: The time to sort by; posts never published come last by
+            publishedAt. Default updatedAt.
+        - schema:
+            enum:
+              - desc
+              - asc
+          in: query
+          name: order
+          required: false
+          description: Newest (desc) or oldest (asc) first. Default desc.
       responses:
         "200":
-          description: Every post, drafts included, oldest first.
+          description: A page of posts of every status, without bodies, last updated first.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PostList"
+                $ref: "#/components/schemas/StudioPostPage"
+        "400":
+          description: A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a
+            cursor from another query, a repeated or unknown query parameter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:

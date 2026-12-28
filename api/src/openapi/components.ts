@@ -3,11 +3,12 @@ import { HealthResponse } from '../health/routes.js';
 import {
   NewPostBody,
   PostChangesBody,
-  PostListResponse,
   PostResponse,
   PublicPostResponse,
   PublishedPostPageResponse,
   PublishedPostSummaryResponse,
+  StudioPostPageResponse,
+  StudioPostSummaryResponse,
   TagListResponse,
   TagRefResponse,
   TagsBody,
@@ -24,7 +25,8 @@ import { FieldErrorResponse, ProblemResponse } from '../problem.js';
 const named: readonly (readonly [string, object])[] = [
   ['Tag', TagRefResponse],
   ['Post', PostResponse],
-  ['PostList', PostListResponse],
+  ['StudioPostSummary', StudioPostSummaryResponse],
+  ['StudioPostPage', StudioPostPageResponse],
   ['PostSummary', PublishedPostSummaryResponse],
   ['PostPage', PublishedPostPageResponse],
   ['PublicPost', PublicPostResponse],

@@ -156,12 +156,12 @@ describe('database errors in the logs', () => {
     // A store whose query the database rejects, with a row holding an email.
     const failing = {
       ...testStore(),
-      list: async () => {
+      listStudioPosts: async () => {
         await testDatabase()
           .insertInto('contact_messages')
           .values({ name: 'Ann', email: 'ann@example.com', message: '   ' })
           .execute();
-        return [];
+        return { items: [], next: null };
       },
     };
     const app = buildApp({ logger, store: failing });

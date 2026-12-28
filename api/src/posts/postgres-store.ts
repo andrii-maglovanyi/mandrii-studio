@@ -1,6 +1,6 @@
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
-import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, TagRef } from './store.js';
+import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostSummary, TagRef } from './store.js';
 
 // Ids are UUIDs, and the API only hands out the lowercase form. Anything else
 // can't be a post, so it's "not found" without a query: Postgres would reject
@@ -21,6 +21,21 @@ const tagsColumn = sql<TagRef[]>`COALESCE(
    WHERE pt.post_id = posts.id),
   '[]'::json)`.as('tags');
 const selection = [...columns, tagsColumn] as const;
+const summaryColumns = columns.filter((column): column is Exclude<typeof column, 'body'> => column !== 'body');
+
+/**
+ * The studio list's sort columns and directions (design.md §3). Only these
+ * fixed keys reach the SQL: the request's text never does.
+ */
+const studioSortColumns = { updatedAt: 'updated_at', createdAt: 'created_at', publishedAt: 'published_at' } as const;
+const studioOrders = { desc: { direction: 'desc', after: '<' }, asc: { direction: 'asc', after: '>' } } as const;
+
+/** A sort column as text with all six fractional digits, for the cursor. */
+function sortValueText(column: string) {
+  const ref = sql.ref(`posts.${column}`);
+  // Null for a post never published, when sorting by published_at.
+  return sql<string | null>`to_char(${ref} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
+}
 
 type Row = Pick<Selectable<PostsTable>, (typeof columns)[number]> & { tags: TagRef[] };
 
@@ -30,6 +45,19 @@ function toPost(row: Row): Post {
     title: row.title,
     slug: row.slug,
     body: row.body,
+    status: row.status,
+    publishedAt: row.published_at?.toISOString() ?? null,
+    tags: row.tags,
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
+function toSummary(row: Omit<Row, 'body'>): StudioPostSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
     status: row.status,
     publishedAt: row.published_at?.toISOString() ?? null,
     tags: row.tags,
@@ -105,6 +133,15 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  */
 const publishedAtText = sql<string>`to_char(posts.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('published_at_text');
 
+/** The ids of the posts carrying the tag with this slug, for `posts.id IN (...)`. */
+function postIdsWithTag(db: Kysely<Database>, tagSlug: string) {
+  return db
+    .selectFrom('post_tags')
+    .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
+    .where('tags.slug', '=', tagSlug)
+    .select('post_tags.post_id');
+}
+
 /**
  * One page of published posts, newest first, `id` breaking ties (design.md §3).
  * Reads one row more than the page holds: it is never returned, it only says
@@ -120,18 +157,10 @@ async function readPublishedPage(
     .selectFrom('posts')
     .select(['posts.id', 'posts.slug', 'posts.title', 'posts.published_at', publishedAtText, tagsColumn])
     .where('posts.status', '=', 'published');
-  if (tagSlug !== undefined) {
-    query = query.where('posts.id', 'in', (eb) =>
-      eb
-        .selectFrom('post_tags')
-        .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
-        .where('tags.slug', '=', tagSlug)
-        .select('post_tags.post_id'),
-    );
-  }
+  if (tagSlug !== undefined) query = query.where('posts.id', 'in', postIdsWithTag(db, tagSlug));
   if (after) {
     query = query.where(
-      sql<boolean>`(posts.published_at, posts.id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`,
+      sql<boolean>`(posts.published_at, posts.id) < (${after.value}::timestamptz, ${after.id}::uuid)`,
     );
   }
   const rows = await query
@@ -147,7 +176,7 @@ async function readPublishedPage(
       if (!row.published_at) throw new Error('a published post has no published_at');
       return { slug: row.slug, title: row.title, publishedAt: row.published_at.toISOString(), tags: row.tags };
     }),
-    next: rows.length > page.limit && last ? { publishedAt: last.published_at_text, id: last.id } : null,
+    next: rows.length > page.limit && last ? { value: last.published_at_text, id: last.id } : null,
   };
 }
 
@@ -157,10 +186,40 @@ class TagNameTaken extends Error {}
 /** Posts in Postgres (design.md §6). Writes of an existing post hold its row lock. */
 export function createPostgresPostStore(db: Kysely<Database>): PostStore {
   return {
-    async list() {
-      // id breaks ties between posts created in the same transaction.
-      const rows = await db.selectFrom('posts').select(selection).orderBy('created_at').orderBy('id').execute();
-      return rows.map(toPost);
+    async listStudioPosts(query) {
+      // No body: up to 100 000 characters per post that the list doesn't show.
+      // id breaks ties, so every post has one place in the order. One row more
+      // than the page says whether a next page exists (design.md §3).
+      const column = studioSortColumns[query.sort];
+      const columnPath = `posts.${column}`;
+      const { direction, after: comparison } = studioOrders[query.order];
+      let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText(column)]);
+      const { after, status, tag } = query;
+      if (status !== undefined) select = select.where('posts.status', '=', status);
+      if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
+      // Only published_at can be null. Its posts never published come after the
+      // dated ones in both orders, so the cursor condition has two cases.
+      const ref = sql.ref(columnPath);
+      const nullable = column === 'published_at';
+      const cmp = sql.raw(comparison);
+      if (after?.value != null) {
+        const afterDated = sql<boolean>`(${ref}, posts.id) ${cmp} (${after.value}::timestamptz, ${after.id}::uuid)`;
+        select = select.where(nullable ? sql<boolean>`(${ref} IS NULL OR ${afterDated})` : afterDated);
+      } else if (after) {
+        select = select.where(sql<boolean>`(${ref} IS NULL AND posts.id ${cmp} ${after.id}::uuid)`);
+      }
+      const rows = await select
+        .$if(nullable, (q) => q.orderBy(sql`${ref} IS NULL`))
+        .orderBy(column, direction)
+        .orderBy('id', direction)
+        .limit(query.limit + 1)
+        .execute();
+      const items = rows.slice(0, query.limit);
+      const last = items.at(-1);
+      return {
+        items: items.map(toSummary),
+        next: rows.length > query.limit && last ? { value: last.sort_value, id: last.id } : null,
+      };
     },
 
     async get(id) {

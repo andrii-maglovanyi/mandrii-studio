@@ -2,9 +2,10 @@ import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebo
 import type { FastifyReply } from 'fastify';
 import { operation } from '../openapi/operations.js';
 import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
-import { type FieldError, sendRejectedProblem } from '../problem.js';
+import { cursorMessage, type FieldError, sendRejectedProblem } from '../problem.js';
+import { decodeCursor, encodeCursor } from './cursor.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
+import { IdParams, NewPostBody, PostChangesBody, PostResponse, StudioPostPageResponse, StudioPostQuery, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -17,6 +18,17 @@ function postNotFound(reply: FastifyReply, id: string): FastifyReply {
 
 function slugTaken(reply: FastifyReply, slug: string): FastifyReply {
   return sendRejectedProblem(reply, 409, `Another post already uses the slug "${slug}".`);
+}
+
+/** Posts per page of the owner's list when the client doesn't choose. */
+const defaultLimit = 20;
+
+/**
+ * The list a studio cursor belongs to: every option that shapes the list, with
+ * defaults filled in, so a cursor only works on the same query (design.md §4).
+ */
+function studioScope(query: { status?: string; tag?: string; sort: string; order: string }): string {
+  return `studio:${query.status ?? ''}:${query.tag ?? ''}:${query.sort}:${query.order}`;
 }
 
 /** A post carries at most this many different tags. */
@@ -55,11 +67,29 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     '/posts',
     {
       schema: {
-        ...operation('listStudioPosts', 'studio', 'List every post, drafts included'),
-        response: { 200: json('Every post, drafts included, oldest first.', PostListResponse), ...errors() },
+        ...operation('listStudioPosts', 'studio', 'List posts, drafts included'),
+        querystring: StudioPostQuery,
+        response: {
+          200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse),
+          ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
+        },
       },
     },
-    async () => ({ items: await store.list() }),
+    async (request, reply) => {
+      const query = { ...request.query, sort: request.query.sort ?? 'updatedAt', order: request.query.order ?? 'desc' };
+      const scope = studioScope(query);
+      const limit = query.limit === undefined ? defaultLimit : Number(query.limit);
+      let after;
+      if (query.cursor !== undefined) {
+        // Only a list sorted by publishedAt can end a page on a post with no date.
+        after = decodeCursor(query.cursor, scope, { nullable: query.sort === 'publishedAt' });
+        // The same answer as a cursor the schema rejects (problem.ts).
+        if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
+      }
+      const { status, tag, sort, order } = query;
+      const page = await store.listStudioPosts({ limit, after, status, tag, sort, order });
+      return { items: page.items, nextCursor: page.next && encodeCursor(scope, page.next) };
+    },
   );
 
   app.get(
