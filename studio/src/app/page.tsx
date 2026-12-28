@@ -21,6 +21,7 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
 
   const result = await studioApi().listPosts(query);
   if (result.kind !== 'page') throw new Error('not handled yet: rejected cursor');
+  const { page } = result;
 
   return (
     <>
@@ -33,10 +34,17 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
         </p>
       )}
       <ol className={styles.list}>
-        {result.page.items.map((post) => (
+        {page.items.map((post) => (
           <PostRow key={post.id} post={post} query={query} />
         ))}
       </ol>
+      {(query.cursor !== undefined || page.nextCursor !== null) && (
+        <nav className={styles.pages} aria-label="Pages">
+          {query.cursor !== undefined && <Link href={listHref({ ...query, cursor: undefined })}>First page</Link>}
+          {/* The cursor is opaque: listHref encodes it so +, / or = survive the round trip. */}
+          {page.nextCursor !== null && <Link href={listHref({ ...query, cursor: page.nextCursor })}>Next page</Link>}
+        </nav>
+      )}
     </>
   );
 }

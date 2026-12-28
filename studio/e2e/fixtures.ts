@@ -55,6 +55,12 @@ export const pages = {
   // The tag scenarios.
   'status=draft&tag=go': { items: [posts.plans], nextCursor: null },
   'cursor=tag-start&status=draft': { items: [posts.plans], nextCursor: null },
+  // The paging scenarios. Keys are URL-encoded, as URLSearchParams writes them.
+  'sort=createdAt&status=draft': { items: [posts.plans], nextCursor: 'drafts-2' },
+  'cursor=drafts-2&sort=createdAt&status=draft': { items: [posts.hello], nextCursor: null },
+  // Outside the contract's cursor pattern, to check the studio encodes the link.
+  'tag=notes': { items: [posts.hello], nextCursor: 'a+b/c=' },
+  'cursor=a%2Bb%2Fc%3D&tag=notes': { items: [posts.zebra], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;
 
 export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;
