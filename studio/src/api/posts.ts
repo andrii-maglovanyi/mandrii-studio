@@ -31,8 +31,22 @@ function failure(request: string, { error, response }: Outcome): Error {
   if (response === undefined) {
     return new Error(`${request} failed: no response (network error or timeout)`, { cause: error });
   }
-  if (response.ok) return new Error(`${request} failed: ${response.status} with a body that isn't JSON`, { cause: error });
-  return new Error(`${request} failed: ${response.status}`);
+  if (!response.ok) return new Error(`${request} failed: ${response.status}`);
+  if (error instanceof DOMException && error.name === 'TimeoutError') {
+    return new Error(`${request} failed: ${response.status}, then timed out reading the body`, { cause: error });
+  }
+  return new Error(`${request} failed: ${response.status} with a body that isn't JSON`, { cause: error });
+}
+
+/**
+ * Whether a 200's body has the page's outer shape. The items themselves are trusted to
+ * match the contract, as in web/; this only turns an empty body or a proxy's JSON into a
+ * clear error instead of a TypeError while rendering.
+ */
+function isPage(data: unknown): data is StudioPostPage {
+  if (typeof data !== 'object' || data === null) return false;
+  const { items, nextCursor } = data as Record<string, unknown>;
+  return Array.isArray(items) && (nextCursor === null || typeof nextCursor === 'string');
 }
 
 /**
@@ -66,8 +80,12 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
 
   return {
     async listPosts(query: ListQuery): Promise<ListResult> {
-      const result = await listStudioPosts({ ...request(), query: apiQuery(query) });
-      if (result.error === undefined) return { kind: 'page', page: result.data };
+      // JSON whatever the Content-Type says: an HTML page from a proxy is then an error.
+      const result = await listStudioPosts({ ...request(), parseAs: 'json', query: apiQuery(query) });
+      if (result.error === undefined) {
+        if (isPage(result.data)) return { kind: 'page', page: result.data };
+        throw new Error(`GET /studio/posts failed: 200 with a body that isn't a page of posts`);
+      }
       // A cursor from another query, or one mangled in the address: the API answers 400.
       // Without a cursor, a 400 means the studio sent something the contract forbids.
       if (query.cursor !== undefined && result.response?.status === 400) return { kind: 'rejected-cursor' };

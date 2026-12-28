@@ -129,6 +129,34 @@ describe('listPosts', () => {
     expect(error.cause).toBeUndefined();
   });
 
+  it.each([
+    ['HTML', () => new Response('<html>proxy page</html>', { headers: { 'content-type': 'text/html' } }), "isn't JSON"],
+    ['no content type', () => new Response('<html>proxy page</html>'), "isn't JSON"],
+    ['an empty body', () => new Response('', { headers: { 'content-type': 'application/json' } }), "isn't a page of posts"],
+    ['JSON that is not a page', () => Response.json({ items: 'none', nextCursor: null }), "isn't a page of posts"],
+    ['a page with a bad cursor', () => Response.json({ items: [], nextCursor: 7 }), "isn't a page of posts"],
+  ])('throws on a 200 with %s, naming the problem', async (_name, respond, problemText) => {
+    const { studio } = api(respond);
+
+    const error = await rejection(studio.listPosts(defaults));
+    expect(error.message).toContain(`GET /studio/posts failed: 200 with a body that ${problemText}`);
+  });
+
+  it('says so when the body stops arriving before the timeout', async () => {
+    const stalled = ((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"items":['));
+          init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+        },
+      });
+      return Promise.resolve(new Response(body, { headers: { 'content-type': 'application/json' } }));
+    }) as typeof globalThis.fetch;
+
+    const error = await rejection(createStudioApi({ baseUrl, fetch: stalled, timeoutMs: 50 }).listPosts(defaults));
+    expect(error.message).toBe('GET /studio/posts failed: 200, then timed out reading the body');
+  });
+
   it('throws on a 500 with a cursor, too', async () => {
     const { studio } = api(() => problem(500));
 
