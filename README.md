@@ -9,7 +9,7 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 3. Open the project in your AI tool and trust the workspace; untrusted workspaces don't load project skills or steering.
 
 4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root. npm refuses to install on another Node version (`engine-strict` in `.npmrc`).
-5. Install the browser for the web page tests: `npx playwright install chromium`.
+5. Install the browser for the page tests (web and studio): `npx playwright install chromium`.
 6. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
 
 Nothing else is needed: the Superpowers, OpenSpec and Impeccable skills are committed in `.agents/skills/`. Impeccable downloads its engine binary into `~/.impeccable/bin/` on first use; its telemetry is off for the project in `.impeccable/config.json`.
@@ -18,6 +18,8 @@ Nothing else is needed: the Superpowers, OpenSpec and Impeccable skills are comm
 
 - `api/`: HTTP API (posts, publishing, tags, contact form, health). How to run and test it: [api/README.md](api/README.md).
 - `web/`: the public site (Next.js): the post list and post pages, reading only the API. How to run and test it: [web/README.md](web/README.md).
+- `studio/`: the owner's studio (Next.js): the post list with filters, sorting and paging, reading only the API. Runs on 127.0.0.1 only until owner login exists. How to run and test it: [studio/README.md](studio/README.md).
+- `packages/api-client`: the typed API client both front ends use, generated from `api/openapi.yaml`: [packages/api-client/README.md](packages/api-client/README.md).
 
 ## How work is done
 
@@ -30,7 +32,7 @@ Nothing else is needed: the Superpowers, OpenSpec and Impeccable skills are comm
 
 Every pull request to `main`, and every push to `main`, runs `.github/workflows/ci.yml`:
 
-- `checks`: `npm ci`, then lint and typecheck, then PostgreSQL from `compose.yaml` (`docker compose up -d --wait`, with a throwaway password), then tests for all workspaces (the web page tests run in Chromium, installed by the job), on the Node version in `.nvmrc`. Lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set); turning a rule off needs a comment in `eslint.config.js` saying why.
+- `checks`: `npm ci`, then lint and typecheck, then PostgreSQL from `compose.yaml` (`docker compose up -d --wait`, with a throwaway password), then tests for all workspaces (the web and studio page tests run in Chromium, installed by the job), on the Node version in `.nvmrc`. Lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set); turning a rule off needs a comment in `eslint.config.js` saying why.
 - `dependency-review` (pull requests only): fails if the PR adds a dependency with a known vulnerability of moderate severity or higher.
 
 Run the same checks locally from the repo root:
