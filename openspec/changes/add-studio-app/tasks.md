@@ -35,7 +35,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 - [x] 2.5 Response headers (spec "Response headers"). Start with a failing page test: `/` and an unknown address both have `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` and no `X-Powered-By`. Then set them in `next.config.ts`. Verify: the test passes.
 
-- [ ] 2.6 Only local host names (spec "Only local host names are served", design.md §2). Start with a failing page test: `request.get('/')` with `Host: evil.example:3200` gets 421 with the response headers of 2.5 and the fake API records no request; with `Host: localhost:3200` and `Host: 127.0.0.1:3200` it gets 200. Then add `src/proxy.ts`. Verify: the test passes, and so do lint and typecheck.
+- [x] 2.6 Only local host names (spec "Only local host names are served", design.md §2). Start with a failing page test: `request.get('/')` with `Host: evil.example:3200` gets 421 with the response headers of 2.5 and the fake API records no request; with `Host: localhost:3200` and `Host: 127.0.0.1:3200` it gets 200. Then add `src/proxy.ts`. Verify: the test passes, and so do lint and typecheck.
 
 ## 3. Data and helpers
 
