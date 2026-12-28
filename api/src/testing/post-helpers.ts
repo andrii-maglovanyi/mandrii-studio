@@ -5,7 +5,7 @@ export const isoTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 export interface PostJson {
   id: string;
-  title: string;
+  title: string | null;
   slug: string;
   body: string;
   status: 'draft' | 'published';
@@ -18,6 +18,13 @@ export interface PostJson {
 /** Creates a draft through the API and returns it. */
 export async function createDraft(app: FastifyInstance, slug = 'hello-world'): Promise<PostJson> {
   const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: `Post ${slug}`, slug, body: '' } });
+  expect(res.statusCode).toBe(201);
+  return res.json<PostJson>();
+}
+
+/** Creates a draft without a title through the API and returns it. */
+export async function createUntitledDraft(app: FastifyInstance, slug = 'sea-walk'): Promise<PostJson> {
+  const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { slug, body: 'Went to the sea today.' } });
   expect(res.statusCode).toBe(201);
   return res.json<PostJson>();
 }

@@ -14,7 +14,8 @@ export type PostStatus = 'draft' | 'published';
 export interface PostsTable {
   id: Generated<string>;
   slug: string;
-  title: string;
+  /** NULL for a post without a title (migration 0005). */
+  title: string | null;
   body: Generated<string>;
   status: Generated<PostStatus>;
   published_at: OptionalTimestamp;

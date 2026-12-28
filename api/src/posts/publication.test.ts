@@ -4,13 +4,28 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
-import { createDraft, expectNotFound, isoTimestamp, readPost, unknownIds } from '../testing/post-helpers.js';
+import { createDraft, createUntitledDraft, expectNotFound, isoTimestamp, readPost, unknownIds } from '../testing/post-helpers.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
   return buildApp({ store: testStore() });
 }
+
+describe('publication of a post without a title', () => {
+  it('keeps the title null when the post is published and unpublished', async () => {
+    const app = setup();
+    const draft = await createUntitledDraft(app);
+
+    const published = await app.inject({ method: 'PUT', url: `/studio/posts/${draft.id}/publication` });
+    const unpublished = await app.inject({ method: 'DELETE', url: `/studio/posts/${draft.id}/publication` });
+
+    expect(published.statusCode).toBe(200);
+    expect(published.json()).toMatchObject({ status: 'published', title: null });
+    expect(unpublished.statusCode).toBe(204);
+    expect(await readPost(app, draft.id)).toMatchObject({ status: 'draft', title: null });
+  });
+});
 
 describe('PUT /studio/posts/{id}/publication', () => {
   it('publishes a draft: status, publishedAt and updatedAt are the time of the request, createdAt is unchanged', async () => {

@@ -11,7 +11,7 @@ export type Tag = {
 
 export type Post = {
     id: string;
-    title: string;
+    title: string | null;
     slug: string;
     status: 'draft' | 'published';
     publishedAt: string | null;
@@ -23,7 +23,7 @@ export type Post = {
 
 export type StudioPostSummary = {
     id: string;
-    title: string;
+    title: string | null;
     slug: string;
     status: 'draft' | 'published';
     publishedAt: string | null;
@@ -70,13 +70,13 @@ export type Health = {
 };
 
 export type NewPost = {
-    title: string;
+    title?: string | null;
     slug: string;
     body: string;
 };
 
 export type PostChanges = {
-    title?: string;
+    title?: string | null;
     slug?: string;
     body?: string;
 };

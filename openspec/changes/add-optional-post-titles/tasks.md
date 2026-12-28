@@ -12,10 +12,10 @@ The order keeps every commit type-checking: `title` becomes `string | null` in t
 
 ## 2. Owner routes
 
-- [ ] 2.1 Accept untitled posts on the owner routes. Start with a failing test in `api/src/posts/posts.test.ts`: `POST /studio/posts` with a valid `slug` and `body` and no `title` responds 201 with `title` null. Then add tests:
+- [x] 2.1 Accept untitled posts on the owner routes. Start with a failing test in `api/src/posts/posts.test.ts`: `POST /studio/posts` with a valid `slug` and `body` and no `title` responds 201 with `title` null. Then add tests:
   - `title` null on create: 201 with `title` null, and `GET /studio/posts/{id}` and `GET /studio/posts` return `title` null
   - `PATCH` with `title` "Hello" on an untitled post adds a title; `PATCH` with only `body` keeps `title` null
-  - an untitled post keeps `title` null in the responses of `PUT /studio/posts/{id}/publication`, `DELETE /studio/posts/{id}/publication` and `PUT /studio/posts/{id}/tags` (in `publication.test.ts` and `post-tags.test.ts`)
+  - an untitled post keeps `title` null in the responses of `PUT /studio/posts/{id}/publication` and `PUT /studio/posts/{id}/tags`, and after `DELETE /studio/posts/{id}/publication` (204) (in `publication.test.ts` and `post-tags.test.ts`)
   - `title` `""` and `"   "`: 400 naming `title` with the readable "visible character" message; `title` 42: 400 with exactly one `errors` entry for `title`
   - `slug` null and `body` null on `PATCH`: 400, post unchanged
 

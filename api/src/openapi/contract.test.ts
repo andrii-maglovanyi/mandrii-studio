@@ -171,6 +171,14 @@ describe('named components', () => {
     expect(schemas.PublicPost?.properties.publishedAt).toEqual(dateTime);
   });
 
+  it('documents the owner title as a string or null, and doesn\'t require it on create', () => {
+    const schemas = components() as Record<string, { properties: Record<string, { type?: unknown }>; required?: string[] }>;
+    for (const name of ['Post', 'StudioPostSummary', 'NewPost', 'PostChanges']) {
+      expect(schemas[name]?.properties.title?.type, name).toEqual(['string', 'null']);
+    }
+    expect(schemas.NewPost?.required).toEqual(['slug', 'body']);
+  });
+
   it('has exactly the components the contract names', () => {
     expect(Object.keys(components()).toSorted((a, b) => a.localeCompare(b))).toEqual([
       'ContactMessage',

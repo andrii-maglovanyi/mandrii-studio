@@ -93,7 +93,7 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 | `GET /tags/{slug}/posts` | 200 `{"items": [...], "nextCursor": ...}` of published posts with the tag, newest first, paged like `GET /posts`. 404 for an unknown tag or one only drafts carry (on the first page; a later page past the end is 200 with no items) |
 | `POST /contact` | 202 with no body once the message is stored; 400, 413, 429, 503. See [Contact form](#contact-form) |
 
-Post fields: `title` 1–200 characters with at least one visible one, `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
+Post fields: `title` 1–200 characters with at least one visible one, or `null` for a post without a title (leave it out or send `null` on create; send `null` in a `PATCH` to remove it), `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
 
 A post also has `publishedAt` (null until it is first published, and kept when it is unpublished) and `tags` (`[{slug, name}]`, sorted by lowercase name). The slug of a published post can't change: `PATCH` with another slug gets 409, until the post is unpublished.
 
