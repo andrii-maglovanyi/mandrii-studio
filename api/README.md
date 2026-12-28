@@ -142,6 +142,13 @@ Search with `q`:
 curl -s 'http://127.0.0.1:3000/studio/posts?q=%D0%BC%D1%96%D1%81%D1%82%20sea&status=draft'   # q=міст sea
 ```
 
+Counts per status, for tabs such as "Drafts (3)": `GET /studio/posts/counts` gives `{"draft": n, "published": n}` for every post. It takes the list's optional `tag` and `q`, with the same rules, and then counts only the posts that match them, so a count equals the number of posts the list shows for that status. Any other parameter (`status`, `limit`, ...) gets 400.
+
+```sh
+curl -s 'http://127.0.0.1:3000/studio/posts/counts'           # {"draft":3,"published":12}
+curl -s 'http://127.0.0.1:3000/studio/posts/counts?q=sea&tag=go'
+```
+
 ```sh
 curl -s 'http://127.0.0.1:3000/studio/posts?status=draft&tag=go&sort=createdAt&order=asc&limit=10'
 # {"items":[{"id":"...","title":"...","slug":"...","status":"draft",...}],"nextCursor":"eyJzIjoic3R1ZGlv..."}

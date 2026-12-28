@@ -366,13 +366,22 @@ export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
 export type CountStudioPostsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Only posts with the tag that has this slug. Default: any tags.
+         */
+        tag?: string;
+        /**
+         * Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case. Default: no search.
+         */
+        q?: string;
+    };
     url: '/studio/posts/counts';
 };
 
 export type CountStudioPostsErrors = {
     /**
-     * A repeated or unknown query parameter.
+     * A bad `tag` or `q`, a repeated or unknown query parameter.
      */
     400: Problem;
     /**

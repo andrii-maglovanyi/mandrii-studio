@@ -670,6 +670,26 @@ paths:
       tags:
         - studio
       description: Intended for owner use; currently unauthenticated.
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          in: query
+          name: tag
+          required: false
+          description: "Only posts with the tag that has this slug. Default: any tags."
+        - schema:
+            type: string
+            maxLength: 100
+            pattern: ^\s*[^\s\u0000][^\u0000]*$
+          in: query
+          name: q
+          required: false
+          description: "Words to find in the title or body, 1 to 100 characters. Every
+            word must appear, as part of a word or a whole one, ignoring case.
+            Default: no search."
       responses:
         "200":
           description: How many posts have each status.
@@ -678,7 +698,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/StudioPostCounts"
         "400":
-          description: A repeated or unknown query parameter.
+          description: A bad `tag` or `q`, a repeated or unknown query parameter.
           content:
             application/problem+json:
               schema:

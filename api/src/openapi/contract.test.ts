@@ -144,6 +144,10 @@ describe('named components', () => {
       { in: 'query', name: 'cursor', isRef: false },
     ]);
     expect(parameters('get', '/studio/posts/{id}')).toEqual([{ in: 'path', name: 'id', isRef: false }]);
+    expect(parameters('get', '/studio/posts/counts')).toEqual([
+      { in: 'query', name: 'tag', isRef: false },
+      { in: 'query', name: 'q', isRef: false },
+    ]);
     expect(parameters('get', '/studio/posts')).toEqual([
       { in: 'query', name: 'limit', isRef: false },
       { in: 'query', name: 'cursor', isRef: false },
@@ -291,6 +295,10 @@ describe('error responses', () => {
     expect(problemSchemaOf('get', '/posts', '400')).toEqual(problemRef);
     expect(problemSchemaOf('get', '/tags/{slug}/posts', '400')).toEqual(problemRef);
     expect(problemSchemaOf('get', '/studio/posts', '400')).toEqual(problemRef);
+  });
+
+  it('documents 400 for bad filters on the post counts', () => {
+    expect(problemSchemaOf('get', '/studio/posts/counts', '400')).toEqual(problemRef);
   });
 
   it('documents the contact form errors, with Retry-After on 429', () => {

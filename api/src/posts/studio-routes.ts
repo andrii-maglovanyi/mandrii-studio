@@ -126,11 +126,14 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         querystring: StudioPostCountsQuery,
         response: {
           200: json('How many posts have each status.', StudioPostCountsResponse),
-          ...errors({ 400: 'A repeated or unknown query parameter.' }),
+          ...errors({ 400: 'A bad `tag` or `q`, a repeated or unknown query parameter.' }),
         },
       },
     },
-    async () => store.countStudioPosts({}),
+    async (request) => {
+      const { tag, q } = request.query;
+      return store.countStudioPosts({ tag, words: q === undefined ? undefined : searchWords(q) });
+    },
   );
 
   app.get(

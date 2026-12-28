@@ -247,9 +247,12 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       };
     },
 
-    async countStudioPosts() {
-      const rows = await db
-        .selectFrom('posts')
+    async countStudioPosts({ tag, words }) {
+      // The same tag and word conditions as the list, so a count matches what it lists.
+      let select = db.selectFrom('posts');
+      if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
+      if (words !== undefined) select = searchFor(select, words);
+      const rows = await select
         .select(['posts.status', sql<string>`count(*)`.as('count')])
         .groupBy('posts.status')
         .execute();
