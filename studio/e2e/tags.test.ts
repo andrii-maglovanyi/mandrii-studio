@@ -41,3 +41,9 @@ test('a tag link drops the cursor', async ({ page }) => {
     '/?status=draft&tag=go',
   );
 });
+
+test('removing the tag drops the cursor', async ({ page }) => {
+  await page.goto('/?status=draft&tag=go&cursor=tag-later');
+
+  await expect(page.getByRole('link', { name: 'Remove tag' })).toHaveAttribute('href', '/?status=draft');
+});

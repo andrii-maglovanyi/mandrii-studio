@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 
-test('every studio server answers /', async ({ request }) => {
+test('every studio server answers / as its API allows', async ({ request }) => {
+  const expected = { posts: 200, empty: 200, unreachable: 500 };
   for (const [name, base] of Object.entries(servers)) {
     const res = await request.get(`${base}/`);
-    expect(res.status(), name).toBeLessThan(600);
+    expect(res.status(), name).toBe(expected[name as keyof typeof expected]);
   }
 });
 
