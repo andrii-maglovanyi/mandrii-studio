@@ -280,6 +280,10 @@ export type ListStudioPostsData = {
          */
         tag?: string;
         /**
+         * Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case. Default: no search.
+         */
+        q?: string;
+        /**
          * The time to sort by; posts never published come last by publishedAt. Default updatedAt.
          */
         sort?: 'updatedAt' | 'createdAt' | 'publishedAt';
@@ -293,7 +297,7 @@ export type ListStudioPostsData = {
 
 export type ListStudioPostsErrors = {
     /**
-     * A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.
+     * A bad `limit`, `cursor`, `status`, `tag`, `q`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.
      */
     400: Problem;
     /**

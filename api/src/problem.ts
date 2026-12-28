@@ -80,7 +80,7 @@ export const cursorMessage = 'must be a cursor returned as nextCursor';
  * List query parameters: their readable message replaces Ajv's for any failure
  * (a pattern, a length, or an array when sent twice), not only a pattern.
  */
-const queryParameters = new Set(['limit', 'cursor', 'tag']);
+const queryParameters = new Set(['limit', 'cursor', 'tag', 'q']);
 
 const slugMessage = 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen';
 
@@ -98,6 +98,8 @@ const patternMessages: Record<string, string> = {
   limit: 'must be a whole number from 1 to 100',
   cursor: cursorMessage,
   tag: slugMessage,
+  // The studio search (posts/schemas.ts StudioPostQuery).
+  q: 'must be 1 to 100 characters with a visible character and no NUL (U+0000) character',
 };
 
 function fieldOf(error: FastifySchemaValidationError): string {

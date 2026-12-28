@@ -180,6 +180,18 @@ async function readPublishedPage(
   };
 }
 
+/**
+ * The studio search (design.md §3): every word appears in the post's title or
+ * body. Title and body form one document, joined by a newline, which no word
+ * contains. Each word is a bound parameter; none becomes a pattern.
+ */
+function matchesWords(words: string[]) {
+  const doc = sql`(coalesce(posts.title, '') || E'\n' || posts.body)`;
+  const conditions = words.map((word) => sql`strpos(${doc}, ${word}) > 0`);
+  const and = sql` AND `;
+  return sql<boolean>`(${sql.join(conditions, and)})`;
+}
+
 /** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
 class TagNameTaken extends Error {}
 
@@ -194,9 +206,10 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       const columnPath = `posts.${column}`;
       const { direction, after: comparison } = studioOrders[query.order];
       let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText(column)]);
-      const { after, status, tag } = query;
+      const { after, status, tag, words } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
+      if (words !== undefined) select = select.where(matchesWords(words));
       // Only published_at can be null. Its posts never published come after the
       // dated ones in both orders, so the cursor condition has two cases.
       const ref = sql.ref(columnPath);

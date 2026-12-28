@@ -71,7 +71,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         querystring: StudioPostQuery,
         response: {
           200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse),
-          ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
+          ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `q`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
         },
       },
     },
@@ -87,7 +87,8 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
       }
       const { status, tag, sort, order } = query;
-      const page = await store.listStudioPosts({ limit, after, status, tag, sort, order });
+      const words = query.q === undefined ? undefined : [query.q];
+      const page = await store.listStudioPosts({ limit, after, status, tag, words, sort, order });
       return { items: page.items, nextCursor: page.next && encodeCursor(scope, page.next) };
     },
   );

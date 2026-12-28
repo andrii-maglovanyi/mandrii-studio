@@ -138,6 +138,7 @@ describe('named components', () => {
       { in: 'query', name: 'cursor', isRef: false },
       { in: 'query', name: 'status', isRef: false },
       { in: 'query', name: 'tag', isRef: false },
+      { in: 'query', name: 'q', isRef: false },
       { in: 'query', name: 'sort', isRef: false },
       { in: 'query', name: 'order', isRef: false },
     ]);
@@ -150,6 +151,7 @@ describe('named components', () => {
     expect(described.limit).toContain('Default 20');
     expect(described.status).toContain('Default: every status');
     expect(described.tag).toContain('Default: any tags');
+    expect(described.q).toContain('Default: no search');
     expect(described.sort).toContain('Default updatedAt');
     expect(described.order).toContain('Default desc');
   });

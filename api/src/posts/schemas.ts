@@ -120,6 +120,8 @@ const publishedPostFields = {
 export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
 
 const limitRule = { pattern: '^(?:[1-9][0-9]?|100)$' };
+/** The studio search (design.md §4): a visible character, no NUL, at most 100 characters (Ajv counts code points). */
+const searchRule = { maxLength: 100, pattern: visibleNoNul };
 const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
 
 /**
@@ -148,6 +150,13 @@ export const StudioPostQuery = Type.Object(
     ),
     status: Type.Optional(Type.Enum(['draft', 'published'], { description: 'Only posts with this status. Default: every status.' })),
     tag: Type.Optional(Type.String({ ...slugRule, description: 'Only posts with the tag that has this slug. Default: any tags.' })),
+    q: Type.Optional(
+      Type.String({
+        ...searchRule,
+        description:
+          'Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case. Default: no search.',
+      }),
+    ),
     sort: Type.Optional(
       Type.Enum(['updatedAt', 'createdAt', 'publishedAt'], {
         description: 'The time to sort by; posts never published come last by publishedAt. Default updatedAt.',

@@ -82,6 +82,8 @@ export interface StudioPostQuery {
   status?: Post['status'];
   /** Only posts carrying the tag with this slug. */
   tag?: string;
+  /** Only posts whose title or body holds every one of these words. */
+  words?: string[];
   sort: 'updatedAt' | 'createdAt' | 'publishedAt';
   order: 'desc' | 'asc';
 }

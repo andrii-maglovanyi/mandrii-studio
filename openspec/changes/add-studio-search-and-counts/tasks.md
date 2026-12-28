@@ -8,7 +8,7 @@ Every task that changes a route or schema also regenerates the contract and the 
 
 ## 1. Search
 
-- [ ] 1.1 Add `q` with one-word matching and its checks. Start with a failing test in a new `api/src/posts/studio-search.test.ts` (same setup as `posts.test.ts`): post A titled "Trip to the sea", post B with "sea" only in its body, post C with neither; `GET /studio/posts?q=sea` lists A and B, last updated first ("Word in the title or the body"). Then add tests:
+- [x] 1.1 Add `q` with one-word matching and its checks. Start with a failing test in a new `api/src/posts/studio-search.test.ts` (same setup as `posts.test.ts`): post A titled "Trip to the sea", post B with "sea" only in its body, post C with neither; `GET /studio/posts?q=sea` lists A and B, last updated first ("Word in the title or the body"). Then add tests:
   - a body with "містом" is found by `q=міст` ("Part of a word")
   - an untitled post with "sea" in its body is found ("Untitled post")
   - `q=rust` with no match: 200, `items: []`, `nextCursor: null`
