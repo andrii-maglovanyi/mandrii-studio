@@ -63,7 +63,7 @@ Read `.agents/skills/impeccable/reference/craft-floor.md` before the first UI ed
 
 - [x] 4.2 Status filter and sort (spec "Status filter and sort"). Start with failing page tests, JavaScript off: "Drafts, oldest created first" sent from a page opened with a cursor (the API's recorded query has no cursor; the form's selected options; `Created` dates), "Keeps the tag", "Defaults" (no query parameters sent) and "Unknown query parameter". Then add the form. Verify: the tests pass.
 
-- [ ] 4.3 Tag filter (spec "Tag filter"). Start with failing page tests: "Follow a tag", "Remove the tag" and "Tag no post carries", with the API's recorded queries. Then add the tag links and the active-tag line. Verify: the tests pass.
+- [x] 4.3 Tag filter (spec "Tag filter"). Start with failing page tests: "Follow a tag", "Remove the tag" and "Tag no post carries", with the API's recorded queries. Then add the tag links and the active-tag line. Verify: the tests pass.
 
 - [ ] 4.4 Paging (spec "The list pages forward"). Start with failing page tests: "Next page with filters" (the recorded cursor and filters, the "First page" link) and "Last page"; following the link whose cursor has `+`, `/` and `=` sends the API exactly that cursor. Prove the encoding matters: build the href without encoding, see it go red, restore. Verify: the tests pass.
 

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { studioApi } from '../api/posts.ts';
-import { readListQuery, type SearchParams } from '../list/query.ts';
+import { listHref, readListQuery, type SearchParams } from '../list/query.ts';
 import { ListForm } from './list-form.tsx';
 import { PostRow } from './post-row.tsx';
 import styles from './posts.module.css';
@@ -25,9 +26,15 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
     <>
       <h1>Posts</h1>
       <ListForm query={query} />
+      {query.tag !== undefined && (
+        <p className={styles.activeTag}>
+          Tag: <code>{query.tag}</code>{' '}
+          <Link href={listHref({ ...query, tag: undefined, cursor: undefined })}>Remove tag</Link>
+        </p>
+      )}
       <ol className={styles.list}>
         {result.page.items.map((post) => (
-          <PostRow key={post.id} post={post} sort={query.sort} />
+          <PostRow key={post.id} post={post} query={query} />
         ))}
       </ol>
     </>

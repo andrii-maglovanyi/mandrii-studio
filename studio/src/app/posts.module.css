@@ -95,3 +95,13 @@
 .button:hover {
   background: color-mix(in srgb, var(--accent) 85%, var(--text));
 }
+
+.activeTag {
+  margin: 0 0 var(--space-4);
+}
+
+.activeTag code {
+  padding: 0 var(--space-1);
+  border-radius: 4px;
+  background: var(--surface-2);
+}
