@@ -33,12 +33,14 @@ GET /studio/posts?status=draft&tag=go&sort=publishedAt&order=asc&limit=20&cursor
 - `sort` and `order` as two enums, named like WordPress's `orderby`/`order` ([List Posts](https://developer.wordpress.org/rest-api/reference/posts/#list-posts)) and GitHub's `sort`/`direction` ([List repositories](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user)). The values are the response's own field names, so a client sorts by the field it shows. Alternative: one `sort=-updatedAt` parameter (JSON:API style). It is shorter, but the minus sign is easy to miss in a URL and the error has to explain two things in one value.
 - The defaults (`updatedAt`, `desc`) put the post edited last on top, which is what the owner usually comes back for. Ghost's admin list does the same for drafts. WordPress defaults to date, newest first, which is our `publishedAt`.
 - `status` is the stored status, so an unpublished post counts as a draft (posts spec). `tag` is a tag slug, as in `GET /tags/{slug}/posts`, checked against the slug pattern.
-- All are optional strings in one TypeBox object with `additionalProperties: false`, reusing the `limit` and `cursor` schemas of `PageQuery`. `status`, `sort` and `order` use `Type.Union` of literals. A failed enum or pattern gets a readable message through `problem.ts`, as `limit` and `cursor` do today. A repeated parameter arrives as an array and fails `type`.
+- All are optional, in one TypeBox object with `additionalProperties: false`, reusing the `limit` and `cursor` schemas of `PageQuery`. `status`, `sort` and `order` use `Type.Enum([...])`, as `PostResponse.status` already does: it compiles to one `enum` keyword, so Ajv reports one error with `params.allowedValues`. (`Type.Union` of literals would compile to `anyOf` of `const`, and with `allErrors` the first error kept per field would be "must be equal to constant".) `tag` is a string with the slug pattern and `maxLength: 100`, like `Slug`, which also keeps the cursor under its 400-character bound by construction.
+- Readable messages: `problem.ts` gets one keyword branch, `enum` → "must be one of: draft, published" built from `allowedValues`, so no field list grows. `tag` joins `patternMessages` with the slug message. A repeated parameter arrives as an array and fails `enum` or `type`, so it gets the same message, as `limit` and `cursor` do.
+- Defaults live in code constants in the route, not as schema `default`s. Fastify's Ajv keeps `useDefaults: true`, so a schema default would fill `request.query`, and a `default` on the shared `limit` would change the public lists' contract and regenerated client. The OpenAPI description of each parameter names its default.
 - No title search, counts or bulk actions (proposal, Out of scope).
 
 ### 2. List items: the post without `body`
 
-The item schema is `PostResponse` without `body` (TypeBox `Type.Omit`), and the store's query doesn't select `body`, so up to 100 000 characters per post never leave the database. The studio opens a post with `GET /studio/posts/{id}` when the owner edits it. As elsewhere, the response schema decides what leaves the server.
+The item schema shares its fields with `PostResponse`, built the way `publishedPostFields` already is (`schemas.ts`): one `ownerPostFields` object, then `StudioPostSummaryResponse = Type.Object(ownerPostFields)` and `PostResponse = Type.Object({ ...ownerPostFields, body })`. Not `Type.Omit`: `api/src/openapi/components.ts` names schemas by object identity, and a copied `tags` item would lose its `$ref` to `Tag`. The page is `{ items, nextCursor }` like `PostPage`. In the contract they are named `StudioPostSummary` and `StudioPostPage` (`PostSummary` and `PostPage` are the public shapes, and `web/src/api/posts.ts` imports `PostPage`); `PostList` goes away with `PostListResponse`, so the api-contract spec's component list changes (its delta in this change). The store's query doesn't select `body`, so up to 100 000 characters per post never leave the database. The studio opens a post with `GET /studio/posts/{id}` when the owner edits it. As elsewhere, the response schema decides what leaves the server.
 
 ### 3. Keyset paging on `(sort column, id)`, nulls last
 
@@ -74,7 +76,7 @@ The cursor stays base64url of `{ s, t, i }`:
 - The longest scope (a 100-character tag) keeps the cursor well under the 400-character limit already in `PageQuery`.
 - Still no signature. A hand-edited cursor reaches another position in a list the owner can already read in full. These routes will be behind the login, like every `/studio` route.
 
-`cursor.ts` changes from "a publication time" to "a sort value": `Position` becomes `{ value: string | null; id: string }`, and the public page reader keeps requiring a non-null value. This is a refactor for the public lists: the public cursor tests must pass unchanged before the studio list uses it.
+`cursor.ts` changes from "a publication time" to "a sort value": `Position` becomes `{ value: string | null; id: string }`, and the public page reader keeps requiring a non-null value. The caller says whether `null` is allowed (`decodeCursor(cursor, scope, { nullable })`); the cursor module doesn't parse the scope string to find out. This is a refactor for the public lists: the public cursor tests must pass unchanged before the studio list uses it.
 
 ### 5. Unknown tag: 200 and an empty list
 
@@ -86,8 +88,13 @@ The studio lists every post, and a personal blog has dozens to hundreds. Postgre
 
 ## Risks / Trade-offs
 
-- [The default order changes and items lose `body`] → Nothing outside `api/` calls the route. The tests that rely on the old order or on `body` in list items are the "List posts" tests in `posts.test.ts`; they are rewritten for the new spec (the AGENTS.md exception for tests whose behaviour the spec changes). Other files call `GET /studio/posts` only as an example route and keep passing.
-- [`store.list()` is used by tests to check storage] → They switch to `listStudioPosts` with a large enough `limit`, or to `GET /studio/posts/{id}`. No production method stays only for tests.
+- [The default order changes and items lose `body`] → Nothing outside `api/` calls the route. These tests rely on the old behaviour and are rewritten for the new spec (the AGENTS.md exception for tests whose behaviour the spec changes), each named in tasks 2.1 and 2.2:
+  - the "List posts" tests in `posts.test.ts`;
+  - `posts.test.ts` "orders posts with the same created_at by id" (ascending ids under the old order), replaced by the "Same sort time" tests;
+  - `posts.test.ts` assertions of `{ items: [keep] }` after a delete and `{ items: [] }` after a rejected NUL title, which compare the whole old response;
+  - `logging.test.ts` "keep the code and constraint…", whose fake store overrides `list` to make the database fail; it overrides the new method instead.
+  Other files call `GET /studio/posts` only as an example route and keep passing.
+- [`store.list()` is used by tests to check storage] → They switch to `listStudioPosts` with a large enough `limit`, or to `GET /studio/posts/{id}`. No production method stays only for tests. `grep -rnE "\.list\(\)|\blist:" api/src` (outside contact code) must find nothing.
 - [Sorting by `updatedAt` while editing: a post changed during a walk moves] → The spec promises exactness only for posts not changed during the walk. The studio reloads the list after a save anyway.
 - [Building SQL from the sort choice] → The column and direction come from a fixed map keyed by the validated enum values; the request's text never enters the SQL.
 - [The cursor refactor could change public behaviour] → The public cursor and paging tests stay as they are and must pass after the refactor, before the studio list uses the new code.

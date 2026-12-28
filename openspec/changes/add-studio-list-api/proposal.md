@@ -23,6 +23,7 @@ The studio's first screen will be the list of all posts, and the owner needs to 
 ### Modified Capabilities
 
 - `posts`: "List posts" becomes a paged list of summaries (no `body`), last updated first; the "Post representation" scenario on fields covers single posts only. New requirements for paging, the filters, the sorting, and the checks on the list's query parameters.
+- `api-contract`: the component `PostList` is replaced by `StudioPostSummary` and `StudioPostPage` (15 names instead of 14), and `GET /studio/posts` documents 400 and its query parameters.
 
 ## Out of scope
 
@@ -37,8 +38,8 @@ The studio's first screen will be the list of all posts, and the owner needs to 
 
 ## Impact
 
-- Code: `api/src/posts/` (the studio list route, its query schema and response schema, a new store method replacing `list()`, the cursor module generalised to the studio list's sort keys).
-- Tests: `api/src/posts/posts.test.ts` ("List posts" tests rewritten for the new behaviour; `store.list()` calls replaced), `api/src/openapi/contract.test.ts`, and a few files that call `GET /studio/posts` only as an example route.
+- Code: `api/src/posts/` (the studio list route, its query schema and response schemas, a new store method replacing `list()`, the cursor module generalised to the studio list's sort keys), `api/src/problem.ts` (messages for enum values and `tag`), `api/src/openapi/components.ts` (component names).
+- Tests: `api/src/posts/posts.test.ts` (the list tests and the assertions on the old response rewritten for the new behaviour; `store.list()` calls replaced), `api/src/logging.test.ts` (a fake store that overrides `list`), `api/src/openapi/contract.test.ts` (component names), and a few files that call `GET /studio/posts` only as an example route.
 - Generated files: `api/openapi.yaml`, `web/src/api/gen/` (the client includes the studio operations).
 - Docs: `api/README.md` (endpoint table and paging section), `docs/backlog.md` (the studio-list item removed when this ships; title search and counts added).
 - No new dependency, no migration.

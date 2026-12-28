@@ -4,69 +4,79 @@ Every task that changes behaviour is test first: the named test fails on an asse
 
 Every task that changes a route or schema also regenerates the contract and the web client, because `npm test` checks both: `npm run openapi -w api`, `npm run openapi:validate -w api` and `npm run api-client -w web`. Each task ends with `npm test`, `npm run lint` and `npm run typecheck` passing.
 
+Each new query parameter arrives with its schema, its readable message and a failing 400 test in the same task, so no task leaves a parameter unchecked.
+
 ## 1. Cursor values for any sort
 
-- [ ] 1.1 Generalise `api/src/posts/cursor.ts` from a publication time to a sort value (design.md §4). This is a refactor: `Position` becomes `{ value: string | null; id: string }` and the public page reader keeps requiring a non-null value. Verify first that `cursor.test.ts`, `public-posts.test.ts` and `tag-browsing.test.ts` keep their assertions and pass unchanged (only the field name in test inputs may change). Then add failing unit tests in `cursor.test.ts` for the new rule:
-  - a studio scope sorted by `publishedAt` round-trips a `null` value
-  - `null` is rejected for `posts`, `tag:<slug>`, and studio scopes sorted by `updatedAt` or `createdAt`
-  - a studio scope with a 100-character tag round-trips and encodes to at most 400 characters
-
-  Verify: `npm test -w api -- src/posts/cursor.test.ts` passes with no database.
+- [ ] 1.1 Generalise `api/src/posts/cursor.ts` from a publication time to a sort value (design.md §4). This is a refactor: `Position` becomes `{ value: string | null; id: string }`, `decodeCursor` takes `{ nullable }` from the caller, and the public routes pass `nullable: false`. Verify first that `cursor.test.ts`, `public-posts.test.ts` and `tag-browsing.test.ts` keep their assertions and pass unchanged (only the field name in test inputs may change). Then add a failing unit test in `cursor.test.ts`: a `null` value round-trips when decoded with `nullable: true`. Add guard tests, and prove each can fail by breaking the check it guards: `null` is rejected with `nullable: false`, and a scope with a 100-character tag (`studio::<100 chars>:publishedAt:desc`) encodes to at most 400 characters and round-trips. Verify: `npm test -w api -- src/posts/cursor.test.ts` passes with no database.
 
 ## 2. The studio list: summaries, last updated first
 
-- [ ] 2.1 Change `GET /studio/posts` to the first page of summaries. Start with a failing test in `api/src/posts/posts.test.ts`: posts A, B, C created in that order, then A changed, give `items` A, C, B and `nextCursor` null ("Last updated first"). Then add tests:
-  - each item has exactly `id`, `title`, `slug`, `status`, `publishedAt`, `tags`, `createdAt` and `updatedAt`, equal to `GET /studio/posts/{id}` without `body` ("List item fields")
+- [ ] 2.1 Replace `PostStore.list()` with `listStudioPosts(query)` and the new response shape. Start with a failing test in `api/src/posts/posts.test.ts`: `GET /studio/posts` responds with `nextCursor` null, and each item has exactly `id`, `title`, `slug`, `status`, `publishedAt`, `tags`, `createdAt` and `updatedAt`, equal to `GET /studio/posts/{id}` without `body` ("List item fields"). Then:
+  - Build `ownerPostFields`, `StudioPostSummaryResponse`, the page schema and `PostResponse` from it (design.md §2). In `api/src/openapi/components.ts` replace `PostList` with `StudioPostSummary` and `StudioPostPage`, and update `api/src/openapi/contract.test.ts`: the 15 names, `StudioPostPage` items → `StudioPostSummary`, `StudioPostSummary.tags` → `Tag` (this assertion goes red before the schema change).
+  - The store method selects no `body`, keeps today's order for now (`created_at, id`), and has no limit yet.
+  - Move every caller to the new method, rewriting for the new shape the tests whose behaviour the spec changes: `leakyStore` in "internal fields never leave the server", the `store.list()` checks in `posts.test.ts`, the `{ items: [keep] }` assertion after a delete and the `{ items: [] }` assertion after a rejected NUL title, and the fake store in `logging.test.ts` "keep the code and constraint…" (it overrides the new method).
+
+  Verify: `grep -rnE "\.list\(\)|\blist:" api/src --exclude-dir=contact` finds nothing, the "internal fields" test still fails when the response schema lets an extra field through (mutation check), and the suite passes.
+- [ ] 2.2 Order and page. Start with a failing test: posts A, B, C created in that order, then A changed, give `items` A, C, B ("Posts exist"). Then add tests:
   - a draft and a published post are both listed
   - no posts: `items: []`, `nextCursor: null`
-  - 25 posts give 20 items and a string `nextCursor`
+  - 25 posts give the 20 last updated and a string `nextCursor`
 
-  Rewrite the old "List posts" tests (oldest first, full posts) for the new spec. Replace `PostStore.list()` with `listStudioPosts(query)` (no `body` selected, `LIMIT limit + 1`, sort value read as microsecond text), and switch every `store.list()` call in tests, including `leakyStore` in "internal fields never leave the server", to the new method. Encode `nextCursor` with the studio scope `studio:<status>:<tag>:<sort>:<order>`, defaults filled in (design.md §4). Add the summary and page response schemas. Update the `GET /studio/posts` row in `api/README.md`. Verify: `grep -rn "\.list()" api/src/posts` finds nothing, and the suite passes.
+  Sort by `updated_at DESC, id DESC`, read `limit + 1` rows with the default 20 as a code constant, read the sort value as microsecond text, and encode `nextCursor` with the scope `studio:<status>:<tag>:<sort>:<order>`, defaults filled in (design.md §4). Remove "orders posts with the same created_at by id" (the old order; "Same sort time" in 3.1 replaces it). Update the route's 200 description, operation summary and the `GET /studio/posts` row in `api/README.md`. Verify: tests pass, suite green.
 
 ## 3. Paging
 
-- [ ] 3.1 Follow the cursor and choose the page size. Start with a failing test: after 25 posts, `GET /studio/posts?cursor={nextCursor}` returns the other 5 with `nextCursor` null. Add `limit` and `cursor` to the studio querystring schema (reusing `PageQuery`'s definitions). Then add tests:
+- [ ] 3.1 Follow the cursor and choose the page size. Start with a failing test: after 25 posts, `GET /studio/posts?cursor={nextCursor}` returns the other 5 with `nextCursor` null. Add `limit` and `cursor` to a studio querystring schema with `additionalProperties: false`, reusing `PageQuery`'s definitions and messages. Then add tests:
   - `limit=1` and `limit=100` on 101 posts: 1 and 100 items, each with a string `nextCursor`
   - 4 posts walked with `limit=2`: the second page is full and has `nextCursor` null
   - two posts with an identical `updated_at`, and two at `10:00:00.123456` and `10:00:00.123457` (set in SQL): each seen exactly once when walked with `limit=1`
   - post B deleted between pages: the next page starts with the post after B
+  - `limit` of `0`, `101`, `010` and `abc`, `cursor=abc` and an empty `cursor`: 400 naming the parameter
+  - `?page=2`: 400 naming `page`
 
-  Verify: tests pass, and the `.123456`/`.123457` test fails when the cursor uses the millisecond `updatedAt` (mutation check).
+  Add 400 to the route's documented `errors()`. Verify: tests pass, and the `.123456`/`.123457` test fails when the cursor uses the millisecond `updatedAt` (mutation check).
 
 ## 4. Filters
 
 - [ ] 4.1 Add `status`. Start with a failing test: two drafts and one published post, `GET /studio/posts?status=draft` lists the two drafts only. Then add tests:
   - a published-then-unpublished post is listed by `status=draft` and not by `status=published`
   - 3 drafts and 2 published posts walked with `status=draft&limit=2`: the 3 drafts, each once, and no published post
+  - `status=archived` and `status=draft&status=published`: 400 naming `status` with "must be one of: draft, published"
+  - a cursor from `?status=draft` sent to `GET /studio/posts` and to `?status=published`: 400 naming `cursor` (the scope includes `status`)
 
-  Verify: tests pass.
+  Use `Type.Enum` and add the `enum` keyword branch to `messageOf` in `api/src/problem.ts` (design.md §1). Verify: tests pass, and the message test fails when the branch is removed (mutation check).
 - [ ] 4.2 Add `tag`. Start with a failing test: a draft and a published post with the tag "go" and a third post without it, `GET /studio/posts?tag=go` lists the first two. Then add tests:
   - `status=published&tag=go` lists only the published post
   - `tag=rust`, which no post carries: 200, `items: []`, `nextCursor: null`
+  - `tag=Not%20A%20Slug`, `tag=%00` and a 101-character tag: 400 naming `tag` with the slug message
+  - a cursor from `?tag=go` sent to `?tag=rust`: 400 naming `cursor`
 
-  Reuse the tag subquery of the public list (design.md §3) without changing the public query's SQL or order. Verify: tests pass, and `tag-browsing.test.ts` and `public-posts.test.ts` pass unchanged.
+  Reuse the tag subquery of the public list (design.md §3) without changing the public query's SQL or order. Add `tag` to `patternMessages`. Verify: tests pass, and `tag-browsing.test.ts` and `public-posts.test.ts` pass unchanged.
 
 ## 5. Sorting
 
-- [ ] 5.1 Add `sort=createdAt` and `order`. Start with a failing test: posts A, B, C created in that order, then A changed, `GET /studio/posts?sort=createdAt&order=asc` gives A, B, C. Then add tests: `sort=createdAt` (default `desc`) gives C, B, A; `sort=updatedAt&order=asc` gives B, C, A; and a walk with `order=asc&limit=1` over two posts with an identical `created_at` sees each once. Build the sort column and direction from a fixed map keyed by the validated values (design.md §3). Verify: tests pass.
+- [ ] 5.1 Add `sort` (`updatedAt`, `createdAt`) and `order`. Start with a failing test: posts A, B, C created in that order, then A changed, `GET /studio/posts?sort=createdAt&order=asc` gives A, B, C. Then add tests:
+  - `sort=createdAt` (default `desc`) gives C, B, A; `sort=updatedAt&order=asc` gives B, C, A
+  - a walk with `order=asc&limit=1` over two posts with an identical `created_at` sees each once
+  - `sort=title` and `order=up`: 400 naming the parameter with the allowed values
+  - a cursor from `?status=draft` sent to `?status=draft&sort=createdAt`, and one from `?order=asc` sent to `GET /studio/posts`: 400 naming `cursor`
+
+  Build the sort column and direction from a fixed map keyed by the enum values (design.md §3). Verify: tests pass.
 - [ ] 5.2 Add `sort=publishedAt`, nulls last. Start with a failing test: A published 1 Jan, B 5 Jan, C never published, `GET /studio/posts?sort=publishedAt` gives B, A, C. Then add tests:
   - with `order=asc`: A, B, C
   - a post published on 1 Jan and then unpublished is placed by 1 Jan
-  - 1 published and 3 never-published posts walked with `limit=2`: the first page holds the published post and one undated post, the second the other two, each post once (the cursor with a `null` value)
-  - the same walk with `order=asc`
+  - 1 published and 3 never-published posts walked with `limit=1`, once with `desc` and once with `asc`: the published post first, then one never-published post per page, each post once ("Paging through posts never published")
 
-  Verify: tests pass, and the walk test fails when the `published_at IS NULL OR` branch is removed from the cursor condition (mutation check).
+  Verify: tests pass. Mutation checks: removing the `published_at IS NULL OR` branch makes the `desc` walk lose the undated posts after the first page, and removing the `IS NULL AND id <cmp>` branch makes it repeat or skip undated posts.
 
-## 6. Parameter checks
+## 6. Shared cursor rules and docs
 
-- [ ] 6.1 Check the studio list's parameters. Start with a failing test: `GET /studio/posts?status=archived` responds 400 with `errors` naming `status` and a message listing the allowed values. Then add tests:
-  - `tag=Not%20A%20Slug`, `sort=title`, `order=up`: 400 naming that parameter, with a readable message
-  - `limit` of `0`, `101`, `010` and `abc`; `cursor=abc` and an empty `cursor`: 400 naming the parameter
-  - a cursor from `?status=draft` sent to `GET /studio/posts`, `?status=published` and `?status=draft&sort=createdAt`: 400 naming `cursor`
-  - a cursor from `GET /posts` sent to `GET /studio/posts`, and one from `GET /studio/posts` sent to `GET /posts`: 400 naming `cursor`
-  - `?page=2`: 400 naming `page`; `?status=draft&status=published`: 400 naming `status`
+- [ ] 6.1 Guard tests for the rules that span the options, and the docs. Each test may pass at once, because 2.2 to 5.2 built the scope; prove each can fail by breaking the code it guards, and say so in the commit:
+  - a cursor from `GET /studio/posts` sent to `?sort=updatedAt&order=desc`: 200 with the next page ("Defaults are the same query"); fails when the scope uses the raw query instead of filled-in defaults
+  - a cursor from `GET /posts` sent to `GET /studio/posts`, and one from `GET /studio/posts` sent to `GET /posts`: 400 naming `cursor`; fails when either route skips the scope check
 
-  Tighten the schema (`additionalProperties: false`, enums, the slug pattern on `tag`) and add readable messages for `status`, `tag`, `sort` and `order` in `api/src/problem.ts`. Add a paging and filters section for `GET /studio/posts` to `api/README.md` (parameters, defaults, cursor scope, an example `curl`). Verify: tests pass, and `api/openapi.yaml` lists the six parameters with their enums and defaults on `listStudioPosts`.
+  Add a paging and filters section for `GET /studio/posts` to `api/README.md` (parameters, defaults, cursor scope, an example `curl`). Verify: tests pass, and `api/openapi.yaml` lists the six parameters on `listStudioPosts` with their allowed values, and each description names the default.
 
 ## 7. Backlog and integration check
 
@@ -75,6 +85,6 @@ Every task that changes a route or schema also regenerates the contract and the 
 ## Workflow follow-up
 
 - Request a code review (`requesting-code-review`) and fix its findings test first.
-- Archive the change (`openspec-archive-change`) so the posts spec updates merge with the code.
+- Archive the change (`openspec-archive-change`) so the posts and api-contract spec updates merge with the code.
 - Open the PR and finish the branch (`finishing-a-development-branch`).
 - Next change: the studio app (`studio/`) with the post list page, built on this route.

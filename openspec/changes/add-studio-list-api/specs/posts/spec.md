@@ -54,7 +54,7 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 ## ADDED Requirements
 
 ### Requirement: Studio list is paged
-`GET /studio/posts` SHALL return at most `limit` items (default 20) and `nextCursor`: a string when more items follow, `null` when none do. Sending it back as `cursor`, with the same filters and sort, SHALL return the items that follow in the same order. In a walk through every page, a post that isn't changed, deleted, published or unpublished during the walk SHALL appear exactly once.
+`GET /studio/posts` SHALL return at most `limit` items (default 20) and `nextCursor`: a string when more items follow, `null` when none do. Sending it back as `cursor`, with the same filters and sort, SHALL return the items that follow in the same order. In a walk through every page, a post that exists for the whole walk and isn't changed (its tags included), deleted, published or unpublished during it SHALL appear exactly once. Other posts may or may not appear.
 
 #### Scenario: Default page size
 - **WHEN** 25 posts exist and a client sends `GET /studio/posts`
@@ -135,8 +135,8 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **THEN** `GET /studio/posts?sort=publishedAt` places it by 1 Jan, not with the posts never published
 
 #### Scenario: Paging through posts never published
-- **WHEN** 1 post is published and 3 were never published, and a client walks `GET /studio/posts?sort=publishedAt&limit=2`
-- **THEN** the first page holds the published post and one never published, and the second page the other two, each post once
+- **WHEN** 1 post is published and 3 were never published, and a client walks `GET /studio/posts?sort=publishedAt&limit=1`, and again with `order=asc`
+- **THEN** in both walks the first page holds the published post, the next three pages hold one never-published post each, and every post appears once
 
 ### Requirement: Studio list paging parameters are checked
 `limit` SHALL be a whole number from 1 to 100 in digits with no leading zero. `cursor` SHALL be a well-formed cursor issued by `GET /studio/posts` with the same `status`, `tag`, `sort` and `order`. Any other value SHALL get 400 with a problem+json body whose `errors` name the parameter.
@@ -153,6 +153,11 @@ The API SHALL represent a post as a JSON object with `id` (server-assigned, opaq
 - **WHEN** a client has a `nextCursor` from `GET /studio/posts?status=draft`
 - **AND** sends it to `GET /studio/posts`, `GET /studio/posts?status=published` or `GET /studio/posts?status=draft&sort=createdAt`
 - **THEN** the API responds 400 with a problem+json body whose `errors` name `cursor`
+
+#### Scenario: Defaults are the same query
+- **WHEN** a client has a `nextCursor` from `GET /studio/posts`
+- **AND** sends it to `GET /studio/posts?sort=updatedAt&order=desc`
+- **THEN** the API responds 200 with the next page
 
 #### Scenario: Cursor from a public list
 - **WHEN** a client sends a `nextCursor` from `GET /posts` to `GET /studio/posts`, or one from `GET /studio/posts` to `GET /posts`
