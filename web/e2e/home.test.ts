@@ -38,6 +38,23 @@ test('lists published posts newest first, with links, London dates and tag names
   await expect(first.locator('time')).toHaveText('1 January 2027');
 });
 
+test('names a post without a title by its date, once, with its tags', async ({ page }) => {
+  const res = await page.goto('/?cursor=untitled-probe');
+
+  expect(res?.status()).toBe(200);
+  const posts = page.locator('main article');
+  const untitled = posts.nth(0);
+  const link = untitled.getByRole('link');
+  await expect(link).toHaveText('27 December 2026');
+  await expect(link).toHaveAttribute('href', '/posts/untitled');
+  await expect(link.locator('time')).toHaveAttribute('datetime', '2026-12-27T23:30:00.000Z');
+  await expect(untitled.getByText('27 December 2026')).toHaveCount(1);
+  await expect(untitled).toContainText('Sea');
+  // A titled post in the same list keeps its title and date line.
+  await expect(posts.nth(1).getByRole('link', { name: 'First post' })).toBeVisible();
+  await expect(posts.nth(1).locator('time')).toHaveText('1 January 2027');
+});
+
 test('says there are no posts yet when the API has none', async ({ page }) => {
   const res = await page.goto(`${servers.empty}/`);
 

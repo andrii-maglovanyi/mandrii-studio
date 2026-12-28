@@ -118,6 +118,8 @@ export const pages = {
   'page+3/=': { items: [summary(posts['oldest-post'])], nextCursor: null },
   // Requested only by the tracking-parameter test.
   'utm-probe': { items: [summary(posts['first-post'])], nextCursor: null },
+  // Requested only by the untitled-post list test.
+  'untitled-probe': { items: [summary(posts.untitled), summary(posts['first-post'])], nextCursor: null },
   // Requested only by the cache test.
   'cache-probe': { items: [summary(posts['cache-probe'])], nextCursor: null },
 } satisfies Record<string, PostPage>;
