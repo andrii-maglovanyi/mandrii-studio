@@ -117,7 +117,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
   Make them go red first: make `posts.ts` pass `cache: 'no-store'` (second count becomes two), then restore the `next.revalidate` options from 2.2. Prove the sharing between the page and `generateMetadata` matters: make only `generateMetadata`'s call use `cache: 'no-store'`, so the same URL is fetched twice, see the first count become two, revert. Verify: the tests pass.
 
-- [ ] 5.3 Security headers. Start with failing tests (`request.get`) from "Responses carry basic security headers": `/`, a 404 post page and the 500 cursor page have `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` and no `X-Powered-By`. Then set them in `next.config.ts` (design.md §6). Verify: the tests pass.
+- [x] 5.3 Security headers. Start with failing tests (`request.get`) from "Responses carry basic security headers": `/`, a 404 post page and the 500 cursor page have `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` and no `X-Powered-By`. Then set them in `next.config.ts` (design.md §6). Verify: the tests pass.
 
 ## 6. CI and docs
 

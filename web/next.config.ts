@@ -7,6 +7,19 @@ const nextConfig: NextConfig = {
   // and a freshly shared post is exactly that first, uncached request. The pages already
   // wait for their data before rendering, so blocking costs nothing.
   htmlLimitedBots: /.*/,
+  // Don't advertise the framework.
+  poweredByHeader: false,
+  // A plain function returning a promise: `async` with nothing to await trips require-await.
+  headers: () =>
+    Promise.resolve([
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+    ]),
 };
 
 export default nextConfig;
