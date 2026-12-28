@@ -102,7 +102,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 ## 5. Failures, freshness and headers
 
-- [ ] 5.1 Error page. Start with failing page tests from "API failures show an error page":
+- [x] 5.1 Error page. Start with failing page tests from "API failures show an error page":
   - the 500 cursor responds 500, and the error page's text shows after hydration, with no list
   - the server backed by the unreachable API responds 500 with the error page
   - for both, after hydration, the visible error page contains neither the wrapper's error message nor the API's `detail`. The fake API's 500 carries a distinctive `detail` (`fake-api-secret-detail`). Prove the check can fail by rendering `error.message` in `error.tsx` and seeing it go red, then revert.
