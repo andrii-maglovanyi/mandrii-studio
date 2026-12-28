@@ -23,6 +23,15 @@
 - **WHEN** a post's body holds "trip to the sea"
 - **THEN** `GET /studio/posts?q=sea%20trip` lists it
 
+#### Scenario: Words split at any whitespace
+- **WHEN** post A holds "sea" in its title and "trip" in its body, and post B holds only "sea"
+- **AND** a client sends `GET /studio/posts?q=sea%09%20%20trip` (a tab and two spaces between the words)
+- **THEN** `items` holds A only
+
+#### Scenario: Repeated word
+- **WHEN** a post holds "sea" once
+- **THEN** `GET /studio/posts?q=sea%20sea` lists it
+
 #### Scenario: Untitled post
 - **WHEN** a post has no title and its body holds "sea"
 - **THEN** `GET /studio/posts?q=sea` lists it
@@ -118,6 +127,10 @@ Search SHALL ignore the difference between upper and lower case, and SHALL treat
 #### Scenario: Bad value
 - **WHEN** a client sends `GET /studio/posts/counts?tag=Not%20A%20Slug` or `GET /studio/posts/counts?q=`
 - **THEN** the API responds 400 with a problem+json body whose `errors` name `tag` or `q`
+
+#### Scenario: Repeated parameter
+- **WHEN** a client sends `GET /studio/posts/counts?q=sea&q=trip` or `GET /studio/posts/counts?tag=go&tag=rust`
+- **THEN** the API responds 400 with a problem+json body whose `errors` name `q` or `tag`
 
 #### Scenario: Parameter the counts don't take
 - **WHEN** a client sends `GET /studio/posts/counts?status=draft` or `GET /studio/posts/counts?limit=5`

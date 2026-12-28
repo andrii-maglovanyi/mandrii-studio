@@ -65,20 +65,21 @@ This follows the W3C's "Unicode canonical case fold" matching: Unicode full case
 
 A known edge: `casefold` turns `İ` (Turkish dotted capital I) into `i` plus U+0307, so `q=istanbul` doesn't find "İstanbul". It's correct Unicode folding, not Ukrainian, and not worth special code.
 
-### 3. One folded document per row, words as parameters
+### 3. One folded document per row, behind a planner fence, words as parameters
 
-The store folds each post once, as `coalesce(title, '') || E'\n' || body`, in a lateral subquery, and adds one `strpos(doc, fold($word)) > 0` condition per word:
+The store folds each post once, as `coalesce(title, '') || E'\n' || body`, in a lateral subquery with `OFFSET 0`, and adds one `strpos(doc, fold($word)) > 0` condition per distinct word:
 
 ```sql
 FROM posts
-CROSS JOIN LATERAL (SELECT fold(coalesce(posts.title, '') || E'\n' || posts.body) AS doc) AS search
+CROSS JOIN LATERAL (SELECT fold(coalesce(posts.title, '') || E'\n' || posts.body) AS doc OFFSET 0) AS search
 WHERE ... AND strpos(search.doc, fold($1)) > 0 AND strpos(search.doc, fold($2)) > 0
 ```
 
-- Folding once per row, not once per word and field, keeps the cost of a two-word search close to a one-word one.
+- **The `OFFSET 0` is required.** Without it Postgres flattens the simple lateral subquery and copies the fold expression into every `strpos` condition, so a 50-word search folds each body 50 times. `EXPLAIN (VERBOSE)` on `postgres:18.7` shows the whole `NORMALIZE(casefold(translate(...)))` repeated in each condition of the flattened plan, and once, under a `Subquery Scan`, with the fence. Measured on 1 000 bodies of 5 000 characters with 50 one-character words: 12.2 s and 17.6 s flattened (two runs), 0.29 to 0.32 s with the fence, 0.65 s with the fence when every word sits at the end of each body. Postgres doesn't pull up a subquery that has `LIMIT` or `OFFSET`, which is why `OFFSET 0` is the usual fence. The alternative fence, a `MATERIALIZED` CTE, would fold every post before the `status` and `tag` conditions narrow the rows; the lateral fence folds only the rows that pass them. Because the fence depends on planner behaviour, a test pins it (task 1.2): ordinary result tests can't see the regression.
+- **Words are deduplicated.** The route keeps the first of each exactly repeated word (`q=a a a` searches for `a` once), so a long `q` can't multiply the conditions. The result is the same, since every word is required anyway.
 - Words never contain whitespace, so no word can match across the newline between title and body.
-- Each word is a bound parameter, folded by the same SQL expression as the document, so the API and the database can't disagree on case rules. The route only splits `q` at whitespace (JavaScript `\s`, the same set the `q` pattern uses) and drops empty pieces; repeated words are kept (harmless).
-- The fold expression lives in one Kysely `sql` helper in `postgres-store.ts`, used by the list and the counts.
+- Each word is a bound parameter, folded by the same SQL expression as the document, so the API and the database can't disagree on case rules. The route only splits `q` at whitespace (JavaScript `\s`, the same set the `q` pattern uses: spaces, tabs, line breaks and the Unicode spaces) and drops empty pieces.
+- The fold expression and the fenced lateral join live in one Kysely helper in `postgres-store.ts`, used by the list and the counts.
 - `listStudioPosts` gets an optional `words: string[]` in `StudioPostQuery`. The store doesn't parse `q`; the route does.
 
 ### 4. `q` rules and messages
@@ -116,7 +117,7 @@ GET /studio/posts/counts?tag=travel&q=sea
 
 ### 7. No index now
 
-Measured on this machine with 1 000 bodies of 5 000 characters (5 MB of text): the full fold and search takes about 330 ms; `normalize` is about 220 ms of it, `translate` 95 ms, `casefold` 30 ms; a plain `ILIKE` takes 65 ms. The dev database has 2 posts, and a blog of a few hundred shorter posts takes a few tens of milliseconds, the same order as the rest of the request.
+Measured on this machine with 1 000 bodies of 5 000 characters (5 MB of text), with the fence from §3: a one-word search takes about 320 ms for the list and for the counts (`GROUP BY status`), and 50 words 0.3 to 0.65 s (§3). Of the fold, `normalize` is about 220 ms, `translate` 95 ms, `casefold` 30 ms; a plain `ILIKE` takes 65 ms. These were hand-written queries; task 1.2 and 2.2 re-run them on the store's real SQL and record the numbers here. The dev database has 2 posts, and a blog of a few hundred shorter posts takes a few tens of milliseconds, the same order as the rest of the request.
 
 So no index or migration now, as the "Studio list indexes" backlog item says for sorting. That item gets the search case: at about a thousand posts, if search is slow, store the folded text in a generated column (every function in the fold is `IMMUTABLE`, which a generated column needs) and add a `pg_trgm` GIN index on it, switching `strpos` to `LIKE` with escaped wildcards, which is what the trigram index supports ([pg_trgm](https://www.postgresql.org/docs/18/pgtrgm.html#PGTRGM-INDEX)). `pg_trgm` ships with Postgres; enabling it is a migration.
 
@@ -127,6 +128,7 @@ Alternative: normalise posts to NFC when they are written, and drop `normalize` 
 - [Substring search finds extra posts ("сад" in "посадка")] → The owner adds a word, a status or a tag. Whole words would miss inflected forms, which is worse.
 - [`q` matches Markdown syntax and URLs (`q=https` finds every post with a link)] → Accepted (proposal, Out of scope). Stripping Markdown per row would need a parser in SQL or a stored plain-text copy.
 - [Folding every body on every search costs time as posts grow] → Measured in §7; the backlog item gives the fix and when to apply it.
+- [A Postgres upgrade or a query rewrite stops the fence working, and the fold runs once per word again] → The `EXPLAIN` test in tasks 1.2 and 2.2 fails when the document's fold appears more than once in the plan.
 - [`casefold` behaviour could change with a Postgres major upgrade (a new Unicode version)] → The tests pin the letters this project cares about (і/ї, г/ґ, е/є, и/й, the apostrophes, ß), so an upgrade that changes them fails the suite. Nothing is stored or indexed from the fold yet, so nothing needs rebuilding.
 - [Counts and list are two requests, so a post changed between them can make them disagree by one] → Accepted: the studio reloads after a change.
 - [`q=Sea` and `q=sea` have different cursor scopes] → §5. A client never mixes them.
