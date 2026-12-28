@@ -4,7 +4,7 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 
 - Impeccable UI skill (github.com/pbakaus/impeccable), once web/ has first pages: `npx impeccable install --scope=project`, add its .gitignore block, decide on telemetry, run `/impeccable init`. Kiro has no design hook, so run `npx impeccable detect` manually, or add it as a step in the CI `checks` job. Use `shape` inside OpenSpec design, not instead of it.
 - Playwright: e2e tests (contact form, QR redirects) and visual checks; needed for Impeccable's rendered-page rules.
-- OpenAPI tooling, now that `api/openapi.yaml` exists: type generation for `web/` with the web post list (openapi-typescript; its 7.13.0 declares a peer dependency on TypeScript 5, and this repo is on 6.0), and a contract linter (Spectral or Redocly) once a second contract (links/) or an outside client exists.
+- OpenAPI contract linter (Spectral or Redocly) once a second contract (links/) or an outside client exists.
 - Pre-commit hooks (lefthook or husky): lint, typecheck and secret scanning (gitleaks) before each commit. Platform API keys (Telegram, Meta, YouTube, TikTok) make a leaked key the likeliest costly mistake.
 - Maybe: docs MCP (e.g. Context7) for current library docs, only if agents keep getting APIs wrong; adds tool definitions to every session.
 - Maybe: split TDD into a test-writer agent (test files only) and an implementer agent (no test files), plus a `git diff --name-only` check per role. Kiro custom agents can deny `fs_write` per path (shell needs limiting or the sandbox). Not worth it yet: ~2x tokens per task, and the AGENTS.md TDD rule plus review covers it. Revisit if agents weaken tests anyway or tasks run unattended.
@@ -44,3 +44,16 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - With the deploy change: in production, require `PORT` to be 1 to 65535. Today `0` is valid in every mode (tests use it for a random port), so a production host could listen on a port nobody knows.
 - With the studio list: the owner's `GET /studio/posts` returns every post with its full body. Give it summaries and keyset pages like the public lists.
 - Contract coverage: a test that fails when a test run sees a status code `api/openapi.yaml` doesn't list explicitly for that route (today `default` covers anything unlisted). Needs a test-only response hook in `buildApp`, or collecting statuses across test files.
+- Meetups planning: a big feature, the owner's idea still to be discussed. Plan it after the blog (public site and studio) and the contact page are done.
+- Cross-posting from the studio: choose per post which platforms it goes to (Telegram, Facebook, Threads, Substack, ...), sent by the `publisher/` service. After the blog works end to end.
+- Instant refresh on publish: the API (or the studio) calls a web route that runs `revalidateTag('posts')` and `revalidateTag('post:{slug}')`; the cached results (`unstable_cache` in `web/src/api/posts.ts`) are already tagged. Until then a change shows after the 60-second cache window. Natural with the studio change.
+- Tag pages on the site (`/tags/{slug}`, from `GET /tags/{slug}/posts`); tags are plain text today.
+- An excerpt in the post list: a new API field (`excerpt` or a summary of the body).
+- `og:url` and canonical URLs, once the site's public address is configured (`metadataBase`).
+- Next.js Cache Components (`cacheComponents`), if per-request rendering ever costs too much.
+- A Content-Security-Policy for the site. Next needs per-request nonces for its inline scripts (middleware), which makes every page dynamic.
+- Find out why the 404 and error pages have an empty server-rendered body (their text is only in the React payload, so it shows after JavaScript runs), and whether a non-streamed 404 is possible. Status codes are already right.
+- Next itself answers 500 for a malformed percent-escape in the path (`/posts/%E0%A4%A`), before any page code runs. A 400 or 404 would be more accurate.
+- Images in post bodies: decide on remote images (`next/image`, allowed hosts, sizes). Today an image shows as its alt text and nothing is fetched.
+- Remove the root `overrides` for `@hey-api/shared` and `@hey-api/json-schema-ref-parser` once an `@hey-api/openapi-ts` release ships fixed `cross-spawn`, `semver` and `js-yaml`.
+- With the deploy change, the web result cache (`unstable_cache` in `web/src/api/posts.ts`): a maximum age for stale results, a back-off while the API fails (today each request past the window retries, up to 8 s, and logs a stack), and a bound on "not found" entries: one per well-formed slug the API doesn't know and one per cursor it rejects (a size-limited cache handler, or clearing `.next/cache` on deploy).

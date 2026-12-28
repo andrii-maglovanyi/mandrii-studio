@@ -6,7 +6,8 @@
     "node": ">=26"
   },
   "workspaces": [
-    "api"
+    "api",
+    "web"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
@@ -17,9 +18,20 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
+    "eslint-config-next": "16.5.3",
     "eslint-plugin-sonarjs": "4.2.3",
     "typescript": "~6.0",
     "typescript-eslint": "^8.77.0"
+  },
+  "//": "overrides: @hey-api/openapi-ts 0.99.0 pins cross-spawn 7.0.6, semver 7.8.4 and js-yaml 4.2.0, which have advisories. These raise them to patched releases of the same major, only inside the generator's packages. Remove them when a generator release ships fixed versions.",
+  "overrides": {
+    "@hey-api/shared": {
+      "cross-spawn": "7.1.2",
+      "semver": "7.8.6"
+    },
+    "@hey-api/json-schema-ref-parser": {
+      "js-yaml": "4.3.3"
+    }
   },
   "allowScripts": {
     "esbuild": false,

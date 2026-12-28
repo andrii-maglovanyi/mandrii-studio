@@ -1,0 +1,27 @@
+/* Safari drops list semantics from a <ul> with list-style: none, so page.tsx sets role="list". */
+.list {
+  list-style: none;
+  padding: 0;
+}
+
+.meta {
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.body {
+  line-height: 1.6;
+}
+
+/* remark-gfm gives the footnotes heading this class: there for screen readers, hidden on screen. */
+.body :global(.sr-only) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -276,6 +276,25 @@ describe('GET /studio/posts/{id}', () => {
   );
 });
 
+describe('a post body is Markdown source, stored unchanged', () => {
+  // Leading and trailing blank lines, a Markdown heading, emphasis and raw HTML.
+  const markdown = '\n\n# Title\n\n**bold** <b>raw</b>\n\n';
+
+  it('comes back byte for byte from the owner and public reads', async () => {
+    const { app } = setup();
+    const post = await createPost(app, { body: markdown });
+
+    const owner = await app.inject({ method: 'GET', url: `/studio/posts/${String(post.id)}` });
+    expect(owner.json<{ body: string }>().body).toBe(markdown);
+
+    const published = await app.inject({ method: 'PUT', url: `/studio/posts/${String(post.id)}/publication` });
+    expect(published.statusCode).toBe(200);
+    const pub = await app.inject({ method: 'GET', url: `/posts/${validPost.slug}` });
+    expect(pub.statusCode).toBe(200);
+    expect(pub.json<{ body: string }>().body).toBe(markdown);
+  });
+});
+
 describe('DELETE /studio/posts/{id}', () => {
   it('returns 204, then GET is 404 and the list omits it, and a repeated DELETE is 404', async () => {
     const { app } = setup();

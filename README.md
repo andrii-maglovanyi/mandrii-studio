@@ -9,13 +9,15 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 3. Open the project in your AI tool and trust the workspace; untrusted workspaces don't load project skills or steering.
 
 4. Install Node 26 (an `.nvmrc` is included: run `nvm use`), then `npm install` in the repo root. npm refuses to install on another Node version (`engine-strict` in `.npmrc`).
-5. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
+5. Install the browser for the web page tests: `npx playwright install chromium`.
+6. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
 
 Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.agents/skills/`.
 
 ## Services
 
 - `api/`: HTTP API (posts, publishing, tags, contact form, health). How to run and test it: [api/README.md](api/README.md).
+- `web/`: the public site (Next.js): the post list and post pages, reading only the API. How to run and test it: [web/README.md](web/README.md).
 
 ## How work is done
 
@@ -28,7 +30,7 @@ Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.a
 
 Every pull request to `main`, and every push to `main`, runs `.github/workflows/ci.yml`:
 
-- `checks`: `npm ci`, then lint and typecheck, then PostgreSQL from `compose.yaml` (`docker compose up -d --wait`, with a throwaway password), then tests for all workspaces, on the Node version in `.nvmrc`. Lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set); turning a rule off needs a comment in `eslint.config.js` saying why.
+- `checks`: `npm ci`, then lint and typecheck, then PostgreSQL from `compose.yaml` (`docker compose up -d --wait`, with a throwaway password), then tests for all workspaces (the web page tests run in Chromium, installed by the job), on the Node version in `.nvmrc`. Lint includes SonarSource's rules (`eslint-plugin-sonarjs`, recommended set); turning a rule off needs a comment in `eslint.config.js` saying why.
 - `dependency-review` (pull requests only): fails if the PR adds a dependency with a known vulnerability of moderate severity or higher.
 
 Run the same checks locally from the repo root:

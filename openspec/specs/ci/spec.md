@@ -18,7 +18,7 @@ The CI check SHALL run on every pull request that targets `main`, including each
 - **THEN** the CI check runs on that commit and its result is shown on the commit
 
 #### Scenario: New workspace added
-- **WHEN** a new npm workspace with its own `test` and `typecheck` scripts is added to the root `package.json`
+- **WHEN** a new npm workspace with its own `test` and `typecheck` scripts is added to the root `package.json`, and its tests need nothing beyond what the CI check already provides (Node, the test database and Chromium)
 - **THEN** the CI check runs its tests, type checks and lint without any change to the workflow
 
 ### Requirement: Any failing step fails the check
@@ -109,3 +109,14 @@ Before running the tests, the CI check SHALL start PostgreSQL from the repositor
 #### Scenario: Database doesn't start
 - **WHEN** the database container doesn't become healthy within 2 minutes
 - **THEN** the CI check reports failure without running the tests
+
+### Requirement: CI provides a browser for page tests
+Before running the tests, the CI check SHALL install the Chromium build that the repository's Playwright version expects, with its system libraries, and SHALL run the page tests in `npm test` against it. It SHALL install no other browser. If the install fails, the CI check SHALL fail. The CI check SHALL run with Next.js telemetry disabled.
+
+#### Scenario: Page tests run
+- **WHEN** the CI check runs on a commit with Playwright page tests in `web/`
+- **THEN** they run in Chromium and their result decides the check
+
+#### Scenario: Browser install fails
+- **WHEN** installing Chromium fails
+- **THEN** the CI check reports failure instead of skipping the page tests
