@@ -501,13 +501,13 @@ paths:
   /studio/posts:
     get:
       operationId: listStudioPosts
-      summary: List every post, drafts included
+      summary: List posts, drafts included
       tags:
         - studio
       description: Intended for owner use; currently unauthenticated.
       responses:
         "200":
-          description: Every post, drafts included, without bodies, oldest first.
+          description: A page of posts of every status, without bodies, last updated first.
           content:
             application/json:
               schema:

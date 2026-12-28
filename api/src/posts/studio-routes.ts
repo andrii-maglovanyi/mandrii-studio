@@ -3,6 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { operation } from '../openapi/operations.js';
 import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
 import { type FieldError, sendRejectedProblem } from '../problem.js';
+import { encodeCursor } from './cursor.js';
 import { parseTagName } from '../tags/names.js';
 import { IdParams, NewPostBody, PostChangesBody, PostResponse, StudioPostPageResponse, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
@@ -17,6 +18,17 @@ function postNotFound(reply: FastifyReply, id: string): FastifyReply {
 
 function slugTaken(reply: FastifyReply, slug: string): FastifyReply {
   return sendRejectedProblem(reply, 409, `Another post already uses the slug "${slug}".`);
+}
+
+/** Posts per page of the owner's list when the client doesn't choose. */
+const defaultLimit = 20;
+
+/**
+ * The list a studio cursor belongs to: every option that shapes the list, with
+ * defaults filled in, so a cursor only works on the same query (design.md §4).
+ */
+function studioScope(): string {
+  return 'studio:::updatedAt:desc';
 }
 
 /** A post carries at most this many different tags. */
@@ -55,13 +67,14 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     '/posts',
     {
       schema: {
-        ...operation('listStudioPosts', 'studio', 'List every post, drafts included'),
-        response: { 200: json('Every post, drafts included, without bodies, oldest first.', StudioPostPageResponse), ...errors() },
+        ...operation('listStudioPosts', 'studio', 'List posts, drafts included'),
+        response: { 200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse), ...errors() },
       },
     },
     async () => {
-      const page = await store.listStudioPosts();
-      return { items: page.items, nextCursor: null };
+      // The cursor isn't read yet: the querystring arrives in the paging task.
+      const page = await store.listStudioPosts({ limit: defaultLimit });
+      return { items: page.items, nextCursor: page.next && encodeCursor(studioScope(), page.next) };
     },
   );
 

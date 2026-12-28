@@ -277,7 +277,7 @@ export type ListStudioPostsError = ListStudioPostsErrors[keyof ListStudioPostsEr
 
 export type ListStudioPostsResponses = {
     /**
-     * Every post, drafts included, without bodies, oldest first.
+     * A page of posts of every status, without bodies, last updated first.
      */
     200: StudioPostPage;
 };

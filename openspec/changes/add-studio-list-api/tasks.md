@@ -18,7 +18,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - Move every caller to the new method. Storage checks that compared `store.list()` with full posts compare ids instead, or read the post with `GET /studio/posts/{id}`, since summaries have no `body`. Rewrite for the new shape the tests whose behaviour the spec changes: `leakyStore` in "internal fields never leave the server", the `store.list()` checks in `posts.test.ts`, the `{ items: [keep] }` assertion after a delete and the `{ items: [] }` assertion after a rejected NUL title, and the fake store in `logging.test.ts` "keep the code and constraint…" (it overrides the new method).
 
   Verify: `grep -rnE "\.list\(\)|\blist:" api/src --exclude-dir=contact` finds nothing, the "internal fields" test still fails when the response schema lets an extra field through (mutation check), and the suite passes.
-- [ ] 2.2 Order and page. Start with a failing test: posts A, B, C created in that order, then A changed, give `items` A, C, B ("Posts exist"). Then add tests:
+- [x] 2.2 Order and page. Start with a failing test: posts A, B, C created in that order, then A changed, give `items` A, C, B ("Posts exist"). Then add tests:
   - a draft and a published post are both listed
   - no posts: `items: []`, `nextCursor: null`
   - 25 posts give the 20 last updated and a string `nextCursor`

@@ -80,7 +80,7 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |
 | `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if the slug is taken |
-| `GET /studio/posts` | 200 `{"items": [...]}`, oldest first |
+| `GET /studio/posts` | 200 `{"items": [...], "nextCursor": ...}`: 20 posts of every status per page, last updated first, without `body` |
 | `GET /studio/posts/{id}` | 200 post, or 404 |
 | `PATCH /studio/posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
 | `DELETE /studio/posts/{id}` | 204, or 404 if already deleted |

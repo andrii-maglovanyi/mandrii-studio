@@ -44,7 +44,7 @@ export const listTags = <ThrowOnError extends boolean = false>(options?: Options
 export const listPostsWithTag = <ThrowOnError extends boolean = false>(options: Options<ListPostsWithTagData, ThrowOnError>): RequestResult<ListPostsWithTagResponses, ListPostsWithTagErrors, ThrowOnError> => (options.client ?? client).get<ListPostsWithTagResponses, ListPostsWithTagErrors, ThrowOnError>({ url: '/tags/{slug}/posts', ...options });
 
 /**
- * List every post, drafts included
+ * List posts, drafts included
  *
  * Intended for owner use; currently unauthenticated.
  */

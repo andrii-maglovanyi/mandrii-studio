@@ -20,9 +20,26 @@ function setup() {
   return { app, store };
 }
 
+/**
+ * Inserts `count` posts whose updated_at rises one minute per post, and returns
+ * their ids in that order (oldest update first).
+ */
+async function insertPostsUpdatedInOrder(count: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const row = await testDatabase()
+      .insertInto('posts')
+      .values({ slug: `post-${String(i)}`, title: `Post ${String(i)}`, updated_at: new Date(Date.UTC(2026, 0, 1, 0, i)) })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    ids.push(row.id);
+  }
+  return ids;
+}
+
 /** The ids of the stored posts, read through the store's list. */
 async function storedIds(store: PostStore): Promise<string[]> {
-  return (await store.listStudioPosts()).items.map((post) => post.id);
+  return (await store.listStudioPosts({ limit: 100 })).items.map((post) => post.id);
 }
 
 const isoTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
@@ -261,15 +278,41 @@ describe('GET /studio/posts', () => {
     ]);
   });
 
-  it('lists posts oldest first', async () => {
+  it('lists posts last updated first', async () => {
     const { app } = setup();
     const a = await createPost(app, { slug: 'post-a', title: 'A' });
     const b = await createPost(app, { slug: 'post-b', title: 'B' });
+    const c = await createPost(app, { slug: 'post-c', title: 'C' });
+    await app.inject({ method: 'PATCH', url: `/studio/posts/${String(a.id)}`, payload: { title: 'A changed' } });
 
     const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toEqual([a.id, b.id]);
+    expect(res.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toEqual([a.id, c.id, b.id]);
+  });
+
+  it('lists drafts and published posts', async () => {
+    const { app } = setup();
+    const draft = await createPost(app, { slug: 'draft' });
+    const published = await createPost(app, { slug: 'published' });
+    await app.inject({ method: 'PUT', url: `/studio/posts/${String(published.id)}/publication` });
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
+
+    expect(res.json<{ items: { id: string; status: string }[] }>().items.map((item) => [item.id, item.status])).toEqual([
+      [published.id, 'published'],
+      [draft.id, 'draft'],
+    ]);
+  });
+
+  it('gives the 20 last updated and a next cursor when 25 posts exist', async () => {
+    const ids = await insertPostsUpdatedInOrder(25);
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts' });
+
+    const page = res.json<{ items: { id: string }[]; nextCursor: string | null }>();
+    expect(page.items.map((item) => item.id)).toEqual(ids.toReversed().slice(0, 20));
+    expect(page.nextCursor).toEqual(expect.any(String));
   });
 });
 
@@ -514,8 +557,8 @@ describe('internal fields never leave the server', () => {
     const inner = createPostgresPostStore(testDatabase());
     const withNote = <T extends object>(post: T): T => Object.assign({ internalNote: 'do not publish' }, post);
     return {
-      listStudioPosts: async () => {
-        const page = await inner.listStudioPosts();
+      listStudioPosts: async (query) => {
+        const page = await inner.listStudioPosts(query);
         return { ...page, items: page.items.map(withNote) };
       },
       get: async (id) => {
@@ -765,25 +808,6 @@ describe('posts in Postgres', () => {
     } finally {
       await otherPool.destroy();
     }
-  });
-
-  it('orders posts with the same created_at by id', async () => {
-    // One transaction gives both rows the same created_at. Ids from one
-    // connection ascend with creation, so the id decides the order; here the
-    // rows are written larger id first, so storage order alone would be wrong.
-    const later = '01900000-0000-7000-8000-000000000002';
-    const earlier = '01900000-0000-7000-8000-000000000001';
-    await testDatabase()
-      .transaction()
-      .execute(async (trx) => {
-        await trx.insertInto('posts').values({ id: later, slug: 'b', title: 'B' }).execute();
-        await trx.insertInto('posts').values({ id: earlier, slug: 'a', title: 'A' }).execute();
-      });
-    const { app } = setup();
-
-    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
-
-    expect(res.json<{ items: Post[] }>().items.map((post) => post.id)).toEqual([earlier, later]);
   });
 
   it('returns each post with its stored status', async () => {

@@ -72,6 +72,11 @@ export interface Post {
 /** A post in the owner's list: everything but the body. */
 export type StudioPostSummary = Omit<Post, 'body'>;
 
+/** Which page of the owner's list to read: at most `limit` posts, last updated first. */
+export interface StudioPostQuery {
+  limit: number;
+}
+
 export interface NewPost {
   title: string;
   slug: string;
@@ -95,7 +100,7 @@ export type SetTagsResult =
 /** Storage boundary for posts. The routes see only this; postgres-store.ts implements it. */
 export interface PostStore {
   /** A page of the owner's list: posts of every status, without their bodies. */
-  listStudioPosts(): Promise<Page<StudioPostSummary, Position>>;
+  listStudioPosts(query: StudioPostQuery): Promise<Page<StudioPostSummary, Position>>;
   get(id: string): Promise<Post | undefined>;
   /** Resolves false when no post has that id. */
   remove(id: string): Promise<boolean>;

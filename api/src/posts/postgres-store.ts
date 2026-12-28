@@ -23,6 +23,9 @@ const tagsColumn = sql<TagRef[]>`COALESCE(
 const selection = [...columns, tagsColumn] as const;
 const summaryColumns = columns.filter((column) => column !== 'body');
 
+/** The studio list's sort value as text with all six fractional digits, for its cursor. */
+const sortValueText = sql<string>`to_char(posts.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
+
 type Row = Pick<Selectable<PostsTable>, (typeof columns)[number]> & { tags: TagRef[] };
 
 function toPost(row: Row): Post {
@@ -171,16 +174,23 @@ class TagNameTaken extends Error {}
 /** Posts in Postgres (design.md §6). Writes of an existing post hold its row lock. */
 export function createPostgresPostStore(db: Kysely<Database>): PostStore {
   return {
-    async listStudioPosts() {
+    async listStudioPosts(query) {
       // No body: up to 100 000 characters per post that the list doesn't show.
-      // id breaks ties between posts created in the same transaction.
+      // id breaks ties, so every post has one place in the order. One row more
+      // than the page says whether a next page exists (design.md §3).
       const rows = await db
         .selectFrom('posts')
-        .select([...summaryColumns, tagsColumn])
-        .orderBy('created_at')
-        .orderBy('id')
+        .select([...summaryColumns, tagsColumn, sortValueText])
+        .orderBy('updated_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(query.limit + 1)
         .execute();
-      return { items: rows.map(toSummary), next: null };
+      const items = rows.slice(0, query.limit);
+      const last = items.at(-1);
+      return {
+        items: items.map(toSummary),
+        next: rows.length > query.limit && last ? { value: last.sort_value, id: last.id } : null,
+      };
     },
 
     async get(id) {
