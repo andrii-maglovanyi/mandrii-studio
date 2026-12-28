@@ -15,7 +15,8 @@ export function PostRow({ post, query }: Readonly<{ post: StudioPostSummary; que
   return (
     <li className={styles.post}>
       <div className={styles.line}>
-        <Link className={styles.title} href={`/posts/${encodeURIComponent(post.id)}`}>
+        {/* No prefetch: /posts/{id} is a 404 until the editor change builds it. */}
+        <Link className={styles.title} href={`/posts/${encodeURIComponent(post.id)}`} prefetch={false}>
           {post.title}
         </Link>
         <span className={`${styles.status} ${styles[post.status]}`}>{statusWords[post.status]}</span>
