@@ -44,6 +44,12 @@ Each `next start` clears Next's data cache (`.next/cache/fetch-cache`) first, so
 
 The typed client generated from `api/openapi.yaml` lives in the workspace package `@mandrii/api-client` ([packages/api-client](../packages/api-client/README.md)), shared with the studio. Pages don't call it directly; they use `src/api/posts.ts`, which turns each API answer into "a post or page", "not found" (`null`), or a thrown error.
 
+## Styles
+
+Tailwind CSS v4, built by its Turbopack loader (`next.config.ts`), with Tailwind's default theme. `src/app/globals.css` imports only Tailwind's theme and utilities, not its reset (Preflight): the site has no design yet, and post bodies rely on the browser's own styles for headings, lists and links. Turning the reset on, and styling post bodies (`@tailwindcss/typography` or our own prose styles), belongs to the site's design change. `@source inline('sr-only')` generates the class remark-gfm writes on the footnotes heading, because Tailwind never scans `node_modules`.
+
+`e2e/styles.test.ts` fails if the reset sneaks in (body headings, bullets and link underlines) or the post list's styles are lost.
+
 ## Behaviour worth knowing
 
 - API results are cached for 60 seconds per server, then refreshed in the background, so a published or unpublished post can take a little longer than that to show its new state.
