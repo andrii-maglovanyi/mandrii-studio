@@ -3,16 +3,16 @@
 ## MODIFIED Requirements
 
 ### Requirement: List the published posts of a tag
-`GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first, and `nextCursor`, paged as in public-posts. Each item holds `slug`, `title`, `displayTitle`, `publishedAt` and `tags`, and no body. A request without `cursor` that finds no published post with the tag, and a request with a malformed slug whose query parameters are valid, SHALL get 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.
+`GET /tags/{slug}/posts` SHALL respond 200 with `items`, the published posts that carry the tag, newest `publishedAt` first, and `nextCursor`, paged as in public-posts. Each item holds `slug`, `title`, `publishedAt` and `tags`, and no body. A request without `cursor` that finds no published post with the tag, and a request with a malformed slug whose query parameters are valid, SHALL get 404 with a problem+json body, so a visitor can't tell a draft-only tag from an unknown one.
 
 #### Scenario: Published posts of a tag
 - **WHEN** the tag "go" is on a post published on 1 Jan, a post published on 5 Jan and a draft
 - **THEN** `GET /tags/go/posts` responds 200 with the 5 Jan post, then the 1 Jan post, and `nextCursor` null
-- **AND** each item has exactly `slug`, `title`, `displayTitle`, `publishedAt` and `tags`
+- **AND** each item has exactly `slug`, `title`, `publishedAt` and `tags`
 
 #### Scenario: Untitled post of a tag
-- **WHEN** the tag "go" is on a published post without a title whose body starts "Went to the sea today."
-- **THEN** its item in `GET /tags/go/posts` has `title` null and `displayTitle` "Went to the sea today"
+- **WHEN** the tag "go" is on a published post without a title
+- **THEN** its item in `GET /tags/go/posts` has `title` null
 
 #### Scenario: Posts of a tag in pages
 - **WHEN** the tag "go" is on 3 published posts and a client sends `GET /tags/go/posts?limit=2`
