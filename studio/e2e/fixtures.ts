@@ -40,6 +40,23 @@ export const posts = {
     createdAt: '2027-01-02T09:00:00.000Z',
     updatedAt: '2027-01-02T10:00:00.000Z',
   },
+  // A 60-character word with no break and the most tags a post can have, for phone widths.
+  long: {
+    id: '00000000-0000-4000-8000-000000000004',
+    title: `A very long title with ${'x'.repeat(60)} in it, which must wrap on a phone screen`,
+    slug: 'long',
+    status: 'draft',
+    publishedAt: null,
+    tags: [
+      { slug: 'machine-learning', name: 'Machine Learning' },
+      { slug: 'travel', name: 'Travel' },
+      { slug: 'ukrainian-food', name: 'Ukrainian Food' },
+      { slug: 'photography', name: 'Photography' },
+      { slug: 'notes', name: 'Notes' },
+    ],
+    createdAt: '2026-12-21T09:00:00.000Z',
+    updatedAt: '2026-12-22T09:00:00.000Z',
+  },
 } satisfies Record<string, StudioPostSummary>;
 
 /**
@@ -53,7 +70,8 @@ export const pages = {
   'order=asc&sort=createdAt&status=draft': { items: [posts.plans], nextCursor: null },
   'status=draft': { items: [posts.plans], nextCursor: null },
   // The tag scenarios.
-  'status=draft&tag=go': { items: [posts.plans], nextCursor: null },
+  'status=draft&tag=go': { items: [posts.plans], nextCursor: 'walk-2' },
+  'cursor=walk-2&status=draft&tag=go': { items: [posts.long], nextCursor: null },
   'cursor=tag-start&status=draft': { items: [posts.plans], nextCursor: null },
   // The paging scenarios. Keys are URL-encoded, as URLSearchParams writes them.
   'sort=createdAt&status=draft': { items: [posts.plans], nextCursor: 'drafts-2' },
@@ -61,6 +79,8 @@ export const pages = {
   // Outside the contract's cursor pattern, to check the studio encodes the link.
   'tag=notes': { items: [posts.hello], nextCursor: 'a+b/c=' },
   'cursor=a%2Bb%2Fc%3D&tag=notes': { items: [posts.zebra], nextCursor: null },
+  // The phone-width scenario.
+  'tag=long': { items: [posts.long, posts.hello], nextCursor: 'long-2' },
 } satisfies Record<string, StudioPostPage>;
 
 export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;
