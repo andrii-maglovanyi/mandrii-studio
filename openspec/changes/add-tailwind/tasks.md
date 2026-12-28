@@ -23,7 +23,7 @@ Use Node 26 (`.nvmrc`). Commit after each task.
 
 - [x] 4.1 Compare and detect (design §5, §6). Capture the same screenshots into `$KIROCREW_SCRATCH/tailwind/after/` and compare each pair with `magick compare -metric AE`. Every difference is one listed in §5; fix any other. Run `.agents/skills/impeccable/scripts/impeccable detect --json --changed` and fix or answer each finding. Verify: show the user the before/after pairs with the largest differences, and keep the detector summary in the commit message for the PR description.
 - [x] 4.2 Docs. In `studio/README.md` and `web/README.md`, a short "Styles" section: Tailwind v4 through the Turbopack loader, where the theme lives, the studio's palette-only rule, the site's Preflight-off rule and why. In `docs/backlog.md`: the site's reset and post typography (`@tailwindcss/typography` or own prose styles) for the site's design change; a Tailwind class lint (for example `eslint-plugin-better-tailwindcss`) if typos in class names ever slip through. Verify by reading the three files.
-- [ ] 4.3 Integration. From the repo root, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` and `openspec validate --all --strict`; all exit 0. Verify: `git grep -n 'module.css' -- web studio` finds nothing.
+- [x] 4.3 Integration. From the repo root, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` and `openspec validate --all --strict`; all exit 0. Verify: `git grep -n 'module.css' -- web studio` finds nothing.
 
 ## Workflow follow-up
 
