@@ -20,6 +20,6 @@ Run `openspec update` after upgrading the OpenSpec CLI.
 - Codex: reads `.agents/skills/` and `AGENTS.md` as they are. Nothing to do.
 - Claude Code:
   1. Add `.claude/skills` to `link-dirs.txt`.
-  2. Rerun the update script with the current tag from `VERSION`, e.g. `scripts/update-superpowers.sh v7.0.2`.
+  2. Rerun the update script with the current tag from `VERSION`, e.g. `scripts/update-superpowers.sh v7.1.0`.
   3. Run `openspec init --tools kiro,claude --scope project` (list every tool you still use).
   4. Create `CLAUDE.md` containing `@AGENTS.md`.
