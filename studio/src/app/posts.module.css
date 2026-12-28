@@ -2,14 +2,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
 }
 
 .post {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .line {
@@ -36,18 +36,18 @@
 }
 
 .draft {
-  background: var(--draft-bg);
-  color: var(--draft-text);
+  background: var(--color-draft);
+  color: var(--color-draft-foreground);
 }
 
 .published {
-  background: var(--published-bg);
-  color: var(--published-text);
+  background: var(--color-published);
+  color: var(--color-published-foreground);
 }
 
 .meta {
   font-size: var(--step--1);
-  color: var(--muted);
+  color: var(--color-muted-foreground);
 }
 
 .tags {
@@ -72,31 +72,31 @@
   display: grid;
   gap: var(--space-1);
   font-size: var(--step--1);
-  color: var(--muted);
+  color: var(--color-muted-foreground);
 }
 
 .field select,
 .button {
   min-height: 2.75rem;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   font: inherit;
   font-size: var(--step-0);
-  color: var(--text);
-  background: var(--surface);
+  color: var(--color-foreground);
+  background: var(--color-background);
 }
 
 .button {
   font-weight: 600;
-  color: var(--surface);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--color-background);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   cursor: pointer;
 }
 
 .button:hover {
-  background: color-mix(in srgb, var(--accent) 85%, var(--text));
+  background: color-mix(in srgb, var(--color-primary) 85%, var(--color-foreground));
 }
 
 .activeTag {
@@ -106,7 +106,7 @@
 .activeTag code {
   padding: 0 var(--space-1);
   border-radius: 4px;
-  background: var(--surface-2);
+  background: var(--color-muted);
 }
 
 .pages {
@@ -131,9 +131,9 @@
 .message {
   margin: var(--space-4) 0;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: var(--surface-2);
+  background: var(--color-muted);
 }
 
 /* Touch targets at least 44 px tall on narrow screens (design.md §5). */

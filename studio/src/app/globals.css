@@ -1,73 +1,78 @@
-/* The studio's few design tokens (design.md §5): system fonts, one neutral palette with
-   one accent for links and focus, light and dark from the system setting. */
-:root {
-  color-scheme: light dark;
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --text: #1c1d1f;
-  --muted: #5a5e66;
-  --surface: #ffffff;
-  --surface-2: #f3f4f6;
-  --border: #d9dce1;
-  --accent: #0b57d0;
-  --focus: #0b57d0;
-  --draft-bg: #fff4d6;
-  --draft-text: #5c4300;
-  --published-bg: #e3f3e7;
-  --published-text: #1d5b2c;
-  --step-0: 1rem;
-  --step--1: 0.889rem;
-  --step-1: 1.125rem;
-  --step-2: 1.266rem;
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
+@import 'tailwindcss';
+
+/* The studio's design tokens (add-tailwind design.md §4): one neutral palette with one
+   primary colour for links, buttons and focus, light and dark from the system setting.
+   Names follow shadcn/ui's theming. Tailwind's default palette is switched off, so only
+   these colours exist as utilities (bg-muted, text-muted-foreground, border-border...). */
+@theme {
+  --color-*: initial;
+  --color-background: #ffffff;
+  --color-foreground: #1c1d1f;
+  --color-muted: #f3f4f6;
+  --color-muted-foreground: #5a5e66;
+  --color-border: #d9dce1;
+  --color-primary: #0b57d0;
+  --color-primary-foreground: #ffffff;
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 85%, var(--color-foreground));
+  --color-ring: #0b57d0;
+  --color-draft: #fff4d6;
+  --color-draft-foreground: #5c4300;
+  --color-published: #e3f3e7;
+  --color-published-foreground: #1d5b2c;
 }
 
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --text: #e6e7ea;
-    --muted: #a4a9b2;
-    --surface: #16181b;
-    --surface-2: #202328;
-    --border: #363a41;
-    --accent: #8ab4f8;
-    --focus: #8ab4f8;
-    --draft-bg: #3d3000;
-    --draft-text: #ffe08a;
-    --published-bg: #163a21;
-    --published-text: #a8dcb5;
+    color-scheme: light dark;
+    /* Until tasks 2.3 and 2.4 restyle the CSS Modules with utilities. */
+    --step-0: 1rem;
+    --step--1: 0.889rem;
+    --step-1: 1.125rem;
+    --step-2: 1.266rem;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
   }
-}
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background: #16181b;
+      --color-foreground: #e6e7ea;
+      --color-muted: #202328;
+      --color-muted-foreground: #a4a9b2;
+      --color-border: #363a41;
+      --color-primary: #8ab4f8;
+      --color-primary-foreground: #16181b;
+      --color-ring: #8ab4f8;
+      --color-draft: #3d3000;
+      --color-draft-foreground: #ffe08a;
+      --color-published: #163a21;
+      --color-published-foreground: #a8dcb5;
+    }
+  }
 
-body {
-  margin: 0;
-  font-family: var(--font);
-  font-size: var(--step-0);
-  line-height: 1.5;
-  color: var(--text);
-  background: var(--surface);
-  font-variant-numeric: tabular-nums;
-}
+  body {
+    color: var(--color-foreground);
+    background: var(--color-background);
+    font-variant-numeric: tabular-nums;
+  }
 
-a {
-  color: var(--accent);
-  text-underline-offset: 0.15em;
-}
+  /* Preflight makes links look like text; the studio's links stay visibly links. */
+  a {
+    color: var(--color-primary);
+    text-decoration-line: underline;
+    text-underline-offset: 0.15em;
+  }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
 
-::selection {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  }
 }
