@@ -41,11 +41,12 @@ npx -w studio playwright test e2e/list.test.ts
 Tailwind CSS v4, built by its Turbopack loader (`next.config.ts`). The theme is in `src/app/globals.css`:
 
 - **Colours** use shadcn/ui's names (`background`, `foreground`, `muted`, `muted-foreground`, `border`, `primary`, `ring`, plus `draft` and `published` for the status words), with dark values from the system setting. Tailwind's default palette is switched off, so only these colours exist: write `text-muted-foreground`, not `text-gray-600`. A misspelt class generates nothing and no error, so check the page.
-- **Everything else** is Tailwind's default scale: spacing, type sizes, radius, and `sm` (40rem) for the phone-width rules (`max-sm:`).
+- **Fonts:** `--font-sans` keeps the studio's system stack with `system-ui` first (Tailwind 4.3's default omits it).
+- **Everything else** is Tailwind's default scale: spacing, type sizes, radius, and `sm` (40rem) for the phone-width rules (`max-sm:`, below 640 px).
 - **Base layer:** Tailwind's reset (Preflight) is on; `@layer base` puts back underlined links in the primary colour, the focus outline and tabular numbers.
 - Repeated class lists live in a constant or a small component (`PageTitle`, `Message`), not `@apply`.
 
-`e2e/styles.test.ts` guards the styles the studio relies on: 44 px touch targets, link colour and underline, the focus outline, status colours in light and dark, and the page width.
+`e2e/styles.test.ts` guards the styles the studio relies on: 44 px touch targets, link colour and underline, the focus outline, the status, button and grey label colours in light and dark, the `system-ui` font, and the page width.
 
 ## Behaviour worth knowing
 

@@ -21,8 +21,24 @@ test('the post list shows no bullets, and its dates are smaller than the text an
   const meta = list.locator('time').first().locator('..');
   const body = page.locator('body');
   expect(await px(meta, 'font-size')).toBeLessThan(await px(body, 'font-size'));
-  expect(await css(meta, 'color')).not.toBe(await css(body, 'color'));
+  const colour = await css(meta, 'color');
+  expect(colour).not.toBe(await css(body, 'color'));
+  expect(isGrey(colour), colour).toBe(true);
 });
+
+/**
+ * A neutral grey. Browsers report Tailwind's colours in the space they were written in:
+ * `rgb()` greys have equal channels; `lab()`/`oklab()` greys have a = b = 0, and
+ * `lch()`/`oklch()` greys have chroma 0.
+ */
+function isGrey(colour: string) {
+  const rgb = /^rgba?\((\d+), (\d+), (\d+)/.exec(colour);
+  if (rgb) return rgb[1] === rgb[2] && rgb[2] === rgb[3];
+  const lab = /^(?:ok)?lab\(\S+ (\S+) ([^\s)]+)/.exec(colour);
+  if (lab) return Number(lab[1]) === 0 && Number(lab[2]) === 0;
+  const lch = /^(?:ok)?lch\(\S+ (\S+)/.exec(colour);
+  return lch !== null && Number(lch[1]) === 0;
+}
 
 test.describe('a post body keeps the browser styles for Markdown', () => {
   test.beforeEach(async ({ page }) => {
