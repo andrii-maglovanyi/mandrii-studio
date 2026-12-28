@@ -79,6 +79,8 @@ export const pages = {
   // Outside the contract's cursor pattern, to check the studio encodes the link.
   'tag=notes': { items: [posts.hello], nextCursor: 'a+b/c=' },
   'cursor=a%2Bb%2Fc%3D&tag=notes': { items: [posts.zebra], nextCursor: null },
+  // Sorted by first publication: a never-published draft says so.
+  'sort=publishedAt': { items: [posts.hello, posts.plans], nextCursor: null },
   // The phone-width scenario.
   'tag=long': { items: [posts.long, posts.hello], nextCursor: 'long-2' },
 } satisfies Record<string, StudioPostPage>;

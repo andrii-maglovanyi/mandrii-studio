@@ -13,15 +13,23 @@ test.describe('at 375 CSS pixels wide', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 
-    const long = page.locator('main ol > li').first();
-    await expect(long.getByRole('link', { name: posts.long.title })).toBeInViewport();
-    await expect(long.getByText('Draft', { exact: true })).toBeVisible();
-    await expect(long.getByText('Updated 22 Dec 2026, 09:00')).toBeVisible();
-    for (const tag of posts.long.tags) {
-      await expect(long.getByRole('link', { name: tag.name })).toBeVisible();
+    const shown = [
+      { post: posts.long, status: 'Draft', date: 'Updated 22 Dec 2026, 09:00' },
+      { post: posts.hello, status: 'Published', date: 'Updated 27 Dec 2026, 23:30' },
+    ];
+    const items = page.locator('main ol > li');
+    await expect(items).toHaveCount(shown.length);
+    for (const [i, { post, status, date }] of shown.entries()) {
+      const item = items.nth(i);
+      await expect(item.getByRole('link', { name: post.title })).toBeInViewport();
+      await expect(item.getByText(status, { exact: true })).toBeVisible();
+      await expect(item.getByText(date)).toBeVisible();
+      for (const tag of post.tags) {
+        await expect(item.getByRole('link', { name: tag.name })).toBeVisible();
+      }
+      const box = await item.boundingBox();
+      expect(box?.width ?? Infinity, post.slug).toBeLessThanOrEqual(375);
     }
-    const box = await long.boundingBox();
-    expect(box?.width ?? Infinity).toBeLessThanOrEqual(375);
   });
 });
 

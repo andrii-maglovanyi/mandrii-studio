@@ -45,3 +45,13 @@ test('the post list and each tag list keep their list role', async ({ page }) =>
   await expect(page.locator('main ol')).toHaveAttribute('role', 'list');
   await expect(page.locator('main ol > li').first().locator('ul')).toHaveAttribute('role', 'list');
 });
+
+test('sorted by first publication, a never-published draft says so', async ({ page }) => {
+  await page.goto('/?sort=publishedAt');
+  const items = page.locator('main ol > li');
+
+  await expect(items.nth(0)).toContainText('First published 1 Dec 2026, 09:00');
+  await expect(items.nth(0).locator('time')).toHaveAttribute('datetime', posts.hello.publishedAt);
+  await expect(items.nth(1)).toContainText('Not published');
+  await expect(items.nth(1).locator('time')).toHaveCount(0);
+});
