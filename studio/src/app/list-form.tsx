@@ -3,8 +3,8 @@ import type { ListQuery } from '../list/query.ts';
 const field = 'grid gap-1 text-sm text-muted-foreground';
 
 /** The three selects and the button: at least 44 px tall. */
-const control = 'min-h-11 rounded-md border border-border px-3 text-base';
-const select = `${control} bg-background text-foreground`;
+const control = 'min-h-11 rounded-md border px-3 text-base';
+const select = `${control} border-border bg-background text-foreground`;
 
 /**
  * The status, sort and order choices, sent with GET to `/`. It sends no cursor, so

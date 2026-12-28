@@ -8,12 +8,16 @@ test.use({ javaScriptEnabled: false });
 const light = {
   background: 'rgb(255, 255, 255)',
   link: 'rgb(11, 87, 208)',
+  muted: 'rgb(90, 94, 102)',
+  button: { bg: 'rgb(11, 87, 208)', text: 'rgb(255, 255, 255)' },
   draft: { bg: 'rgb(255, 244, 214)', text: 'rgb(92, 67, 0)' },
   published: { bg: 'rgb(227, 243, 231)', text: 'rgb(29, 91, 44)' },
 };
 const dark = {
   background: 'rgb(22, 24, 27)',
   link: 'rgb(138, 180, 248)',
+  muted: 'rgb(164, 169, 178)',
+  button: { bg: 'rgb(138, 180, 248)', text: 'rgb(22, 24, 27)' },
   draft: { bg: 'rgb(61, 48, 0)', text: 'rgb(255, 224, 138)' },
   published: { bg: 'rgb(22, 58, 33)', text: 'rgb(168, 220, 181)' },
 };
@@ -74,18 +78,36 @@ for (const [scheme, colours] of [
       await expect(published).toHaveCSS('background-color', colours.published.bg);
       await expect(published).toHaveCSS('color', colours.published.text);
     });
+
+    test('the form button, its border and the muted labels use the theme colours', async ({ page }) => {
+      await page.goto('/');
+      const main = page.getByRole('main');
+
+      const button = main.getByRole('button', { name: 'Show' });
+      await expect(button).toHaveCSS('background-color', colours.button.bg);
+      await expect(button).toHaveCSS('color', colours.button.text);
+      await expect(button).toHaveCSS('border-top-color', colours.button.bg);
+      await expect(main.getByText('Sort by', { exact: true })).toHaveCSS('color', colours.muted);
+    });
+
+    test('a link focused from the keyboard has a 2 px outline in the link colour', async ({ page }) => {
+      await page.goto('/');
+      await page.keyboard.press('Tab');
+
+      const focused = page.getByRole('link', { name: 'Mandrii Studio' });
+      await expect(focused).toBeFocused();
+      await expect(focused).toHaveCSS('outline-style', 'solid');
+      await expect(focused).toHaveCSS('outline-width', '2px');
+      await expect(focused).toHaveCSS('outline-color', colours.link);
+    });
   });
 }
 
-test('a link focused from the keyboard has a 2 px outline in the link colour', async ({ page }) => {
+test('text uses the system UI font first, as before the move to Tailwind', async ({ page }) => {
   await page.goto('/');
-  await page.keyboard.press('Tab');
 
-  const focused = page.getByRole('link', { name: 'Mandrii Studio' });
-  await expect(focused).toBeFocused();
-  await expect(focused).toHaveCSS('outline-style', 'solid');
-  await expect(focused).toHaveCSS('outline-width', '2px');
-  await expect(focused).toHaveCSS('outline-color', light.link);
+  const family = await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(family.split(',')[0]?.trim()).toBe('system-ui');
 });
 
 test('the post list shows no bullets', async ({ page }) => {
