@@ -76,6 +76,8 @@ export type StudioPostSummary = Omit<Post, 'body'>;
 export interface StudioPostQuery {
   limit: number;
   after?: Position;
+  /** Only posts with this status; every status when absent. */
+  status?: Post['status'];
 }
 
 export interface NewPost {

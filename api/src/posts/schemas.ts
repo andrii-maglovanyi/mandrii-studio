@@ -137,6 +137,7 @@ export const StudioPostQuery = Type.Object(
     cursor: Type.Optional(
       Type.String({ ...cursorRule, description: 'The `nextCursor` of the previous page, with the same filters and sort.' }),
     ),
+    status: Type.Optional(Type.Enum(['draft', 'published'], { description: 'Only posts with this status. Default: every status.' })),
   },
   { additionalProperties: false },
 );

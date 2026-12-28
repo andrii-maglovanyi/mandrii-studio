@@ -39,7 +39,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
 
 ## 4. Filters
 
-- [ ] 4.1 Add `status`. Start with a failing test: two drafts and one published post, `GET /studio/posts?status=draft` lists the two drafts only. Then add tests:
+- [x] 4.1 Add `status`. Start with a failing test: two drafts and one published post, `GET /studio/posts?status=draft` lists the two drafts only. Then add tests:
   - a published-then-unpublished post is listed by `status=draft` and not by `status=published`
   - 3 drafts and 2 published posts walked with `status=draft&limit=2`: the 3 drafts, each once, and no published post
   - `status=archived` and `status=draft&status=published`: 400 naming `status` with "must be one of: draft, published"

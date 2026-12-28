@@ -136,6 +136,7 @@ describe('named components', () => {
     expect(parameters('get', '/studio/posts')).toEqual([
       { in: 'query', name: 'limit', isRef: false },
       { in: 'query', name: 'cursor', isRef: false },
+      { in: 'query', name: 'status', isRef: false },
     ]);
   });
 

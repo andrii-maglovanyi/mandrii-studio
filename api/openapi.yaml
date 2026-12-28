@@ -522,6 +522,14 @@ paths:
           required: false
           description: The `nextCursor` of the previous page, with the same filters and
             sort.
+        - schema:
+            enum:
+              - draft
+              - published
+          in: query
+          name: status
+          required: false
+          description: "Only posts with this status. Default: every status."
       responses:
         "200":
           description: A page of posts of every status, without bodies, last updated first.
@@ -530,8 +538,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/StudioPostPage"
         "400":
-          description: A bad `limit` or `cursor`, a cursor from another query, a repeated
-            or unknown query parameter.
+          description: A bad `limit`, `cursor` or `status`, a cursor from another query, a
+            repeated or unknown query parameter.
           content:
             application/problem+json:
               schema:

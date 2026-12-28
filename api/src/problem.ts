@@ -109,6 +109,8 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   if (error.keyword === 'required') return 'is required';
   if (error.keyword === 'additionalProperties') return 'is not an allowed field';
   if (error.keyword === 'minProperties') return 'must include at least one field to change';
+  // A value outside a list, such as the studio list's `status` (design.md §1).
+  if (error.keyword === 'enum') return `must be one of: ${(error.params.allowedValues as string[]).join(', ')}`;
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
   // A paging parameter that is too long, sent twice (an array) or doesn't match
   // gets the same readable message (posts/schemas.ts PageQuery).

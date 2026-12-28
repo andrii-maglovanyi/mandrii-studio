@@ -179,7 +179,8 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       // id breaks ties, so every post has one place in the order. One row more
       // than the page says whether a next page exists (design.md §3).
       let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText]);
-      const { after } = query;
+      const { after, status } = query;
+      if (status !== undefined) select = select.where('posts.status', '=', status);
       if (after?.value != null) {
         select = select.where(sql<boolean>`(posts.updated_at, posts.id) < (${after.value}::timestamptz, ${after.id}::uuid)`);
       }

@@ -444,6 +444,73 @@ describe('GET /studio/posts paging', () => {
   });
 });
 
+describe('GET /studio/posts filters', () => {
+  async function publish(app: ReturnType<typeof setup>['app'], id: unknown) {
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${String(id)}/publication` });
+    expect(res.statusCode).toBe(200);
+  }
+
+  const idsOf = (res: LightMyRequestResponse) => res.json<StudioPage>().items.map((item) => item.id);
+
+  it('status=draft lists only the drafts', async () => {
+    const { app } = setup();
+    const first = await createPost(app, { slug: 'first' });
+    const second = await createPost(app, { slug: 'second' });
+    const published = await createPost(app, { slug: 'published' });
+    await publish(app, published.id);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?status=draft' });
+
+    expect(res.statusCode).toBe(200);
+    expect(idsOf(res)).toEqual([second.id, first.id]);
+  });
+
+  it('counts a published-then-unpublished post as a draft', async () => {
+    const { app } = setup();
+    const post = await createPost(app);
+    await publish(app, post.id);
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${String(post.id)}/publication` });
+
+    const drafts = await app.inject({ method: 'GET', url: '/studio/posts?status=draft' });
+    const published = await app.inject({ method: 'GET', url: '/studio/posts?status=published' });
+
+    expect(idsOf(drafts)).toEqual([post.id]);
+    expect(idsOf(published)).toEqual([]);
+  });
+
+  it('pages through the drafts only', async () => {
+    const { app } = setup();
+    const drafts = [];
+    for (const slug of ['d1', 'p1', 'd2', 'p2', 'd3']) {
+      const post = await createPost(app, { slug });
+      if (slug.startsWith('p')) await publish(app, post.id);
+      else drafts.push(post.id);
+    }
+
+    const pages = await walkStudioList('/studio/posts?status=draft&limit=2');
+
+    expect(pages).toEqual([[drafts[2], drafts[1]], [drafts[0]]]);
+  });
+
+  it.each(['status=archived', 'status=draft&status=published'])('rejects %s with 400 naming status', async (query) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${query}` });
+
+    expectValidationProblem(res, ['status']);
+    expect(messageFor(res, 'status')).toBe('must be one of: draft, published');
+  });
+
+  it('rejects a cursor from the drafts list on another status', async () => {
+    const { app } = setup();
+    for (const slug of ['a', 'b']) await createPost(app, { slug });
+    const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?status=draft&limit=1' })).json<StudioPage>().nextCursor;
+    expect(cursor).toEqual(expect.any(String));
+
+    for (const url of [`/studio/posts?cursor=${String(cursor)}`, `/studio/posts?status=published&cursor=${String(cursor)}`]) {
+      expectValidationProblem(await app.inject({ method: 'GET', url }), ['cursor']);
+    }
+  });
+});
+
 describe('GET /studio/posts/{id}', () => {
   it('returns the post', async () => {
     const { app } = setup();

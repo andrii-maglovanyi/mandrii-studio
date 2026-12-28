@@ -271,13 +271,17 @@ export type ListStudioPostsData = {
          * The `nextCursor` of the previous page, with the same filters and sort.
          */
         cursor?: string;
+        /**
+         * Only posts with this status. Default: every status.
+         */
+        status?: 'draft' | 'published';
     };
     url: '/studio/posts';
 };
 
 export type ListStudioPostsErrors = {
     /**
-     * A bad `limit` or `cursor`, a cursor from another query, a repeated or unknown query parameter.
+     * A bad `limit`, `cursor` or `status`, a cursor from another query, a repeated or unknown query parameter.
      */
     400: Problem;
     /**
