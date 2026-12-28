@@ -499,6 +499,74 @@ describe('GET /studio/posts filters', () => {
     expect(messageFor(res, 'status')).toBe('must be one of: draft, published');
   });
 
+  async function tag(app: ReturnType<typeof setup>['app'], id: unknown, names: string[]) {
+    const res = await app.inject({ method: 'PUT', url: `/studio/posts/${String(id)}/tags`, payload: { tags: names } });
+    expect(res.statusCode).toBe(200);
+  }
+
+  it('tag=go lists the posts with that tag, drafts included', async () => {
+    const { app } = setup();
+    const draft = await createPost(app, { slug: 'draft' });
+    const published = await createPost(app, { slug: 'published' });
+    const other = await createPost(app, { slug: 'other' });
+    await tag(app, draft.id, ['Go']);
+    await tag(app, published.id, ['Go', 'Rust']);
+    await tag(app, other.id, ['Rust']);
+    await publish(app, published.id);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?tag=go' });
+
+    expect(res.statusCode).toBe(200);
+    expect(idsOf(res)).toEqual([published.id, draft.id]);
+  });
+
+  it('status and tag together list the posts matching both', async () => {
+    const { app } = setup();
+    const draft = await createPost(app, { slug: 'draft' });
+    const published = await createPost(app, { slug: 'published' });
+    await tag(app, draft.id, ['Go']);
+    await tag(app, published.id, ['Go']);
+    await publish(app, published.id);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?status=published&tag=go' });
+
+    expect(idsOf(res)).toEqual([published.id]);
+  });
+
+  it('gives an empty list for a tag no post carries', async () => {
+    const { app } = setup();
+    await createPost(app);
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts?tag=rust' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ items: [], nextCursor: null });
+  });
+
+  it.each([
+    ['a value that is not a slug', 'tag=Not%20A%20Slug'],
+    ['a NUL', 'tag=%00'],
+    ['a 101-character tag', `tag=${'a'.repeat(101)}`],
+    ['two tags', 'tag=go&tag=rust'],
+  ])('rejects %s with 400 naming tag', async (_case, query) => {
+    const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${query}` });
+
+    expectValidationProblem(res, ['tag']);
+    expect(messageFor(res, 'tag')).toBe('must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen');
+  });
+
+  it("rejects a cursor from one tag's list on another tag", async () => {
+    const { app } = setup();
+    for (const slug of ['a', 'b']) {
+      const post = await createPost(app, { slug });
+      await tag(app, post.id, ['Go', 'Rust']);
+    }
+    const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?tag=go&limit=1' })).json<StudioPage>().nextCursor;
+    expect(cursor).toEqual(expect.any(String));
+
+    expectValidationProblem(await app.inject({ method: 'GET', url: `/studio/posts?tag=rust&cursor=${String(cursor)}` }), ['cursor']);
+  });
+
   it('rejects a cursor from the drafts list on another status', async () => {
     const { app } = setup();
     for (const slug of ['a', 'b']) await createPost(app, { slug });

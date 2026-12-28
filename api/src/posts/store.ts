@@ -78,6 +78,8 @@ export interface StudioPostQuery {
   after?: Position;
   /** Only posts with this status; every status when absent. */
   status?: Post['status'];
+  /** Only posts carrying the tag with this slug. */
+  tag?: string;
 }
 
 export interface NewPost {

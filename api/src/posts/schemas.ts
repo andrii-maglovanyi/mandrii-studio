@@ -8,7 +8,8 @@ const Title = Type.String({ minLength: 1, maxLength: 200, pattern: visibleNoNul 
 // The slug's character set already excludes NUL.
 /** Post and tag slugs: lowercase letters, digits and single hyphens. */
 export const slugPattern = '^[a-z0-9]+(?:-[a-z0-9]+)*$';
-const Slug = Type.String({ minLength: 1, maxLength: 100, pattern: slugPattern });
+const slugRule = { minLength: 1, maxLength: 100, pattern: slugPattern };
+const Slug = Type.String(slugRule);
 const Body = Type.String({ maxLength: 100_000, pattern: noNul });
 
 /** POST /posts body. Unknown fields are rejected, not stripped (design.md §2). */
@@ -138,6 +139,7 @@ export const StudioPostQuery = Type.Object(
       Type.String({ ...cursorRule, description: 'The `nextCursor` of the previous page, with the same filters and sort.' }),
     ),
     status: Type.Optional(Type.Enum(['draft', 'published'], { description: 'Only posts with this status. Default: every status.' })),
+    tag: Type.Optional(Type.String({ ...slugRule, description: 'Only posts with the tag that has this slug. Default: any tags.' })),
   },
   { additionalProperties: false },
 );

@@ -275,13 +275,17 @@ export type ListStudioPostsData = {
          * Only posts with this status. Default: every status.
          */
         status?: 'draft' | 'published';
+        /**
+         * Only posts with the tag that has this slug. Default: any tags.
+         */
+        tag?: string;
     };
     url: '/studio/posts';
 };
 
 export type ListStudioPostsErrors = {
     /**
-     * A bad `limit`, `cursor` or `status`, a cursor from another query, a repeated or unknown query parameter.
+     * A bad `limit`, `cursor`, `status` or `tag`, a cursor from another query, a repeated or unknown query parameter.
      */
     400: Problem;
     /**

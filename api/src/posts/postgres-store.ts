@@ -122,6 +122,15 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  */
 const publishedAtText = sql<string>`to_char(posts.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('published_at_text');
 
+/** The ids of the posts carrying the tag with this slug, for `posts.id IN (...)`. */
+function postIdsWithTag(db: Kysely<Database>, tagSlug: string) {
+  return db
+    .selectFrom('post_tags')
+    .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
+    .where('tags.slug', '=', tagSlug)
+    .select('post_tags.post_id');
+}
+
 /**
  * One page of published posts, newest first, `id` breaking ties (design.md §3).
  * Reads one row more than the page holds: it is never returned, it only says
@@ -137,15 +146,7 @@ async function readPublishedPage(
     .selectFrom('posts')
     .select(['posts.id', 'posts.slug', 'posts.title', 'posts.published_at', publishedAtText, tagsColumn])
     .where('posts.status', '=', 'published');
-  if (tagSlug !== undefined) {
-    query = query.where('posts.id', 'in', (eb) =>
-      eb
-        .selectFrom('post_tags')
-        .innerJoin('tags', 'tags.id', 'post_tags.tag_id')
-        .where('tags.slug', '=', tagSlug)
-        .select('post_tags.post_id'),
-    );
-  }
+  if (tagSlug !== undefined) query = query.where('posts.id', 'in', postIdsWithTag(db, tagSlug));
   if (after) {
     query = query.where(
       sql<boolean>`(posts.published_at, posts.id) < (${after.value}::timestamptz, ${after.id}::uuid)`,
@@ -179,8 +180,9 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       // id breaks ties, so every post has one place in the order. One row more
       // than the page says whether a next page exists (design.md §3).
       let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText]);
-      const { after, status } = query;
+      const { after, status, tag } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
+      if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
       if (after?.value != null) {
         select = select.where(sql<boolean>`(posts.updated_at, posts.id) < (${after.value}::timestamptz, ${after.id}::uuid)`);
       }

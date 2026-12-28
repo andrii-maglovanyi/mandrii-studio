@@ -530,6 +530,15 @@ paths:
           name: status
           required: false
           description: "Only posts with this status. Default: every status."
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          in: query
+          name: tag
+          required: false
+          description: "Only posts with the tag that has this slug. Default: any tags."
       responses:
         "200":
           description: A page of posts of every status, without bodies, last updated first.
@@ -538,8 +547,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/StudioPostPage"
         "400":
-          description: A bad `limit`, `cursor` or `status`, a cursor from another query, a
-            repeated or unknown query parameter.
+          description: A bad `limit`, `cursor`, `status` or `tag`, a cursor from another
+            query, a repeated or unknown query parameter.
           content:
             application/problem+json:
               schema:

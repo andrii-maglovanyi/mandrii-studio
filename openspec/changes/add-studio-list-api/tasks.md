@@ -46,7 +46,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - a cursor from `?status=draft` sent to `GET /studio/posts` and to `?status=published`: 400 naming `cursor` (the scope includes `status`)
 
   Extend the expanded-parameters contract assertion with `status`, red first. Use `Type.Enum` and add the `enum` keyword branch to `messageOf` in `api/src/problem.ts` (design.md §1). Verify: tests pass, and the message test fails when the branch is removed (mutation check).
-- [ ] 4.2 Add `tag`. Start with a failing test: a draft and a published post with the tag "go" and a third post without it, `GET /studio/posts?tag=go` lists the first two. Then add tests:
+- [x] 4.2 Add `tag`. Start with a failing test: a draft and a published post with the tag "go" and a third post without it, `GET /studio/posts?tag=go` lists the first two. Then add tests:
   - `status=published&tag=go` lists only the published post
   - `tag=rust`, which no post carries: 200, `items: []`, `nextCursor: null`
   - `tag=Not%20A%20Slug`, `tag=%00`, a 101-character tag and `tag=go&tag=rust`: 400 naming `tag` with the slug message

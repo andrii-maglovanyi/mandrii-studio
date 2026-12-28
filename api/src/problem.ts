@@ -76,22 +76,28 @@ const visibleNoNulMessage = 'must have a visible character and no NUL (U+0000) c
 /** Said when a page cursor is malformed, by the schema or when it doesn't decode. */
 export const cursorMessage = 'must be a cursor returned as nextCursor';
 
-/** The public lists' query parameters. */
-const pagingParameters = new Set(['limit', 'cursor']);
+/**
+ * List query parameters: their readable message replaces Ajv's for any failure
+ * (a pattern, a length, or an array when sent twice), not only a pattern.
+ */
+const queryParameters = new Set(['limit', 'cursor', 'tag']);
+
+const slugMessage = 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen';
 
 const patternMessages: Record<string, string> = {
   title: visibleNoNulMessage,
   body: noNulMessage,
-  slug: 'must be lowercase letters a-z, digits and single hyphens, not starting or ending with a hyphen',
+  slug: slugMessage,
   // POST /contact (contact/schemas.ts).
   name: visibleNoNulMessage,
   message: visibleNoNulMessage,
   email: 'must be an email address such as ann@example.com',
   turnstileToken: noNulMessage,
   referenceCode: noNulMessage,
-  // Public post lists (posts/schemas.ts PageQuery).
+  // Post lists (posts/schemas.ts PageQuery and StudioPostQuery).
   limit: 'must be a whole number from 1 to 100',
   cursor: cursorMessage,
+  tag: slugMessage,
 };
 
 function fieldOf(error: FastifySchemaValidationError): string {
@@ -112,9 +118,9 @@ function messageOf(error: FastifySchemaValidationError, field: string): string {
   // A value outside a list, such as the studio list's `status` (design.md §1).
   if (error.keyword === 'enum') return `must be one of: ${(error.params.allowedValues as string[]).join(', ')}`;
   if (error.keyword === 'pattern' && patternMessages[field]) return patternMessages[field];
-  // A paging parameter that is too long, sent twice (an array) or doesn't match
-  // gets the same readable message (posts/schemas.ts PageQuery).
-  if (pagingParameters.has(field) && patternMessages[field]) return patternMessages[field];
+  // A list query parameter that is too long, sent twice (an array) or doesn't
+  // match gets the same readable message (posts/schemas.ts).
+  if (queryParameters.has(field) && patternMessages[field]) return patternMessages[field];
   // A tag name in the list: the only pattern on an array item.
   if (error.keyword === 'pattern' && field.startsWith('tags.')) return noNulMessage;
   return error.message ?? 'is invalid';
