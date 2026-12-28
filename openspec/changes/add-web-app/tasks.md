@@ -8,7 +8,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 - [ ] 1.1 Create the `web/` workspace with a bare app (TDD exception).
   - Add `next` 16.5.3, `react` and `react-dom` 19.3.1, `@types/react`, `@types/react-dom`, and `eslint-config-next` 16.5.3 (root dev dependency).
-  - Add `web/package.json` (engines Node 26; scripts `dev`, `build`, `start`, `typecheck`; no `test` script until 2.1), `tsconfig.json` and `next.config.ts` (design.md §1, with `include` covering `src/`, `e2e/` and the config files), `web` to the root `workspaces`, and `web/next-env.d.ts` to `.gitignore`.
+  - Add `web/package.json` (engines Node 26; scripts `dev`, `build`, `start`, `typecheck`; no `test` script until 2.1), `tsconfig.json` (design.md §1, with `include` covering `src/`, `e2e/` and the config files), a minimal `next.config.ts` that sets nothing (`htmlLimitedBots` comes in 4.3, `poweredByHeader` and `headers()` in 5.3, so their tests can go red), `web` to the root `workspaces`, and `web/next-env.d.ts` to `.gitignore`.
   - Add a bare `src/app/layout.tsx` (`<html><body>{children}</body></html>`, no `lang`, no title) and an empty `src/app/page.tsx`, so `next typegen` and `next build` have an app directory. Props are typed `Readonly<...>`.
   - Settle the `typecheck` command (`next typegen`, then `tsc --noEmit`; design.md §1) and write it in `web/README.md`.
   - Verify:
@@ -105,7 +105,8 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 - [ ] 5.1 Error page. Start with failing page tests from "API failures show an error page":
   - the 500 cursor responds 500, and the error page's text shows after hydration, with no list
   - the server backed by the unreachable API responds 500 with the error page
-  - for both, the raw response (`request.get`) contains no problem `detail`, error message or stack. The fake API's 500 carries a distinctive `detail` (`fake-api-secret-detail`); prove the check can fail by rendering `error.message` in `error.tsx` and seeing it go red, then revert.
+  - for both, after hydration, the visible error page contains neither the wrapper's error message nor the API's `detail`. The fake API's 500 carries a distinctive `detail` (`fake-api-secret-detail`). Prove the check can fail by rendering `error.message` in `error.tsx` and seeing it go red, then revert.
+  - for both, the raw response (`request.get`) contains no `detail`, error message or stack. This is a characterization test of Next's production error boundary (the server body is empty, design.md Context), so it passes before `error.tsx` exists and has no red step; it is listed in design.md "TDD exceptions". That the wrapper's thrown message excludes `detail` is proven by 2.2's unit tests.
   - "Status without JavaScript" (requirement "Error statuses come in the first response"): `request.get` of the 404 slug's post page and of the 500 cursor returns 404 and 500
 
   Then add `error.tsx`. Verify: the tests pass, and there is no `loading.tsx` anywhere in `web/src/app` (design.md §4).
@@ -116,7 +117,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
   Make them go red first: make `posts.ts` pass `cache: 'no-store'` (second count becomes two), then restore the `next.revalidate` options from 2.2. Prove the sharing between the page and `generateMetadata` matters: make only `generateMetadata`'s call use `cache: 'no-store'`, so the same URL is fetched twice, see the first count become two, revert. Verify: the tests pass.
 
-- [ ] 5.3 Security headers. Start with failing tests (`request.get`) from "Responses carry basic security headers": `/` and a 404 post page have `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` and no `X-Powered-By`. Then set them in `next.config.ts` (design.md §6). Verify: the tests pass.
+- [ ] 5.3 Security headers. Start with failing tests (`request.get`) from "Responses carry basic security headers": `/`, a 404 post page and the 500 cursor page have `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` and no `X-Powered-By`. Then set them in `next.config.ts` (design.md §6). Verify: the tests pass.
 
 ## 6. CI and docs
 

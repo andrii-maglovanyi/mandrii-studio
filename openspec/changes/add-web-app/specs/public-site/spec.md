@@ -137,8 +137,8 @@ Every page response SHALL carry `X-Content-Type-Options: nosniff` and `Referrer-
 - **THEN** the response has both headers and no `X-Powered-By`
 
 #### Scenario: Error response headers
-- **WHEN** a client fetches a post page the API answers 404 for
-- **THEN** the 404 response has both headers and no `X-Powered-By`
+- **WHEN** a client fetches a post page the API answers 404 for, and `/` while the API answers 500
+- **THEN** the 404 and 500 responses have both headers and no `X-Powered-By`
 
 ### Requirement: Pages are rendered on the server
 The list and post pages SHALL arrive as complete HTML: with JavaScript disabled, a visitor SHALL see the posts' titles, dates, tags and body text, and the page's title and preview tags SHALL be in the first response.

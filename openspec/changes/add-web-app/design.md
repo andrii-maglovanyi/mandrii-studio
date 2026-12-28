@@ -31,6 +31,8 @@ Checked in explore and in the plan review (2026-12-28), with Next 16.5.3 builds 
 
 ### 1. The `web/` workspace
 
+The tree shows the finished state; tasks add each setting with its test (for example `next.config.ts` starts empty in 1.1).
+
 ```
 web/
   package.json            scripts: dev, build, start, typecheck, test, api-client
@@ -91,7 +93,7 @@ The drift check is a Vitest test in `web/` that generates into a temporary direc
 
 The home page reads only `cursor` from `searchParams`, through a pure helper (`readCursor`) that returns "first page" when it is absent, the string when it is one non-empty value, and "invalid" when it is empty or repeated; "invalid" calls `notFound()` without calling the API. Other parameters are never forwarded, because the API answers 400 to unknown ones and shared links carry tracking parameters.
 
-Both calls pass `next: { revalidate: 60, tags: [...] }` (`posts`, and `post:{slug}` for one post), so instant invalidation can be added later by tag without touching the pages. The base URL comes from `API_URL`, a server-only variable read when a request runs; if it's missing the call throws, which becomes the error page, and the message names the variable in the server log only. Error messages from the API (problem `detail`) are logged, never shown.
+Both calls pass `next: { revalidate: 60, tags: [...] }` (`posts`, and `post:{slug}` for one post), so instant invalidation can be added later by tag without touching the pages. The base URL comes from `API_URL`, a server-only variable read when a request runs; if it's missing the call throws, which becomes the error page, and the message names the variable; Next logs thrown errors on the server. The wrapper's thrown messages never include the API's problem `detail`, and nothing from an error is shown on a page. No extra logging is added in this change.
 
 A 200 is trusted to have the documented shape: there is no runtime validation. The contract is checked in the API's tests, and the generated types and typed fixtures check the site's side. Full validation would need generated validators or a hand-written schema check; not worth it for one API owned by the same person.
 
@@ -177,7 +179,9 @@ The posts spec gains "A post body is Markdown source". The API already stores th
 
 These tasks change configuration or generated code with no behaviour of their own, so they have no red test; the owner approves them at plan review:
 
-- 1.1 (workspace setup), 1.2's ESLint config (checked with a lint probe instead), 2.1's generated files (guarded by the drift test, which is run red first), 3.1's Playwright and fake API harness (checked by a typecheck break and by the tests that follow), 6.1 (the CI workflow and Dependabot config; checked by the PR's CI run).
+- 1.1 (workspace setup), 1.2's ESLint config (checked with a lint probe instead), 2.1's generated files (guarded by the drift test, which is run red first), 3.1's Playwright and fake API harness (checked by a typecheck break and by the tests that follow), 6.1 (the CI workflow and Dependabot config; checked by the PR's CI run), and 5.1's raw-response check that a 500 holds no `detail`, message or stack (a characterization test of Next's error boundary, which passes before `error.tsx` exists).
+
+Approved by the owner on 2026-12-28, together with the scoped `overrides` and the versions `@playwright/test` 1.66.1, `vitest` ^5.1.2 and `@types/node` ^26.6.12 in `web/`.
 
 ## Risks / Trade-offs
 
