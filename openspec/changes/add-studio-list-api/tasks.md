@@ -63,7 +63,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - a cursor from `?status=draft` sent to `?status=draft&sort=createdAt`, and one from `?order=asc` sent to `GET /studio/posts`: 400 naming `cursor`
 
   Extend the expanded-parameters contract assertion with `sort` and `order`, red first. Build the sort column and direction from a fixed map keyed by the enum values (design.md §3). Verify: tests pass.
-- [ ] 5.2 Add `sort=publishedAt`, nulls last. Start with a failing test: A published 1 Jan, B 5 Jan, C never published, `GET /studio/posts?sort=publishedAt` gives B, A, C. Then add tests:
+- [x] 5.2 Add `sort=publishedAt`, nulls last. Start with a failing test: A published 1 Jan, B 5 Jan, C never published, `GET /studio/posts?sort=publishedAt` gives B, A, C. Then add tests:
   - with `order=asc`: A, B, C
   - a post published on 1 Jan and then unpublished is placed by 1 Jan
   - 1 published and 3 never-published posts walked with `limit=1`, once with `desc` and once with `asc`: the published post first, then one never-published post per page, each post once ("Paging through posts never published")

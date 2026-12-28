@@ -27,13 +27,14 @@ const summaryColumns = columns.filter((column) => column !== 'body');
  * The studio list's sort columns and directions (design.md §3). Only these
  * fixed keys reach the SQL: the request's text never does.
  */
-const studioSortColumns = { updatedAt: 'updated_at', createdAt: 'created_at' } as const;
+const studioSortColumns = { updatedAt: 'updated_at', createdAt: 'created_at', publishedAt: 'published_at' } as const;
 const studioOrders = { desc: { direction: 'desc', after: '<' }, asc: { direction: 'asc', after: '>' } } as const;
 
 /** A sort column as text with all six fractional digits, for the cursor. */
 function sortValueText(column: string) {
   const ref = sql.ref(`posts.${column}`);
-  return sql<string>`to_char(${ref} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
+  // Null for a post never published, when sorting by published_at.
+  return sql<string | null>`to_char(${ref} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
 }
 
 type Row = Pick<Selectable<PostsTable>, (typeof columns)[number]> & { tags: TagRef[] };
@@ -196,12 +197,19 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       const { after, status, tag } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
+      // Only published_at can be null. Its posts never published come after the
+      // dated ones in both orders, so the cursor condition has two cases.
+      const ref = sql.ref(columnPath);
+      const nullable = column === 'published_at';
+      const cmp = sql.raw(comparison);
       if (after?.value != null) {
-        select = select.where(
-          sql<boolean>`(${sql.ref(columnPath)}, posts.id) ${sql.raw(comparison)} (${after.value}::timestamptz, ${after.id}::uuid)`,
-        );
+        const afterDated = sql<boolean>`(${ref}, posts.id) ${cmp} (${after.value}::timestamptz, ${after.id}::uuid)`;
+        select = select.where(nullable ? sql<boolean>`(${ref} IS NULL OR ${afterDated})` : afterDated);
+      } else if (after) {
+        select = select.where(sql<boolean>`(${ref} IS NULL AND posts.id ${cmp} ${after.id}::uuid)`);
       }
       const rows = await select
+        .$if(nullable, (q) => q.orderBy(sql`${ref} IS NULL`))
         .orderBy(column, direction)
         .orderBy('id', direction)
         .limit(query.limit + 1)

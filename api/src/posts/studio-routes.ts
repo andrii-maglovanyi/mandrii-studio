@@ -81,7 +81,8 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
       const limit = query.limit === undefined ? defaultLimit : Number(query.limit);
       let after;
       if (query.cursor !== undefined) {
-        after = decodeCursor(query.cursor, scope);
+        // Only a list sorted by publishedAt can end a page on a post with no date.
+        after = decodeCursor(query.cursor, scope, { nullable: query.sort === 'publishedAt' });
         // The same answer as a cursor the schema rejects (problem.ts).
         if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
       }

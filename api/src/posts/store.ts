@@ -80,7 +80,7 @@ export interface StudioPostQuery {
   status?: Post['status'];
   /** Only posts carrying the tag with this slug. */
   tag?: string;
-  sort: 'updatedAt' | 'createdAt';
+  sort: 'updatedAt' | 'createdAt' | 'publishedAt';
   order: 'desc' | 'asc';
 }
 

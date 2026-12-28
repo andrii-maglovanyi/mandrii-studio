@@ -140,7 +140,11 @@ export const StudioPostQuery = Type.Object(
     ),
     status: Type.Optional(Type.Enum(['draft', 'published'], { description: 'Only posts with this status. Default: every status.' })),
     tag: Type.Optional(Type.String({ ...slugRule, description: 'Only posts with the tag that has this slug. Default: any tags.' })),
-    sort: Type.Optional(Type.Enum(['updatedAt', 'createdAt'], { description: 'The time to sort by. Default updatedAt.' })),
+    sort: Type.Optional(
+      Type.Enum(['updatedAt', 'createdAt', 'publishedAt'], {
+        description: 'The time to sort by; posts never published come last by publishedAt. Default updatedAt.',
+      }),
+    ),
     order: Type.Optional(Type.Enum(['desc', 'asc'], { description: 'Newest (desc) or oldest (asc) first. Default desc.' })),
   },
   { additionalProperties: false },

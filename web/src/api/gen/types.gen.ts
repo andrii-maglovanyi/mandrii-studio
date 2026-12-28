@@ -280,9 +280,9 @@ export type ListStudioPostsData = {
          */
         tag?: string;
         /**
-         * The time to sort by. Default updatedAt.
+         * The time to sort by; posts never published come last by publishedAt. Default updatedAt.
          */
-        sort?: 'updatedAt' | 'createdAt';
+        sort?: 'updatedAt' | 'createdAt' | 'publishedAt';
         /**
          * Newest (desc) or oldest (asc) first. Default desc.
          */

@@ -543,10 +543,12 @@ paths:
             enum:
               - updatedAt
               - createdAt
+              - publishedAt
           in: query
           name: sort
           required: false
-          description: The time to sort by. Default updatedAt.
+          description: The time to sort by; posts never published come last by
+            publishedAt. Default updatedAt.
         - schema:
             enum:
               - desc

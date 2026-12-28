@@ -630,8 +630,61 @@ describe('GET /studio/posts sorting', () => {
     expect(pages.flat()).toEqual(ids.toSorted((x, y) => x.localeCompare(y)));
   });
 
+  /** Inserts a post with this status and published_at (null: never published). */
+  async function insertPublished(slug: string, status: 'draft' | 'published', publishedAt: string | null): Promise<string> {
+    const row = await testDatabase()
+      .insertInto('posts')
+      .values({ slug, title: slug, status, published_at: publishedAt === null ? null : new Date(publishedAt) })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return row.id;
+  }
+
+  it('sort=publishedAt lists newest published first, never published last', async () => {
+    const a = await insertPublished('a', 'published', '2026-01-01T00:00:00Z');
+    const b = await insertPublished('b', 'published', '2026-01-05T00:00:00Z');
+    const c = await insertPublished('c', 'draft', null);
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt' });
+
+    expect(res.statusCode).toBe(200);
+    expect(idsOf(res)).toEqual([b, a, c]);
+  });
+
+  it('sort=publishedAt&order=asc lists oldest published first, never published still last', async () => {
+    const a = await insertPublished('a', 'published', '2026-01-01T00:00:00Z');
+    const b = await insertPublished('b', 'published', '2026-01-05T00:00:00Z');
+    const c = await insertPublished('c', 'draft', null);
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt&order=asc' });
+
+    expect(idsOf(res)).toEqual([a, b, c]);
+  });
+
+  it('places an unpublished post by the date it was published', async () => {
+    const never = await insertPublished('never', 'draft', null);
+    const unpublished = await insertPublished('unpublished', 'draft', '2026-01-01T00:00:00Z');
+    const published = await insertPublished('published', 'published', '2026-01-05T00:00:00Z');
+
+    const res = await setup().app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt' });
+
+    expect(idsOf(res)).toEqual([published, unpublished, never]);
+  });
+
+  it.each(['desc', 'asc'])('pages one at a time past the posts never published (%s)', async (order) => {
+    const published = await insertPublished('published', 'published', '2026-01-05T00:00:00Z');
+    const never = [];
+    for (const slug of ['n1', 'n2', 'n3']) never.push(await insertPublished(slug, 'draft', null));
+
+    const pages = await walkStudioList(`/studio/posts?sort=publishedAt&order=${order}&limit=1`);
+
+    expect(pages).toHaveLength(4);
+    expect(pages[0]).toEqual([published]);
+    expect(pages.slice(1).flat().toSorted((x, y) => x.localeCompare(y))).toEqual(never.toSorted((x, y) => x.localeCompare(y)));
+  });
+
   it.each([
-    ['sort', 'title', 'must be one of: updatedAt, createdAt'],
+    ['sort', 'title', 'must be one of: updatedAt, createdAt, publishedAt'],
     ['order', 'up', 'must be one of: desc, asc'],
   ])('rejects %s=%s with 400 naming it', async (name, value, message) => {
     const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${name}=${value}` });
