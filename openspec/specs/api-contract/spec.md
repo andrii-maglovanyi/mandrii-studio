@@ -97,8 +97,8 @@ Every operation SHALL document a `default` response and explicit responses for t
 - **THEN** every operation with an `{id}` path parameter documents 404, `GET /posts/{slug}` and `GET /tags/{slug}/posts` document 404, and `POST /studio/posts`, `PATCH /studio/posts/{id}` and `PUT /studio/posts/{id}/tags` document 409
 
 #### Scenario: Paged lists
-- **WHEN** a client reads `GET /posts` and `GET /tags/{slug}/posts` in the document
-- **THEN** each documents 400 for bad paging input
+- **WHEN** a client reads `GET /posts`, `GET /tags/{slug}/posts` and `GET /studio/posts` in the document
+- **THEN** each documents 400 for bad paging input, and `GET /studio/posts` also for bad filter and sort values
 
 #### Scenario: Contact form
 - **WHEN** a client reads `POST /contact` in the document
@@ -135,7 +135,7 @@ No operation SHALL declare `security`, and the document SHALL have no `component
 - **THEN** `npm test` fails and names the route
 
 ### Requirement: Shared bodies are named components
-These schemas SHALL each appear once under `components.schemas`, under these names, and be referenced with `$ref` everywhere they are used, including inside other components: `Post`, `PostList`, `PostSummary`, `PostPage`, `PublicPost`, `Tag`, `TagList`, `NewPost`, `PostChanges`, `TagsUpdate`, `ContactMessage`, `Health`, `Problem` and `FieldError`. Path and query parameters SHALL stay expanded as parameters.
+These schemas SHALL each appear once under `components.schemas`, under these names, and be referenced with `$ref` everywhere they are used, including inside other components: `Post`, `StudioPostSummary`, `StudioPostPage`, `PostSummary`, `PostPage`, `PublicPost`, `Tag`, `TagList`, `NewPost`, `PostChanges`, `TagsUpdate`, `ContactMessage`, `Health`, `Problem` and `FieldError`. Path and query parameters SHALL stay expanded as parameters.
 
 #### Scenario: The post
 - **WHEN** a client reads `GET /studio/posts/{id}` and `PATCH /studio/posts/{id}` in the document
@@ -143,7 +143,7 @@ These schemas SHALL each appear once under `components.schemas`, under these nam
 
 #### Scenario: Nested reuse
 - **WHEN** a client reads the components
-- **THEN** `PostList` items reference `Post`, `PostPage` items reference `PostSummary`, the tags of `Post`, `PostSummary` and `PublicPost` reference `Tag`, and `Problem.errors` items reference `FieldError`
+- **THEN** `StudioPostPage` items reference `StudioPostSummary`, `PostPage` items reference `PostSummary`, the tags of `Post`, `StudioPostSummary`, `PostSummary` and `PublicPost` reference `Tag`, and `Problem.errors` items reference `FieldError`
 
 #### Scenario: Problem
 - **WHEN** a client reads any error response in the document
@@ -151,11 +151,11 @@ These schemas SHALL each appear once under `components.schemas`, under these nam
 
 #### Scenario: Stable names only
 - **WHEN** a client lists the keys of `components.schemas`
-- **THEN** they are exactly the 14 names in this requirement, and none is a generated name such as `def-0`
+- **THEN** they are exactly the 15 names in this requirement, and none is a generated name such as `def-0`
 
 #### Scenario: Parameters stay expanded
-- **WHEN** a client reads `GET /posts` and `GET /studio/posts/{id}`
-- **THEN** `limit` and `cursor` are query parameters and `id` is a path parameter, not references to a component
+- **WHEN** a client reads `GET /posts`, `GET /studio/posts` and `GET /studio/posts/{id}`
+- **THEN** `limit` and `cursor` (and on `GET /studio/posts` also `status`, `tag`, `sort` and `order`) are query parameters and `id` is a path parameter, not references to a component
 
 ### Requirement: Timestamps are documented as date-time
 Every timestamp field (`publishedAt`, `createdAt`, `updatedAt`) SHALL be documented as a string with `format: date-time`; `publishedAt` on the owner's post also allows null. The values the API sends SHALL not change.
