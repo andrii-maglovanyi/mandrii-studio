@@ -58,7 +58,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 - [x] 3.2 The layout. Start with a failing page test: `/` has `lang="en"`, the title `Mandrii` and one `h1`, which the bare layout from 1.1 doesn't have. Then add the site name, the title template and the home page's `h1`. Verify: the test passes.
 
-- [ ] 3.3 List the posts. Start with failing page tests from the public-site spec, in a JavaScript-disabled context:
+- [x] 3.3 List the posts. Start with failing page tests from the public-site spec, in a JavaScript-disabled context:
   - "Two published posts": order, links to `/posts/{slug}`, the London dates in `<time dateTime>`, tag names
   - "No posts", on the server backed by `/empty`
   - "Unknown query parameter": `/?utm_source=telegram` shows the first page, and `GET /__requests` shows `GET /posts` without `utm_source`
