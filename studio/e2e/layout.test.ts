@@ -40,3 +40,19 @@ test('the form, a tag and Next page work without JavaScript', async ({ page, req
   expect(await listQueriesSince(request, before)).toEqual(['?status=draft', '?status=draft&tag=go', '?status=draft&tag=go&cursor=walk-2']);
   await expect(page.locator('main ol > li')).toHaveText([/A very long title/]);
 });
+
+test('"First page" sits on the left and "Next page" on the right', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const main = page.getByRole('main');
+
+  await page.goto('/?cursor=end');
+  const left = (await main.boundingBox())?.x ?? 0;
+  const firstOnly = await page.getByRole('link', { name: 'First page' }).boundingBox();
+  expect((firstOnly?.x ?? Infinity) - left).toBeLessThan(40);
+
+  await page.goto('/?status=draft&tag=go');
+  const mainBox = await main.boundingBox();
+  const next = await page.getByRole('link', { name: 'Next page' }).boundingBox();
+  const right = (mainBox?.x ?? 0) + (mainBox?.width ?? 0);
+  expect(right - ((next?.x ?? 0) + (next?.width ?? 0))).toBeLessThan(40);
+});

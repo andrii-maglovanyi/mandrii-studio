@@ -74,7 +74,11 @@ function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPost
         <nav className={styles.pages} aria-label="Pages">
           {query.cursor !== undefined && <Link href={listHref({ ...query, cursor: undefined })}>First page</Link>}
           {/* The cursor is opaque: listHref encodes it so +, / or = survive the round trip. */}
-          {page.nextCursor !== null && <Link href={listHref({ ...query, cursor: page.nextCursor })}>Next page</Link>}
+          {page.nextCursor !== null && (
+            <Link className={styles.next} href={listHref({ ...query, cursor: page.nextCursor })}>
+              Next page
+            </Link>
+          )}
         </nav>
       )}
     </>
