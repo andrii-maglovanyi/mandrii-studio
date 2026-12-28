@@ -43,7 +43,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
   First write `posts.ts` as stubs that return the wrong result. Verify: the tests pass, and so do typecheck and lint.
 
-- [ ] 2.3 Pure helpers (design.md §3, §6). Start with failing Vitest tests:
+- [x] 2.3 Pure helpers (design.md §3, §6). Start with failing Vitest tests:
   - `readCursor`: absent → first page; `'abc'` → `'abc'`; `''` → invalid; `['a', 'b']` → invalid
   - `formatDate`: `2026-12-27T23:30:00.000Z` → `27 December 2026`; `2026-06-30T23:30:00.000Z` → `1 July 2026`, with the test process's `TZ` set to `America/Los_Angeles`
 
