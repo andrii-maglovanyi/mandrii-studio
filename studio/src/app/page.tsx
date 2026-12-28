@@ -7,7 +7,6 @@ import { ListForm } from './list-form.tsx';
 import { Message } from './message.tsx';
 import { PageTitle } from './page-title.tsx';
 import { PostRow } from './post-row.tsx';
-import styles from './posts.module.css';
 
 // The layout's title template applies only to child segments, not to this page beside it.
 export const metadata: Metadata = { title: 'Posts · Mandrii Studio' };
@@ -69,7 +68,7 @@ function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPost
       {page.items.length === 0 ? (
         <EmptyList query={query} />
       ) : (
-        <ol className={styles.list} role="list">
+        <ol className="border-t border-border" role="list">
           {page.items.map((post) => (
             <PostRow key={post.id} post={post} query={query} />
           ))}
