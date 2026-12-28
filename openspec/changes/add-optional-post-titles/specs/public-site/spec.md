@@ -58,3 +58,10 @@ Every page SHALL have a `<title>` and `lang="en"`. A post page's `<title>` SHALL
 #### Scenario: Unknown post title
 - **WHEN** a crawler fetches a post page the API answers 404 for
 - **THEN** the response is 404 and its title is not that of any post
+
+### Requirement: Pages are rendered on the server
+The list and post pages SHALL arrive as complete HTML: with JavaScript disabled, a visitor SHALL see the posts' display titles, dates, tags and body text, and the page's title and preview tags SHALL be in the first response.
+
+#### Scenario: Server-rendered HTML
+- **WHEN** a browser with JavaScript disabled opens `/posts/hello-world`
+- **THEN** it shows the post's display title as the `h1`, its date, tags and body text
