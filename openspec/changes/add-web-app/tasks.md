@@ -34,7 +34,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
   - Check that the generated client builds: temporarily import it from `page.tsx`, run `npm run build -w web`, then remove the import.
   - Verify: `npm test -w web` and `npm run typecheck` pass, and generated code is excluded from lint.
 
-- [ ] 2.2 Wrap the two calls (design.md §3). Start with failing Vitest tests in `web/src/api/posts.test.ts`, passing a recording fake `fetch` and a base URL through the factory in `posts.ts`:
+- [x] 2.2 Wrap the two calls (design.md §3). Start with failing Vitest tests in `web/src/api/posts.test.ts`, passing a recording fake `fetch` and a base URL through the factory in `posts.ts`:
   - 200 from `GET /posts` returns the page
   - 400 with a cursor returns not found
   - 500, 400 without a cursor, a network error (the client returns `response: undefined`), a 200 whose body isn't JSON, and a missing `API_URL` each throw, and the thrown message holds no problem `detail`

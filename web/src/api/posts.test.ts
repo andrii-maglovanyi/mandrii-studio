@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import type { PostPage, PublicPost } from './gen';
+import { createPostsApi } from './posts';
+
+const baseUrl = 'http://api.test';
+
+const page: PostPage = {
+  items: [
+    {
+      slug: 'second-post',
+      title: 'Second post',
+      publishedAt: '2027-01-05T09:00:00.000Z',
+      tags: [{ slug: 'go', name: 'Go' }],
+    },
+  ],
+  nextCursor: 'b2xkZXI',
+};
+
+const post: PublicPost = {
+  slug: 'hello-world',
+  title: 'Hello world',
+  publishedAt: '2026-12-27T10:00:00.000Z',
+  tags: [{ slug: 'go', name: 'Go' }],
+  body: '# Hi\n\nFirst post.',
+};
+
+const secretDetail = 'fake-api-secret-detail';
+
+function problem(status: number) {
+  return Response.json(
+    { type: 'about:blank', title: 'Problem', status, detail: secretDetail },
+    { status, headers: { 'content-type': 'application/problem+json' } },
+  );
+}
+
+interface Call {
+  url: string;
+  next: unknown;
+}
+
+/** A fetch that records each call and answers with `respond`. */
+function recordingFetch(respond: () => Response | Promise<Response>) {
+  const calls: Call[] = [];
+  const fetch = (async (input: RequestInfo | URL, init?: RequestInit & { next?: unknown }) => {
+    calls.push({ url: input instanceof Request ? input.url : String(input), next: init?.next });
+    return respond();
+  }) as typeof globalThis.fetch;
+  return { calls, fetch };
+}
+
+function api(respond: () => Response | Promise<Response>) {
+  const recorder = recordingFetch(respond);
+  return { ...recorder, posts: createPostsApi({ baseUrl, fetch: recorder.fetch }) };
+}
+
+async function expectRejectionWithoutDetail(promise: Promise<unknown>) {
+  const error = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(Error);
+  expect((error as Error).message).not.toContain(secretDetail);
+}
+
+describe('listPublishedPosts', () => {
+  it('returns the page from a 200 and asks Next to cache it for 60 s under the posts tag', async () => {
+    const { posts, calls } = api(() => Response.json(page));
+
+    await expect(posts.listPublishedPosts()).resolves.toEqual(page);
+    expect(calls).toEqual([{ url: 'http://api.test/posts', next: { revalidate: 60, tags: ['posts'] } }]);
+  });
+
+  it('sends the cursor', async () => {
+    const { posts, calls } = api(() => Response.json(page));
+
+    await posts.listPublishedPosts('b2xkZXI');
+
+    expect(calls.map((call) => call.url)).toEqual(['http://api.test/posts?cursor=b2xkZXI']);
+  });
+
+  it('returns null (not found) when the API rejects the cursor with 400', async () => {
+    const { posts } = api(() => problem(400));
+
+    await expect(posts.listPublishedPosts('not-a-cursor')).resolves.toBeNull();
+  });
+
+  it('throws on a 400 without a cursor, since the site sent nothing the visitor chose', async () => {
+    const { posts } = api(() => problem(400));
+
+    await expectRejectionWithoutDetail(posts.listPublishedPosts());
+  });
+
+  it('throws on a 500 without the problem detail in the message', async () => {
+    const { posts } = api(() => problem(500));
+
+    await expectRejectionWithoutDetail(posts.listPublishedPosts());
+  });
+
+  it('throws on a network error', async () => {
+    const { posts } = api(() => Promise.reject(new TypeError('fetch failed')));
+
+    await expectRejectionWithoutDetail(posts.listPublishedPosts());
+  });
+
+  it('throws on a 200 whose body is not JSON', async () => {
+    const { posts } = api(() => new Response('<html>proxy error</html>', { headers: { 'content-type': 'application/json' } }));
+
+    await expectRejectionWithoutDetail(posts.listPublishedPosts());
+  });
+});
+
+describe('getPublishedPost', () => {
+  it('returns the post from a 200 and caches it under its own tag', async () => {
+    const { posts, calls } = api(() => Response.json(post));
+
+    await expect(posts.getPublishedPost('hello-world')).resolves.toEqual(post);
+    expect(calls).toEqual([
+      { url: 'http://api.test/posts/hello-world', next: { revalidate: 60, tags: ['post:hello-world'] } },
+    ]);
+  });
+
+  it.each([404, 414])('returns null (not found) on %i', async (status) => {
+    const { posts } = api(() => problem(status));
+
+    await expect(posts.getPublishedPost('nope')).resolves.toBeNull();
+  });
+
+  it('throws on a 500 without the problem detail in the message', async () => {
+    const { posts } = api(() => problem(500));
+
+    await expectRejectionWithoutDetail(posts.getPublishedPost('hello-world'));
+  });
+
+  it('throws on a network error', async () => {
+    const { posts } = api(() => Promise.reject(new TypeError('fetch failed')));
+
+    await expectRejectionWithoutDetail(posts.getPublishedPost('hello-world'));
+  });
+});
+
+describe('without an API address', () => {
+  it('throws a message naming API_URL and calls nothing', async () => {
+    const { calls, fetch } = recordingFetch(() => Response.json(page));
+    const posts = createPostsApi({ baseUrl: undefined, fetch });
+
+    await expect(posts.listPublishedPosts()).rejects.toThrow('API_URL');
+    await expect(posts.getPublishedPost('hello-world')).rejects.toThrow('API_URL');
+    expect(calls).toEqual([]);
+  });
+});
