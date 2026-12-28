@@ -25,8 +25,11 @@ function nextStart(port: number, apiUrl: string) {
 
 export default defineConfig({
   testDir: 'e2e',
+  // One worker, no retries: tests read the fake API's shared request log (/__requests),
+  // and each relies on its own fixtures being requested by no other test.
   fullyParallel: false,
   workers: 1,
+  retries: 0,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'list' : 'line',
   use: { baseURL: servers.posts },

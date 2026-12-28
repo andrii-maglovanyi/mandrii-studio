@@ -48,4 +48,5 @@ Each `next start` clears Next's data cache (`.next/cache/fetch-cache`) first, so
 ## Behaviour worth knowing
 
 - API answers are cached for 60 seconds per server, then refreshed in the background, so a published or unpublished post can take a little longer than that to show its new state.
+- Only successful API answers are cached. A 404, 414 or 400 (an unknown post, a bad cursor) reaches the API on every request, so a crawler trying random addresses reaches it each time. Slugs of `.`, `..` or over 100 characters get the 404 page without calling the API.
 - The 404 and error pages have the right status code in the first response, but their text appears only after the page's JavaScript runs (Next sends it in the React payload).

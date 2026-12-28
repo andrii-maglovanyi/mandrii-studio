@@ -4,6 +4,9 @@ import { createClient, createConfig } from './gen/client';
 /** How long Next's data cache keeps an API response before refreshing it in the background. */
 const revalidateSeconds = 60;
 
+/** The longest path parameter the API accepts before answering 414. */
+const maxSlugLength = 100;
+
 export interface PostsApiOptions {
   /** The API's base URL; `API_URL` on the server. */
   baseUrl: string | undefined;
@@ -51,6 +54,12 @@ export function createPostsApi({ baseUrl, fetch }: PostsApiOptions) {
     },
 
     async getPublishedPost(slug: string): Promise<PublicPost | null> {
+      // `.` and `..` pass through encodeURIComponent and fetch resolves them, which would
+      // send the request to /posts/ or the API's root. No post can have either slug.
+      if (slug === '.' || slug === '..') return null;
+      // The API answers 414 past 100 characters (public-posts spec); skip the call, and the
+      // over-long cache tag Next would warn about.
+      if (slug.length > maxSlugLength) return null;
       const result = await getPost({
         client: client(),
         path: { slug },

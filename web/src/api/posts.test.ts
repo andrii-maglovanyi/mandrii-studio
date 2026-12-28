@@ -119,6 +119,19 @@ describe('getPublishedPost', () => {
     ]);
   });
 
+  it.each([
+    ['a dot', '.'],
+    ['two dots', '..'],
+    ['a slug longer than the API accepts', 'a'.repeat(101)],
+  ])('returns null for %s without calling the API', async (_name, slug) => {
+    // `.` and `..` survive encodeURIComponent and fetch resolves them, so the request
+    // would go to /posts/ or the API's root, which can answer 200 with something else.
+    const { posts, calls } = api(() => Response.json(page));
+
+    await expect(posts.getPublishedPost(slug)).resolves.toBeNull();
+    expect(calls).toEqual([]);
+  });
+
   it.each([404, 414])('returns null (not found) on %i', async (status) => {
     const { posts } = api(() => problem(status));
 

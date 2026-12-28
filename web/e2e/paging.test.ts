@@ -44,12 +44,11 @@ test.describe('without JavaScript', () => {
 
   for (const path of ['/?cursor=', '/?cursor=dup-a&cursor=dup-b']) {
     test(`${path} gets 404 without calling the API`, async ({ request }) => {
+      const before = (await recordedRequests()).length;
       const res = await request.get(path);
 
       expect(res.status()).toBe(404);
-      const sent = (await recordedRequests()).filter((r) => r.path === '/posts' && r.query.startsWith('?cursor'));
-      expect(sent.map((r) => r.query)).not.toContain('?cursor=');
-      expect(sent.filter((r) => r.query.includes('dup-'))).toEqual([]);
+      expect(await recordedRequests()).toHaveLength(before);
     });
   }
 });

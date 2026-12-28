@@ -7,8 +7,8 @@ const nextConfig: NextConfig = {
   // and a freshly shared post is exactly that first, uncached request. The pages already
   // wait for their data before rendering, so blocking costs nothing.
   htmlLimitedBots: /.*/,
-  // `next dev` would otherwise write a web/AGENTS.md on every run; the repo keeps one
-  // AGENTS.md at its root.
+  // Without these two, `next dev` writes a web/AGENTS.md on every run (an agent-rules
+  // block and an upgrade-reminders block); the repo keeps one AGENTS.md at its root.
   agentRules: false,
   experimental: { agentUpgrade: false },
   // Don't advertise the framework.
