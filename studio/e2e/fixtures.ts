@@ -49,6 +49,9 @@ export const posts = {
  */
 export const pages = {
   '': { items: [posts.plans, posts.hello, posts.zebra], nextCursor: null },
+  // The form scenarios.
+  'order=asc&sort=createdAt&status=draft': { items: [posts.plans], nextCursor: null },
+  'status=draft': { items: [posts.plans], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;
 
 export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;

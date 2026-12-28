@@ -7,3 +7,11 @@ export async function recordedRequests(request: APIRequestContext): Promise<Reco
   const res = await request.get(`${fakeApi}/__requests`);
   return (await res.json()) as RecordedRequest[];
 }
+
+/** The queries of the GET /studio/posts requests recorded after the first `since` requests. */
+export async function listQueriesSince(request: APIRequestContext, since: number): Promise<string[]> {
+  return (await recordedRequests(request))
+    .slice(since)
+    .filter((recorded) => recorded.path === '/studio/posts')
+    .map((recorded) => recorded.query);
+}

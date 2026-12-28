@@ -1,23 +1,30 @@
 import type { Metadata } from 'next';
-import { connection } from 'next/server';
 import { studioApi } from '../api/posts.ts';
-import { defaultOrder, defaultSort } from '../list/query.ts';
+import { readListQuery, type SearchParams } from '../list/query.ts';
+import { ListForm } from './list-form.tsx';
 import { PostRow } from './post-row.tsx';
 import styles from './posts.module.css';
 
 // The layout's title template applies only to child segments, not to this page beside it.
 export const metadata: Metadata = { title: 'Posts · Mandrii Studio' };
 
-export default async function PostsPage() {
-  // Render per request, never at build time: the build has no API.
-  await connection();
-  const query = { sort: defaultSort, order: defaultOrder };
+interface PostsPageProps {
+  searchParams: Promise<SearchParams>;
+}
+
+export default async function PostsPage({ searchParams }: Readonly<PostsPageProps>) {
+  // Reading searchParams renders the page per request, so the build never calls the API.
+  const read = readListQuery(await searchParams);
+  if (read.kind === 'invalid') throw new Error('not handled yet: invalid list query');
+  const { query } = read;
+
   const result = await studioApi().listPosts(query);
-  if (result.kind !== 'page') throw new Error('unreachable: no cursor was sent');
+  if (result.kind !== 'page') throw new Error('not handled yet: rejected cursor');
 
   return (
     <>
       <h1>Posts</h1>
+      <ListForm query={query} />
       <ol className={styles.list}>
         {result.page.items.map((post) => (
           <PostRow key={post.id} post={post} sort={query.sort} />
