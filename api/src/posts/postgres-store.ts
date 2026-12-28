@@ -21,7 +21,7 @@ const tagsColumn = sql<TagRef[]>`COALESCE(
    WHERE pt.post_id = posts.id),
   '[]'::json)`.as('tags');
 const selection = [...columns, tagsColumn] as const;
-const summaryColumns = columns.filter((column) => column !== 'body');
+const summaryColumns = columns.filter((column): column is Exclude<typeof column, 'body'> => column !== 'body');
 
 /**
  * The studio list's sort columns and directions (design.md §3). Only these

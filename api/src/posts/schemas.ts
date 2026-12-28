@@ -111,6 +111,9 @@ const publishedPostFields = {
 /** A published post in a public list: no body, no ids. */
 export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
 
+const limitRule = { pattern: '^(?:[1-9][0-9]?|100)$' };
+const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
+
 /**
  * `limit` and `cursor` on a public list (design.md §5). Strings, because query
  * values are strings and Ajv doesn't coerce types here (app.ts). The pattern
@@ -118,9 +121,6 @@ export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { a
  * arrives as an array and fails `type`; an unknown one fails
  * `additionalProperties`.
  */
-const limitRule = { pattern: '^(?:[1-9][0-9]?|100)$' };
-const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
-
 export const PageQuery = Type.Object(
   { limit: Type.Optional(Type.String(limitRule)), cursor: Type.Optional(Type.String(cursorRule)) },
   { additionalProperties: false },

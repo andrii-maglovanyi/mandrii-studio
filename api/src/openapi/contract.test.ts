@@ -148,7 +148,10 @@ describe('named components', () => {
       (operation('get', '/studio/posts').parameters as { name: string; description?: string }[]).map((p) => [p.name, p.description]),
     );
     expect(described.limit).toContain('Default 20');
-    expect(described.cursor).toContain('nextCursor');
+    expect(described.status).toContain('Default: every status');
+    expect(described.tag).toContain('Default: any tags');
+    expect(described.sort).toContain('Default updatedAt');
+    expect(described.order).toContain('Default desc');
   });
 
   it('leaves the public list parameters without the studio descriptions', () => {

@@ -1,9 +1,11 @@
 /**
  * Page cursors for the post lists. A cursor is base64url of `{ s, t, i }`: the
  * list it belongs to, and the sort value (a time, or null where the list allows
- * one) and id of the last item on the page. Clients treat it as opaque. Nothing is signed: it
- * only ever points at public data, but every field is checked before it can
- * reach SQL, where a bad date or uuid would become a 500.
+ * one) and id of the last item on the page. Clients treat it as opaque.
+ * Nothing is signed: a public cursor only points at public data, and a studio
+ * cursor only at posts the owner can already list in full (behind the login
+ * once it exists). Every field is checked before it can reach SQL, where a bad
+ * date or uuid would become a 500.
  */
 
 import type { DatedPosition, Position } from './store.js';

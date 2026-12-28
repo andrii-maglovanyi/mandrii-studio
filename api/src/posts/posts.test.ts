@@ -435,6 +435,7 @@ describe('GET /studio/posts paging', () => {
     const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?cursor=${cursor}` });
 
     expectValidationProblem(res, ['cursor']);
+    expect(messageFor(res, 'cursor')).toBe('must be a cursor returned as nextCursor');
   });
 
   it('rejects an unknown parameter with 400 naming it', async () => {
@@ -613,21 +614,22 @@ describe('GET /studio/posts sorting', () => {
     expect(idsOf(await app.inject({ method: 'GET', url: '/studio/posts?sort=updatedAt&order=asc' }))).toEqual([b, c, a]);
   });
 
-  it('shows each of two posts created at the same time once, oldest first', async () => {
-    const ids = await testDatabase()
+  it('shows each of two posts created at the same time once, smaller id first', async () => {
+    // One transaction gives both rows the same created_at. The larger id is
+    // written first, so storage order alone would list it first: only the id
+    // tie-breaker puts the smaller id first and lets the cursor find the other.
+    const smaller = '01900000-0000-7000-8000-000000000001';
+    const larger = '01900000-0000-7000-8000-000000000002';
+    await testDatabase()
       .transaction()
       .execute(async (trx) => {
-        const rows = await trx
-          .insertInto('posts')
-          .values([{ slug: 'a', title: 'A' }, { slug: 'b', title: 'B' }])
-          .returning('id')
-          .execute();
-        return rows.map((row) => row.id);
+        await trx.insertInto('posts').values({ id: larger, slug: 'b', title: 'B' }).execute();
+        await trx.insertInto('posts').values({ id: smaller, slug: 'a', title: 'A' }).execute();
       });
 
     const pages = await walkStudioList('/studio/posts?sort=createdAt&order=asc&limit=1');
 
-    expect(pages.flat()).toEqual(ids.toSorted((x, y) => x.localeCompare(y)));
+    expect(pages).toEqual([[smaller], [larger]]);
   });
 
   /** Inserts a post with this status and published_at (null: never published). */
