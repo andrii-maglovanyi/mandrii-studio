@@ -26,6 +26,8 @@ jobs:
       # loopback. Tests rebuild mandrii_test from empty with every migration.
       POSTGRES_PASSWORD: ci-throwaway
       TEST_DATABASE_URL: postgres://mandrii:ci-throwaway@127.0.0.1:5432/mandrii_test
+      # No usage data from Next.js builds in CI.
+      NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +37,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The Chromium build this Playwright version expects, with its system libraries,
+      # for the page tests in npm test. A failed install fails the job.
+      - name: Install Chromium for the page tests
+        run: npx playwright install --with-deps chromium
       - run: npm run lint
       - run: npm run typecheck
       # The same compose.yaml as development: same image tag, same init

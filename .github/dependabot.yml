@@ -10,6 +10,9 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+        # Pinned exactly and pre-1.0: an upgrade can change the generated client, so it
+        # gets its own PR with the regenerated web/src/api/gen diff.
+        exclude-patterns: ["@hey-api/openapi-ts"]
     ignore:
       # TypeScript stays on 6.x until typescript-eslint supports 7.
       - dependency-name: typescript
