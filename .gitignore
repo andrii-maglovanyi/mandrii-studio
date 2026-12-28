@@ -25,6 +25,7 @@ web/playwright-report/
 web/blob-report/
 studio/test-results/
 studio/playwright-report/
+studio/blob-report/
 *.tsbuildinfo
 coverage/
 npm-debug.log*
