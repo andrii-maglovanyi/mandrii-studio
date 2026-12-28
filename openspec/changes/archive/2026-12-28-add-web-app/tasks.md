@@ -121,7 +121,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 ## 6. CI and docs
 
-- [ ] 6.1 CI and Dependabot (ci spec "CI provides a browser for page tests"; TDD exception). Add `npx playwright install --with-deps chromium` after `npm ci` in `.github/workflows/ci.yml`, and `NEXT_TELEMETRY_DISABLED: 1` to the `checks` job's `env`. In `.github/dependabot.yml`, add `exclude-patterns: ["@hey-api/openapi-ts"]` to the `npm-minor-patch` group. Verify: the steps run in the order install, browser, lint, typecheck, database, test; the PR's `checks` job runs the page tests (they appear in its log); the `dependency-review` check passes.
+- [x] 6.1 CI and Dependabot (ci spec "CI provides a browser for page tests"; TDD exception). Add `npx playwright install --with-deps chromium` after `npm ci` in `.github/workflows/ci.yml`, and `NEXT_TELEMETRY_DISABLED: 1` to the `checks` job's `env`. In `.github/dependabot.yml`, add `exclude-patterns: ["@hey-api/openapi-ts"]` to the `npm-minor-patch` group. Verify: the steps run in the order install, browser, lint, typecheck, database, test; the PR's `checks` job runs the page tests (they appear in its log); the `dependency-review` check passes.
 
 - [x] 6.2 Docs.
   - `web/README.md`: run against a local API (`API_URL`), test (`npx playwright install chromium` once, `npm test -w web`, `npx -w web playwright test <file>`), regenerate the client, the typecheck command, turning off Next telemetry locally, and that the 404 and error pages' text needs JavaScript.

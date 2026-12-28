@@ -1,7 +1,7 @@
 # ADR-004: Use Next.js for the public site and the studio, as two apps
 
-- Status: Proposed. Becomes Accepted when add-web-app merges.
-- Date: 2026-12-28, in the add-web-app change. Its `design.md` has the details of the first app.
+- Status: Accepted
+- Date: 2026-12-28, in the add-web-app change. Its design (`openspec/changes/archive/2026-12-28-add-web-app/design.md`) has the details of the first app.
 
 ## Context
 
