@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 import { staleCursor } from './fixtures.ts';
+import { activeTag } from './locators.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
 test.use({ javaScriptEnabled: false });
@@ -60,7 +61,7 @@ test('no post carries the tag', async ({ page }) => {
   await page.goto('/?tag=unused');
 
   await expect(page.getByText('No posts match these filters.')).toBeVisible();
-  await expect(page.getByText('Tag: unused')).toBeVisible();
+  await expect(activeTag(page)).toHaveText('unused');
 });
 
 test('an empty later page says there are no more posts', async ({ page }) => {

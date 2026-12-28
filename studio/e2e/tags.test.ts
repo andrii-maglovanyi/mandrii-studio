@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { activeTag } from './locators.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
 test.use({ javaScriptEnabled: false });
@@ -11,7 +12,7 @@ test('following a tag filters by its slug and keeps the other choices', async ({
   await page.waitForLoadState();
 
   expect(await listQueriesSince(request, before)).toEqual(['?status=draft&tag=go']);
-  await expect(page.getByText('Tag: go')).toBeVisible();
+  await expect(activeTag(page)).toHaveText('go');
   await expect(page.getByRole('link', { name: 'Remove tag' })).toHaveAttribute('href', '/?status=draft');
 });
 
@@ -23,13 +24,13 @@ test('removing the tag keeps the other choices', async ({ page, request }) => {
   await page.waitForLoadState();
 
   expect(await listQueriesSince(request, before)).toEqual(['?status=draft']);
-  await expect(page.getByText('Tag: go')).toHaveCount(0);
+  await expect(activeTag(page)).toHaveCount(0);
 });
 
 test('a tag no post carries is named, with the link that removes it', async ({ page }) => {
   await page.goto('/?tag=unused&sort=createdAt');
 
-  await expect(page.getByText('Tag: unused')).toBeVisible();
+  await expect(activeTag(page)).toHaveText('unused');
   await expect(page.getByRole('link', { name: 'Remove tag' })).toHaveAttribute('href', '/?sort=createdAt');
 });
 
