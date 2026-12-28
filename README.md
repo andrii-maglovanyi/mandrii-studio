@@ -12,7 +12,7 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 5. Install the browser for the web page tests: `npx playwright install chromium`.
 6. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
 
-Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.agents/skills/`.
+Nothing else is needed: the Superpowers, OpenSpec and Impeccable skills are committed in `.agents/skills/`. Impeccable downloads its engine binary into `~/.impeccable/bin/` on first use; its telemetry is off for the project in `.impeccable/config.json`.
 
 ## Services
 
@@ -56,3 +56,5 @@ Configured in GitHub settings, not in the repo:
 The code is MIT-licensed (see `LICENSE`). Posts, images, videos and other content, and the Mandrii name and logo, are © Andrii Maglovanyi, all rights reserved, and are not covered by the MIT licence.
 
 The vendored Superpowers skills in `.agents/skills/` are © Jesse Vincent, under their own MIT licence (`.agents/superpowers/LICENSE`).
+
+The Impeccable skill in `.agents/skills/impeccable/` (and its Codex agents in `.codex/agents/`) is © 2025 Paul Bakaus, under the Apache License 2.0 (`.agents/impeccable/LICENSE`, notices in `.agents/impeccable/NOTICE.md`). It is installed unmodified.
