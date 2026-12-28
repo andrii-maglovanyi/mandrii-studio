@@ -51,7 +51,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 ## 3. The home page
 
-- [ ] 3.1 Playwright harness (design.md §7; TDD exception). Add `@playwright/test` exactly 1.66.1, `playwright.config.ts` (`testDir: 'e2e'`, the four servers with `wait.stdout`, one worker, no reuse), `e2e/fake-api.ts` with its fixtures (`satisfies` the generated types) and `GET /__requests`, `e2e/clear-fetch-cache.ts` run by each `next start` command, and Playwright's output in `.gitignore` and the lint ignores. Extend the `test` script to `vitest run`, `next build` and `playwright test`.
+- [x] 3.1 Playwright harness (design.md §7; TDD exception). Add `@playwright/test` exactly 1.66.1, `playwright.config.ts` (`testDir: 'e2e'`, the four servers with `wait.stdout`, one worker, no reuse), `e2e/fake-api.ts` with its fixtures (`satisfies` the generated types) and `GET /__requests`, `e2e/clear-fetch-cache.ts` run by each `next start` command, and Playwright's output in `.gitignore` and the lint ignores. Extend the `test` script to `vitest run`, `next build` and `playwright test`.
   - First check that `API_URL=http://127.0.0.1:4010/empty` reaches the fake API's `/empty/posts`; if the client drops the path, use a second fake API port instead (design.md §7).
   - One smoke test: each of the three `next start` servers answers `/` (any status) and the fake API answers `/__requests`.
   - Verify: `npm test -w web` builds once and passes. Breaking a fixture's type (a number for `title`) fails `npm run typecheck`; revert.

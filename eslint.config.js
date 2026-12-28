@@ -15,6 +15,10 @@ export default defineConfig(
     // Next's build output and its generated type file.
     'web/.next/',
     'web/next-env.d.ts',
+    // Playwright output.
+    'web/test-results/',
+    'web/playwright-report/',
+    'web/blob-report/',
     // Generated from api/openapi.yaml; never edited by hand.
     'web/src/api/gen/',
   ]),
