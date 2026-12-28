@@ -705,6 +705,34 @@ describe('GET /studio/posts sorting', () => {
   });
 });
 
+describe('GET /studio/posts cursor scope', () => {
+  it('accepts a cursor from the default list on the same list with the defaults written out', async () => {
+    const ids = await insertPostsUpdatedInOrder(3);
+    const { app } = setup();
+    const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?limit=2' })).json<StudioPage>().nextCursor;
+
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?sort=updatedAt&order=desc&limit=2&cursor=${String(cursor)}` });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<StudioPage>().items.map((item) => item.id)).toEqual([ids[0]]);
+  });
+
+  it('rejects a public list cursor on the studio list, and a studio cursor on the public list', async () => {
+    const { app } = setup();
+    for (const slug of ['a', 'b']) {
+      const post = await createPost(app, { slug });
+      await app.inject({ method: 'PUT', url: `/studio/posts/${String(post.id)}/publication` });
+    }
+    const publicCursor = (await app.inject({ method: 'GET', url: '/posts?limit=1' })).json<StudioPage>().nextCursor;
+    const studioCursor = (await app.inject({ method: 'GET', url: '/studio/posts?sort=publishedAt&limit=1' })).json<StudioPage>().nextCursor;
+    expect(publicCursor).toEqual(expect.any(String));
+    expect(studioCursor).toEqual(expect.any(String));
+
+    expectValidationProblem(await app.inject({ method: 'GET', url: `/studio/posts?sort=publishedAt&cursor=${String(publicCursor)}` }), ['cursor']);
+    expectValidationProblem(await app.inject({ method: 'GET', url: `/posts?cursor=${String(studioCursor)}` }), ['cursor']);
+  });
+});
+
 describe('GET /studio/posts/{id}', () => {
   it('returns the post', async () => {
     const { app } = setup();

@@ -72,7 +72,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
 
 ## 6. Shared cursor rules and docs
 
-- [ ] 6.1 Guard tests for the rules that span the options, and the docs. Each test may pass at once, because 2.2 to 5.2 built the scope; prove each can fail by breaking the code it guards, and say so in the commit:
+- [x] 6.1 Guard tests for the rules that span the options, and the docs. Each test may pass at once, because 2.2 to 5.2 built the scope; prove each can fail by breaking the code it guards, and say so in the commit:
   - a cursor from `GET /studio/posts` sent to `?sort=updatedAt&order=desc`: 200 with the next page ("Defaults are the same query"); fails when the scope uses the raw query instead of filled-in defaults
   - a cursor from `GET /posts` sent to `GET /studio/posts`, and one from `GET /studio/posts` sent to `GET /posts`: 400 naming `cursor`; fails when either route skips the scope check
 
