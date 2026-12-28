@@ -45,7 +45,6 @@ test('a post without a title is named by its date, in italics and muted, with it
   const draftLink = draft.getByRole('link', { name: 'Untitled: 27 December 2026' });
   await expect(draftLink).toHaveText('Untitled: 27 December 2026');
   await expect(draftLink).toHaveAttribute('href', `/posts/${posts.untitledDraft.id}`);
-  await expect(draft).toContainText('sea-walk');
   await expect(items.nth(1).getByRole('link', { name: 'Untitled: 5 January 2027' })).toBeVisible();
 
   // The same colour as any muted text, and italic, so it differs by more than colour.
@@ -58,6 +57,23 @@ test('a post without a title is named by its date, in italics and muted, with it
   const styleOf = (link: typeof draftLink) =>
     link.evaluate((el) => ({ color: getComputedStyle(el).color, fontStyle: getComputedStyle(el).fontStyle }));
   expect(await styleOf(draftLink)).toEqual({ color: muted, fontStyle: 'italic' });
+
+  // "Untitled: " is for screen readers only: in the accessible name, not on screen.
+  const prefix = draftLink.getByText('Untitled:');
+  expect(
+    await prefix.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { position: style.position, width: style.width, height: style.height, overflow: style.overflow };
+    }),
+  ).toEqual({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' });
+
+  // The slug comes right after the link, in the muted colour.
+  expect(
+    await draftLink.evaluate((el) => {
+      const next = el.nextElementSibling;
+      return next && { text: next.textContent, color: getComputedStyle(next).color };
+    }),
+  ).toEqual({ text: 'sea-walk', color: muted });
 
   const hello = items.nth(2).getByRole('link', { name: 'Hello', exact: true });
   const helloStyle = await styleOf(hello);

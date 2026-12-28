@@ -976,6 +976,8 @@ describe('PATCH /studio/posts/{id} errors leave the post unchanged', () => {
   it.each([
     [{ slug: 'Bad Slug' }, ['slug']],
     [{ title: '   ' }, ['title']],
+    [{ title: '' }, ['title']],
+    [{ title: 42 }, ['title']],
     [{ slug: null }, ['slug']],
     [{ body: null }, ['body']],
     [{ body: 42 }, ['body']],

@@ -115,7 +115,7 @@ describe('GET /posts/{slug}', () => {
 });
 
 interface Page {
-  items: { slug: string; title: string; publishedAt: string; tags: { slug: string; name: string }[] }[];
+  items: { slug: string; title: string | null; publishedAt: string; tags: { slug: string; name: string }[] }[];
   nextCursor: string | null;
 }
 

@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The home page lists published posts
-`/` SHALL show the first page of `GET /posts` as a list, newest first: for each post its title as a link to `/posts/{slug}`, its publication date and its tag names. The page SHALL have one `h1`. With no published posts it SHALL say there are no posts yet. Drafts SHALL never appear. Query parameters other than `cursor` (for example `utm_source` or `fbclid` added by a sharing site) SHALL be ignored and SHALL NOT be sent to the API.
+`/` SHALL show the first page of `GET /posts` as a list, newest first: for each post its title as a link to `/posts/{slug}`, its publication date and its tag names; an untitled post as in "An untitled post is named by its date". The page SHALL have one `h1`. With no published posts it SHALL say there are no posts yet. Drafts SHALL never appear. Query parameters other than `cursor` (for example `utm_source` or `fbclid` added by a sharing site) SHALL be ignored and SHALL NOT be sent to the API.
 
 #### Scenario: Two published posts
 - **WHEN** the API lists "Second post" published on 5 Jan 2027 and "First post" published on 1 Jan 2027
@@ -22,7 +22,7 @@
 - **THEN** the site responds 200 with the first page, and the API receives `GET /posts` with no `utm_source`
 
 ### Requirement: A post page shows one published post
-`/posts/{slug}` SHALL show the post the API returns for `GET /posts/{slug}`: its title as the page's only `h1`, its publication date, its tag names and its body rendered as Markdown. The page SHALL have a link back to `/`. When the API answers 404 or 414 for the slug, the site SHALL respond 404 with the 404 page.
+`/posts/{slug}` SHALL show the post the API returns for `GET /posts/{slug}`: its title as the page's only `h1`, its publication date, its tag names and its body rendered as Markdown; a post without a title SHALL follow "An untitled post is named by its date". The page SHALL have a link back to `/`. When the API answers 404 or 414 for the slug, the site SHALL respond 404 with the 404 page.
 
 #### Scenario: Published post
 - **WHEN** the API returns the post "Hello world" for the slug `hello-world`
