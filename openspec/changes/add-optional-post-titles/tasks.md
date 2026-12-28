@@ -33,7 +33,7 @@ The order keeps every commit type-checking: `title` becomes `string | null` in t
 
 ## 4. The studio list
 
-- [ ] 4.1 Untitled posts stand out in the studio list (design.md §4 and §5). Start with a failing Playwright test in `studio/e2e/list.test.ts`: the fake API lists a draft with `title` null, `publishedAt` null, `createdAt` `2026-12-27T23:30:00.000Z` and slug `sea-walk`, and a post titled "Hello"; the draft's link reads "27 December 2026", has the accessible name "Untitled: 27 December 2026", and is followed by `sea-walk`. Then add tests:
+- [x] 4.1 Untitled posts stand out in the studio list (design.md §4 and §5). Start with a failing Playwright test in `studio/e2e/list.test.ts`: the fake API lists a draft with `title` null, `publishedAt` null, `createdAt` `2026-12-27T23:30:00.000Z` and slug `sea-walk`, and a post titled "Hello"; the draft's link reads "27 December 2026", has the accessible name "Untitled: 27 December 2026", and is followed by `sea-walk`. Then add tests:
   - the untitled link's computed `font-style` is `italic` and its colour equals that of a `text-muted-foreground` element; "Hello" is upright, not that colour, its accessible name is "Hello", and its row shows no slug
   - an untitled post with `createdAt` 1 January 2027 and `publishedAt` 5 January 2027 reads "5 January 2027"
   - at 375 CSS pixels an untitled post with a 100-character slug doesn't make the page scroll sideways (extend the data of the phone-width test in `studio/e2e/layout.test.ts`)

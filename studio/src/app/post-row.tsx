@@ -1,6 +1,6 @@
 import type { StudioPostSummary } from '@mandrii/api-client';
 import Link from 'next/link';
-import { formatDateTime, postDate } from '../format/date.ts';
+import { formatDate, formatDateTime, postDate, untitledDate } from '../format/date.ts';
 import { listHref, type ListQuery } from '../list/query.ts';
 
 const statusWords = { draft: 'Draft', published: 'Published' } as const;
@@ -24,13 +24,21 @@ export function PostRow({ post, query }: Readonly<{ post: StudioPostSummary; que
       <div className={line}>
         {/* No prefetch: /posts/{id} is a 404 until the editor change builds it. */}
         {/* Long words (a pasted URL, a 60-letter word) wrap instead of widening the page. */}
+        {/* A post without a title is named by its date: italic and muted, so it differs from a
+            title by more than colour, announced as untitled, and followed by its slug. */}
         <Link
-          className={`min-w-0 text-lg/[1.3] font-semibold wrap-anywhere ${touch}`}
+          className={`min-w-0 text-lg/[1.3] font-semibold wrap-anywhere ${touch}${post.title === null ? ' text-muted-foreground italic' : ''}`}
           href={`/posts/${encodeURIComponent(post.id)}`}
           prefetch={false}
         >
-          {post.title}
+          {post.title ?? (
+            <>
+              <span className="sr-only">Untitled: </span>
+              {formatDate(untitledDate(post))}
+            </>
+          )}
         </Link>
+        {post.title === null && <span className="min-w-0 text-sm text-muted-foreground wrap-anywhere">{post.slug}</span>}
         <span className={`rounded-full px-2 text-sm font-semibold ${statusColours[post.status]}`}>
           {statusWords[post.status]}
         </span>

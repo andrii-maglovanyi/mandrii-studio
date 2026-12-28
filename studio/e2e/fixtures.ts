@@ -57,6 +57,39 @@ export const posts = {
     createdAt: '2026-12-21T09:00:00.000Z',
     updatedAt: '2026-12-22T09:00:00.000Z',
   },
+  // Posts without a title, named by their London date: a draft by its creation day
+  // (23:30 UTC is still the 27th in winter), a published post by its publication day.
+  untitledDraft: {
+    id: '00000000-0000-4000-8000-000000000005',
+    title: null,
+    slug: 'sea-walk',
+    status: 'draft',
+    publishedAt: null,
+    tags: [],
+    createdAt: '2026-12-27T23:30:00.000Z',
+    updatedAt: '2026-12-28T08:00:00.000Z',
+  },
+  untitledPublished: {
+    id: '00000000-0000-4000-8000-000000000006',
+    title: null,
+    slug: 'new-year',
+    status: 'published',
+    publishedAt: '2027-01-05T09:00:00.000Z',
+    tags: [],
+    createdAt: '2027-01-01T09:00:00.000Z',
+    updatedAt: '2027-01-05T09:00:00.000Z',
+  },
+  // The longest slug a post can have, for phone widths.
+  untitledLong: {
+    id: '00000000-0000-4000-8000-000000000007',
+    title: null,
+    slug: `${'a'.repeat(49)}-${'b'.repeat(50)}`,
+    status: 'draft',
+    publishedAt: null,
+    tags: [],
+    createdAt: '2026-12-23T09:00:00.000Z',
+    updatedAt: '2026-12-23T09:00:00.000Z',
+  },
 } satisfies Record<string, StudioPostSummary>;
 
 /**
@@ -82,7 +115,9 @@ export const pages = {
   // Sorted by first publication: a never-published draft says so.
   'sort=publishedAt': { items: [posts.hello, posts.plans], nextCursor: null },
   // The phone-width scenario.
-  'tag=long': { items: [posts.long, posts.hello], nextCursor: 'long-2' },
+  'tag=long': { items: [posts.long, posts.untitledLong, posts.hello], nextCursor: 'long-2' },
+  // The untitled-post scenarios.
+  'tag=untitled': { items: [posts.untitledDraft, posts.untitledPublished, posts.hello], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;
 
 export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;

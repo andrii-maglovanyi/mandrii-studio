@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, postDate } from './date.ts';
+import { formatDate, formatDateTime, postDate, untitledDate } from './date.ts';
 
 describe('formatDateTime', () => {
   it('shows London time in winter (GMT)', () => {
@@ -12,6 +12,28 @@ describe('formatDateTime', () => {
 
   it('uses 24-hour time with leading zeros', () => {
     expect(formatDateTime('2026-01-05T08:05:00.000Z')).toBe('5 Jan 2026, 08:05');
+  });
+});
+
+describe('formatDate', () => {
+  it('gives the London day with the full month name in winter (GMT)', () => {
+    expect(formatDate('2026-12-27T23:30:00.000Z')).toBe('27 December 2026');
+  });
+
+  it('gives the next London day in summer (BST)', () => {
+    expect(formatDate('2026-06-30T23:30:00.000Z')).toBe('1 July 2026');
+  });
+});
+
+describe('untitledDate', () => {
+  it('is the creation time of a post never published', () => {
+    expect(untitledDate({ createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('2026-12-27T23:30:00.000Z');
+  });
+
+  it('is the first publication time once a post has one', () => {
+    expect(untitledDate({ createdAt: '2027-01-01T09:00:00.000Z', publishedAt: '2027-01-05T09:00:00.000Z' })).toBe(
+      '2027-01-05T09:00:00.000Z',
+    );
   });
 });
 

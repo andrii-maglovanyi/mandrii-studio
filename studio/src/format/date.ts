@@ -17,6 +17,21 @@ export function formatDateTime(iso: string): string {
   return londonDateTime.format(new Date(iso));
 }
 
+const londonDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Europe/London' });
+
+/** `2026-12-27T23:30:00.000Z` → `27 December 2026`: the day an untitled post is named by. */
+export function formatDate(iso: string): string {
+  return londonDate.format(new Date(iso));
+}
+
+/**
+ * The date a post without a title is named by: when it was first published, or created
+ * if it never was. An unpublished post keeps its first publication date.
+ */
+export function untitledDate(post: Pick<StudioPostSummary, 'createdAt' | 'publishedAt'>): string {
+  return post.publishedAt ?? post.createdAt;
+}
+
 export type PostDate = { label: 'Updated' | 'Created' | 'First published'; iso: string } | { label: 'Not published' };
 
 /**

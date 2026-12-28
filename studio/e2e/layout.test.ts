@@ -7,21 +7,25 @@ test.use({ javaScriptEnabled: false });
 test.describe('at 375 CSS pixels wide', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('nothing scrolls sideways, and each post shows its title, status, date and tags', async ({ page }) => {
+  test('nothing scrolls sideways, and each post shows its title (or date and slug), status, date and tags', async ({ page }) => {
     await page.goto('/?tag=long');
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 
     const shown = [
-      { post: posts.long, status: 'Draft', date: 'Updated 22 Dec 2026, 09:00' },
-      { post: posts.hello, status: 'Published', date: 'Updated 27 Dec 2026, 23:30' },
+      { post: posts.long, name: posts.long.title, status: 'Draft', date: 'Updated 22 Dec 2026, 09:00' },
+      { post: posts.untitledLong, name: 'Untitled: 23 December 2026', status: 'Draft', date: 'Updated 23 Dec 2026, 09:00' },
+      { post: posts.hello, name: posts.hello.title, status: 'Published', date: 'Updated 27 Dec 2026, 23:30' },
     ];
     const items = page.locator('main ol > li');
     await expect(items).toHaveCount(shown.length);
-    for (const [i, { post, status, date }] of shown.entries()) {
+    for (const [i, { post, name, status, date }] of shown.entries()) {
       const item = items.nth(i);
-      await expect(item.getByRole('link', { name: post.title })).toBeInViewport();
+      // Three rows are taller than the screen: bring each one into view first.
+      await item.scrollIntoViewIfNeeded();
+      await expect(item.getByRole('link', { name })).toBeInViewport();
+      if (post.title === null) await expect(item.getByText(post.slug)).toBeInViewport();
       await expect(item.getByText(status, { exact: true })).toBeVisible();
       await expect(item.getByText(date)).toBeVisible();
       for (const tag of post.tags) {
