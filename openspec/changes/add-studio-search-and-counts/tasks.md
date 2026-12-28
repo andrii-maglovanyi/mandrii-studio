@@ -56,7 +56,7 @@ Every task that changes a route or schema also regenerates the contract and the 
 
 ## 3. Integration and backlog
 
-- [ ] 3.1 In `docs/backlog.md`, remove roadmap item 1 (this change) and renumber the rest, and extend "Studio list indexes" with the search case from design.md §7 (generated folded column, `pg_trgm` GIN index, `strpos` to `LIKE` with escaped wildcards). Verify: `npm test`, `npm run lint`, `npm run typecheck`, `npm audit --audit-level=high` and `openspec validate add-studio-search-and-counts --strict` pass under Node 26; `npm run typecheck -w studio` passes with the regenerated client; `git diff main -- api/openapi.yaml` shows only the `q` parameter, the counts operation and the `StudioPostCounts` component.
+- [x] 3.1 In `docs/backlog.md`, remove roadmap item 1 (this change) and renumber the rest, and extend "Studio list indexes" with the search case from design.md §7 (generated folded column, `pg_trgm` GIN index, `strpos` to `LIKE` with escaped wildcards). Verify: `npm test`, `npm run lint`, `npm run typecheck`, `npm audit --audit-level=high` and `openspec validate add-studio-search-and-counts --strict` pass under Node 26; `npm run typecheck -w studio` passes with the regenerated client; `git diff main -- api/openapi.yaml` shows only the `q` parameter, the counts operation and the `StudioPostCounts` component.
 
 ## Workflow follow-up
 
