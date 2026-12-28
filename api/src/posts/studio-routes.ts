@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
 import { operation } from '../openapi/operations.js';
@@ -26,9 +27,13 @@ const defaultLimit = 20;
 /**
  * The list a studio cursor belongs to: every option that shapes the list, with
  * defaults filled in, so a cursor only works on the same query (design.md §4).
+ * A search adds the SHA-256 of `q` exactly as sent (add-studio-search-and-counts
+ * design.md §5): it keeps the cursor short, and without `q` the scope, and so
+ * every cursor issued before, is unchanged.
  */
-function studioScope(query: { status?: string; tag?: string; sort: string; order: string }): string {
-  return `studio:${query.status ?? ''}:${query.tag ?? ''}:${query.sort}:${query.order}`;
+function studioScope(query: { status?: string; tag?: string; q?: string; sort: string; order: string }): string {
+  const scope = `studio:${query.status ?? ''}:${query.tag ?? ''}:${query.sort}:${query.order}`;
+  return query.q === undefined ? scope : `${scope}:${createHash('sha256').update(query.q).digest('base64url')}`;
 }
 
 /**

@@ -121,13 +121,25 @@ curl -s 'http://127.0.0.1:3000/posts?limit=2&cursor=eyJzIjoicG9zdHMiLC...'
 |---|---|---|
 | `status` | `draft` or `published` (an unpublished post is a draft) | every status |
 | `tag` | a tag slug, such as `go`; a tag no post carries gives an empty list | any tags |
+| `q` | words to find in the title or body, 1 to 100 characters (see below) | no search |
 | `sort` | `updatedAt`, `createdAt` or `publishedAt` | `updatedAt` |
 | `order` | `desc` (newest first) or `asc` | `desc` |
 
 - Sorted by `publishedAt`, posts never published come last in both orders. An unpublished post keeps its date.
-- A cursor works only with the same `status`, `tag`, `sort` and `order` it came from (leaving a parameter out and sending its default are the same). Anything else gets 400 naming `cursor`.
+- A cursor works only with the same `status`, `tag`, `q`, `sort` and `order` it came from (leaving a parameter out and sending its default are the same; `q` must be the exact same text, so `q=Sea` and `q=sea` don't share cursors). Anything else gets 400 naming `cursor`.
 - A bad value, a parameter sent twice or an unknown parameter gets 400 naming it.
 - A post that exists for the whole walk and isn't changed (tags included), deleted, published or unpublished shows up exactly once. Editing a post moves it to the top of the default order.
+
+Search with `q`:
+
+- `q` is split at whitespace, and every word must appear somewhere in the post's title or body, as part of a word or a whole one: `q=міст` finds "містом", and `q=sea%20trip` finds "trip to the sea". An untitled post is found by its body. Results keep the chosen sort.
+- Only case is ignored (`q=КИЄВІ` finds "Києві", `q=STRASSE` finds "Straße"), and the apostrophes `'`, `’` and `ʼ` match each other. Every other difference counts: і/ї, г/ґ, е/є, и/й and e/é are different letters.
+- `%`, `_` and other characters are plain text, not wildcards. `q` matches the stored Markdown, link URLs included.
+- An empty or blank `q`, one over 100 characters, one with NUL or `q` sent twice gets 400 naming `q`.
+
+```sh
+curl -s 'http://127.0.0.1:3000/studio/posts?q=%D0%BC%D1%96%D1%81%D1%82%20sea&status=draft'   # q=міст sea
+```
 
 ```sh
 curl -s 'http://127.0.0.1:3000/studio/posts?status=draft&tag=go&sort=createdAt&order=asc&limit=10'

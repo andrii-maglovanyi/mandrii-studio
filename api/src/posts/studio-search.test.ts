@@ -281,3 +281,37 @@ describe('studio search ignores case only', () => {
     expect(await idsFor(setup(), q('café'))).toEqual([accented]);
   });
 });
+
+describe('a cursor and the search', () => {
+  async function cursorOf(app: ReturnType<typeof setup>, query: string): Promise<string> {
+    const page = (await search(app, `${query}&limit=1`)).json<Page>();
+    if (page.nextCursor === null) throw new Error(`no next page for ${query}`);
+    return encodeURIComponent(page.nextCursor);
+  }
+
+  function expectCursorRejected(res: LightMyRequestResponse) {
+    expect(res.statusCode, res.body).toBe(400);
+    expect(res.json<{ errors?: { field: string }[] }>().errors?.map((e) => e.field)).toEqual(['cursor']);
+  }
+
+  it('works only with the same q', async () => {
+    await insertPost('sea trip', '');
+    await insertPost('sea trip', '');
+    const app = setup();
+    const cursor = await cursorOf(app, 'q=sea');
+
+    expect((await search(app, `q=sea&limit=1&cursor=${cursor}`)).statusCode).toBe(200);
+    for (const other of ['q=trip&', 'q=Sea&', '']) {
+      expectCursorRejected(await search(app, `${other}limit=1&cursor=${cursor}`));
+    }
+  });
+
+  it('from a list without a search is rejected with one', async () => {
+    await insertPost('sea', '');
+    await insertPost('sea', '');
+    const app = setup();
+    const page = (await search(app, 'limit=1')).json<Page>();
+
+    expectCursorRejected(await search(app, `q=sea&limit=1&cursor=${encodeURIComponent(page.nextCursor ?? '')}`));
+  });
+});

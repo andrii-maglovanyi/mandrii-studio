@@ -32,7 +32,7 @@ Every task that changes a route or schema also regenerates the contract and the 
   - їжак, ґанок, єнот and йти are not found by `іжак`, `ганок`, `енот` and `ити`, and each is found by its own spelling ("Ukrainian letters stay distinct"); `q=café` finds "café" and not "cafe" ("Accents count"). These pass at once, so they are guards. Prove them with two mutations of the fold: stripping combining marks (`regexp_replace(normalize(x, NFD), '[\u0300-\u036f]', '', 'g')`) must break ї, й and é; `translate(x, 'ґє', 'ге')` must break ґ and є (they are separate letters with no decomposition, so mark stripping can't merge them).
 
   Verify: tests pass, and each guard above fails on its own mutation.
-- [ ] 1.4 `q` in the cursor scope (design.md §5). Start with a failing test: a `nextCursor` from `q=sea` sent with `q=trip`, with `q=Sea` and with no `q` gets 400 naming `cursor` ("Cursor from another search"). Append `:<sha256 base64url of q as sent>` to `studioScope` only when `q` is present, using `node:crypto`. Then add tests:
+- [x] 1.4 `q` in the cursor scope (design.md §5). Start with a failing test: a `nextCursor` from `q=sea` sent with `q=trip`, with `q=Sea` and with no `q` gets 400 naming `cursor` ("Cursor from another search"). Append `:<sha256 base64url of q as sent>` to `studioScope` only when `q` is present, using `node:crypto`. Then add tests:
   - a cursor from `GET /studio/posts` sent with `q=sea`: 400 naming `cursor` ("Cursor without a search sent with one")
   - in `api/src/posts/cursor.test.ts`, the longest scope, `studio:published:<100-character tag>:publishedAt:desc:<43-character hash>`, encodes to at most 400 characters and round-trips (a guard: prove it by shrinking the limit below the measured 351)
 

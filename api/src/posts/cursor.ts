@@ -10,7 +10,7 @@
 
 import type { DatedPosition, Position } from './store.js';
 
-/** Longer input can't be a cursor: the longest scope, a studio list with a 100-character tag, gives about 290. */
+/** Longer input can't be a cursor: the longest scope, a studio search with a 100-character tag, gives 351. */
 const maxLength = 400;
 const base64url = /^[A-Za-z0-9_-]+$/;
 // Years 0001 to 9999: Postgres rejects year 0000, which JavaScript's Date accepts.
