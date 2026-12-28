@@ -44,9 +44,9 @@ export interface PageRequest {
 }
 
 /** A page of a public list. `next` is where the page ends, or null when nothing follows. */
-export interface Page<T> {
+export interface Page<T, P extends Position = DatedPosition> {
   items: T[];
-  next: DatedPosition | null;
+  next: P | null;
 }
 
 /** What a visitor sees of one published post: the summary plus the body. */
@@ -68,6 +68,9 @@ export interface Post {
   createdAt: string;
   updatedAt: string;
 }
+
+/** A post in the owner's list: everything but the body. */
+export type StudioPostSummary = Omit<Post, 'body'>;
 
 export interface NewPost {
   title: string;
@@ -91,8 +94,8 @@ export type SetTagsResult =
 
 /** Storage boundary for posts. The routes see only this; postgres-store.ts implements it. */
 export interface PostStore {
-  /** All posts, oldest first. */
-  list(): Promise<Post[]>;
+  /** A page of the owner's list: posts of every status, without their bodies. */
+  listStudioPosts(): Promise<Page<StudioPostSummary, Position>>;
   get(id: string): Promise<Post | undefined>;
   /** Resolves false when no post has that id. */
   remove(id: string): Promise<boolean>;

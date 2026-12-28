@@ -1,6 +1,6 @@
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
-import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, TagRef } from './store.js';
+import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostSummary, TagRef } from './store.js';
 
 // Ids are UUIDs, and the API only hands out the lowercase form. Anything else
 // can't be a post, so it's "not found" without a query: Postgres would reject
@@ -21,6 +21,7 @@ const tagsColumn = sql<TagRef[]>`COALESCE(
    WHERE pt.post_id = posts.id),
   '[]'::json)`.as('tags');
 const selection = [...columns, tagsColumn] as const;
+const summaryColumns = columns.filter((column) => column !== 'body');
 
 type Row = Pick<Selectable<PostsTable>, (typeof columns)[number]> & { tags: TagRef[] };
 
@@ -30,6 +31,19 @@ function toPost(row: Row): Post {
     title: row.title,
     slug: row.slug,
     body: row.body,
+    status: row.status,
+    publishedAt: row.published_at?.toISOString() ?? null,
+    tags: row.tags,
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
+function toSummary(row: Omit<Row, 'body'>): StudioPostSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
     status: row.status,
     publishedAt: row.published_at?.toISOString() ?? null,
     tags: row.tags,
@@ -157,10 +171,16 @@ class TagNameTaken extends Error {}
 /** Posts in Postgres (design.md §6). Writes of an existing post hold its row lock. */
 export function createPostgresPostStore(db: Kysely<Database>): PostStore {
   return {
-    async list() {
+    async listStudioPosts() {
+      // No body: up to 100 000 characters per post that the list doesn't show.
       // id breaks ties between posts created in the same transaction.
-      const rows = await db.selectFrom('posts').select(selection).orderBy('created_at').orderBy('id').execute();
-      return rows.map(toPost);
+      const rows = await db
+        .selectFrom('posts')
+        .select([...summaryColumns, tagsColumn])
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return { items: rows.map(toSummary), next: null };
     },
 
     async get(id) {

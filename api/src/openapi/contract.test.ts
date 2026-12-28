@@ -104,9 +104,9 @@ describe('named components', () => {
   it('references shared shapes inside other components', () => {
     const schemas = components() as Record<string, { properties?: Record<string, { items?: unknown }> } | undefined>;
     const itemsOf = (name: string, property: string) => schemas[name]?.properties?.[property]?.items;
-    expect(itemsOf('PostList', 'items')).toEqual({ $ref: '#/components/schemas/Post' });
+    expect(itemsOf('StudioPostPage', 'items')).toEqual({ $ref: '#/components/schemas/StudioPostSummary' });
     expect(itemsOf('PostPage', 'items')).toEqual({ $ref: '#/components/schemas/PostSummary' });
-    for (const name of ['Post', 'PostSummary', 'PublicPost']) {
+    for (const name of ['Post', 'StudioPostSummary', 'PostSummary', 'PublicPost']) {
       expect(itemsOf(name, 'tags'), `${name}.tags`).toEqual({ $ref: '#/components/schemas/Tag' });
     }
   });
@@ -154,11 +154,12 @@ describe('named components', () => {
       'NewPost',
       'Post',
       'PostChanges',
-      'PostList',
       'PostPage',
       'PostSummary',
       'Problem',
       'PublicPost',
+      'StudioPostPage',
+      'StudioPostSummary',
       'Tag',
       'TagList',
       'TagsUpdate',

@@ -20,6 +20,11 @@ function setup() {
   return { app, store };
 }
 
+/** The ids of the stored posts, read through the store's list. */
+async function storedIds(store: PostStore): Promise<string[]> {
+  return (await store.listStudioPosts()).items.map((post) => post.id);
+}
+
 const isoTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 const validPost = { title: 'Hello world', slug: 'hello-world', body: 'First post.' };
@@ -113,7 +118,7 @@ describe('POST /studio/posts', () => {
       const { app, store } = setup();
       const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: payload as object });
       expectValidationProblem(res, fields);
-      expect(await store.list()).toEqual([]);
+      expect(await storedIds(store)).toEqual([]);
     }
 
     it('lists each missing field for an empty object', async () => {
@@ -182,7 +187,7 @@ describe('POST /studio/posts', () => {
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Conflict', status: 409 });
     expect(res.json<ProblemBody>().detail).toContain('hello-world');
-    expect(await store.list()).toEqual([first.json()]);
+    expect(await storedIds(store)).toEqual([first.json<{ id: string }>().id]);
   });
 
   it('rejects a JSON content type with an empty body with 400 problem+json', async () => {
@@ -196,7 +201,7 @@ describe('POST /studio/posts', () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
-    expect(await store.list()).toEqual([]);
+    expect(await storedIds(store)).toEqual([]);
   });
 
   it('rejects malformed JSON with 400 problem+json', async () => {
@@ -212,7 +217,7 @@ describe('POST /studio/posts', () => {
     expect(res.statusCode).toBe(400);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(res.json()).toMatchObject({ type: 'about:blank', title: 'Bad Request', status: 400 });
-    expect(await store.list()).toEqual([]);
+    expect(await storedIds(store)).toEqual([]);
   });
 });
 
@@ -230,7 +235,30 @@ describe('GET /studio/posts', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
-    expect(res.json()).toEqual({ items: [] });
+    expect(res.json()).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('lists each post as the post without its body, and no next page', async () => {
+    const { app } = setup();
+    const created = await createPost(app, { body: 'A long body the list leaves out.' });
+    const { body, ...withoutBody } = (await app.inject({ method: 'GET', url: `/studio/posts/${String(created.id)}` })).json<
+      Record<string, unknown>
+    >();
+
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
+
+    expect(body).toBe('A long body the list leaves out.');
+    expect(res.json()).toEqual({ items: [withoutBody], nextCursor: null });
+    expect(Object.keys(withoutBody).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'createdAt',
+      'id',
+      'publishedAt',
+      'slug',
+      'status',
+      'tags',
+      'title',
+      'updatedAt',
+    ]);
   });
 
   it('lists posts oldest first', async () => {
@@ -241,7 +269,7 @@ describe('GET /studio/posts', () => {
     const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ items: [a, b] });
+    expect(res.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toEqual([a.id, b.id]);
   });
 });
 
@@ -307,7 +335,8 @@ describe('DELETE /studio/posts/{id}', () => {
     expect(res.statusCode).toBe(204);
     expect(res.body).toBe('');
     expectNotFoundProblem(await app.inject({ method: 'GET', url }));
-    expect((await app.inject({ method: 'GET', url: '/studio/posts' })).json()).toEqual({ items: [keep] });
+    const listed = (await app.inject({ method: 'GET', url: '/studio/posts' })).json<{ items: { id: string }[] }>();
+    expect(listed.items.map((item) => item.id)).toEqual([keep.id]);
     expectNotFoundProblem(await app.inject({ method: 'DELETE', url }));
   });
 
@@ -483,9 +512,12 @@ describe('internal fields never leave the server', () => {
   // between that field and the client.
   function leakyStore(): PostStore {
     const inner = createPostgresPostStore(testDatabase());
-    const withNote = (post: Post): Post => Object.assign({ internalNote: 'do not publish' }, post);
+    const withNote = <T extends object>(post: T): T => Object.assign({ internalNote: 'do not publish' }, post);
     return {
-      list: async () => (await inner.list()).map(withNote),
+      listStudioPosts: async () => {
+        const page = await inner.listStudioPosts();
+        return { ...page, items: page.items.map(withNote) };
+      },
       get: async (id) => {
         const post = await inner.get(id);
         return post && withNote(post);
@@ -664,7 +696,7 @@ describe('the NUL character', () => {
     expectValidationProblem(res, ['title']);
     expect(messageFor(res, 'title')).toContain('NUL');
     const list = await app.inject({ method: 'GET', url: '/studio/posts' });
-    expect(list.json()).toEqual({ items: [] });
+    expect(list.json()).toEqual({ items: [], nextCursor: null });
   });
 
   it('PATCH with a body containing NUL gives 400 naming body, and the post is unchanged', async () => {

@@ -4,7 +4,7 @@ import { operation } from '../openapi/operations.js';
 import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
 import { type FieldError, sendRejectedProblem } from '../problem.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostListResponse, PostResponse, TagsBody } from './schemas.js';
+import { IdParams, NewPostBody, PostChangesBody, PostResponse, StudioPostPageResponse, TagsBody } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -56,10 +56,13 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
     {
       schema: {
         ...operation('listStudioPosts', 'studio', 'List every post, drafts included'),
-        response: { 200: json('Every post, drafts included, oldest first.', PostListResponse), ...errors() },
+        response: { 200: json('Every post, drafts included, without bodies, oldest first.', StudioPostPageResponse), ...errors() },
       },
     },
-    async () => ({ items: await store.list() }),
+    async () => {
+      const page = await store.listStudioPosts();
+      return { items: page.items, nextCursor: null };
+    },
   );
 
   app.get(

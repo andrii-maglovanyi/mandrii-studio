@@ -13,7 +13,18 @@ export type Post = {
     id: string;
     title: string;
     slug: string;
+    status: 'draft' | 'published';
+    publishedAt: string | null;
+    tags: Array<Tag>;
+    createdAt: string;
+    updatedAt: string;
     body: string;
+};
+
+export type StudioPostSummary = {
+    id: string;
+    title: string;
+    slug: string;
     status: 'draft' | 'published';
     publishedAt: string | null;
     tags: Array<Tag>;
@@ -21,8 +32,9 @@ export type Post = {
     updatedAt: string;
 };
 
-export type PostList = {
-    items: Array<Post>;
+export type StudioPostPage = {
+    items: Array<StudioPostSummary>;
+    nextCursor: string | null;
 };
 
 export type PostSummary = {
@@ -265,9 +277,9 @@ export type ListStudioPostsError = ListStudioPostsErrors[keyof ListStudioPostsEr
 
 export type ListStudioPostsResponses = {
     /**
-     * Every post, drafts included, oldest first.
+     * Every post, drafts included, without bodies, oldest first.
      */
-    200: PostList;
+    200: StudioPostPage;
 };
 
 export type ListStudioPostsResponse = ListStudioPostsResponses[keyof ListStudioPostsResponses];

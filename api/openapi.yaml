@@ -38,7 +38,47 @@ components:
         - id
         - title
         - slug
+        - status
+        - publishedAt
+        - tags
+        - createdAt
+        - updatedAt
         - body
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        slug:
+          type: string
+        status:
+          enum:
+            - draft
+            - published
+        publishedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        body:
+          type: string
+      additionalProperties: false
+    StudioPostSummary:
+      type: object
+      required:
+        - id
+        - title
+        - slug
         - status
         - publishedAt
         - tags
@@ -50,8 +90,6 @@ components:
         title:
           type: string
         slug:
-          type: string
-        body:
           type: string
         status:
           enum:
@@ -73,15 +111,20 @@ components:
           type: string
           format: date-time
       additionalProperties: false
-    PostList:
+    StudioPostPage:
       type: object
       required:
         - items
+        - nextCursor
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Post"
+            $ref: "#/components/schemas/StudioPostSummary"
+        nextCursor:
+          anyOf:
+            - type: string
+            - type: "null"
       additionalProperties: false
     PostSummary:
       type: object
@@ -464,11 +507,11 @@ paths:
       description: Intended for owner use; currently unauthenticated.
       responses:
         "200":
-          description: Every post, drafts included, oldest first.
+          description: Every post, drafts included, without bodies, oldest first.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PostList"
+                $ref: "#/components/schemas/StudioPostPage"
         default:
           description: Any other error, such as 500 when the server fails.
           content:

@@ -60,23 +60,29 @@ export const TagRefResponse = Type.Object({ slug: Type.String(), name: Type.Stri
  * of `const`): the serializer would write the constant whatever the handler
  * returned.
  */
-export const PostResponse = Type.Object(
-  {
-    id: Type.String(),
-    title: Type.String(),
-    slug: Type.String(),
-    body: Type.String(),
-    status: Type.Enum(['draft', 'published']),
-    publishedAt: Type.Union([Timestamp, Type.Null()]),
-    tags: Type.Array(TagRefResponse),
-    createdAt: Timestamp,
-    updatedAt: Timestamp,
-  },
-  { additionalProperties: false },
-);
+const ownerPostFields = {
+  id: Type.String(),
+  title: Type.String(),
+  slug: Type.String(),
+  status: Type.Enum(['draft', 'published']),
+  publishedAt: Type.Union([Timestamp, Type.Null()]),
+  tags: Type.Array(TagRefResponse),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+};
 
-export const PostListResponse = Type.Object(
-  { items: Type.Array(PostResponse) },
+export const PostResponse = Type.Object({ ...ownerPostFields, body: Type.String() }, { additionalProperties: false });
+
+/**
+ * A post in the owner's list: every field but `body` (design.md §2). Built
+ * from the same field objects as PostResponse, so `tags` keeps its reference
+ * to the Tag component.
+ */
+export const StudioPostSummaryResponse = Type.Object(ownerPostFields, { additionalProperties: false });
+
+/** A page of the owner's list. `nextCursor` is null on the last page. */
+export const StudioPostPageResponse = Type.Object(
+  { items: Type.Array(StudioPostSummaryResponse), nextCursor: Type.Union([Type.String(), Type.Null()]) },
   { additionalProperties: false },
 );
 
