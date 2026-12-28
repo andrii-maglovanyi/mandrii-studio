@@ -8,7 +8,7 @@
 The blog needs two front ends:
 
 - **The public site** at `mandrii.com`: the post list and post pages, later the contact page. Anyone reads it, including search engines and the link-preview crawlers of Telegram, Facebook, Threads and Substack, where posts will be shared.
-- **The studio** at `studio.mandrii.com`: the owner writes, edits, publishes and manages posts there. Only the owner uses it, after login (planned for 7 Mar).
+- **The studio** at `studio.mandrii.com`: the owner writes, edits, publishes and manages posts there. Only the owner uses it, after logging in. Login doesn't exist yet; the studio isn't deployed until it does.
 
 The constraints that shape the choice:
 
@@ -20,9 +20,9 @@ The constraints that shape the choice:
 
 ## Options considered
 
-- **Next.js** (16.5): React with server rendering, file-based routing, cached `fetch` with time-based and on-demand revalidation. The most widely used React framework. Self-hosts as a Node server (`output: 'standalone'`). Its server components and caching rules take time to learn, and some features work best on Vercel.
-- **React Router** (8, formerly Remix): React with server rendering and web-standard loaders and actions; a simpler model than server components, a smaller ecosystem.
-- **Astro** (7): ships almost no JavaScript, React only as islands. Ideal for a blog, but a second model next to React for the studio.
+- **Next.js** (16.5): React with server rendering, file-based routing, cached `fetch` with time-based and on-demand revalidation. Widely used, with a mature React ecosystem. Self-hosts as a Node server (`output: 'standalone'`). Its server components and caching rules take time to learn, and some features work best on Vercel.
+- **React Router** (8, formerly Remix): React with server rendering and web-standard loaders and actions; a different loader/action model, simpler than server components.
+- **Astro** (7): ships almost no JavaScript, React only as islands. A strong fit for content sites, but a second model next to React for the studio.
 - **A client-only React app** (Vite): simplest for the studio, but the public site would send empty HTML, so previews and search would need prerendering or a separate meta-tag service.
 
 And for the structure:
@@ -32,10 +32,10 @@ And for the structure:
 
 ## Decision
 
-Both front ends use Next.js, as two separate apps in this repository: `web/` for `mandrii.com` and `studio/` for `studio.mandrii.com`. We chose Next.js over React Router because it is the more common React framework and its cached `fetch` covers the blog's freshness needs without extra parts; over Astro and a client-only app because the studio and the site should share one model, and the site needs server-rendered HTML. We chose two apps over one so the studio is separate from the public site by construction, and can stay offline until login exists while the blog is live.
+Both front ends use Next.js, as two separate apps in this repository: `web/` for `mandrii.com` and `studio/` for `studio.mandrii.com`. We chose Next.js over React Router because of its mature ecosystem and because its cached `fetch` covers the blog's freshness needs without extra parts; over Astro and a client-only app because the studio and the site should share one model, and the site needs server-rendered HTML. We chose two apps over one so the studio is separate from the public site by construction, and can stay offline until login exists while the blog is live.
 
 - Both apps call only the API described by `api/openapi.yaml`, through a typed client generated from it.
-- The API enforces authentication. The studio may redirect a signed-out visitor to its login page, but that is a convenience, not the security boundary.
+- The API will be the authentication boundary. Its owner routes are unauthenticated today (`api/openapi.yaml` says so), so the studio is not deployed publicly until the API enforces login. The studio may redirect a signed-out visitor to its login page, but that is a convenience, not the security boundary.
 - Code is shared through workspace packages only once there is real duplication. The generated API client starts inside `web/` and moves to a package when `studio/` needs it; a shared UI package waits until both apps actually share components.
 - `studio/` is created in its own change.
 
@@ -43,16 +43,16 @@ Both front ends use Next.js, as two separate apps in this repository: `web/` for
 
 Easier:
 
-- Post pages arrive as complete HTML with their meta tags, so link previews and search work without extra services.
-- One framework, one way of routing, loading data and testing across both front ends.
-- A studio deploy or bug can't take the public site down, and admin code never ships to `mandrii.com`.
+- Successful post pages arrive as complete HTML with their meta tags, so link previews and search work without extra services.
+- One framework and one programming model (routing, loading data, server and client components) across both front ends.
+- The two front ends build and deploy independently: a studio deploy doesn't replace or restart the public site, and admin code never ships to `mandrii.com`. A shared host or the shared API can still take both down.
 
 Harder:
 
 - Server components and Next's caching rules are a learning curve: what runs on the server, what is cached and for how long, and that only serializable values pass from server to client components.
 - Async server components can't be rendered by Vitest, so pages are tested in a browser (Playwright), which is slower than unit tests and needs a browser in CI.
 - Two apps mean two builds and two deploys, and a little configuration per app.
-- Some Next.js features (image optimisation, caching across several instances) need setup when self-hosted. On one host the default in-memory and disk cache is enough.
+- Some Next.js features (image optimisation, caching across several instances) need setup when self-hosted. One instance with writable, persistent local storage can use the default in-memory and disk cache; the deploy change has to check that this holds.
 
 ## Revisit when
 
