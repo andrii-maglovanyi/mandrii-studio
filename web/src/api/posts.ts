@@ -1,7 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
-import { getPost, listPosts, type PostPage, type PublicPost } from './gen';
-import { createClient, createConfig } from './gen/client';
+import { getPost, listPosts, type PostPage, type PublicPost } from '@mandrii/api-client';
+import { createClient, createConfig } from '@mandrii/api-client/client';
 
 /** How long a result is served from the cache before it is refreshed in the background. */
 const revalidateSeconds = 60;

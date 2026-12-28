@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PostPage, PublicPost } from './gen';
+import type { PostPage, PublicPost } from '@mandrii/api-client';
 import { createPostsApi } from './posts';
 
 const baseUrl = 'http://api.test';

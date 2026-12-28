@@ -1,0 +1,46 @@
+# studio
+
+The owner's studio: a Next.js 16 app (App Router, React 19) for managing the blog's posts, later at `studio.mandrii.com`. For now it lists posts (filters, sorting, paging) and changes nothing. It talks to the API only, with the typed client in [`@mandrii/api-client`](../packages/api-client/README.md). Why Next.js, and why a separate app from the public site: `docs/decisions/ADR-004-nextjs-for-web-and-studio.md`.
+
+The API's studio routes have no login yet, so the studio runs only on this machine and is not deployed until owner login exists.
+
+Use Node 26 (`.nvmrc`). Run commands from the repo root.
+
+## Run it against the local API
+
+Start the API (see [api/README.md](../api/README.md)), then:
+
+```sh
+API_URL=http://127.0.0.1:3000 npm run dev -w studio
+```
+
+Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.0.1` only (Next listens on every address by default), on port 3002 unless `PORT` says otherwise. Use `127.0.0.1`, not `localhost`, which can resolve to `::1`, where nothing listens.
+
+| Command | What it does |
+|---|---|
+| `npm run dev -w studio` | Development server on http://127.0.0.1:3002 |
+| `npm run build -w studio` | Production build |
+| `npm run start -w studio` | Serves the production build (needs `API_URL`) |
+| `npm run typecheck -w studio` | `next typegen` (route types and `next-env.d.ts`), then `tsc -p .` |
+| `npm test -w studio` | Vitest, then `next build`, then the Playwright page tests |
+
+## Tests
+
+- **Unit tests** (Vitest, `src/**/*.test.ts`): reading the list's address and building its links (`src/list/query.ts`), the London date format (`src/format/date.ts`), the API call (`src/api/posts.ts`), and the server scripts' `-H 127.0.0.1`.
+- **Page tests** (Playwright, `e2e/`): the production build in Chromium. `playwright.config.ts` starts a fake API (`e2e/fake-api.ts`, port 4020, answering canned pages from `e2e/fixtures.ts`) and three studio servers through `npm run start`: 3200 (posts), 3201 (no posts) and 3202 (an API that can't be reached). The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. Successful pages are checked with JavaScript turned off.
+
+Install the browser once: `npx playwright install chromium`. To rerun one page test file after a build:
+
+```sh
+npm run build -w studio
+npx -w studio playwright test e2e/list.test.ts
+```
+
+## Behaviour worth knowing
+
+- Every page load asks the API again; nothing is cached, so an edit shows at once.
+- The list sends the API only the choices that differ from its defaults, and never `limit`: a page holds the API's 20 posts.
+- A link with a value the API wouldn't accept says "This link isn't valid." without calling the API. A page link the API rejects (a cursor from another query) says "This page link no longer works." with a "First page" link that keeps the filters.
+- A post's title links to `/posts/{id}`, which shows the 404 page until the editor exists.
+- Requests whose `Host` isn't `127.0.0.1` or `localhost` get 421 (`src/proxy.ts`), so a web page can't reach the studio through DNS rebinding. Deploying the studio needs owner login and that check set to its real host name.
+- The 404 and error pages have the right status code in the first response, but their text appears only after the page's JavaScript runs (Next sends it in the React payload), as on the public site.

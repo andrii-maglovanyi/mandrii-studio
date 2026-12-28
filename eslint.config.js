@@ -15,12 +15,17 @@ export default defineConfig(
     // Next's build output and its generated type file.
     'web/.next/',
     'web/next-env.d.ts',
+    'studio/.next/',
+    'studio/next-env.d.ts',
     // Playwright output.
     'web/test-results/',
     'web/playwright-report/',
     'web/blob-report/',
+    'studio/test-results/',
+    'studio/playwright-report/',
+    'studio/blob-report/',
     // Generated from api/openapi.yaml; never edited by hand.
-    'web/src/api/gen/',
+    'packages/api-client/src/gen/',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -35,11 +40,11 @@ export default defineConfig(
     },
   },
   {
-    // Next's rules (React, hooks, imports, accessibility, Core Web Vitals) for the public site only.
-    files: ['web/**/*.{ts,tsx}'],
+    // Next's rules (React, hooks, imports, accessibility, Core Web Vitals) for the two Next apps.
+    files: ['web/**/*.{ts,tsx}', 'studio/**/*.{ts,tsx}'],
     extends: [nextCoreWebVitals],
     settings: {
-      next: { rootDir: 'web/' },
+      next: { rootDir: ['web/', 'studio/'] },
     },
     rules: {
       // Next ships these as warnings, which leave `eslint .` at exit 0, so CI wouldn't enforce them.
