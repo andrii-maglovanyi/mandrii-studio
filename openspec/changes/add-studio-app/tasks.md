@@ -39,7 +39,7 @@ Studio page tests are Playwright tests in `studio/e2e/`, run with `npm test -w s
 
 ## 3. Data and helpers
 
-- [ ] 3.1 Read the address and build links (design.md §4). Start with failing Vitest tests in `studio/src/list/query.test.ts`:
+- [x] 3.1 Read the address and build links (design.md §4). Start with failing Vitest tests in `studio/src/list/query.test.ts`:
   - `readListQuery`: no parameters → defaults; each enum value of `status`, `sort` and `order`, read from objects declared `satisfies Record<Union, true>` with the generated unions (design.md §4; prove it: remove one key and see `typecheck` fail, then restore); `tag=go`, `tag=machine-learning`; a cursor with `+`, `/` and `=` kept as it is (opaque); an unknown parameter ignored; a single empty value as not given; invalid for a repeated parameter (also `status=&status=draft`), an unknown enum value, `tag=Go`, `tag=-go`, `tag=a--b`, a 101-character tag and a 401-character cursor
   - `listHref`: defaults → `/`; non-defaults in the fixed order; a cursor with `+`, `/` and `=` URL-encoded
 
