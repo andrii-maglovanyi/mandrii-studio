@@ -17,7 +17,7 @@ test('renders bold, lists, GFM tables, and ## as h3', async ({ page }) => {
   await expect(body(page).locator('strong')).toHaveText('bold');
   await expect(body(page).locator('ul > li')).toHaveText(['one', 'two']);
   await expect(body(page).locator('table td')).toHaveText(['1', '2']);
-  await expect(body(page).locator('h3')).toHaveText('Heading');
+  await expect(body(page).getByRole('heading', { level: 3, name: 'Heading', exact: true })).toHaveCount(1);
 });
 
 test('drops raw HTML: no elements from it and none of it as text', async ({ page }) => {
@@ -36,6 +36,36 @@ test('shows an unsafe link as plain text', async ({ page }) => {
   for (const href of await body(page).locator('a').evaluateAll((links) => links.map((a) => a.getAttribute('href')))) {
     expect(href ?? '').not.toMatch(/^(javascript:|$)/);
   }
+});
+
+test('keeps safe links and GFM autolinks as links', async ({ page }) => {
+  await expect(body(page).getByRole('link', { name: 'site', exact: true })).toHaveAttribute('href', 'https://example.com/');
+  await expect(body(page).getByRole('link', { name: 'https://example.org/page' })).toHaveAttribute(
+    'href',
+    'https://example.org/page',
+  );
+});
+
+test('footnotes link both ways, have accessible names, and a visually hidden heading', async ({ page }) => {
+  const reference = body(page).locator('sup a');
+  await expect(reference).toHaveAttribute('href', /^#.+/);
+  await expect(reference).toHaveAttribute('aria-describedby', /.+/);
+  const referenceId = await reference.getAttribute('id');
+  expect(referenceId).toBeTruthy();
+
+  // The reference points at the note, and the note's backlink points back at the reference.
+  const noteId = (await reference.getAttribute('href'))?.slice(1) ?? '';
+  const note = body(page).locator(`[id="${noteId}"]`);
+  await expect(note).toContainText('The note.');
+  const backlink = note.locator('a[data-footnote-backref]');
+  await expect(backlink).toHaveAttribute('href', `#${referenceId}`);
+  await expect(backlink).toHaveAttribute('aria-label', /.+/);
+
+  // The "Footnotes" heading is for screen readers: present, but not visible on screen.
+  const heading = body(page).getByRole('heading', { name: 'Footnotes' });
+  await expect(heading).toHaveCount(1);
+  const box = await heading.boundingBox();
+  expect(box?.width ?? 0).toBeLessThanOrEqual(1);
 });
 
 test('shows an image as its alt text and never fetches it', async ({ page }) => {

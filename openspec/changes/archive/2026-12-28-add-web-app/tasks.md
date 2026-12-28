@@ -137,7 +137,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
 - [x] 8.1 Cache the wrapper's result with `unstable_cache` instead of the fetch response, so an unpublished post stops showing after the window (design.md §3). Page test first: cached 200, then the API answers 404, an edited post, or 500; after 60 s the first two follow the API and the third keeps the old post.
 - [x] 8.2 An 8-second timeout on each API call; a trailing `/` in `API_URL` dropped; cursors over 400 characters invalid; `getPublishedPost` tests for 400 and a 200 that isn't JSON.
-- [ ] 8.3 Markdown: safe links and GFM autolinks keep working, footnotes keep their ids, backlinks and accessible names, and the footnotes heading is visually hidden.
+- [x] 8.3 Markdown: safe links and GFM autolinks keep working, footnotes keep their ids, backlinks and accessible names, and the footnotes heading is visually hidden.
 - [ ] 8.4 Tests: the tracking-parameter test counts its own API request; the smoke test asserts each server's status.
 
 ## Workflow follow-up
