@@ -44,3 +44,5 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - With the deploy change: in production, require `PORT` to be 1 to 65535. Today `0` is valid in every mode (tests use it for a random port), so a production host could listen on a port nobody knows.
 - With the studio list: the owner's `GET /studio/posts` returns every post with its full body. Give it summaries and keyset pages like the public lists.
 - Contract coverage: a test that fails when a test run sees a status code `api/openapi.yaml` doesn't list explicitly for that route (today `default` covers anything unlisted). Needs a test-only response hook in `buildApp`, or collecting statuses across test files.
+- Meetups planning: a big feature, the owner's idea still to be discussed. Plan it after the blog (public site and studio) and the contact page are done.
+- Cross-posting from the studio: choose per post which platforms it goes to (Telegram, Facebook, Threads, Substack, ...), sent by the `publisher/` service. After the blog works end to end.
