@@ -86,7 +86,8 @@ The rest uses Tailwind's defaults, which match today's values exactly or nearly:
 ### 5. Visual differences accepted
 
 - Small text 14.2 px → 14 px, and its line height 1.5 → Tailwind's 1.43 for `text-sm`.
-- The `h1` 20.3 px → 20 px.
+- The `h1` 20.3 px → 20 px, so everything below it moves up by 1 px.
+- The tag slug in "Tag: `long`" uses Tailwind's monospace font stack instead of the browser's `monospace`.
 - On the site, the dates' grey `#555` → about `#525252` (`text-neutral-600`) and 0.9 rem → `text-sm`; the post body's line height 1.6 → `leading-relaxed` (1.625).
 
 Anything else that shows up in the before/after screenshots (§6) is a bug in the migration and is fixed, not accepted.
@@ -106,7 +107,7 @@ Then two checks no test covers:
 
 ### 7. Repetition: plain class strings, no `@apply`
 
-Tailwind's advice for repeated styles is a component or a loop, and `@apply` only as a last resort. The three selects in `list-form.tsx` share one `const control = '...'` string; the five message paragraphs in `page.tsx` become a small `Message` component in `studio/src/app/message.tsx`. The status badge picks its classes from a `{ draft: '...', published: '...' }` map. No `clsx` or `tailwind-merge` until a component takes outside classes.
+Tailwind's advice for repeated styles is a component or a loop, and `@apply` only as a last resort. The three selects in `list-form.tsx` share one `const control = '...'` string; the five message paragraphs in `page.tsx` become a small `Message` component in `studio/src/app/message.tsx`, and the four page headings a `PageTitle` in `studio/src/app/page-title.tsx` (Preflight also resets the heading's weight, which came from the browser before). The status badge picks its classes from a `{ draft: '...', published: '...' }` map. No `clsx` or `tailwind-merge` until a component takes outside classes.
 
 ## Risks / Trade-offs
 

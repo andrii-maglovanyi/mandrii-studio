@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { studioApi } from '../api/posts.ts';
 import { listHref, readListQuery, type ListQuery, type SearchParams } from '../list/query.ts';
 import { ListForm } from './list-form.tsx';
+import { Message } from './message.tsx';
+import { PageTitle } from './page-title.tsx';
 import { PostRow } from './post-row.tsx';
 import styles from './posts.module.css';
 
@@ -25,10 +27,10 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
   if (read.kind === 'invalid') {
     return (
       <>
-        <h1>Posts</h1>
-        <p className={styles.message}>
+        <PageTitle>Posts</PageTitle>
+        <Message>
           This link isn&apos;t valid. <Link href="/">Show all posts</Link>
-        </p>
+        </Message>
       </>
     );
   }
@@ -38,25 +40,28 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
 
   return (
     <>
-      <h1>Posts</h1>
+      <PageTitle>Posts</PageTitle>
       <ListForm query={query} />
       {query.tag !== undefined && (
-        <p className={styles.activeTag}>
-          Tag: <code>{query.tag}</code>{' '}
-          <Link href={listHref({ ...query, tag: undefined, cursor: undefined })}>Remove tag</Link>
+        <p className="mb-4">
+          Tag: <code className="rounded bg-muted px-1">{query.tag}</code>{' '}
+          <Link className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" href={listHref({ ...query, tag: undefined, cursor: undefined })}>Remove tag</Link>
         </p>
       )}
       {result.kind === 'rejected-cursor' ? (
-        <p className={styles.message}>
+        <Message>
           This page link no longer works.{' '}
           <Link href={listHref({ ...query, cursor: undefined })}>First page</Link>
-        </p>
+        </Message>
       ) : (
         <PostList query={query} page={result.page} />
       )}
     </>
   );
 }
+
+/** "First page" and "Next page": at least 44 px tall. */
+const pageLink = 'inline-flex min-h-11 items-center';
 
 function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPostPage }>) {
   return (
@@ -71,11 +76,15 @@ function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPost
         </ol>
       )}
       {(query.cursor !== undefined || page.nextCursor !== null) && (
-        <nav className={styles.pages} aria-label="Pages">
-          {query.cursor !== undefined && <Link href={listHref({ ...query, cursor: undefined })}>First page</Link>}
+        <nav className="mt-4 flex flex-wrap justify-between gap-4" aria-label="Pages">
+          {query.cursor !== undefined && (
+            <Link className={pageLink} href={listHref({ ...query, cursor: undefined })}>
+              First page
+            </Link>
+          )}
           {/* The cursor is opaque: listHref encodes it so +, / or = survive the round trip. */}
           {page.nextCursor !== null && (
-            <Link className={styles.next} href={listHref({ ...query, cursor: page.nextCursor })}>
+            <Link className={`${pageLink} ml-auto`} href={listHref({ ...query, cursor: page.nextCursor })}>
               Next page
             </Link>
           )}
@@ -87,13 +96,13 @@ function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPost
 
 /** Which empty list this is: a later page, no match for the filters, or no posts at all. */
 function EmptyList({ query }: Readonly<{ query: ListQuery }>) {
-  if (query.cursor !== undefined) return <p className={styles.message}>No more posts.</p>;
+  if (query.cursor !== undefined) return <Message>No more posts.</Message>;
   if (query.status !== undefined || query.tag !== undefined) {
     return (
-      <p className={styles.message}>
+      <Message>
         No posts match these filters. <Link href="/">Clear filters</Link>
-      </p>
+      </Message>
     );
   }
-  return <p className={styles.message}>No posts yet.</p>;
+  return <Message>No posts yet.</Message>;
 }
