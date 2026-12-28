@@ -21,7 +21,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
   - `npm run lint` reports `@typescript-eslint/no-floating-promises`, `sonarjs/void-use`, `@next/next/no-img-element` and `jsx-a11y/alt-text` on the probe, all four as errors (exit code 1), and no "Pages directory cannot be found"
   - delete the probe; `npm run lint` passes
 
-- [ ] 1.3 API: pin that a body is stored unchanged (posts spec "A post body is Markdown source"). Add a test in `api/src/posts/posts.test.ts`: a body `# Title\n\n**bold** <b>raw</b>` with leading and trailing blank lines comes back byte for byte from `GET /studio/posts/{id}`, and from `GET /posts/{slug}` after publishing. It passes before any change, so prove it can fail: make the store trim the body, see it go red, then revert. Verify: `npm test -w api` passes.
+- [x] 1.3 API: pin that a body is stored unchanged (posts spec "A post body is Markdown source"). Add a test in `api/src/posts/posts.test.ts`: a body `# Title\n\n**bold** <b>raw</b>` with leading and trailing blank lines comes back byte for byte from `GET /studio/posts/{id}`, and from `GET /posts/{slug}` after publishing. It passes before any change, so prove it can fail: make the store trim the body, see it go red, then revert. Verify: `npm test -w api` passes.
 
 ## 2. Contract client
 
