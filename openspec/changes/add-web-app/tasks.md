@@ -111,7 +111,7 @@ Page tests are Playwright tests in `web/e2e/`, run with `npm test -w web` (Vites
 
   Then add `error.tsx`. Verify: the tests pass, and there is no `loading.tsx` anywhere in `web/src/app` (design.md §4).
 
-- [ ] 5.2 Data cache. Start with failing page tests from "Within the cache window", each on its own probe that nothing else requests or links to:
+- [x] 5.2 Data cache. Start with failing page tests from "Within the cache window", each on its own probe that nothing else requests or links to:
   - load `/?cursor=cache-probe` twice; `GET /__requests` shows exactly one `GET /posts?cursor=cache-probe` after the first load and still one after the second
   - load `/posts/cache-probe` twice; exactly one `GET /posts/cache-probe` after the first load (the page and `generateMetadata` share it) and still one after the second
 
