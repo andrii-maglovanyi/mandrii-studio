@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 import { postsApi } from '../api/posts';
 import { readCursor } from '../format/cursor';
 import { formatDate } from '../format/date';
-import styles from './posts.module.css';
 
 interface HomePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -24,14 +23,15 @@ export default async function HomePage({ searchParams }: Readonly<HomePageProps>
       {page.items.length === 0 ? (
         <p>No posts yet.</p>
       ) : (
-        <ul className={styles.list} role="list">
+        // Safari drops list semantics from a list with list-style: none, hence role="list".
+        <ul className="list-none p-0" role="list">
           {page.items.map((post) => (
             <li key={post.slug}>
               <article>
                 <h2>
                   <Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link>
                 </h2>
-                <p className={styles.meta}>
+                <p className="text-sm text-neutral-600">
                   <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
                   {post.tags.length > 0 && <span> · {post.tags.map((tag) => tag.name).join(', ')}</span>}
                 </p>

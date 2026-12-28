@@ -17,7 +17,7 @@ Use Node 26 (`.nvmrc`). Commit after each task.
 
 ## 3. Tailwind on the site
 
-- [ ] 3.1 Site styles (design §3). Add `web/src/app/globals.css` as in §3 (no Preflight, `@source inline('sr-only')`), import it in `layout.tsx`, restyle `page.tsx` and `posts/[slug]/page.tsx` with utilities, and delete `posts.module.css`. Start red: before adding `@source inline`, run `e2e/markdown.test.ts` and verify the footnote-heading check fails on its width. Verify: the site style guards and the full site suite pass, and `grep -rn 'module.css' web/src` finds nothing.
+- [x] 3.1 Site styles (design §3). Add `web/src/app/globals.css` as in §3 (no Preflight, `@source inline('sr-only')`), import it in `layout.tsx`, restyle `page.tsx` and `posts/[slug]/page.tsx` with utilities, and delete `posts.module.css`. Start red: before adding `@source inline`, run `e2e/markdown.test.ts` and verify the footnote-heading check fails on its width. Verify: the site style guards and the full site suite pass, and `grep -rn 'module.css' web/src` finds nothing.
 
 ## 4. Checks and docs
 

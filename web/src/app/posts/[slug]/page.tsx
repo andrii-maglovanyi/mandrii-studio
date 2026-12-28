@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { postsApi } from '../../../api/posts';
 import { formatDate } from '../../../format/date';
 import { PostBody } from '../../../markdown/post-body';
-import styles from '../../posts.module.css';
 
 interface PostPageProps {
   params: Promise<{ slug: string }>;
@@ -29,11 +28,11 @@ export default async function PostPage({ params }: Readonly<PostPageProps>) {
     <main>
       <article>
         <h1>{post.title}</h1>
-        <p className={styles.meta}>
+        <p className="text-sm text-neutral-600">
           <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
           {post.tags.length > 0 && <span> · {post.tags.map((tag) => tag.name).join(', ')}</span>}
         </p>
-        <div className={styles.body}>
+        <div className="leading-relaxed">
           <PostBody markdown={post.body} />
         </div>
       </article>
