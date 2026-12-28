@@ -8,14 +8,14 @@ Each new query parameter arrives with its schema, its readable message and a fai
 
 ## 1. Cursor values for any sort
 
-- [ ] 1.1 Generalise `api/src/posts/cursor.ts` from a publication time to a sort value (design.md §4). This is a refactor: `Position` becomes `{ value: string | null; id: string }`, `decodeCursor` takes `{ nullable }` from the caller, and the public routes pass `nullable: false`. Verify first that `cursor.test.ts`, `public-posts.test.ts` and `tag-browsing.test.ts` keep their assertions and pass unchanged (only the field name in test inputs may change). Then add a failing unit test in `cursor.test.ts`: a `null` value round-trips when decoded with `nullable: true`. Add guard tests, and prove each can fail by breaking the check it guards: `null` is rejected with `nullable: false`, and a scope with a 100-character tag (`studio::<100 chars>:publishedAt:desc`) encodes to at most 400 characters and round-trips. Verify: `npm test -w api -- src/posts/cursor.test.ts` passes with no database.
+- [ ] 1.1 Generalise `api/src/posts/cursor.ts` from a publication time to a sort value (design.md §4). This is a refactor: `Position` becomes `{ value: string | null; id: string }`, `decodeCursor` takes `{ nullable }` from the caller, and the public routes pass `nullable: false`. Verify first that `cursor.test.ts`, `public-posts.test.ts` and `tag-browsing.test.ts` keep their assertions and pass unchanged (only the field name in test inputs may change). Then add a failing unit test in `cursor.test.ts`: a `null` value round-trips when decoded with `nullable: true`. Add guard tests, and prove each can fail by breaking the check it guards: `null` is rejected with `nullable: false`, and the longest scope, `studio:published:<100-character tag>:publishedAt:desc`, encodes to at most 400 characters and round-trips. Update the "about 270" length comment in `cursor.ts` to the measured longest cursor. Verify: `npm test -w api -- src/posts/cursor.test.ts` passes with no database.
 
 ## 2. The studio list: summaries, last updated first
 
 - [ ] 2.1 Replace `PostStore.list()` with `listStudioPosts(query)` and the new response shape. Start with a failing test in `api/src/posts/posts.test.ts`: `GET /studio/posts` responds with `nextCursor` null, and each item has exactly `id`, `title`, `slug`, `status`, `publishedAt`, `tags`, `createdAt` and `updatedAt`, equal to `GET /studio/posts/{id}` without `body` ("List item fields"). Then:
   - Build `ownerPostFields`, `StudioPostSummaryResponse`, the page schema and `PostResponse` from it (design.md §2). In `api/src/openapi/components.ts` replace `PostList` with `StudioPostSummary` and `StudioPostPage`, and update `api/src/openapi/contract.test.ts`: the 15 names, `StudioPostPage` items → `StudioPostSummary`, `StudioPostSummary.tags` → `Tag` (this assertion goes red before the schema change).
   - The store method selects no `body`, keeps today's order for now (`created_at, id`), and has no limit yet.
-  - Move every caller to the new method, rewriting for the new shape the tests whose behaviour the spec changes: `leakyStore` in "internal fields never leave the server", the `store.list()` checks in `posts.test.ts`, the `{ items: [keep] }` assertion after a delete and the `{ items: [] }` assertion after a rejected NUL title, and the fake store in `logging.test.ts` "keep the code and constraint…" (it overrides the new method).
+  - Move every caller to the new method. Storage checks that compared `store.list()` with full posts compare ids instead, or read the post with `GET /studio/posts/{id}`, since summaries have no `body`. Rewrite for the new shape the tests whose behaviour the spec changes: `leakyStore` in "internal fields never leave the server", the `store.list()` checks in `posts.test.ts`, the `{ items: [keep] }` assertion after a delete and the `{ items: [] }` assertion after a rejected NUL title, and the fake store in `logging.test.ts` "keep the code and constraint…" (it overrides the new method).
 
   Verify: `grep -rnE "\.list\(\)|\blist:" api/src --exclude-dir=contact` finds nothing, the "internal fields" test still fails when the response schema lets an extra field through (mutation check), and the suite passes.
 - [ ] 2.2 Order and page. Start with a failing test: posts A, B, C created in that order, then A changed, give `items` A, C, B ("Posts exist"). Then add tests:
@@ -23,7 +23,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - no posts: `items: []`, `nextCursor: null`
   - 25 posts give the 20 last updated and a string `nextCursor`
 
-  Sort by `updated_at DESC, id DESC`, read `limit + 1` rows with the default 20 as a code constant, read the sort value as microsecond text, and encode `nextCursor` with the scope `studio:<status>:<tag>:<sort>:<order>`, defaults filled in (design.md §4). Remove "orders posts with the same created_at by id" (the old order; "Same sort time" in 3.1 replaces it). Update the route's 200 description, operation summary and the `GET /studio/posts` row in `api/README.md`. Verify: tests pass, suite green.
+  Sort by `updated_at DESC, id DESC`, read `limit + 1` rows with the default 20 as a code constant, read the sort value as microsecond text, and encode `nextCursor` with the scope `studio:<status>:<tag>:<sort>:<order>`, defaults filled in (design.md §4). The route doesn't read `cursor` yet (no querystring schema until 3.1), so following a cursor returns the first page again; that is what lets 3.1's paging test go red. Remove "orders posts with the same created_at by id" (the old order; "Same sort time" in 3.1 replaces it). Update the route's 200 description, operation summary and the `GET /studio/posts` row in `api/README.md`. Verify: tests pass, suite green.
 
 ## 3. Paging
 
@@ -35,7 +35,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - `limit` of `0`, `101`, `010` and `abc`, `cursor=abc` and an empty `cursor`: 400 naming the parameter
   - `?page=2`: 400 naming `page`
 
-  Add 400 to the route's documented `errors()`. Verify: tests pass, and the `.123456`/`.123457` test fails when the cursor uses the millisecond `updatedAt` (mutation check).
+  Contract, red first in `api/src/openapi/contract.test.ts`: the 400 test covers `GET /studio/posts`, and "keeps path and query parameters expanded" lists `limit` and `cursor` for it, each description naming its default. Then add 400 to the route's documented `errors()`, and give the studio copies of `limit` and `cursor` their own descriptions without changing `PageQuery` (design.md §1). Verify: tests pass, the public operations in `api/openapi.yaml` are unchanged, and the `.123456`/`.123457` test fails when the cursor uses the millisecond `updatedAt` (mutation check).
 
 ## 4. Filters
 
@@ -45,14 +45,14 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - `status=archived` and `status=draft&status=published`: 400 naming `status` with "must be one of: draft, published"
   - a cursor from `?status=draft` sent to `GET /studio/posts` and to `?status=published`: 400 naming `cursor` (the scope includes `status`)
 
-  Use `Type.Enum` and add the `enum` keyword branch to `messageOf` in `api/src/problem.ts` (design.md §1). Verify: tests pass, and the message test fails when the branch is removed (mutation check).
+  Extend the expanded-parameters contract assertion with `status`, red first. Use `Type.Enum` and add the `enum` keyword branch to `messageOf` in `api/src/problem.ts` (design.md §1). Verify: tests pass, and the message test fails when the branch is removed (mutation check).
 - [ ] 4.2 Add `tag`. Start with a failing test: a draft and a published post with the tag "go" and a third post without it, `GET /studio/posts?tag=go` lists the first two. Then add tests:
   - `status=published&tag=go` lists only the published post
   - `tag=rust`, which no post carries: 200, `items: []`, `nextCursor: null`
-  - `tag=Not%20A%20Slug`, `tag=%00` and a 101-character tag: 400 naming `tag` with the slug message
+  - `tag=Not%20A%20Slug`, `tag=%00`, a 101-character tag and `tag=go&tag=rust`: 400 naming `tag` with the slug message
   - a cursor from `?tag=go` sent to `?tag=rust`: 400 naming `cursor`
 
-  Reuse the tag subquery of the public list (design.md §3) without changing the public query's SQL or order. Add `tag` to `patternMessages`. Verify: tests pass, and `tag-browsing.test.ts` and `public-posts.test.ts` pass unchanged.
+  Reuse the tag subquery of the public list (design.md §3) without changing the public query's SQL or order. Extend the expanded-parameters contract assertion with `tag`, red first. Add `tag` to `patternMessages` and rename `pagingParameters` to `queryParameters` with `tag` in it (design.md §1). Verify: the 101-character and repeated-`tag` tests fail without `tag` in that set (mutation check), and tests pass, and `tag-browsing.test.ts` and `public-posts.test.ts` pass unchanged.
 
 ## 5. Sorting
 
@@ -62,7 +62,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - `sort=title` and `order=up`: 400 naming the parameter with the allowed values
   - a cursor from `?status=draft` sent to `?status=draft&sort=createdAt`, and one from `?order=asc` sent to `GET /studio/posts`: 400 naming `cursor`
 
-  Build the sort column and direction from a fixed map keyed by the enum values (design.md §3). Verify: tests pass.
+  Extend the expanded-parameters contract assertion with `sort` and `order`, red first. Build the sort column and direction from a fixed map keyed by the enum values (design.md §3). Verify: tests pass.
 - [ ] 5.2 Add `sort=publishedAt`, nulls last. Start with a failing test: A published 1 Jan, B 5 Jan, C never published, `GET /studio/posts?sort=publishedAt` gives B, A, C. Then add tests:
   - with `order=asc`: A, B, C
   - a post published on 1 Jan and then unpublished is placed by 1 Jan
@@ -76,7 +76,7 @@ Each new query parameter arrives with its schema, its readable message and a fai
   - a cursor from `GET /studio/posts` sent to `?sort=updatedAt&order=desc`: 200 with the next page ("Defaults are the same query"); fails when the scope uses the raw query instead of filled-in defaults
   - a cursor from `GET /posts` sent to `GET /studio/posts`, and one from `GET /studio/posts` sent to `GET /posts`: 400 naming `cursor`; fails when either route skips the scope check
 
-  Add a paging and filters section for `GET /studio/posts` to `api/README.md` (parameters, defaults, cursor scope, an example `curl`). Verify: tests pass, and `api/openapi.yaml` lists the six parameters on `listStudioPosts` with their allowed values, and each description names the default.
+  Add a paging and filters section for `GET /studio/posts` to `api/README.md` (parameters, defaults, cursor scope, an example `curl`). Verify: tests pass, and the contract tests from 3.1 to 5.1 cover all six parameters on `listStudioPosts`.
 
 ## 7. Backlog and integration check
 
