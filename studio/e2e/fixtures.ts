@@ -1,0 +1,49 @@
+// What the fake API serves. Typed by the generated contract, so a contract change that
+// breaks a fixture fails `npm run typecheck`.
+import type { StudioPostPage, StudioPostSummary } from '@mandrii/api-client';
+
+/** The `detail` the fake API puts in every problem; no page may show it. */
+export const secretDetail = 'fake-api-secret-detail';
+
+const go = { slug: 'go', name: 'Go' };
+const notes = { slug: 'notes', name: 'Notes' };
+
+export const posts = {
+  plans: {
+    id: '00000000-0000-4000-8000-000000000001',
+    title: 'Plans',
+    slug: 'plans',
+    status: 'draft',
+    publishedAt: null,
+    tags: [go],
+    createdAt: '2026-12-20T09:00:00.000Z',
+    updatedAt: '2026-12-28T14:05:00.000Z',
+  },
+  hello: {
+    id: '00000000-0000-4000-8000-000000000002',
+    title: 'Hello',
+    slug: 'hello',
+    status: 'published',
+    publishedAt: '2026-12-01T09:00:00.000Z',
+    tags: [go, notes],
+    createdAt: '2026-11-30T09:00:00.000Z',
+    updatedAt: '2026-12-27T23:30:00.000Z',
+  },
+} satisfies Record<string, StudioPostSummary>;
+
+/**
+ * Pages the fake API answers, keyed by the query the studio is expected to send, with
+ * its parameters sorted by name (`URLSearchParams.sort()`). Any other valid query gets
+ * an empty page.
+ */
+export const pages = {
+  '': { items: [posts.plans, posts.hello], nextCursor: null },
+} satisfies Record<string, StudioPostPage>;
+
+export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;
+
+/** A tag the fake API answers 500 for. */
+export const failingTag = 'boom';
+
+/** A cursor the fake API rejects with 400, like one from another query. */
+export const staleCursor = 'stale';
