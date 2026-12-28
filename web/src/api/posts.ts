@@ -21,6 +21,15 @@ export interface PostsApiOptions {
   timeoutMs?: number;
 }
 
+/**
+ * Whether any post could have this slug. `.` and `..` pass through encodeURIComponent and
+ * fetch resolves them, which would send the request to /posts/ or the API's root; past
+ * 100 characters the API answers 414 (public-posts spec).
+ */
+function isPossibleSlug(slug: string) {
+  return slug !== '.' && slug !== '..' && slug.length <= maxSlugLength;
+}
+
 interface Outcome {
   error?: unknown;
   response?: Response;
@@ -63,11 +72,7 @@ export function createPostsApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }:
     },
 
     async getPublishedPost(slug: string): Promise<PublicPost | null> {
-      // `.` and `..` pass through encodeURIComponent and fetch resolves them, which would
-      // send the request to /posts/ or the API's root. No post can have either slug.
-      if (slug === '.' || slug === '..') return null;
-      // The API answers 414 past 100 characters (public-posts spec); skip the call.
-      if (slug.length > maxSlugLength) return null;
+      if (!isPossibleSlug(slug)) return null;
       const result = await getPost({ ...request(), path: { slug } });
       if (result.error === undefined) return result.data;
       // 404: unknown, draft or malformed slug. 414: a slug longer than the API accepts.
@@ -91,11 +96,14 @@ const listPublishedPosts = cache((baseUrl: string | undefined, cursor: string | 
 );
 
 const getPublishedPost = cache((baseUrl: string | undefined, slug: string) =>
-  unstable_cache(() => createPostsApi({ baseUrl }).getPublishedPost(slug), ['post', baseUrl ?? '', slug], {
-    revalidate: revalidateSeconds,
-    // No post tag for a slug no post can have: Next ignores tags over 256 characters, with a warning.
-    tags: slug.length > maxSlugLength ? ['posts'] : ['posts', `post:${slug}`],
-  })(),
+  // A slug no post can have is answered before the cache, so random addresses add no
+  // entries (nothing evicts them) and no over-long tags.
+  isPossibleSlug(slug)
+    ? unstable_cache(() => createPostsApi({ baseUrl }).getPublishedPost(slug), ['post', baseUrl ?? '', slug], {
+        revalidate: revalidateSeconds,
+        tags: ['posts', `post:${slug}`],
+      })()
+    : Promise.resolve(null),
 );
 
 /**

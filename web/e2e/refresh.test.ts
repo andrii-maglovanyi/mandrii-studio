@@ -1,10 +1,17 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { fakeApiPort } from '../playwright.config.ts';
+import type { RecordedRequest } from './fake-api.ts';
 
 // After the 60-second cache window, a post's page must follow what the API now says
 // (spec: "API data is cached briefly"). The fake API changes its answer for these posts
 // after the first request: unpublished (404), edited (new body), or broken (500).
 // This test waits past the window, so it takes a little over a minute.
 test.describe.configure({ timeout: 150_000 });
+
+async function apiCalls(path: string) {
+  const res = await fetch(`http://127.0.0.1:${fakeApiPort}/__requests`);
+  return ((await res.json()) as RecordedRequest[]).filter((r) => r.path === path).length;
+}
 
 async function body(request: APIRequestContext, slug: string) {
   const res = await request.get(`/posts/${slug}`);
@@ -28,7 +35,10 @@ test('after the cache window, an unpublished post 404s, an edit shows, and an AP
   await eventually(request, 'unpublished', (r) => r.status === 404);
   await eventually(request, 'edited', (r) => r.status === 200 && r.html.includes('The second version.'));
 
-  // The API now answers 500 for this post: the cached post goes on being served.
+  // The API now answers 500 for this post. A refresh must really be tried (and fail),
+  // and the cached post must go on being served.
+  await body(request, 'api-breaks');
+  await expect.poll(() => apiCalls('/posts/api-breaks'), { timeout: 15_000, intervals: [500] }).toBeGreaterThanOrEqual(2);
   for (let i = 0; i < 5; i++) {
     const r = await body(request, 'api-breaks');
     expect(r.status).toBe(200);

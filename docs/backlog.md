@@ -56,3 +56,4 @@ Ideas, bugs and improvements noticed outside the current change. One line each, 
 - Next itself answers 500 for a malformed percent-escape in the path (`/posts/%E0%A4%A`), before any page code runs. A 400 or 404 would be more accurate.
 - Images in post bodies: decide on remote images (`next/image`, allowed hosts, sizes). Today an image shows as its alt text and nothing is fetched.
 - Remove the root `overrides` for `@hey-api/shared` and `@hey-api/json-schema-ref-parser` once an `@hey-api/openapi-ts` release ships fixed `cross-spawn`, `semver` and `js-yaml`.
+- With the deploy change, the web result cache (`unstable_cache` in `web/src/api/posts.ts`): a maximum age for stale results, a back-off while the API fails (today each request past the window retries, up to 8 s, and logs a stack), and a bound on "not found" entries for random slugs (a size-limited cache handler, or clearing `.next/cache` on deploy).
