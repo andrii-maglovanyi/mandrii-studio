@@ -77,7 +77,7 @@ Read `.agents/skills/impeccable/reference/craft-floor.md` before the first UI ed
 
 - [x] 5.1 Docs. Root `README.md` lists `studio/` and `packages/api-client`; `studio/README.md` describes the tests and the behaviour worth knowing (fresh reads, no caching, local only, `/posts/{id}` is a 404 until the editor); `docs/backlog.md` gains `GET /studio/tags` for a tag dropdown that includes draft-only tags, and a `Host` check for the API in development (DNS rebinding can reach its unauthenticated write routes on 127.0.0.1 today; design.md §2). Verify: every command in `studio/README.md` and `packages/api-client/README.md` runs as written.
 
-- [ ] 5.2 End to end and the detector.
+- [x] 5.2 End to end and the detector.
   - Against the local API and dev database:
     - First record every post's `id`, `slug`, `status` and `updatedAt` (`GET /studio/posts?limit=100`, following `nextCursor`) and every tag row (`SELECT id, slug, name FROM tags ORDER BY slug`).
     - Start the API and `npm run dev -w studio`. Create 3 temporary posts through the API with unique slugs (`walk-check-<unix time>-1` to `-3`): two drafts with a tag named `walk-check-<unix time>`, and one published. Note their ids.
