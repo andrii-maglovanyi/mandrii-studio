@@ -12,7 +12,7 @@ Personal blog and creator studio for [mandrii.com](https://mandrii.com).
 5. Install the browser for the web page tests: `npx playwright install chromium`.
 6. Install Docker Desktop (or another Docker engine with Compose v2). The API and its tests need the local PostgreSQL from `compose.yaml`: copy `.env.example` to `.env`, set a password, then `docker compose up -d --wait`. Details: [api/README.md](api/README.md#database).
 
-Nothing else is needed: the Superpowers and OpenSpec skills are committed in `.agents/skills/`.
+Nothing else is needed: the Superpowers, OpenSpec and Impeccable skills are committed in `.agents/skills/`. Impeccable downloads its engine binary into `~/.impeccable/bin/` on first use; its telemetry is off for the project in `.impeccable/config.json`.
 
 ## Services
 

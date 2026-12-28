@@ -2,7 +2,7 @@
 
 Ideas, bugs and improvements noticed outside the current change. One line each, newest at the bottom. Turn an item into an OpenSpec change when it's ready to be planned.
 
-- Impeccable UI skill (github.com/pbakaus/impeccable), once web/ has first pages: `npx impeccable install --scope=project`, add its .gitignore block, decide on telemetry, run `/impeccable init`. Kiro has no design hook, so run `npx impeccable detect` manually, or add it as a step in the CI `checks` job. Use `shape` inside OpenSpec design, not instead of it.
+- Impeccable detector in CI: once web/ has real styling, add `npx impeccable@<version> detect` on the built pages as a step in the `checks` job (Kiro has no design hook, so today it runs only by hand).
 - Playwright: e2e tests (contact form, QR redirects) and visual checks; needed for Impeccable's rendered-page rules.
 - OpenAPI contract linter (Spectral or Redocly) once a second contract (links/) or an outside client exists.
 - Pre-commit hooks (lefthook or husky): lint, typecheck and secret scanning (gitleaks) before each commit. Platform API keys (Telegram, Meta, YouTube, TikTok) make a leaked key the likeliest costly mistake.

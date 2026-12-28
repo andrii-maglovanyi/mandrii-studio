@@ -15,6 +15,14 @@ Five skills from [obra/superpowers](https://github.com/obra/superpowers) are ven
 
 Run `openspec update` after upgrading the OpenSpec CLI.
 
+## Impeccable
+
+[Impeccable](https://github.com/pbakaus/impeccable) is installed with its Codex layout so it lands in `.agents/skills/impeccable/`; `.kiro/skills/impeccable` is a relative symlink to it. The installer also writes Codex subagents to `.codex/agents/`. Telemetry is off in `.impeccable/config.json`.
+
+- Update: `DO_NOT_TRACK=1 npx impeccable@<version> install --providers=codex --scope=project --yes --no-hooks`, then review with `git diff`. Don't edit its skill files by hand.
+- Kiro has no design hook: run `.agents/skills/impeccable/scripts/impeccable detect <url-or-dir>` by hand.
+- Claude Code: add a symlink `.claude/skills/impeccable -> ../../.agents/skills/impeccable` (the Superpowers script links only its own skills).
+
 ## Adding another tool
 
 - Codex: reads `.agents/skills/` and `AGENTS.md` as they are. Nothing to do.
