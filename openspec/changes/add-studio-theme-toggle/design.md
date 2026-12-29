@@ -19,7 +19,8 @@
 6. **Layout:**
    - Laptop: a "Theme" rail item at the rail's foot, styled like the section items but never orange (it isn't a place). Its menu opens to the right, aligned to the item's bottom.
    - Below 1024 px: a 44 px ghost icon button at the end of the title row. Its menu drops below, aligned to the end, with 44 px items.
-   - The trigger icon is the current choice (monitor, sun, moon). The menu has a "Theme" label, then System, Light, Dark with an icon each and a tick on the current one.
+   - The trigger icon is the current choice: a sun and moon for System, a sun for Light, a moon for Dark. The menu has a "Theme" label, then System (a monitor), Light and Dark with an icon each and a tick on the current one. The mockup shows a monitor on the trigger for System. The discoverability check (task 3.2) read a bare monitor as "desktop view", so the trigger uses Lucide's `SunMoon` instead, and the menu item keeps the monitor.
+   - The phone's 44 px button reaches into the title row's margins (`-my-2`), so the row stays as tall as the heading and the page doesn't move down (found in task 3.1).
 7. **Constraints:** names like "Theme: Dark" include the visible "Theme" label (WCAG 2.5.3). Focus returns to the trigger on close (Base UI's default). Reduced motion already removes the menu's animation.
 
 ## Goals / Non-Goals
