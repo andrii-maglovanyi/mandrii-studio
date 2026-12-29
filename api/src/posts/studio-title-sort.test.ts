@@ -123,7 +123,7 @@ describe('GET /studio/posts?sort=title paging', () => {
     const app = setup();
     const first = (await app.inject({ method: 'GET', url: '/studio/posts?sort=title&order=asc&limit=2' })).json<Page>();
     const ера = (await testDatabase().selectFrom('posts').select('id').where('title', '=', 'Ера').executeTakeFirstOrThrow()).id;
-    await app.inject({ method: 'DELETE', url: `/studio/posts/${ера}` });
+    expect((await app.inject({ method: 'DELETE', url: `/studio/posts/${ера}` })).statusCode).toBe(204);
 
     const next = await app.inject({ method: 'GET', url: `/studio/posts?sort=title&order=asc&limit=2&cursor=${String(first.nextCursor)}` });
 
@@ -147,11 +147,15 @@ describe('studio cursor length', () => {
   const tagSlug = 'a'.repeat(100);
   const q = 'b'.repeat(100);
 
-  /** A post found by the 100-character tag and q, with this title. */
+  /** A published post found by the 100-character tag and q, with this title. */
   async function insertFindable(title: string | null): Promise<void> {
     const id = await insertPost(title);
     const db = testDatabase();
-    await db.updateTable('posts').set({ body: q }).where('id', '=', id).execute();
+    await db
+      .updateTable('posts')
+      .set({ body: q, status: 'published', published_at: new Date('2026-12-25T10:00:00Z') })
+      .where('id', '=', id)
+      .execute();
     await db.insertInto('tags').values({ slug: tagSlug, name: 'Long tag' }).onConflict((c) => c.doNothing()).execute();
     const tag = await db.selectFrom('tags').select('id').where('slug', '=', tagSlug).executeTakeFirstOrThrow();
     await db.insertInto('post_tags').values({ post_id: id, tag_id: tag.id }).execute();
@@ -164,7 +168,8 @@ describe('studio cursor length', () => {
     await insertFindable(title);
     await insertFindable(null);
     const app = setup();
-    const url = `/studio/posts?status=draft&tag=${tagSlug}&q=${q}&sort=title&order=desc&limit=1`;
+    // published: the longest status in the cursor's scope.
+    const url = `/studio/posts?status=published&tag=${tagSlug}&q=${q}&sort=title&order=desc&limit=1`;
     const first = (await app.inject({ method: 'GET', url })).json<Page>();
     expect(first.items.map((item) => item.title)).toEqual([title]);
 
@@ -186,11 +191,12 @@ describe('studio cursor length', () => {
 
   const position = { t: '2026-01-05T10:00:00.123456Z', i: '01940000-abcd-7def-8000-00000000000f' };
 
-  it('accepts a well-formed studio cursor of 2,048 characters and rejects one over that', async () => {
+  it('accepts a well-formed studio cursor of 2,048 characters and rejects 2,049', async () => {
     const app = setup();
     const atLimit = paddedCursor({ s: 'studio:::updatedAt:desc', ...position }, 2048);
-    const over = paddedCursor({ s: 'studio:::updatedAt:desc', ...position }, 2052);
-    expect([atLimit.length, over.length]).toEqual([2048, 2052]);
+    // One more base64url character decodes to the same JSON, so only the length can reject it.
+    const over = `${atLimit}A`;
+    expect([atLimit.length, over.length]).toEqual([2048, 2049]);
 
     expect((await app.inject({ method: 'GET', url: `/studio/posts?cursor=${atLimit}` })).statusCode).toBe(200);
     const res = await app.inject({ method: 'GET', url: `/studio/posts?cursor=${over}` });
@@ -201,7 +207,8 @@ describe('studio cursor length', () => {
   it('keeps the public list cursor limit at 400 characters', async () => {
     const app = setup();
     const atLimit = paddedCursor({ s: 'posts', ...position }, 400);
-    const over = paddedCursor({ s: 'posts', ...position }, 404);
+    const over = `${atLimit}A`;
+    expect([atLimit.length, over.length]).toEqual([400, 401]);
 
     expect((await app.inject({ method: 'GET', url: `/posts?cursor=${atLimit}` })).statusCode).toBe(200);
     const res = await app.inject({ method: 'GET', url: `/posts?cursor=${over}` });

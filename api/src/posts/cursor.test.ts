@@ -111,14 +111,26 @@ describe('cursor', () => {
     return { cursor: raw({ s: scope, t: 'x', i: id }), scope };
   }
 
-  it('accepts a 2,048-character cursor with the studio limit, and rejects a longer one', () => {
+  it('accepts a 2,048-character cursor with the studio limit, and rejects 2,049', () => {
     const exact = cursorOfLength(2048);
-    const longer = cursorOfLength(2052);
-    expect([exact.cursor.length, longer.cursor.length]).toEqual([2048, 2052]);
+    // One more base64url character decodes to the same JSON, so only the length can reject it.
+    const over = `${exact.cursor}A`;
+    expect([exact.cursor.length, over.length]).toEqual([2048, 2049]);
+    expect(decodeCursor(over, exact.scope, { value: 'title', maxLength: 4096 })).toEqual({ value: 'x', id });
 
     expect(decodeCursor(exact.cursor, exact.scope, { value: 'title', maxLength: 2048 })).toEqual({ value: 'x', id });
-    expect(decodeCursor(longer.cursor, longer.scope, { value: 'title', maxLength: 2048 })).toBeUndefined();
+    expect(decodeCursor(over, exact.scope, { value: 'title', maxLength: 2048 })).toBeUndefined();
     expect(decodeCursor(exact.cursor, exact.scope, { value: 'title' })).toBeUndefined();
+  });
+
+  it('accepts a 400-character cursor by default, and rejects 401', () => {
+    const exact = cursorOfLength(400);
+    const over = `${exact.cursor}A`;
+    expect([exact.cursor.length, over.length]).toEqual([400, 401]);
+    expect(decodeCursor(over, exact.scope, { value: 'title', maxLength: 4096 })).toEqual({ value: 'x', id });
+
+    expect(decodeCursor(exact.cursor, exact.scope, { value: 'title' })).toEqual({ value: 'x', id });
+    expect(decodeCursor(over, exact.scope, { value: 'title' })).toBeUndefined();
   });
 
   it('rejects a cursor from another list', () => {
