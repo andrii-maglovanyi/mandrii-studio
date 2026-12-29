@@ -7,23 +7,23 @@ test.use({ javaScriptEnabled: false });
 
 const light = {
   background: 'rgb(255, 255, 255)',
-  text: 'rgb(28, 29, 31)',
-  border: 'rgb(217, 220, 225)',
-  link: 'rgb(11, 87, 208)',
-  muted: 'rgb(90, 94, 102)',
-  button: { bg: 'rgb(11, 87, 208)', text: 'rgb(255, 255, 255)' },
-  draft: { bg: 'rgb(255, 244, 214)', text: 'rgb(92, 67, 0)' },
-  published: { bg: 'rgb(227, 243, 231)', text: 'rgb(29, 91, 44)' },
+  text: 'rgb(30, 41, 59)',
+  border: 'rgb(226, 232, 240)',
+  link: 'rgb(194, 65, 12)',
+  muted: 'rgb(93, 107, 127)',
+  button: { bg: 'rgb(194, 65, 12)', text: 'rgb(255, 255, 255)' },
+  draft: { bg: 'rgb(255, 247, 230)', text: 'rgb(107, 74, 0)' },
+  published: { bg: 'rgb(233, 247, 238)', text: 'rgb(29, 91, 44)' },
 };
 const dark = {
-  background: 'rgb(22, 24, 27)',
-  text: 'rgb(230, 231, 234)',
-  border: 'rgb(54, 58, 65)',
-  link: 'rgb(138, 180, 248)',
-  muted: 'rgb(164, 169, 178)',
-  button: { bg: 'rgb(138, 180, 248)', text: 'rgb(22, 24, 27)' },
-  draft: { bg: 'rgb(61, 48, 0)', text: 'rgb(255, 224, 138)' },
-  published: { bg: 'rgb(22, 58, 33)', text: 'rgb(168, 220, 181)' },
+  background: 'rgb(15, 23, 42)',
+  text: 'rgb(226, 232, 240)',
+  border: 'rgb(51, 65, 85)',
+  link: 'rgb(251, 146, 60)',
+  muted: 'rgb(148, 163, 184)',
+  button: { bg: 'rgb(251, 146, 60)', text: 'rgb(15, 23, 42)' },
+  draft: { bg: 'rgb(51, 41, 15)', text: 'rgb(245, 213, 138)' },
+  published: { bg: 'rgb(17, 48, 29)', text: 'rgb(168, 220, 181)' },
 };
 
 async function expectAtLeast44Tall(target: Locator, name: string) {

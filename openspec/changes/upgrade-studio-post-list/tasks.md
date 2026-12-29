@@ -52,7 +52,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 
 ## 3. Components
 
-- [ ] 3.1 Set up shadcn. Record `firstLoadUncompressedJsBytes` for `/` from `.next/diagnostics/route-bundle-stats.json` (today 467,207) in the studio README draft. Then:
+- [x] 3.1 Set up shadcn. Record `firstLoadUncompressedJsBytes` for `/` from `.next/diagnostics/route-bundle-stats.json` (today 467,207) in the studio README draft. Then:
   - add `@base-ui/react` 1.10.0, `class-variance-authority` 0.7.1, `cn` 0.5.2, `lucide-react` 1.96.0 and `tw-animate-css` 1.5.0 (dev) at exact versions;
   - add the `@/*` alias to `studio/tsconfig.json` and write `studio/components.json`;
   - import `tw-animate-css` and a vendored `src/app/shadcn.css` (the variants the components use, with a source and MIT header);

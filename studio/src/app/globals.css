@@ -1,27 +1,54 @@
 @import 'tailwindcss';
+/* The enter and leave animations the shadcn components name (data-open:animate-in…). */
+@import 'tw-animate-css';
 
-/* The studio's design tokens (add-tailwind design.md §4): one neutral palette with one
-   primary colour for links, buttons and focus, light and dark from the system setting.
-   Names follow shadcn/ui's theming. Tailwind's default palette is switched off, so only
-   these colours exist as utilities (bg-muted, text-muted-foreground, border-border...). */
+/* The studio's design tokens (upgrade-studio-post-list design.md §7): slate neutrals
+   with one orange accent, light and dark from the system setting. Names follow
+   shadcn/ui's theming, so its components (src/components/ui) find them. Tailwind's
+   default palette is switched off, so only these colours exist as utilities
+   (bg-muted, text-muted-foreground, border-border...); src/components/ui/classes.test.ts
+   fails when a component names one that isn't here. */
 @theme {
   /* The studio's system font stack from before Tailwind: Tailwind 4.3's default omits
      system-ui, which some Linux desktops need for their UI font. */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --color-*: initial;
   --color-background: #ffffff;
-  --color-foreground: #1c1d1f;
-  --color-muted: #f3f4f6;
-  --color-muted-foreground: #5a5e66;
-  --color-border: #d9dce1;
-  --color-primary: #0b57d0;
+  --color-foreground: #1e293b;
+  /* Grey fills: the header band, current items, chips, search. */
+  --color-muted: #f1f5f9;
+  /* 5.42:1 on white and 4.95:1 on muted (AA). */
+  --color-muted-foreground: #5d6b7f;
+  --color-border: #e2e8f0;
+  --color-input: #e2e8f0;
+  /* Orange for text and the focus ring: 5.18:1 on white. */
+  --color-primary: #c2410c;
   --color-primary-foreground: #ffffff;
   --color-primary-hover: color-mix(in srgb, var(--color-primary) 85%, var(--color-foreground));
-  --color-ring: #0b57d0;
-  --color-draft: #fff4d6;
-  --color-draft-foreground: #5c4300;
-  --color-published: #e3f3e7;
+  --color-ring: #c2410c;
+  /* The bright orange tile behind a white icon (3.56:1, enough for an icon, never text). */
+  --color-accent-fill: #ea580c;
+  --color-accent-fill-foreground: #ffffff;
+  /* Ink: current count chips and the studio mark. */
+  --color-ink: #1e293b;
+  --color-ink-foreground: #ffffff;
+  --color-rail: #f8fafc;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1e293b;
+  /* A hovered or focused menu item. */
+  --color-accent: #f1f5f9;
+  --color-accent-foreground: #1e293b;
+  --color-secondary: #f1f5f9;
+  --color-secondary-foreground: #1e293b;
+  --color-destructive: #b91c1c;
+  /* Dialog and sheet backdrops (bg-black/10). */
+  --color-black: #000000;
+  --color-draft: #fff7e6;
+  --color-draft-foreground: #6b4a00;
+  --color-draft-dot: #d97706;
+  --color-published: #e9f7ee;
   --color-published-foreground: #1d5b2c;
+  --color-published-dot: #16a34a;
 }
 
 @layer base {
@@ -34,19 +61,41 @@
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --color-background: #16181b;
-      --color-foreground: #e6e7ea;
-      --color-muted: #202328;
-      --color-muted-foreground: #a4a9b2;
-      --color-border: #363a41;
-      --color-primary: #8ab4f8;
-      --color-primary-foreground: #16181b;
-      --color-ring: #8ab4f8;
-      --color-draft: #3d3000;
-      --color-draft-foreground: #ffe08a;
-      --color-published: #163a21;
+      --color-background: #0f172a;
+      --color-foreground: #e2e8f0;
+      --color-muted: #1e293b;
+      --color-muted-foreground: #94a3b8;
+      /* Visible on the page and on #1e293b sheets and menus. */
+      --color-border: #334155;
+      --color-input: #334155;
+      --color-primary: #fb923c;
+      --color-primary-foreground: #0f172a;
+      --color-ring: #fb923c;
+      --color-accent-fill: #ea580c;
+      --color-accent-fill-foreground: #ffffff;
+      --color-ink: #e2e8f0;
+      --color-ink-foreground: #0f172a;
+      --color-rail: #0b1222;
+      --color-popover: #1e293b;
+      --color-popover-foreground: #e2e8f0;
+      --color-accent: #334155;
+      --color-accent-foreground: #e2e8f0;
+      --color-secondary: #1e293b;
+      --color-secondary-foreground: #e2e8f0;
+      --color-destructive: #fca5a5;
+      --color-draft: #33290f;
+      --color-draft-foreground: #f5d58a;
+      --color-draft-dot: #f59e0b;
+      --color-published: #11301d;
       --color-published-foreground: #a8dcb5;
+      --color-published-dot: #4ade80;
     }
+  }
+
+  /* shadcn's components also read a few colours by their bare names. */
+  :root {
+    --foreground: var(--color-foreground);
+    --secondary: var(--color-secondary);
   }
 
   body {
