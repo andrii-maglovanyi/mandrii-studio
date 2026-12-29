@@ -33,7 +33,7 @@ Picking Light or Dark SHALL set the cookie `theme` to `light` or `dark`, for the
 - **THEN** the studio has no `theme` cookie, and the page follows the system setting
 
 ### Requirement: The first response renders the chosen theme
-The studio SHALL render every page, the 404 and error pages included, in the theme its `theme` cookie names, with native controls and scrollbars in the same scheme, so the first paint has the right colours whether or not scripts run. A cookie that is missing or holds any value other than `light` or `dark` SHALL count as System.
+The studio SHALL render every page in the theme its `theme` cookie names, with native controls and scrollbars in the same scheme. The list and 404 pages SHALL carry it in their HTML, so the first paint has the right colours whether or not scripts run; the error page, which its script draws, SHALL show it once drawn. A missing cookie, or any value other than `light` or `dark`, SHALL count as System.
 
 #### Scenario: Dark from the first byte
 - **WHEN** a browser with JavaScript turned off and a light system setting loads `/` with the cookie `theme=dark`
@@ -46,6 +46,10 @@ The studio SHALL render every page, the 404 and error pages included, in the the
 #### Scenario: 404 page in the chosen theme
 - **WHEN** a browser with a light system setting loads an address the studio doesn't have, with the cookie `theme=dark`
 - **THEN** the 404 page has the dark colours
+
+#### Scenario: Error page in the chosen theme
+- **WHEN** a browser with a light system setting loads `/` with the cookie `theme=dark` while the API can't be reached
+- **THEN** the error page has the dark colours
 
 #### Scenario: Unknown cookie value
 - **WHEN** a browser with a dark system setting loads `/` with the cookie `theme=blue`

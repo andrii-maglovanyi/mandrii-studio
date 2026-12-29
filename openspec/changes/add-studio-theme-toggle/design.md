@@ -34,6 +34,8 @@
 
 The root layout reads `theme` with `cookies()` from `next/headers`. It renders `<html data-theme="light">` or `<html data-theme="dark">`, and no attribute for System. The first byte already carries the theme, so the browser paints the right colours before any script runs.
 
+The error page is the exception. When a page throws while rendering, Next sends an empty error shell (`<html id="__next_error__">`, with no stylesheet and no content), and React draws the layout and `error.tsx` from the payload. Nothing is painted before that script runs, so there is no wrong theme to flash. The payload's layout carries `data-theme`, and the tests check that and the error page's colours (found during apply).
+
 Alternatives:
 - **localStorage with a blocking inline script in `<head>` (how `next-themes` works).** The server can't see localStorage, so the HTML is always "unknown" and a script must patch `<html>` before paint. That needs `suppressHydrationWarning`, and it flashes when the script is late or blocked.
 - **The `next-themes` package.** It is a new dependency built on that same approach. It isn't needed, because the cookie route takes about 30 lines.
