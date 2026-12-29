@@ -414,7 +414,7 @@ At 1024 CSS pixels and wider, every studio page SHALL show the studio's sections
 - **THEN** the page has no section navigation and no menu button, and the "Posts" heading is at the top
 
 ### Requirement: Table rows have one height
-In the table every row SHALL have the same height. Its first line SHALL be the title, or an untitled post's date and slug, on one line, cut with an ellipsis when it doesn't fit; its second line SHALL show up to three tag links and, for more, a "+N" button that opens the remaining tag links; it stays empty when there are none. A cut title SHALL keep its full text in the accessible name and show it on hover.
+In the table every row SHALL have the same height. Its first line SHALL be the title, or an untitled post's date and slug, on one line, cut with an ellipsis when it doesn't fit; its second line SHALL show up to three tag links and, for more, a "+N" button that opens the remaining tag links. A post without tags SHALL have no second line, and its title SHALL be centred on the row, in line with the other columns. A cut title SHALL keep its full text in the accessible name and show it on hover.
 
 #### Scenario: Long title
 - **WHEN** a post's title is 200 characters and the table is 1024 CSS pixels wide
@@ -427,4 +427,8 @@ In the table every row SHALL have the same height. Its first line SHALL be the t
 #### Scenario: Same height
 - **WHEN** the table shows a post with a long title and five tags, a post with no tags, and an untitled post
 - **THEN** the three rows are the same height
+
+#### Scenario: No tags
+- **WHEN** the table shows a post without tags
+- **THEN** its title is centred on the row, in line with its status and dates
 
