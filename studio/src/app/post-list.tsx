@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ChevronsUpDown, CircleAlert, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { startTransition, useEffect, useOptimistic, useRef, useState, type ReactNode } from 'react';
 import type { ActionResult } from '../api/posts.ts';
@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { deletePost, publishPost, unpublishPost } from './actions.ts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
 import type { DateView, HeaderView, RowView, SortableColumn } from '../list/rows.ts';
 import { RowMenu, RowSheet, type RowActions } from './row-menu.tsx';
 import { TagLinks } from './tag-links.tsx';
@@ -102,7 +103,6 @@ function applyChange(rows: RowView[], change: Change): RowView[] {
   return rows.map((row) => (row.id === change.id ? { ...row, status: change.status } : row));
 }
 
-type Notice = { kind: 'status' | 'error'; text: string };
 type FocusTarget = { row: string } | 'heading' | null;
 
 /** "The post from…" at the start of a sentence. */
@@ -110,21 +110,10 @@ function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** How long a success stays on screen. */
-const successMs = 5000;
-
 /** The visible menu button of a row: the table's or the phone's. */
 function menuButtonOf(id: string): HTMLElement | undefined {
   const buttons = document.querySelectorAll<HTMLElement>(`[data-row-menu="${id}"]`);
   return [...buttons].find((button) => button.offsetParent !== null);
-}
-
-/**
- * A status message that never replaces an error: actions on other rows can finish
- * after one failed, and the failure must stay shown until dismissed or a new action starts.
- */
-function unlessError(next: Notice) {
-  return (current: Notice | null): Notice => (current?.kind === 'error' ? current : next);
 }
 
 /** Focus a row's menu button, or the page's heading when that row isn't shown (any more). */
@@ -134,10 +123,23 @@ function moveFocus(target: Exclude<FocusTarget, null>) {
   else button.focus();
 }
 
-export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
+/**
+ * The list and its toasts. The provider sits here, around the content, because the content
+ * adds the toasts and `useToastManager` only works below the provider (design.md §1).
+ */
+export function PostList(props: Readonly<PostListProps>) {
+  return (
+    <ToastProvider>
+      <PostListContent {...props} />
+      <ToastViewport />
+    </ToastProvider>
+  );
+}
+
+function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
   const [shown, change] = useOptimistic(rows, applyChange);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const toasts = useToastManager();
   /** The post the delete dialog asks about: kept while the dialog closes, so its title never goes blank. */
   const [confirming, setConfirming] = useState<RowView | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -156,22 +158,24 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
   }
   /** Where focus goes once the result has rendered: set with the result, used after the commit. */
   const focusTarget = useRef<FocusTarget>(null);
+  /**
+   * The results' toasts, added after the commit that shows them. Adding one inside the
+   * transition would render this component at once, outside it, and move focus too early.
+   * A queue: two rows' actions can finish in the same commit.
+   */
+  const resultToasts = useRef<{ type: 'success' | 'error'; title: string }[]>([]);
 
   useEffect(() => {
-    if (notice?.kind !== 'status') return;
-    const timer = setTimeout(() => setNotice(null), successMs);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
-  useEffect(() => {
-    if (focusTarget.current === null) return;
-    moveFocus(focusTarget.current);
-    focusTarget.current = null;
+    if (focusTarget.current !== null) {
+      moveFocus(focusTarget.current);
+      focusTarget.current = null;
+    }
+    for (const toast of resultToasts.current.splice(0)) toasts.add(toast);
   });
 
   /**
    * Runs a row action (design.md §6): the optimistic change at once, the row busy
-   * until the API answers, then one message. When the transition ends React drops
+   * until the API answers, then one toast. When the transition ends React drops
    * the optimistic state: after a success the props are the refreshed list, after a
    * failure the old one, so the row comes back by itself.
    */
@@ -184,7 +188,6 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
     focusOnSuccess: FocusTarget = null,
   ) {
     setPending((ids) => new Set(ids).add(row.id));
-    setNotice(null);
     startTransition(async () => {
       change(optimistic);
       // A Server Action can also reject (the studio server unreachable): a failure like any other.
@@ -196,13 +199,13 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
           return next;
         });
         if (result.ok) {
-          setNotice(unlessError({ kind: 'status', text: `${done} ${row.name}.` }));
+          resultToasts.current.push({ type: 'success', title: `${done} ${row.name}.` });
           focusTarget.current = focusOnSuccess;
         } else if (result.reason === 'gone') {
-          setNotice(unlessError({ kind: 'status', text: `${capitalised(row.name)} no longer exists.` }));
+          resultToasts.current.push({ type: 'success', title: `${capitalised(row.name)} no longer exists.` });
           focusTarget.current = 'heading';
         } else {
-          setNotice({ kind: 'error', text: `Couldn't ${verb} ${row.name}. Try again.` });
+          resultToasts.current.push({ type: 'error', title: `Couldn't ${verb} ${row.name}. Try again.` });
           focusTarget.current = { row: row.id };
         }
       });
@@ -225,7 +228,7 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
 
   return (
     <>
-      <Feedback notice={notice} busy={pending.size > 0} onDismiss={() => setNotice(null)} />
+      <BusyBar busy={pending.size > 0} />
       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
         {/* Cancel and Escape send focus back to the row's menu. A confirmed delete moves focus
             itself once the list has re-rendered. */}
@@ -368,27 +371,7 @@ function PhoneStatus({ status }: Readonly<{ status: RowView['status'] }>) {
   );
 }
 
-/**
- * One message bar under the toolbar, sticky while the list scrolls (design.md §6): a
- * success in the polite live region for five seconds, a failure as an alert until
- * dismissed or the next action. A thin bar shows while an action waits. It never takes focus.
- */
-function Feedback({ notice, busy, onDismiss }: Readonly<{ notice: Notice | null; busy: boolean; onDismiss: () => void }>) {
-  return (
-    <div className="sticky top-0 z-10 bg-background">
-      <div className={`h-0.5 ${busy ? 'animate-pulse bg-primary' : 'bg-transparent'}`} aria-hidden />
-      <div className={notice?.kind === 'status' ? 'mb-3 rounded-xl bg-muted px-3 py-2.5 text-sm text-foreground' : ''} role="status">
-        {notice?.kind === 'status' ? notice.text : ''}
-      </div>
-      {notice?.kind === 'error' && (
-        <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive" role="alert">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span className="flex-1">{notice.text}</span>
-          <button className="-m-3 grid size-11 cursor-pointer place-items-center" type="button" onClick={onDismiss} aria-label="Dismiss">
-            <X className="size-4" aria-hidden />
-          </button>
-        </div>
-      )}
-    </div>
-  );
+/** A thin bar at the top of the list while an action waits. Always there, so it never moves the list. */
+function BusyBar({ busy }: Readonly<{ busy: boolean }>) {
+  return <div className={`sticky top-0 z-10 h-0.5 ${busy ? 'animate-pulse bg-primary' : 'bg-transparent'}`} aria-hidden />;
 }

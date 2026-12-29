@@ -261,7 +261,7 @@ test.describe('after a row action refreshes the page', () => {
   async function publishPlans(page: Page) {
     await page.getByRole('button', { name: 'Actions for Plans' }).filter({ visible: true }).click();
     await page.getByRole('menuitem', { name: 'Publish' }).click();
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('Published "Plans".');
+    await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Published "Plans".');
   }
 
   test('a theme picked in another tab: the button matches the colours the page now has', async ({ page, context }) => {

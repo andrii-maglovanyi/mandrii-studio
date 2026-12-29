@@ -72,6 +72,9 @@
 @layer base {
   :root {
     color-scheme: light dark;
+    /* The phone's home indicator: toasts stay above it (polish-studio-list design.md §1).
+       A property, so a test can stand in for an inset headless Chromium doesn't have. */
+    --toast-safe-bottom: env(safe-area-inset-bottom, 0px);
     /* Preflight hides the tap highlight, the browser's own feedback for a tap on a link or
        button. Back to the browser's. */
     -webkit-tap-highlight-color: revert;

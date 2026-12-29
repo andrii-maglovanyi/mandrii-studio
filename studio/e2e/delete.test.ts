@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { actionRequestsSince, recordedRequests } from './requests.ts';
+import { failureToast, successToast } from './toast-locators.ts';
 
 // Delete from the list after a confirmation (upgrade-studio-post-list design.md §6).
 // The actions API starts as Plans (draft), Hello (published) and the untitled draft.
@@ -52,7 +53,7 @@ test('confirming removes the row at once, deletes it, reads the list again and s
 
   await expect(row(page, 'Hello')).toHaveCount(0);
   expect(await actionRequestsSince(request, before)).not.toContain('GET /studio/posts');
-  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+  await expect(successToast(page, 'Deleted "Hello".')).toBeVisible();
   expect(await actionRequestsSince(request, before)).toEqual([
     `DELETE /studio/posts/${posts.hello.id}`,
     'GET /studio/posts',
@@ -93,7 +94,7 @@ test('a failed delete brings the row back with an error and focus on its menu', 
   const dialog = await askToDelete(page, 'Hello');
   await dialog.getByRole('button', { name: 'Delete' }).click();
 
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't delete "Hello". Try again.`);
+  await expect(failureToast(page, `Couldn't delete "Hello". Try again.`)).toBeVisible();
   await expect(row(page, 'Hello')).toHaveCount(1);
   await expect(menuButton(page, 'Hello')).toBeFocused();
 });
@@ -107,7 +108,7 @@ test('a delete the API never answers fails after the timeout and brings the row 
   await dialog.getByRole('button', { name: 'Delete' }).click();
 
   await expect(row(page, 'Hello')).toHaveCount(0);
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't delete "Hello". Try again.`, { timeout: 15_000 });
+  await expect(failureToast(page, `Couldn't delete "Hello". Try again.`)).toBeVisible({ timeout: 15_000 });
   await expect(row(page, 'Hello')).toHaveCount(1);
 });
 
@@ -115,7 +116,7 @@ test('Back after a delete doesn’t show the deleted post', async ({ page }) => 
   await page.goto('/');
   const dialog = await askToDelete(page, 'Hello');
   await dialog.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+  await expect(successToast(page, 'Deleted "Hello".')).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Status' }).getByRole('link', { name: /^Drafts/ }).click();
   await expect(page).toHaveURL(/status=draft/);
@@ -133,8 +134,8 @@ test('a failed delete shows nothing from the API’s error', async ({ page, requ
   const dialog = await askToDelete(page, 'Hello');
   await dialog.getByRole('button', { name: 'Delete' }).click();
 
-  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText(secretDetail);
+  await expect(failureToast(page, `Couldn't delete "Hello". Try again.`)).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(secretDetail);
 });
 
 test('after another row’s menu was opened and closed, a delete still moves focus to the next row', async ({ page }) => {
@@ -147,7 +148,7 @@ test('after another row’s menu was opened and closed, a delete still moves foc
   const dialog = await askToDelete(page, 'Plans');
   await dialog.getByRole('button', { name: 'Delete' }).click();
 
-  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Plans".');
+  await expect(successToast(page, 'Deleted "Plans".')).toBeVisible();
   // The dialog hands focus back when it has finished closing; nothing may move it then.
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(menuButton(page, 'Hello')).toBeFocused();
@@ -189,7 +190,7 @@ test('deleting the only row of a filter keeps the message and focuses the headin
   await dialog.getByRole('button', { name: 'Delete' }).click();
 
   await expect(page.getByText('No posts match these filters.')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+  await expect(successToast(page, 'Deleted "Hello".')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
 });
 
@@ -221,7 +222,7 @@ test.describe('on a phone', () => {
     await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Plans".');
+    await expect(successToast(page, 'Deleted "Plans".')).toBeVisible();
     await expect(menuButton(page, 'Hello')).toBeFocused();
   });
 
@@ -248,7 +249,7 @@ test.describe('on a phone', () => {
     await page.getByRole('dialog', { name: 'Hello' }).getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+    await expect(successToast(page, 'Deleted "Hello".')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
   });
 });

@@ -4,7 +4,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 1. Toasts
 
-- [ ] 1.1 Success toast replaces the message under the toolbar (design.md §1). Start red in `e2e/messages.test.ts`:
+- [x] 1.1 Success toast replaces the message under the toolbar (design.md §1). Start red in a new `e2e/toasts.test.ts` (`e2e/messages.test.ts` holds the list's page messages):
   - publishing "Plans" on Drafts shows a toast reading `Published "Plans".` in a polite live region;
   - with `page.clock`, the toast is still there at 4.9 s and gone at 5 s;
   - the table header's `boundingBox()` is the same before, with the toast shown, and after it goes;
@@ -12,7 +12,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - focus stays on the row's menu button.
 
   Then make them pass: a new `src/components/ui/toast.tsx` (provider, viewport, toast) on Base UI's Toast. `PostList` renders the provider around a new inner `PostListContent`, which holds today's state and `run()` and calls `useToastManager()`. `Feedback`'s message goes and the busy bar stays. Update the existing success checks in `publish.test.ts` and `delete.test.ts` from "under the toolbar" to the toast. Mutations: put the old inline message back (header moves), set the timeout to 6 s, and drop the safe-area property from the phone's bottom offset.
-- [ ] 1.2 Failures stay, replace and limit (design.md §1). Start red in `e2e/messages.test.ts`:
+- [ ] 1.2 Failures stay, replace and limit (design.md §1). Start red in `e2e/toasts.test.ts`:
   - a failed delete shows `Couldn't delete "Hello". Try again.` in an assertive region, still there after 10 s (clock), and Dismiss removes it;
   - a failed publish of "Plans" followed by a successful one leaves only `Published "Plans".`;
   - the problem's `detail` never shows;
