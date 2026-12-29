@@ -66,7 +66,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   Update the phone scenario in `e2e/shell.test.ts` (the heading stays at the top, and the Theme button is the only control beside it). Add the `lg:hidden` icon trigger to `PageTitle`.
 
   Guard the breakpoint: at 1023, 1024 and 1280 px exactly one Theme button is visible. At 1023 px it is the title-row button; at 1024 and 1280 px it is the rail's. Prove this red by moving the trigger's `lg:hidden` to `xl:hidden` (two buttons visible at 1024 px).
-- [ ] 2.4 Docs for the menu. Verify each by reading the changed text:
+- [x] 2.4 Docs for the menu. Verify each by reading the changed text:
   - `studio/README.md`: the Theme menu, the cookie and its attributes, and that System is no cookie;
   - `studio/PRODUCT.md`: Capabilities lists the Theme choice;
   - `docs/backlog.md`: roadmap item 2 is removed as done, and a line is added for deciding whether `web/` shares the cookie across `mandrii.com` when the site gets its dark theme.

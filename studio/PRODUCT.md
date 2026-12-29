@@ -28,7 +28,7 @@ A private working tool, not a product anyone else compares. It is judged by spee
 
 ## Capabilities and Constraints
 
-- Today: the post list, with search, counts per status, filters by status and tag, sorting by title or by date, paging, and publishing, unpublishing and deleting from the list.
+- Today: the post list, with search, counts per status, filters by status and tag, sorting by title or by date, paging, and publishing, unpublishing and deleting from the list. A Theme menu (System, Light or Dark) at the rail's foot, or beside the page title below 1024 px.
 - Planned: the post editor and "New post", owner login, post statistics, and more sections (contact messages, meetups, videos and shorts, texts, links with QR codes) in the section rail.
 - Works on phone and laptop widths.
 - English only for the interface.
