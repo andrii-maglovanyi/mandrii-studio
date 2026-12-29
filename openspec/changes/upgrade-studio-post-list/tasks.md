@@ -16,7 +16,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - change the "Bad filter or sort value" test to `sort=status`.
 
   Mutation: `COLLATE "C"` turns "Titles A to Z" red.
-- [ ] 1.2 Page by title. Start with:
+- [x] 1.2 Page by title. Start with:
   - "Alphabetical across pages" (`limit=1`, both orders)
   - the "Untitled posts last" walk, "Same title" and "Titled post deleted between pages"
   - a cursor from `sort=title` sent with `sort=createdAt` (400)

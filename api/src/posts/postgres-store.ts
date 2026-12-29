@@ -248,7 +248,11 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       const orderValue = column === 'title' ? sql`${ref} COLLATE ${titleCollation}` : ref;
       const cmp = sql.raw(comparison);
       if (after?.value != null) {
-        const afterDated = sql<boolean>`(${ref}, posts.id) ${cmp} (${after.value}::timestamptz, ${after.id}::uuid)`;
+        // A title compares in the same collation it sorts in, on both sides, or the
+        // cursor would skip or repeat posts where the orders differ (design.md §2).
+        const afterValue =
+          column === 'title' ? sql`${after.value}::text COLLATE ${titleCollation}` : sql`${after.value}::timestamptz`;
+        const afterDated = sql<boolean>`(${orderValue}, posts.id) ${cmp} (${afterValue}, ${after.id}::uuid)`;
         select = select.where(nullable ? sql<boolean>`(${ref} IS NULL OR ${afterDated})` : afterDated);
       } else if (after) {
         select = select.where(sql<boolean>`(${ref} IS NULL AND posts.id ${cmp} ${after.id}::uuid)`);

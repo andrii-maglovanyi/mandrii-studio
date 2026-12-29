@@ -28,6 +28,22 @@ interface Page {
   nextCursor: string | null;
 }
 
+/** Follows `nextCursor` from `url` to the last page; returns each page's titles. */
+async function walkTitles(url: string): Promise<(string | null)[][]> {
+  const app = setup();
+  const pages: (string | null)[][] = [];
+  let next: string | null = url;
+  while (next !== null) {
+    const res: LightMyRequestResponse = await app.inject({ method: 'GET', url: next });
+    expect(res.statusCode, res.body).toBe(200);
+    const page = res.json<Page>();
+    pages.push(page.items.map((item) => item.title));
+    next = page.nextCursor === null ? null : `${url}&cursor=${page.nextCursor}`;
+    expect(pages.length).toBeLessThan(50);
+  }
+  return pages;
+}
+
 async function titlesFor(query: string): Promise<(string | null)[]> {
   const res: LightMyRequestResponse = await setup().inject({ method: 'GET', url: `/studio/posts?${query}` });
   expect(res.statusCode, res.body).toBe(200);
@@ -57,5 +73,72 @@ describe('GET /studio/posts?sort=title', () => {
 
     expect(titles.slice(2)).toEqual([null, null]);
     expect(new Set(titles.slice(0, 2))).toEqual(new Set(['Абетка', 'Яблуко']));
+  });
+});
+
+describe('GET /studio/posts?sort=title paging', () => {
+  it.each([
+    ['asc', ['Абетка', 'гора', 'Ґанок', 'Ера', 'Єнот', 'apple']],
+    ['desc', ['apple', 'Єнот', 'Ера', 'Ґанок', 'гора', 'Абетка']],
+  ])('walks one post per page in alphabetical order (%s)', async (order, expected) => {
+    for (const title of ['гора', 'Ґанок', 'Ера', 'Єнот', 'apple', 'Абетка']) await insertPost(title);
+
+    const pages = await walkTitles(`/studio/posts?sort=title&order=${order}&limit=1`);
+
+    expect(pages).toEqual(expected.map((title) => [title]));
+  });
+
+  it.each(['asc', 'desc'])('walks past the untitled posts, each once (%s)', async (order) => {
+    const ids = [await insertPost('Абетка'), await insertPost(null), await insertPost('Яблуко'), await insertPost(null)];
+
+    const app = setup();
+    const seen: string[] = [];
+    let url: string | null = `/studio/posts?sort=title&order=${order}&limit=1`;
+    while (url !== null) {
+      const page: Page & { items: { id: string }[] } = (await app.inject({ method: 'GET', url })).json();
+      seen.push(...page.items.map((item) => item.id));
+      url = page.nextCursor === null ? null : `/studio/posts?sort=title&order=${order}&limit=1&cursor=${page.nextCursor}`;
+      expect(seen.length).toBeLessThan(10);
+    }
+
+    expect(seen).toHaveLength(4);
+    expect(new Set(seen)).toEqual(new Set(ids));
+    expect(new Set(seen.slice(2))).toEqual(new Set([ids[1], ids[3]]));
+  });
+
+  it('shows each of two posts with the same title once', async () => {
+    const ids = new Set([await insertPost('Нотатки'), await insertPost('Нотатки')]);
+
+    const app = setup();
+    const first = (await app.inject({ method: 'GET', url: '/studio/posts?sort=title&limit=1' })).json<Page & { items: { id: string }[] }>();
+    const second = (
+      await app.inject({ method: 'GET', url: `/studio/posts?sort=title&limit=1&cursor=${String(first.nextCursor)}` })
+    ).json<Page & { items: { id: string }[] }>();
+
+    expect(new Set([...first.items, ...second.items].map((item) => item.id))).toEqual(ids);
+  });
+
+  it('starts the next page after a deleted post with the one that followed it', async () => {
+    for (const title of ['Абетка', 'Ера', 'Яблуко']) await insertPost(title);
+    const app = setup();
+    const first = (await app.inject({ method: 'GET', url: '/studio/posts?sort=title&order=asc&limit=2' })).json<Page>();
+    const ера = (await testDatabase().selectFrom('posts').select('id').where('title', '=', 'Ера').executeTakeFirstOrThrow()).id;
+    await app.inject({ method: 'DELETE', url: `/studio/posts/${ера}` });
+
+    const next = await app.inject({ method: 'GET', url: `/studio/posts?sort=title&order=asc&limit=2&cursor=${String(first.nextCursor)}` });
+
+    expect(next.statusCode, next.body).toBe(200);
+    expect(next.json<Page>().items.map((item) => item.title)).toEqual(['Яблуко']);
+  });
+
+  it('rejects a title cursor sent with another sort', async () => {
+    for (const title of ['Абетка', 'Яблуко']) await insertPost(title);
+    const app = setup();
+    const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?sort=title&limit=1' })).json<Page>().nextCursor;
+
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?sort=createdAt&limit=1&cursor=${String(cursor)}` });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ errors: { field: string }[] }>().errors.map((e) => e.field)).toEqual(['cursor']);
   });
 });

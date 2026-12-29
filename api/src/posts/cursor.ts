@@ -31,6 +31,14 @@ function isRealTime(value: string): boolean {
 export interface DecodeOptions {
   /** The list sorts by a time some posts don't have, so `t` may be null. */
   nullable?: boolean;
+  /** The list sorts by title: `t` is a title (1 to 200 characters, no NUL) or null for an untitled post. */
+  value?: 'time' | 'title';
+}
+
+/** A post title as the API stores it: 1 to 200 characters (code points), no NUL. */
+function isTitle(value: string): boolean {
+  const length = [...value].length;
+  return length >= 1 && length <= 200 && !value.includes('\u0000');
 }
 
 /** The position in `cursor`, or undefined when it isn't a cursor of the list named by `scope`. */
@@ -50,6 +58,10 @@ export function decodeCursor(cursor: string, scope: string, options: DecodeOptio
   if (Object.keys(fields).length !== 3) return undefined;
   const { s, t, i } = fields;
   if (s !== scope || typeof i !== 'string' || !uuid.test(i)) return undefined;
+  if (options.value === 'title') {
+    if (t === null) return { value: null, id: i };
+    return typeof t === 'string' && isTitle(t) ? { value: t, id: i } : undefined;
+  }
   if (t === null && options.nullable === true) return { value: null, id: i };
   if (typeof t !== 'string' || !timestamp.test(t) || !isRealTime(t)) return undefined;
   return { value: t, id: i };

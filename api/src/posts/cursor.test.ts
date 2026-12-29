@@ -50,6 +50,32 @@ describe('cursor', () => {
     expect(decodeCursor(encodeCursor(scope, undated), scope, { nullable: true })).toEqual(undated);
   });
 
+  it('a title, or null for an untitled post, comes back unchanged in title mode', () => {
+    const scope = 'studio:::title:asc';
+    for (const value of ['Ґанок і гора: «нотатки»', 'x'.repeat(200), null]) {
+      expect(decodeCursor(encodeCursor(scope, { value, id }), scope, { value: 'title' })).toEqual({ value, id });
+    }
+  });
+
+  it.each([
+    ['a number', 42],
+    ['an empty title', ''],
+    ['201 characters', 'x'.repeat(201)],
+    ['a NUL character', 'a\u0000b'],
+    ['a time where a title belongs', undefined],
+  ])('rejects %s in title mode', (_name, value) => {
+    const scope = 'studio:::title:asc';
+    const t = value === undefined ? '2026-01-05T10:00:00.123456Z' : value;
+    // A time is a fine title; only the other values must fail.
+    const expected = value === undefined ? { value: t, id } : undefined;
+
+    expect(decodeCursor(raw({ s: scope, t, i: id }), scope, { value: 'title' })).toEqual(expected);
+  });
+
+  it('rejects a title in time mode', () => {
+    expect(decodeCursor(raw({ s: 'studio:::updatedAt:desc', t: 'Абетка', i: id }), 'studio:::updatedAt:desc')).toBeUndefined();
+  });
+
   it('rejects a null value when the list sorts by a time every post has', () => {
     const cursor = raw({ s: 'posts', t: null, i: id });
 
