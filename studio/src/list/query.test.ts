@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listHref, readListQuery, type ListQuery } from './query.ts';
+import { listHref, readListQuery, sortLink, type ListQuery } from './query.ts';
 
 const defaults: ListQuery = { sort: 'updatedAt', order: 'desc' };
 
@@ -43,6 +43,23 @@ describe('readListQuery', () => {
     expect(readListQuery({ utm_source: 'x', limit: '5', status: 'draft' })).toEqual(ok({ ...defaults, status: 'draft' }));
   });
 
+  it('reads a search, trimmed', () => {
+    expect(readListQuery({ q: '  sea walk ' })).toEqual(ok({ ...defaults, q: 'sea walk' }));
+  });
+
+  it.each(['  ', '\t', ' \n '])('treats a blank search %j as not given', (q) => {
+    expect(readListQuery({ q })).toEqual(ok(defaults));
+  });
+
+  it('accepts 100 letters, and 51 emoji (102 UTF-16 units but 51 characters)', () => {
+    expect(readListQuery({ q: 'a'.repeat(100) })).toEqual(ok({ ...defaults, q: 'a'.repeat(100) }));
+    expect(readListQuery({ q: '😀'.repeat(51) })).toEqual(ok({ ...defaults, q: '😀'.repeat(51) }));
+  });
+
+  it('accepts a cursor of 2,048 characters', () => {
+    expect(readListQuery({ cursor: 'x'.repeat(2048) })).toEqual(ok({ ...defaults, cursor: 'x'.repeat(2048) }));
+  });
+
   it('counts a single empty value as not given', () => {
     expect(readListQuery({ status: '', tag: '', sort: '', order: '', cursor: '' })).toEqual(ok(defaults));
   });
@@ -60,7 +77,11 @@ describe('readListQuery', () => {
     ['a double hyphen in a tag', { tag: 'a--b' }],
     ['a space in a tag', { tag: 'a b' }],
     ['a 101-character tag', { tag: 'x'.repeat(101) }],
-    ['a 401-character cursor', { cursor: 'x'.repeat(401) }],
+    ['a 2,049-character cursor', { cursor: 'x'.repeat(2049) }],
+    ['a repeated search', { q: ['a', 'b'] }],
+    ['a 101-character search', { q: 'a'.repeat(101) }],
+    ['a 101-emoji search', { q: '😀'.repeat(101) }],
+    ['a NUL in the search', { q: 'a\u0000b' }],
   ])('rejects %s', (_name, params) => {
     expect(readListQuery(params)).toEqual({ kind: 'invalid' });
   });
@@ -81,7 +102,31 @@ describe('listHref', () => {
     );
   });
 
+  it('writes the search after the tag, encoded', () => {
+    expect(listHref({ ...defaults, status: 'draft', tag: 'go', q: 'sea walk & co' })).toBe('/?status=draft&tag=go&q=sea%20walk%20%26%20co');
+  });
+
   it('encodes a cursor with reserved characters', () => {
     expect(listHref({ ...defaults, cursor: 'a+b/c=' })).toBe('/?cursor=a%2Bb%2Fc%3D');
+  });
+});
+
+describe('sortLink', () => {
+  it('reverses the order of the column the list is sorted by', () => {
+    expect(sortLink(defaults, 'updatedAt')).toBe('/?order=asc');
+    expect(sortLink({ ...defaults, order: 'asc' }, 'updatedAt')).toBe('/');
+    expect(sortLink({ sort: 'title', order: 'asc' }, 'title')).toBe('/?sort=title');
+  });
+
+  it('starts another column A to Z for the title and newest first for a date', () => {
+    expect(sortLink(defaults, 'title')).toBe('/?sort=title&order=asc');
+    expect(sortLink({ sort: 'title', order: 'asc' }, 'createdAt')).toBe('/?sort=createdAt');
+    expect(sortLink({ ...defaults, order: 'asc' }, 'publishedAt')).toBe('/?sort=publishedAt');
+  });
+
+  it('keeps the status, tag and search, and drops the cursor', () => {
+    expect(sortLink({ ...defaults, status: 'draft', tag: 'go', q: 'sea', cursor: 'c1' }, 'title')).toBe(
+      '/?status=draft&tag=go&q=sea&sort=title&order=asc',
+    );
   });
 });

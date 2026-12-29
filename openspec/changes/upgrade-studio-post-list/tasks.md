@@ -32,7 +32,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 
 ## 2. Studio: address, data and names
 
-- [ ] 2.1 Address with search and title sort. Start with `studio/src/list/query.test.ts` cases for:
+- [x] 2.1 Address with search and title sort. Start with `studio/src/list/query.test.ts` cases for:
   - `q` read and written by `listHref` after `tag`
   - a blank `q` (spaces, a tab) dropped
   - 101 letters and NUL invalid, 51 emoji valid

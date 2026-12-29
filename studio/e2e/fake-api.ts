@@ -21,7 +21,7 @@ const allowed: Record<string, (value: string) => boolean> = {
   order: (value) => value === 'desc' || value === 'asc',
   tag: (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 100,
   // Opaque to the studio; any non-empty value up to the API's limit.
-  cursor: (value) => value.length <= 400,
+  cursor: (value) => value.length <= 2048,
 };
 
 function json(res: ServerResponse, status: number, body: unknown, type = 'application/json') {

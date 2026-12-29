@@ -9,6 +9,8 @@ export type Order = NonNullable<ApiQuery['order']>;
 export interface ListQuery {
   status?: Status;
   tag?: string;
+  /** The search, trimmed; never blank. */
+  q?: string;
   sort: Sort;
   order: Order;
   cursor?: string;
@@ -27,9 +29,10 @@ const statuses = { draft: true, published: true } satisfies Record<Status, true>
 const sorts = { updatedAt: true, createdAt: true, publishedAt: true, title: true } satisfies Record<Sort, true>;
 const orders = { desc: true, asc: true } satisfies Record<Order, true>;
 
-/** The API's `tag` maxLength and `cursor` maxLength. */
+/** The API's `tag` and `q` maxLength, and the studio list's `cursor` maxLength (api/openapi.yaml). */
 const maxTagLength = 100;
-const maxCursorLength = 400;
+const maxSearchLength = 100;
+const maxCursorLength = 2048;
 
 function isOneOf<T extends string>(values: Record<T, true>, value: string): value is T {
   return Object.hasOwn(values, value);
@@ -45,7 +48,7 @@ function isTagSlug(tag: string) {
   return !tag.startsWith('-') && !tag.endsWith('-') && !tag.includes('--');
 }
 
-const names = ['status', 'tag', 'sort', 'order', 'cursor'] as const;
+const names = ['status', 'tag', 'q', 'sort', 'order', 'cursor'] as const;
 
 /** The five parameters' values, without empty ones; `undefined` if one is repeated. */
 function singleValues(params: SearchParams) {
@@ -70,6 +73,8 @@ export function readListQuery(params: SearchParams): ReadQuery {
   if (values === undefined) return { kind: 'invalid' };
 
   const { status, tag, sort = defaultSort, order = defaultOrder, cursor } = values;
+  const search = readSearch(values.q);
+  if (!search.ok) return { kind: 'invalid' };
   if (status !== undefined && !isOneOf(statuses, status)) return { kind: 'invalid' };
   if (!isOneOf(sorts, sort) || !isOneOf(orders, order)) return { kind: 'invalid' };
   if (tag !== undefined && !isTagSlug(tag)) return { kind: 'invalid' };
@@ -77,7 +82,7 @@ export function readListQuery(params: SearchParams): ReadQuery {
 
   return {
     kind: 'ok',
-    query: { ...(status && { status }), ...(tag && { tag }), sort, order, ...(cursor && { cursor }) },
+    query: { ...(status && { status }), ...(tag && { tag }), ...(search.q && { q: search.q }), sort, order, ...(cursor && { cursor }) },
   };
 }
 
@@ -93,8 +98,37 @@ export function listHref(query: ListQuery): string {
   };
   add('status', query.status);
   add('tag', query.tag);
+  add('q', query.q);
   add('sort', query.sort === defaultSort ? undefined : query.sort);
   add('order', query.order === defaultOrder ? undefined : query.order);
   add('cursor', query.cursor);
   return parts.length === 0 ? '/' : `/?${parts.join('&')}`;
+}
+
+/**
+ * The search as the API will get it: trimmed, and left out when blank (the API
+ * answers 400 to a blank `q`). Not ok when the API would reject it: over 100
+ * characters, counted by code point as the API's schema counts them, or holding
+ * NUL.
+ */
+function readSearch(q: string | undefined): { ok: true; q?: string } | { ok: false } {
+  if (q === undefined) return { ok: true };
+  if (q.includes('\u0000')) return { ok: false };
+  const trimmed = q.trim();
+  if (trimmed === '') return { ok: true };
+  return [...trimmed].length > maxSearchLength ? { ok: false } : { ok: true, q: trimmed };
+}
+
+function nextOrder(query: ListQuery, column: Sort): Order {
+  if (query.sort === column) return query.order === 'desc' ? 'asc' : 'desc';
+  return column === 'title' ? 'asc' : 'desc';
+}
+
+/**
+ * Where a sortable column's header links: the sorted column reverses its order;
+ * another starts A to Z for the title and newest first for a date. The status,
+ * tag and search stay, and the list starts again from the first page.
+ */
+export function sortLink(query: ListQuery, column: Sort): string {
+  return listHref({ ...query, sort: column, order: nextOrder(query, column), cursor: undefined });
 }
