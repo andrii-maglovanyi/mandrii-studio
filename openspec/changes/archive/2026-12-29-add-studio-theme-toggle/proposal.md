@@ -37,5 +37,5 @@ None.
 - `studio/src/app/layout.tsx` reads the cookie and marks `<html>`. There is a new client Theme menu, the rail gets its foot item, and `page-title.tsx` gets the phone button. All three page kinds (list, 404, error) get it through `PageTitle`.
 - e2e: the colour tests in `studio/e2e/styles.test.ts` and `studio/e2e/components.test.ts` also run with a chosen theme against the opposite system setting. There are new theme tests, and the phone shell test changes.
 - `studio/README.md`, `studio/PRODUCT.md` and `docs/backlog.md`.
-- No new dependencies: Base UI's radio menu (`src/components/ui/dropdown-menu.tsx`) and Lucide's `Monitor`, `Sun` and `Moon` icons are already installed.
+- No new dependencies: Base UI's radio menu (`src/components/ui/dropdown-menu.tsx`) and Lucide's `Monitor`, `Sun`, `Moon` and `SunMoon` icons are already installed.
 - `studio/src/proxy.ts` and the API are unchanged.

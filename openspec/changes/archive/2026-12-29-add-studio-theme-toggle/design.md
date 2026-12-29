@@ -114,6 +114,10 @@ Both rules live as pure functions in `src/theme/choice.ts`, so unit tests cover 
 - **Live System:** `page.emulateMedia({ colorScheme })` while the page stays open.
 - Studio e2e runs against the prebuilt `.next`, so every run, mutation checks included, starts with `npm run build -w studio`.
 
+### 9. Found during verification: borders default to the hairline
+
+In Tailwind 4 a border with no colour class takes the text colour (Preflight sets only `border: 0 solid`). That drew a near-white line along the top of the dark phone sheet. A base rule now gives every border the theme's `--color-border` by default, as shadcn's own setup does. A test checks the sheet's top edge in all four theme setups.
+
 ## Risks / Trade-offs
 
 - [Cookies blocked in the browser] → The switch still applies to the open page, and the next load falls back to System. Acceptable for one owner.
