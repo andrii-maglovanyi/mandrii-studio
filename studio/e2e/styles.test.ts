@@ -102,8 +102,45 @@ for (const { name, system, chosen, shows } of themeSetups) {
       await expect(rail).toHaveCSS('border-right-color', colours.border);
       const current = page.locator('aside a[aria-current="page"]');
       await expect(current).toHaveCSS('background-color', colours.fill);
-      await expect(table(page).locator('thead th').first()).toHaveCSS('background-color', colours.fill);
-      await expect(table(page).locator('tbody tr').first()).toHaveCSS('border-bottom-color', colours.border);
+    });
+
+    // polish-studio-list design.md §3: no header band, no row dividers, a rounded hover fill.
+    test('the table header is muted labels over one hairline, and rows have no dividers', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/');
+      const title = table(page).locator('thead th').first();
+
+      await expect(title).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(title).toHaveCSS('color', colours.muted);
+      await expect(title).toHaveCSS('border-bottom-width', '1px');
+      await expect(title).toHaveCSS('border-bottom-color', colours.border);
+      for (const cell of await table(page).locator('tbody tr').first().locator('td').all()) {
+        await expect(cell).toHaveCSS('border-bottom-width', '0px');
+      }
+    });
+
+    test('the hovered row, and a row with its menu open, take the fill with rounded ends', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/');
+      const rows = table(page).locator('tbody tr');
+      const hovered = rows.nth(1).locator('td');
+
+      await rows.nth(1).hover();
+      await expect(hovered.first()).toHaveCSS('background-color', colours.fill);
+      await expect(hovered.nth(2)).toHaveCSS('background-color', colours.fill);
+      await expect(hovered.last()).toHaveCSS('background-color', colours.fill);
+      await expect(hovered.first()).toHaveCSS('border-top-left-radius', '10px');
+      await expect(hovered.first()).toHaveCSS('border-bottom-left-radius', '10px');
+      await expect(hovered.last()).toHaveCSS('border-top-right-radius', '10px');
+      await expect(hovered.last()).toHaveCSS('border-bottom-right-radius', '10px');
+      // Cells keep a computed radius in a collapsed table but don't paint it: the corners
+      // round only with separate borders.
+      await expect(table(page)).toHaveCSS('border-collapse', 'separate');
+      await expect(rows.nth(0).locator('td').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+      await rows.nth(2).getByRole('button', { name: /^Actions for/ }).click();
+      await page.mouse.move(5, 5);
+      await expect(rows.nth(2).locator('td').first()).toHaveCSS('background-color', colours.fill);
     });
 
     test('the current status tab is underlined in bright orange, the others muted', async ({ page }) => {
@@ -234,6 +271,18 @@ test('the phone list shows no bullets', async ({ page }) => {
 
   await expect(list).toHaveCSS('list-style-type', 'none');
   await expect(list.locator('> li').first()).toHaveCSS('list-style-type', 'none');
+});
+
+test('a hovered first row stays at least 4 px clear of the header hairline', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const firstRow = table(page).locator('tbody tr').first();
+
+  await firstRow.hover();
+
+  const header = await table(page).locator('thead th').first().boundingBox();
+  const cell = await firstRow.locator('td').first().boundingBox();
+  expect((cell?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0))).toBeGreaterThanOrEqual(4);
 });
 
 test('at 1280 px the page content starts after the 76 px rail and the 240 px status panel', async ({ page }) => {

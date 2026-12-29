@@ -38,14 +38,14 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 3. Header and hovered rows
 
-- [ ] 3.1 Header labels over a hairline, rows with a rounded hover fill (design.md §3). Start red in `e2e/styles.test.ts`, over the four setups in `e2e/theme-setups.ts`:
+- [x] 3.1 Header labels over a hairline, rows with a rounded hover fill (design.md §3). Start red in `e2e/styles.test.ts`, over the four setups in `e2e/theme-setups.ts`:
   - the header cells' background is transparent, the unsorted labels are in the muted text colour, and the header has a 1 px bottom border in the hairline colour;
   - body cells have no bottom border;
   - a hovered row's cells have the muted background, its first and last cells have a 10 px outer radius, and another row's cells are transparent;
   - a row with its menu open has the same fill;
   - the gap between the header's bottom and a hovered first row's fill is at least 4 px.
 
-  Then make them pass in `post-list.tsx` (`border-separate border-spacing-0`, a spacer row, the fill on the cells). Check that `e2e/table.test.ts`'s same-height and centred-title tests still pass. Mutations: put `bg-muted` back on the header cells, drop the spacer row, and drop `border-separate` (the radius goes).
+  Then make them pass in `post-list.tsx` (`border-separate border-spacing-0`, a spacer row, the fill on the cells). Check that `e2e/table.test.ts`'s same-height and centred-title tests still pass. Mutations: put `bg-muted` back on the header cells, drop the spacer row, and drop `border-separate` (cells keep a computed radius in a collapsed table but don't paint it, so the test also checks `border-collapse: separate`).
 
 ## 4. The list at larger text
 

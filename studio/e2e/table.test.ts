@@ -159,12 +159,12 @@ test.describe('the table', () => {
     await page.setViewportSize(laptop);
     await page.goto('/?tag=rows');
     const row = table(page).locator('tbody tr').nth(1);
-    await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
     await row.hover();
 
-    // The theme's muted fill (#f1f5f9 in light), the same as the header band: visible, still light.
-    await expect(row).toHaveCSS('background-color', 'rgb(241, 245, 249)');
+    // The theme's muted fill (#f1f5f9 in light), on the cells so the row's ends can round.
+    await expect(row.locator('td').first()).toHaveCSS('background-color', 'rgb(241, 245, 249)');
   });
 });
 

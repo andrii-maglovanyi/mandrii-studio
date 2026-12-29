@@ -82,7 +82,13 @@ function SortIcon({ sorted }: Readonly<{ sorted: HeaderView['sorted'] }>) {
   return <Icon className="size-3.5 text-primary" aria-hidden />;
 }
 
-const headCell = 'h-9 px-3 text-[0.8125rem] font-semibold text-muted-foreground';
+/** A header cell: a muted label over the header's one hairline, no band (design.md §3). */
+const headCell = 'h-9 border-b border-border px-3 text-[0.8125rem] font-medium text-muted-foreground';
+/**
+ * A body cell. The hover fill sits on the cells, so the row's ends can round (a row can't
+ * have a radius); the row's own fill and divider are off. An open menu keeps the fill.
+ */
+const bodyCell = 'group-hover:bg-muted group-has-aria-expanded:bg-muted first:rounded-l-[10px] last:rounded-r-[10px]';
 
 export interface PostListProps {
   rows: RowView[];
@@ -294,13 +300,14 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
       </AlertDialog>
       {shown.length === 0 && empty}
       <div className={shown.length === 0 ? 'hidden' : 'hidden lg:block'}>
-        <Table className="table-fixed">
+        {/* Separate borders: collapsed cells can't round their corners. */}
+        <Table className="table-fixed border-separate border-spacing-0">
           <TableHeader className="[&_tr]:border-0">
             <TableRow className="hover:bg-transparent">
               {columns.map(({ key, label }) => {
                 if (key === 'status') {
                   return (
-                    <TableHead key={key} className={`w-30 bg-muted ${headCell}`}>
+                    <TableHead key={key} className={`w-30 ${headCell}`}>
                       {label}
                     </TableHead>
                   );
@@ -309,7 +316,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 return (
                   <TableHead
                     key={key}
-                    className={`bg-muted ${headCell} ${key === 'title' ? 'rounded-l-[10px]' : 'w-28'} ${view.sorted === null ? '' : 'text-foreground'}`}
+                    className={`${headCell} ${key === 'title' ? '' : 'w-28'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
                     aria-sort={view.sorted === null ? undefined : ariaSort[view.sorted]}
                   >
                     <Link className="inline-flex items-center gap-1 text-inherit no-underline" href={view.href}>
@@ -319,19 +326,20 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                   </TableHead>
                 );
               })}
-              <TableHead className={`w-12 rounded-r-[10px] bg-muted ${headCell}`}>
+              <TableHead className={`w-12 ${headCell}`}>
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          {/* 6 px of air under the header, so a hovered first row never touches its hairline. */}
+          <TableBody className="before:table-row before:h-1.5 before:content-['']">
             {shown.map((row) => (
               <TableRow
                 key={row.id}
-                className={`h-17 border-border hover:bg-muted ${pending.has(row.id) ? 'opacity-55' : ''}`}
+                className={`group h-17 border-0 hover:bg-transparent has-aria-expanded:bg-transparent ${pending.has(row.id) ? 'opacity-55' : ''}`}
                 aria-busy={pending.has(row.id) || undefined}
               >
-                <TableCell className="px-3">
+                <TableCell className={`${bodyCell} px-3`}>
                   <div className="flex min-w-0 items-baseline gap-1.5">
                     <TitleText row={row} className="truncate" />
                     {row.untitled !== null && (
@@ -348,19 +356,19 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                     </div>
                   )}
                 </TableCell>
-                <TableCell className="px-3">
+                <TableCell className={`${bodyCell} px-3`}>
                   <StatusBadge status={row.status} />
                 </TableCell>
-                <TableCell className="px-3 text-muted-foreground">
+                <TableCell className={`${bodyCell} px-3 text-muted-foreground`}>
                   <DateText date={row.updated} />
                 </TableCell>
-                <TableCell className="px-3 text-muted-foreground">
+                <TableCell className={`${bodyCell} px-3 text-muted-foreground`}>
                   <DateText date={row.created} />
                 </TableCell>
-                <TableCell className="px-3 text-muted-foreground">
+                <TableCell className={`${bodyCell} px-3 text-muted-foreground`}>
                   {row.published === null ? 'Not published' : <DateText date={row.published} />}
                 </TableCell>
-                <TableCell className="px-2 text-right">
+                <TableCell className={`${bodyCell} px-2 text-right`}>
                   <RowMenu row={row} actions={actionsFor(row)} />
                 </TableCell>
               </TableRow>
