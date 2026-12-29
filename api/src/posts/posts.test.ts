@@ -1111,13 +1111,13 @@ describe('internal fields never leave the server', () => {
       await app.inject({ method: 'GET', url: '/tags' }),
       await app.inject({ method: 'GET', url: '/tags/go/posts' }),
       await app.inject({ method: 'GET', url: '/posts' }),
-      await app.inject({ method: 'GET', url: '/posts/hello-world' }),
-      await app.inject({ method: 'GET', url: '/studio/posts/counts' }),
     );
+    const publicPost = await app.inject({ method: 'GET', url: '/posts/hello-world' });
+    responses.push(publicPost, await app.inject({ method: 'GET', url: '/studio/posts/counts' }));
 
     expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200]);
     // The public post also drops the id and status the store may hold.
-    expect(Object.keys(responses.at(-2)?.json<object>() ?? {}).toSorted((a, b) => a.localeCompare(b))).toEqual(['body', 'publishedAt', 'slug', 'tags', 'title']);
+    expect(Object.keys(publicPost.json<object>()).toSorted((a, b) => a.localeCompare(b))).toEqual(['body', 'publishedAt', 'slug', 'tags', 'title']);
     for (const res of responses) {
       expect(res.body).not.toContain('internalNote');
       expect(res.body).not.toContain('do not publish');

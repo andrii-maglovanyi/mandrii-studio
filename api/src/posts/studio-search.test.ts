@@ -219,7 +219,7 @@ describe('the studio search query', () => {
   });
 });
 
-describe('studio search ignores case only', () => {
+describe('studio search ignores case and stress marks only', () => {
   const q = (text: string) => `q=${encodeURIComponent(text)}`;
 
   it('ignores case', async () => {
@@ -283,6 +283,23 @@ describe('studio search ignores case only', () => {
     expect(await idsFor(app, q('замок'))).toEqual([plain, stressed]);
     expect(await idsFor(app, q('за\u0301мок'))).toEqual([plain, stressed]);
     expect(await idsFor(app, q('замо\u0300к'))).toEqual([plain, stressed]);
+  });
+
+  it('matches no post with a word made only of stress marks', async () => {
+    await insertPost('sea', 'Calm water.');
+    const app = setup();
+
+    expect(await idsFor(app, q('\u0301'))).toEqual([]);
+    expect(await idsFor(app, q('sea \u0301\u0300'))).toEqual([]);
+  });
+
+  it('keeps an accent typed as a separate mark', async () => {
+    const accented = await insertPost(null, 'cafe\u0301');
+    const plain = await insertPost(null, 'cafe');
+    const app = setup();
+
+    expect(await idsFor(app, q('café'))).toEqual([accented]);
+    expect(await idsFor(app, q('cafe'))).toEqual([plain]);
   });
 
   it('keeps accents', async () => {

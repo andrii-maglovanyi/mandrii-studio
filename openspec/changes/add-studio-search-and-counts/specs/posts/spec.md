@@ -54,7 +54,7 @@
 - **THEN** `GET /studio/posts?q=50%25` lists A and not B, and `GET /studio/posts?q=a_b` lists C and not D
 
 ### Requirement: Studio search ignores case and stress marks only
-Search SHALL ignore upper and lower case, SHALL ignore a stress mark (U+0301 or U+0300) written as a separate combining character, and SHALL treat `'`, `’` and `ʼ` as one character. Other differences SHALL count: і and ї, г and ґ, е and є, и and й, or e and é SHALL NOT match each other. A letter SHALL match whether stored as one character or as a letter followed by a combining mark.
+Search SHALL ignore upper and lower case, SHALL ignore U+0301 and U+0300 where they stay separate combining characters after NFC normalisation (stress on a Cyrillic vowel), and SHALL treat `'`, `’` and `ʼ` as one. Other differences count: і/ї, г/ґ, е/є, и/й and e/é SHALL NOT match. A letter SHALL match whether stored as one character or as a letter plus a combining mark. A word of stress marks only SHALL match no post.
 
 #### Scenario: Case
 - **WHEN** a post's title is "Їжак у Києві"
@@ -84,6 +84,14 @@ Search SHALL ignore upper and lower case, SHALL ignore a stress mark (U+0301 or 
 #### Scenario: Stress marks are ignored
 - **WHEN** a post holds "за́мок" (а followed by U+0301) and another holds "замок"
 - **THEN** `q=за`, `q=замок`, `q=за́мок` and `q=замо̀к` (о followed by U+0300) each list both posts
+
+#### Scenario: Accent typed as a separate mark
+- **WHEN** a post holds "café" written as "cafe" followed by U+0301, and another holds "cafe"
+- **THEN** `q=café` lists the first only and `q=cafe` the second only
+
+#### Scenario: Word of stress marks only
+- **WHEN** a post holds "sea" and a client sends `q=%CC%81` (U+0301 alone) or `q=sea%20%CC%81`
+- **THEN** `items` is empty
 
 #### Scenario: Accents count
 - **WHEN** a post holds "café" and another holds "cafe"

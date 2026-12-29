@@ -89,7 +89,7 @@ export interface StudioPostQuery {
 }
 
 /** Which posts the owner's counts include (add-studio-search-and-counts design.md §6). */
-export interface StudioCountQuery {
+export interface StudioPostCountsQuery {
   /** Only posts carrying the tag with this slug. */
   tag?: string;
   /** Only posts whose title or body holds every one of these words. */
@@ -128,7 +128,7 @@ export interface PostStore {
   /** A page of the owner's list: posts of every status, without their bodies. */
   listStudioPosts(query: StudioPostQuery): Promise<Page<StudioPostSummary, Position>>;
   /** How many posts have each status, zero for a status no post has. */
-  countStudioPosts(query: StudioCountQuery): Promise<StudioPostCounts>;
+  countStudioPosts(query: StudioPostCountsQuery): Promise<StudioPostCounts>;
   get(id: string): Promise<Post | undefined>;
   /** Resolves false when no post has that id. */
   remove(id: string): Promise<boolean>;

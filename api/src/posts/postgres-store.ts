@@ -204,7 +204,9 @@ function fold(text: RawBuilder<string>): RawBuilder<string> {
  */
 function matchesWords(words: string[]) {
   const document = sql<string>`coalesce(posts.title, '') || E'\n' || posts.body`;
-  const conditions = words.map((word) => sql<boolean>`strpos(search.doc, ${fold(sql.val(word))}) > 0`);
+  // A word of stress marks only folds to '', which strpos finds in every text.
+  // NULLIF turns it into NULL, and a NULL condition matches no post.
+  const conditions = words.map((word) => sql<boolean>`strpos(search.doc, NULLIF(${fold(sql.val(word))}, '')) > 0`);
   const and = sql` AND `;
   return sql<boolean>`EXISTS (SELECT FROM (SELECT ${fold(document)} AS doc OFFSET 0) AS search WHERE ${sql.join(conditions, and)})`;
 }
