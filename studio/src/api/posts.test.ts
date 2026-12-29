@@ -80,6 +80,14 @@ describe('listPosts', () => {
     ]);
   });
 
+  it('sends the search, encoded', async () => {
+    const { studio, calls } = api(() => Response.json(page));
+
+    await studio.listPosts({ ...defaults, q: 'sea walk' });
+
+    expect(calls.map((call) => call.url)).toEqual(['http://api.test/studio/posts?q=sea%20walk']);
+  });
+
   it('sends a cursor with reserved characters encoded', async () => {
     const { studio, calls } = api(() => Response.json(page));
 
@@ -162,6 +170,45 @@ describe('listPosts', () => {
 
     const error = await rejection(studio.listPosts({ ...defaults, cursor: 'c1' }));
     expect(error.message).toContain('500');
+  });
+});
+
+describe('countPosts', () => {
+  it('returns the counts, asking with only the tag and search, never the status or sort', async () => {
+    const { studio, calls } = api(() => Response.json({ draft: 1, published: 2 }));
+
+    await expect(
+      studio.countPosts({ status: 'draft', tag: 'go', q: 'kyiv', sort: 'title', order: 'asc', cursor: 'bmV4dA' }),
+    ).resolves.toEqual({ draft: 1, published: 2 });
+    expect(calls).toEqual([{ url: 'http://api.test/studio/posts/counts?tag=go&q=kyiv', cache: 'no-store', next: undefined }]);
+  });
+
+  it('asks with no parameters for the default list', async () => {
+    const { studio, calls } = api(() => Response.json({ draft: 0, published: 0 }));
+
+    await studio.countPosts(defaults);
+
+    expect(calls.map((call) => call.url)).toEqual(['http://api.test/studio/posts/counts']);
+  });
+
+  it('throws on a 500 without the problem detail', async () => {
+    const { studio } = api(() => problem(500));
+
+    const error = await rejection(studio.countPosts(defaults));
+
+    expect(error.message).toBe('GET /studio/posts/counts failed: 500');
+    expect(JSON.stringify(error)).not.toContain(secretDetail);
+  });
+
+  it.each([
+    ['a body that is not JSON', () => new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })],
+    ['JSON that is not counts', () => Response.json({ draft: 'one' })],
+  ])('throws on a 200 with %s', async (_name, respond) => {
+    const { studio } = api(respond);
+
+    const error = await rejection(studio.countPosts(defaults));
+
+    expect(error.message).toMatch(/^GET \/studio\/posts\/counts failed: 200/);
   });
 });
 

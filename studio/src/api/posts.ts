@@ -1,4 +1,4 @@
-import { listStudioPosts, type ListStudioPostsData, type StudioPostPage } from '@mandrii/api-client';
+import { countStudioPosts, listStudioPosts, type ListStudioPostsData, type StudioPostCounts, type StudioPostPage } from '@mandrii/api-client';
 import { createClient, createConfig } from '@mandrii/api-client/client';
 import { defaultOrder, defaultSort, type ListQuery } from '../list/query.ts';
 
@@ -49,6 +49,13 @@ function isPage(data: unknown): data is StudioPostPage {
   return Array.isArray(items) && (nextCursor === null || typeof nextCursor === 'string');
 }
 
+/** Whether a 200's body is the counts: two whole numbers. */
+function isCounts(data: unknown): data is StudioPostCounts {
+  if (typeof data !== 'object' || data === null) return false;
+  const { draft, published } = data as Record<string, unknown>;
+  return Number.isInteger(draft) && Number.isInteger(published);
+}
+
 /**
  * The query for the API: only the values that differ from its defaults, and never
  * `limit`, so the page size is the API's 20 (design.md §3).
@@ -57,6 +64,7 @@ function apiQuery(query: ListQuery): NonNullable<ListStudioPostsData['query']> {
   return {
     ...(query.status && { status: query.status }),
     ...(query.tag && { tag: query.tag }),
+    ...(query.q && { q: query.q }),
     ...(query.sort !== defaultSort && { sort: query.sort }),
     ...(query.order !== defaultOrder && { order: query.order }),
     ...(query.cursor && { cursor: query.cursor }),
@@ -79,6 +87,18 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
   }
 
   return {
+    /**
+     * How many posts each status has for the list's tag and search, but not its
+     * status: the counts say what each status link would show.
+     */
+    async countPosts(query: ListQuery): Promise<StudioPostCounts> {
+      const counts = { ...(query.tag && { tag: query.tag }), ...(query.q && { q: query.q }) };
+      const result = await countStudioPosts({ ...request(), parseAs: 'json', query: counts });
+      if (result.error !== undefined) throw failure('GET /studio/posts/counts', result);
+      if (isCounts(result.data)) return result.data;
+      throw new Error(`GET /studio/posts/counts failed: 200 with a body that isn't counts`);
+    },
+
     async listPosts(query: ListQuery): Promise<ListResult> {
       // JSON whatever the Content-Type says: an HTML page from a proxy is then an error.
       const result = await listStudioPosts({ ...request(), parseAs: 'json', query: apiQuery(query) });
