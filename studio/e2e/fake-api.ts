@@ -50,7 +50,9 @@ function isValid(query: URLSearchParams, only?: string[]) {
 /** A delay from `?ms=`: whole milliseconds from 0 to 10 s, so no request can set an endless timer; anything else is 0. */
 function delayFrom(url: URL): number {
   const ms = Number(url.searchParams.get('ms') ?? 0);
-  return Number.isFinite(ms) ? Math.min(Math.max(Math.trunc(ms), 0), 10_000) : 0;
+  // An explicit range check (NaN fails it too), which CodeQL recognises as a bound.
+  if (!(ms >= 0 && ms <= 10_000)) return 0;
+  return Math.trunc(ms);
 }
 
 /** POST /__list-delay?ms=… holds every GET /studio/posts answer of the main API this long (search races); 0 by default. */
