@@ -35,12 +35,14 @@ export function untitledDate(post: Pick<StudioPostSummary, 'createdAt' | 'publis
 export type PostDate = { label: 'Updated' | 'Created' | 'First published'; iso: string } | { label: 'Not published' };
 
 /**
- * The date the list is sorted by, with its label. An unpublished post keeps its first
+ * The date the list is sorted by (the update time when sorted by title), with its label. An unpublished post keeps its first
  * publication date, hence "First published"; a post never published has none.
  */
 export function postDate(post: Pick<StudioPostSummary, 'updatedAt' | 'createdAt' | 'publishedAt'>, sort: Sort): PostDate {
   switch (sort) {
+    // Sorted by title, a row still shows a date: the last update.
     case 'updatedAt':
+    case 'title':
       return { label: 'Updated', iso: post.updatedAt };
     case 'createdAt':
       return { label: 'Created', iso: post.createdAt };

@@ -16,7 +16,7 @@ describe('readListQuery', () => {
     expect(readListQuery({ status })).toEqual(ok({ ...defaults, status }));
   });
 
-  it.each(['updatedAt', 'createdAt', 'publishedAt'] as const)('accepts sort=%s', (sort) => {
+  it.each(['updatedAt', 'createdAt', 'publishedAt', 'title'] as const)('accepts sort=%s', (sort) => {
     expect(readListQuery({ sort })).toEqual(ok({ ...defaults, sort }));
   });
 
@@ -52,7 +52,7 @@ describe('readListQuery', () => {
     ['a repeated parameter with an empty value', { status: ['', 'draft'] }],
     ['a repeated cursor', { cursor: ['a', 'b'] }],
     ['an unknown status', { status: 'archived' }],
-    ['an unknown sort', { sort: 'title' }],
+    ['an unknown sort', { sort: 'status' }],
     ['an unknown order', { order: 'up' }],
     ['a capital letter in a tag', { tag: 'Go' }],
     ['a tag starting with a hyphen', { tag: '-go' }],

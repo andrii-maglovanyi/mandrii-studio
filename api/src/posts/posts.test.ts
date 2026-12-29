@@ -763,7 +763,7 @@ describe('GET /studio/posts sorting', () => {
   });
 
   it.each([
-    ['sort', 'title', 'must be one of: updatedAt, createdAt, publishedAt'],
+    ['sort', 'status', 'must be one of: updatedAt, createdAt, publishedAt, title'],
     ['order', 'up', 'must be one of: desc, asc'],
   ])('rejects %s=%s with 400 naming it', async (name, value, message) => {
     const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${name}=${value}` });

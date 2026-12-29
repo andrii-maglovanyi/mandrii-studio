@@ -56,6 +56,10 @@ describe('postDate', () => {
     expect(postDate(post, 'publishedAt')).toEqual({ label: 'First published', iso: '2026-12-01T09:00:00.000Z' });
   });
 
+  it('gives the update time when sorted by title', () => {
+    expect(postDate(post, 'title')).toEqual({ label: 'Updated', iso: '2026-12-27T23:30:00.000Z' });
+  });
+
   it('says a never-published post is not published, sorted by publishedAt', () => {
     expect(postDate({ ...post, publishedAt: null }, 'publishedAt')).toEqual({ label: 'Not published' });
   });

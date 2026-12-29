@@ -24,7 +24,7 @@ export const defaultOrder: Order = 'desc';
 // The contract's values (api/openapi.yaml, GET /studio/posts). `satisfies Record<…, true>`
 // makes these exhaustive: a value the contract adds or drops fails `npm run typecheck`.
 const statuses = { draft: true, published: true } satisfies Record<Status, true>;
-const sorts = { updatedAt: true, createdAt: true, publishedAt: true } satisfies Record<Sort, true>;
+const sorts = { updatedAt: true, createdAt: true, publishedAt: true, title: true } satisfies Record<Sort, true>;
 const orders = { desc: true, asc: true } satisfies Record<Order, true>;
 
 /** The API's `tag` maxLength and `cursor` maxLength. */

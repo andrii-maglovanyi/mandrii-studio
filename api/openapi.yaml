@@ -574,11 +574,13 @@ paths:
               - updatedAt
               - createdAt
               - publishedAt
+              - title
           in: query
           name: sort
           required: false
-          description: The time to sort by; posts never published come last by
-            publishedAt. Default updatedAt.
+          description: "What to sort by: a time, or the title in Ukrainian alphabetical
+            order (Cyrillic before Latin). Posts never published come last by
+            publishedAt, untitled posts last by title. Default updatedAt."
         - schema:
             enum:
               - desc
