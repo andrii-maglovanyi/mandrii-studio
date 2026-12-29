@@ -138,6 +138,8 @@ export const pages = {
   'tag=long': { items: [posts.long, posts.untitledLong, posts.hello], nextCursor: 'long-2' },
   // The table-row scenarios: a 200-character title with five tags, no tags, untitled.
   'tag=rows': { items: [posts.longest, posts.zebra, posts.untitledDraft], nextCursor: null },
+  // A summer date, to check British Summer Time.
+  'tag=summer': { items: [{ ...posts.zebra, updatedAt: '2026-06-30T23:30:00.000Z' }], nextCursor: null },
   // The untitled-post scenarios.
   'tag=untitled': { items: [posts.untitledDraft, posts.untitledPublished, posts.hello], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;

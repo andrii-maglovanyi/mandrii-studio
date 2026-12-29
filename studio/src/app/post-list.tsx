@@ -37,10 +37,16 @@ function TitleText({ row, className = '' }: Readonly<{ row: RowView; className?:
   );
 }
 
+/**
+ * A relative date: the exact London time is in its accessible text everywhere, and on
+ * hover as an extra (design.md §8). Making each date focusable for a tooltip would bury
+ * the keyboard path in 60 tab stops.
+ */
 function DateText({ date }: Readonly<{ date: DateView }>) {
   return (
     <time dateTime={date.iso} title={date.exact}>
       {date.text}
+      <span className="sr-only">, {date.exact}</span>
     </time>
   );
 }

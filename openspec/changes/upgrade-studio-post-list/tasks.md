@@ -83,7 +83,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Long title", "Many tags" (the "+2" popover) and "Same height"
 
   They are red first. Build `post-list.tsx` (client) with both markups from server-computed date strings, the header links with arrows, the phone's compact rows, and the sort button with its bottom sheet (`mockups/phone.html`). Mutations: `aria-sort` on the `a` instead of the `th` turns "Sort by title" red, and dropping the empty tag line turns "Same height" red. Run the detector.
-- [ ] 4.3 Dates in the list. Start with page tests:
+- [x] 4.3 Dates in the list. Start with page tests:
   - "Hours ago"
   - "Winter time exact" (accessible text and `title`) and "Summer time exact"
   - "Sorted by publication date, never published"
