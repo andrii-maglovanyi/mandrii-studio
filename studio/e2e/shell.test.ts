@@ -127,12 +127,15 @@ test.describe('layout by width', () => {
     await expect(rail.getByRole('link', { name: 'Posts' })).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('a phone has no section navigation and the heading at the top', async ({ page }) => {
+  test('a phone has no section navigation, the heading at the top, and only the Theme button beside it', async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto('/');
 
     await expect(page.getByRole('navigation', { name: 'Studio' })).toBeHidden();
-    const heading = await page.getByRole('heading', { level: 1, name: 'Posts' }).boundingBox();
-    expect(heading?.y ?? Infinity).toBeLessThan(40);
+    const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
+    expect((await heading.boundingBox())?.y ?? Infinity).toBeLessThan(40);
+    const row = heading.locator('xpath=..');
+    await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Theme: System');
+    await expect(row.getByRole('link')).toHaveCount(0);
   });
 });

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { servers } from '../playwright.config.ts';
 import { chooseTheme } from './theme-setups.ts';
 
 // The Theme menu (add-studio-theme-toggle): System, Light or Dark, kept in the `theme` cookie.
@@ -139,3 +140,63 @@ test.describe('picking a theme on a light system', () => {
     expect(await themeCookie(context)).toBeUndefined();
   });
 });
+
+const phone = { width: 375, height: 812 };
+
+test.describe('on a phone', () => {
+  test.use({ viewport: phone, colorScheme: 'light' });
+
+  test('a 44 px "Theme: System" button ends the heading’s row', async ({ page }) => {
+    await page.goto('/');
+
+    const button = themeButton(page);
+    await expect(button).toHaveCount(1);
+    await expect(button).toHaveAccessibleName('Theme: System');
+    const box = await button.boundingBox();
+    const heading = await page.getByRole('heading', { level: 1, name: 'Posts' }).boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // In the heading's row, at its end: the button's middle is level with the heading's.
+    const middle = (b: typeof box) => (b?.y ?? 0) + (b?.height ?? 0) / 2;
+    expect(Math.abs(middle(box) - middle(heading))).toBeLessThan(8);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan(phone.width - 24);
+  });
+
+  test('its choices are 44 px tall, and picking Dark updates the button', async ({ page }) => {
+    await page.goto('/');
+    await themeButton(page).click();
+
+    for (const choice of await page.getByRole('menuitemradio').all()) {
+      const box = await choice.boundingBox();
+      expect(box?.height ?? 0, await choice.innerText()).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+
+    await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
+    await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
+  });
+
+  test('the 404 page and the error page have the button too', async ({ page }) => {
+    await page.goto('/no-such-page');
+    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
+
+    await page.goto(`${servers.unreachable}/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("The posts couldn't be loaded");
+    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
+  });
+});
+
+for (const [width, place] of [
+  [1023, 'the title row'],
+  [1024, 'the rail'],
+  [1280, 'the rail'],
+] as const) {
+  test(`at ${String(width)} px exactly one Theme button shows, in ${place}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+
+    await expect(themeButton(page)).toHaveCount(1);
+    const inMain = await themeButton(page).evaluate((el) => el.closest('main') !== null);
+    expect(inMain).toBe(place === 'the title row');
+  });
+}

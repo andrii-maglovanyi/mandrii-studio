@@ -57,7 +57,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - Escape closes the menu with focus back on its button and nothing changed.
 
   Then implement the pick handler with `themeCookie`. Prove the no-request assertion can fail twice, each mutation on its own: an ordinary same-origin `fetch('/')` in the handler, then `router.refresh()`.
-- [ ] 2.3 The phone and tablet button (design.md §5). Start red with `e2e/theme.test.ts` at 375 px:
+- [x] 2.3 The phone and tablet button (design.md §5). Start red with `e2e/theme.test.ts` at 375 px:
   - the "Theme: System" button is at the end of the "Posts" heading's row and is at least 44 by 44 px;
   - the menu's items are at least 44 px tall;
   - picking Dark updates the button;
