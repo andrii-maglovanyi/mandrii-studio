@@ -76,7 +76,7 @@ Alternatives:
 
 `layout.tsx` passes the parsed choice (`'system' | 'light' | 'dark'`, a plain string, so it can cross to a Client Component) to a `ThemeProvider` around the body. Both buttons read it. The state starts from the server's value, so the first client render matches the HTML and there is no hydration mismatch. Reading the DOM attribute on mount would mismatch.
 
-The layout also re-renders when Server Actions call `router.refresh` after a row action. The cookie is already updated by then, so the server renders the same attribute the client set.
+The layout also re-renders when Server Actions call `router.refresh` after a row action. The cookie is already updated by then, so the server renders the same attribute the client set. When the cookie changed in another tab, the refresh renders that tab's choice instead. The provider then takes the server's new value (React's "adjusting state when a prop changes"), so the button always matches the page's colours (found in the code review).
 
 ### 5. Placement in code
 

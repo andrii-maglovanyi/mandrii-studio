@@ -6,7 +6,7 @@ The studio follows only the system's light or dark setting. The owner can't pick
 
 ## What Changes
 
-- **A Theme menu with System (default), Light and Dark.** On a laptop (1024 px and wider) it is a "Theme" item at the bottom of the section rail. Below 1024 px, where there is no rail, it is an icon button at the end of each page's title row. Both show the current choice as an icon (monitor, sun or moon), are named "Theme: <choice>", and open the same three-item menu with the current choice ticked (`mockups/theme.png`).
+- **A Theme menu with System (default), Light and Dark.** On a laptop (1024 px and wider) it is a "Theme" item at the bottom of the section rail. Below 1024 px, where there is no rail, it is an icon button at the end of each page's title row. Both show the current choice as an icon (a sun and moon for System, a sun, or a moon), are named "Theme: <choice>", and open the same three-item menu with the current choice ticked (`mockups/theme.png`).
 - **The choice is kept in a cookie.** The `theme` cookie holds `light` or `dark` for a year. System is no cookie, so choosing System deletes it.
 - **The server renders the chosen theme.** Each page's HTML carries the choice, so the first paint has the right colours, with no flash of the wrong theme and no script needed for it. An unknown cookie value counts as System.
 - **Choosing applies at once.** The page switches theme without a reload or a request, and every open menu shows the new choice.

@@ -7,7 +7,7 @@ Every studio page SHALL offer a Theme menu with the choices System, Light and Da
 
 #### Scenario: Default choice
 - **WHEN** the owner, with no theme chosen before, opens the Theme menu on `/` at 1280 CSS pixels wide
-- **THEN** the button was named "Theme: System", and the menu lists System, Light and Dark in that order, with System checked
+- **THEN** the button is named "Theme: System", and the menu lists System, Light and Dark in that order, with System checked
 
 #### Scenario: Picking Dark
 - **WHEN** the system setting is light and the owner picks Dark
