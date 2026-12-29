@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { sections } from './sections.ts';
+import { ThemeMenu } from './theme-menu.tsx';
 
 /**
  * The section rail at the left from 1024 px (design.md §7). A client component only to
  * read the address: the current section's tile is bright orange behind a white icon
  * (3.56:1, enough for an icon). The "M" mark isn't a link: its only destination would
  * duplicate Posts. Phones show no section navigation while Posts is the only section.
+ * The Theme menu sits at its foot.
  */
 export function Rail() {
   const pathname = usePathname();
@@ -44,6 +46,10 @@ export function Rail() {
           })}
         </ul>
       </nav>
+      {/* At the foot, outside the section navigation (add-studio-theme-toggle design.md §5). */}
+      <div className="mt-auto">
+        <ThemeMenu variant="rail" />
+      </div>
     </div>
   );
 }

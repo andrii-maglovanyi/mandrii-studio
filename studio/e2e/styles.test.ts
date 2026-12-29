@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { servers } from '../playwright.config.ts';
+import { chooseTheme, themeSetups } from './theme-setups.ts';
 
 const light = {
   background: 'rgb(255, 255, 255)',
@@ -57,12 +59,22 @@ test.describe('at 375 CSS pixels wide', () => {
   });
 });
 
-for (const [scheme, colours] of [
-  ['light', light],
-  ['dark', dark],
-] as const) {
-  test.describe(`${scheme} theme`, () => {
-    test.use({ colorScheme: scheme });
+const palettes = { light, dark };
+
+for (const { name, system, chosen, shows } of themeSetups) {
+  const colours = palettes[shows];
+  test.describe(name, () => {
+    test.use({ colorScheme: system });
+    test.beforeEach(async ({ context }) => {
+      if (chosen !== undefined) await chooseTheme(context, chosen);
+    });
+
+    test('native controls and scrollbars follow the choice (color-scheme)', async ({ page }) => {
+      await page.goto('/');
+
+      const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+      expect(scheme).toBe(chosen ?? 'light dark');
+    });
 
     test('the page, links and status words use the theme colours', async ({ page }) => {
       await page.goto('/?status=draft&tag=go');
@@ -126,11 +138,84 @@ test('text uses the system UI font first, as before the move to Tailwind', async
   expect(family.split(',')[0]?.trim()).toBe('system-ui');
 });
 
-test('native controls and scrollbars may follow the theme (color-scheme)', async ({ page }) => {
-  await page.goto('/');
+test.describe('the chosen theme without JavaScript', () => {
+  test.use({ javaScriptEnabled: false, colorScheme: 'light' });
 
-  const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
-  expect(scheme).toBe('light dark');
+  test('Dark chosen on a light system: dark colours and color-scheme from the HTML alone', async ({ page, context }) => {
+    await chooseTheme(context, 'dark');
+    await page.goto('/');
+
+    await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCSS('color', dark.text);
+    const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    expect(scheme).toBe('dark');
+  });
+});
+
+test.describe('Dark chosen on a light system, other pages', () => {
+  test.use({ colorScheme: 'light' });
+  test.beforeEach(async ({ context }) => {
+    await chooseTheme(context, 'dark');
+  });
+
+  test('the 404 page is dark', async ({ page }) => {
+    const res = await page.goto('/no-such-page');
+
+    expect(res?.status()).toBe(404);
+    await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
+    await expect(page.getByRole('link', { name: 'Back to posts' })).toHaveCSS('color', dark.link);
+  });
+
+  test('the error page is dark', async ({ page }) => {
+    const res = await page.goto(`${servers.unreachable}/`);
+
+    expect(res?.status()).toBe(500);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("The posts couldn't be loaded");
+    await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
+  });
+});
+
+test.describe('an unknown theme cookie on a dark system', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('counts as System: dark colours, color-scheme light dark', async ({ page, context }) => {
+    await chooseTheme(context, 'blue');
+    await page.goto('/');
+
+    await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
+    const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    expect(scheme).toBe('light dark');
+    await expect(page.getByRole('button', { name: /^Theme: / }).filter({ visible: true })).toHaveAccessibleName('Theme: System');
+  });
+});
+
+test.describe('a system setting change while the page is open', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('System: the page turns dark at once, without a reload', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('body')).toHaveCSS('background-color', light.background);
+    // A reload would drop this.
+    await page.evaluate(() => {
+      document.documentElement.dataset.probe = 'kept';
+    });
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+
+    await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
+    expect(await page.evaluate(() => document.documentElement.dataset.probe)).toBe('kept');
+  });
+
+  test('Light chosen: the page stays light', async ({ page, context }) => {
+    await chooseTheme(context, 'light');
+    await page.goto('/');
+    await expect(page.locator('body')).toHaveCSS('background-color', light.background);
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+
+    // getComputedStyle reflects the new media at once, so a dark rule would show here now.
+    expect(await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(light.background);
+  });
 });
 
 test("touch devices show the browser's tap highlight on links and buttons", async ({ page }) => {

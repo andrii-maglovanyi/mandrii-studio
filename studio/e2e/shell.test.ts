@@ -110,6 +110,11 @@ test.describe('layout by width', () => {
       await expect(rail.getByRole('link')).toHaveCount(1);
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('href', '/');
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('aria-current', 'page');
+      // The Theme menu's button is at the rail's foot, outside the section navigation.
+      await expect(rail.getByRole('button')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Theme: System' })).toBeVisible();
+      const theme = await page.getByRole('button', { name: 'Theme: System' }).boundingBox();
+      expect((theme?.y ?? 0) + (theme?.height ?? 0)).toBeGreaterThan(viewport.height - 60);
     }
   });
 
@@ -122,12 +127,15 @@ test.describe('layout by width', () => {
     await expect(rail.getByRole('link', { name: 'Posts' })).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('a phone has no section navigation and the heading at the top', async ({ page }) => {
+  test('a phone has no section navigation, the heading at the top, and only the Theme button beside it', async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto('/');
 
     await expect(page.getByRole('navigation', { name: 'Studio' })).toBeHidden();
-    const heading = await page.getByRole('heading', { level: 1, name: 'Posts' }).boundingBox();
-    expect(heading?.y ?? Infinity).toBeLessThan(40);
+    const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
+    expect((await heading.boundingBox())?.y ?? Infinity).toBeLessThan(40);
+    const row = heading.locator('xpath=..');
+    await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Theme: System');
+    await expect(row.getByRole('link')).toHaveCount(0);
   });
 });

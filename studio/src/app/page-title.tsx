@@ -1,11 +1,22 @@
 import type { ReactNode } from 'react';
+import { ThemeMenu } from './theme-menu.tsx';
 
-/** The page's one `h1`: bold, with more space under it. Focusable by script (after a delete). */
+/**
+ * The page's one `h1`: bold, with more space under it. Focusable by script (after a delete).
+ * Below 1024 px, where there is no rail, the Theme button ends its row
+ * (add-studio-theme-toggle design.md §5).
+ */
 export function PageTitle({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <h1 className="mb-4 text-[1.75rem]/tight font-bold tracking-tight lg:mb-7 lg:text-[1.875rem]" tabIndex={-1}>
-      {children}
-    </h1>
+    <div className="mb-4 flex items-center justify-between gap-3 lg:mb-7">
+      <h1 className="text-[1.75rem]/tight font-bold tracking-tight lg:text-[1.875rem]" tabIndex={-1}>
+        {children}
+      </h1>
+      {/* -my-2: the 44 px button reaches into the row's margins, so the row stays as tall as the heading and the page doesn't move. */}
+      <div className="-my-2 lg:hidden">
+        <ThemeMenu variant="icon" />
+      </div>
+    </div>
   );
 }
 
