@@ -41,11 +41,6 @@
 - **WHEN** a client has the `nextCursor` of a page sorted by title whose last item is post B, and B is then deleted
 - **THEN** the next page starts with the post that followed B
 
-#### Scenario: Longest title in a cursor
-- **WHEN** a page sorted by title, with a 100-character `tag` and a 100-character `q`, ends with a post whose title is 200 four-byte characters (emoji)
-- **AND** a client sends its `nextCursor` with the same query
-- **THEN** the API responds 200 with the next page
-
 ### Requirement: Studio list filter and sort values are checked
 `status`, `sort` and `order` SHALL be one of their listed values, and `tag` SHALL be a well-formed tag slug. Any other value, a parameter sent twice, or an unknown query parameter SHALL get 400 with a problem+json body whose `errors` name the parameter.
 
@@ -60,7 +55,7 @@
 ## ADDED Requirements
 
 ### Requirement: Studio title sort is alphabetical
-Sorted by `title`, `GET /studio/posts` SHALL order titles alphabetically for Ukrainian: Cyrillic before Latin, Ukrainian letter order (`г` before `ґ`, `е` before `є`, `и` before `і` before `ї`), case ignored except to break ties between otherwise equal titles.
+Sorted by `title`, `GET /studio/posts` SHALL order titles alphabetically for Ukrainian: Cyrillic before Latin, Ukrainian letter order (`г` before `ґ`, `е` before `є`, `и` before `і` before `ї`), case ignored except to break ties between otherwise equal titles. Paging SHALL follow the same order.
 
 #### Scenario: Titles A to Z
 - **WHEN** posts are titled "Ґанок", "гора", "Єнот", "Ера", "Іграшка", "Ирій", "Banana" and "apple"
@@ -71,3 +66,24 @@ Sorted by `title`, `GET /studio/posts` SHALL order titles alphabetically for Ukr
 - **WHEN** posts are titled "Абетка", "Яблуко" and "Zebra"
 - **AND** a client sends `GET /studio/posts?sort=title`
 - **THEN** `items` holds "Zebra", "Яблуко", "Абетка"
+
+#### Scenario: Alphabetical across pages
+- **WHEN** posts are titled "гора", "Ґанок", "Ера", "Єнот", "apple" and "Абетка"
+- **AND** a client walks `GET /studio/posts?sort=title&limit=1`, and again with `order=asc`
+- **THEN** the asc walk gives "Абетка", "гора", "Ґанок", "Ера", "Єнот", "apple", the desc walk the reverse, and every post appears once
+
+### Requirement: Studio cursor length
+A cursor issued by `GET /studio/posts` SHALL be at most 2,048 characters for any post the API accepts, and `GET /studio/posts` SHALL accept cursors up to that length. Cursors for `GET /posts` and `GET /tags/{slug}/posts` SHALL keep their limit of 400 characters.
+
+#### Scenario: Longest title in a cursor
+- **WHEN** a page sorted by title, with a 100-character `tag` and a 100-character `q`, ends with a post whose title is 200 emoji, or 200 `U+0001` characters (escaped in the cursor's JSON)
+- **AND** a client sends its `nextCursor` with the same query
+- **THEN** the API responds 200 with the next page
+
+#### Scenario: Studio cursor too long
+- **WHEN** a client sends `GET /studio/posts` with a `cursor` of 2,049 characters
+- **THEN** the API responds 400 with a problem+json body whose `errors` name `cursor`
+
+#### Scenario: Public cursor limit unchanged
+- **WHEN** a client sends `GET /posts` with a `cursor` of 401 characters
+- **THEN** the API responds 400 with a problem+json body whose `errors` name `cursor`
