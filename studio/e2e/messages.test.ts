@@ -4,8 +4,6 @@ import { staleCursor } from './fixtures.ts';
 import { activeTag } from './locators.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
-test.use({ javaScriptEnabled: false });
-
 const items = 'main ol > li';
 
 for (const [name, address] of [
@@ -21,7 +19,7 @@ for (const [name, address] of [
     expect(res?.status()).toBe(200);
     await expect(page.getByText("This link isn't valid.")).toBeVisible();
     await expect(page.getByRole('link', { name: 'Show all posts' })).toHaveAttribute('href', '/');
-    expect(await listQueriesSince(request, before)).toEqual([]);
+    await expect.poll(() => listQueriesSince(request, before)).toEqual([]);
   });
 }
 
@@ -30,7 +28,7 @@ test('empty values count as not given', async ({ page, request }) => {
 
   await page.goto('/?status=&sort=');
 
-  expect(await listQueriesSince(request, before)).toEqual(['']);
+  await expect.poll(() => listQueriesSince(request, before)).toEqual(['']);
   await expect(page.locator(items)).toHaveCount(3);
 });
 

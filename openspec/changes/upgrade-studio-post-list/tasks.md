@@ -68,7 +68,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 
 ## 4. Studio: the list page
 
-- [ ] 4.1 Layout, status tabs and counts. Start with page tests:
+- [x] 4.1 Layout, status tabs and counts. Start with page tests:
   - "Counts for a search", "Counts ignore the status", "Counts fail" and "Two loads"
   - "Keeps the tag", "Defaults" and "Unknown query parameter"
   - the current status with `aria-current="page"`: at 1280 px in the status panel, at 1024 px as a tab above the toolbar (no panel), and at 375 px as a tab

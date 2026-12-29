@@ -4,7 +4,7 @@
 // pages from fixtures.ts, and never changes state. Every request except GET /__requests
 // is recorded there.
 import { createServer, type ServerResponse } from 'node:http';
-import { emptyPage, failingTag, pages, secretDetail, staleCursor } from './fixtures.ts';
+import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, secretDetail, staleCursor } from './fixtures.ts';
 
 export interface RecordedRequest {
   method: string;
@@ -20,6 +20,8 @@ const allowed: Record<string, (value: string) => boolean> = {
   sort: (value) => value === 'updatedAt' || value === 'createdAt' || value === 'publishedAt',
   order: (value) => value === 'desc' || value === 'asc',
   tag: (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 100,
+  // The contract's pattern: not blank, no NUL, at most 100 characters.
+  q: (value) => value.trim() !== '' && !value.includes('\u0000') && [...value].length <= 100,
   // Opaque to the studio; any non-empty value up to the API's limit.
   cursor: (value) => value.length <= 2048,
 };
@@ -33,8 +35,9 @@ function problem(res: ServerResponse, status: number, title: string) {
   json(res, status, { type: 'about:blank', title, status, detail: secretDetail }, 'application/problem+json');
 }
 
-function isValid(query: URLSearchParams) {
+function isValid(query: URLSearchParams, only?: string[]) {
   const names = [...query.keys()];
+  if (only !== undefined && names.some((name) => !only.includes(name))) return false;
   if (new Set(names).size !== names.length) return false;
   return names.every((name) => {
     const check = Object.hasOwn(allowed, name) ? allowed[name] : undefined;
@@ -53,6 +56,15 @@ function listPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) 
   json(res, 200, Object.hasOwn(pages, key) ? pages[key as keyof typeof pages] : emptyPage);
 }
 
+function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) {
+  if (!isValid(query, ['tag', 'q'])) return problem(res, 400, 'Bad Request');
+  if (query.get('q') === failingCountsSearch) return problem(res, 500, 'Internal Server Error');
+  if (empty) return json(res, 200, { draft: 0, published: 0 });
+  query.sort();
+  const key = query.toString();
+  json(res, 200, Object.hasOwn(counts, key) ? counts[key as keyof typeof counts] : defaultCounts);
+}
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const method = req.method ?? 'GET';
@@ -65,6 +77,7 @@ const server = createServer((req, res) => {
 
   if (method !== 'GET') return problem(res, 405, 'Method Not Allowed');
   if (path === '/studio/posts') return listPosts(res, url.searchParams, empty);
+  if (path === '/studio/posts/counts') return countPosts(res, url.searchParams, empty);
   problem(res, 404, 'Not Found');
 });
 

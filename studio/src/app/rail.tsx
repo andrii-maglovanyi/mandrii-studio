@@ -1,0 +1,49 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { sections } from './sections.ts';
+
+/**
+ * The section rail at the left from 1024 px (design.md §7). A client component only to
+ * read the address: the current section's tile is bright orange behind a white icon
+ * (3.56:1, enough for an icon). The "M" mark isn't a link: its only destination would
+ * duplicate Posts. Phones show no section navigation while Posts is the only section.
+ */
+export function Rail() {
+  const pathname = usePathname();
+  return (
+    <div className="sticky top-0 hidden h-dvh w-19 shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-4.5 lg:flex">
+      <div
+        className="mb-3.5 grid size-9 place-items-center rounded-[10px] bg-ink font-extrabold text-ink-foreground"
+        role="img"
+        aria-label="Mandrii Studio"
+      >
+        M
+      </div>
+      <nav aria-label="Studio">
+        <ul className="flex flex-col gap-1.5" role="list">
+          {sections.map(({ href, label, icon: Icon }) => {
+            const current = pathname === href;
+            return (
+              <li key={href}>
+                <Link
+                  className={`flex w-15 flex-col items-center gap-1 rounded-[10px] py-1.5 text-xs font-semibold no-underline ${current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                  href={href}
+                  aria-current={current ? 'page' : undefined}
+                >
+                  <span
+                    className={`grid h-9 w-10 place-items-center rounded-[10px] ${current ? 'bg-accent-fill text-accent-fill-foreground' : ''}`}
+                  >
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  {label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
+  );
+}

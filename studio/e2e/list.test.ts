@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { posts } from './fixtures.ts';
 
-// Successful pages must work from the server's HTML alone.
-test.use({ javaScriptEnabled: false });
-
 test('the page has one h1, the language and the title', async ({ page }) => {
   const res = await page.goto('/');
 

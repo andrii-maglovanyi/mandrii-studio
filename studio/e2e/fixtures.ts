@@ -1,6 +1,6 @@
 // What the fake API serves. Typed by the generated contract, so a contract change that
 // breaks a fixture fails `npm run typecheck`.
-import type { StudioPostPage, StudioPostSummary } from '@mandrii/api-client';
+import type { StudioPostCounts, StudioPostPage, StudioPostSummary } from '@mandrii/api-client';
 
 /** The `detail` the fake API puts in every problem; no page may show it. */
 export const secretDetail = 'fake-api-secret-detail';
@@ -121,6 +121,15 @@ export const pages = {
 } satisfies Record<string, StudioPostPage>;
 
 export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;
+
+/** What GET /studio/posts/counts answers by default, and for these queries (sorted, as for pages). */
+export const defaultCounts = { draft: 7, published: 35 } satisfies StudioPostCounts;
+export const counts = {
+  'q=kyiv': { draft: 1, published: 2 },
+} satisfies Record<string, StudioPostCounts>;
+
+/** A search the counts call answers 500 for, while the list answers as usual. */
+export const failingCountsSearch = 'countsboom';
 
 /** A tag the fake API answers 500 for. */
 export const failingTag = 'boom';

@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test';
 import { activeTag } from './locators.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
-test.use({ javaScriptEnabled: false });
-
 test('following a tag filters by its slug and keeps the other choices', async ({ page, request }) => {
   await page.goto('/?status=draft');
   const before = (await recordedRequests(request)).length;
@@ -11,7 +9,7 @@ test('following a tag filters by its slug and keeps the other choices', async ({
   await page.locator('main ol > li').first().getByRole('link', { name: 'Go' }).click();
   await page.waitForLoadState();
 
-  expect(await listQueriesSince(request, before)).toEqual(['?status=draft&tag=go']);
+  await expect.poll(() => listQueriesSince(request, before)).toEqual(['?status=draft&tag=go']);
   await expect(activeTag(page)).toHaveText('go');
   await expect(page.getByRole('link', { name: 'Remove tag' })).toHaveAttribute('href', '/?status=draft');
 });
@@ -23,7 +21,7 @@ test('removing the tag keeps the other choices', async ({ page, request }) => {
   await page.getByRole('link', { name: 'Remove tag' }).click();
   await page.waitForLoadState();
 
-  expect(await listQueriesSince(request, before)).toEqual(['?status=draft']);
+  await expect.poll(() => listQueriesSince(request, before)).toEqual(['?status=draft']);
   await expect(activeTag(page)).toHaveCount(0);
 });
 

@@ -3,10 +3,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { studioApi } from '../api/posts.ts';
 import { listHref, readListQuery, type ListQuery, type SearchParams } from '../list/query.ts';
-import { ListForm } from './list-form.tsx';
 import { Message } from './message.tsx';
-import { PageTitle } from './page-title.tsx';
+import { PageMain, PageTitle } from './page-title.tsx';
 import { PostRow } from './post-row.tsx';
+import { StatusPanel, StatusTabs } from './status-nav.tsx';
 
 // The layout's title template applies only to child segments, not to this page beside it.
 export const metadata: Metadata = { title: 'Posts · Mandrii Studio' };
@@ -25,22 +25,26 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
   const read = readListQuery(await searchParams);
   if (read.kind === 'invalid') {
     return (
-      <>
+      <PageMain>
         <PageTitle>Posts</PageTitle>
         <Message>
           This link isn&apos;t valid. <Link href="/">Show all posts</Link>
         </Message>
-      </>
+      </PageMain>
     );
   }
 
   const { query } = read;
-  const result = await studioApi().listPosts(query);
+  // Both from the API at once; either failing gets the error page.
+  const api = studioApi();
+  const [result, counts] = await Promise.all([api.listPosts(query), api.countPosts(query)]);
 
   return (
     <>
+      <StatusPanel query={query} counts={counts} />
+      <PageMain>
       <PageTitle>Posts</PageTitle>
-      <ListForm query={query} />
+      <StatusTabs query={query} counts={counts} />
       {query.tag !== undefined && (
         <p className="mb-4">
           Tag: <code className="rounded bg-muted px-1">{query.tag}</code>{' '}
@@ -55,6 +59,7 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
       ) : (
         <PostList query={query} page={result.page} />
       )}
+      </PageMain>
     </>
   );
 }

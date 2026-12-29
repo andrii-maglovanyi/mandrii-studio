@@ -28,11 +28,11 @@ A private working tool, not a product anyone else compares. It is judged by spee
 
 ## Capabilities and Constraints
 
-- Today: the post list, with paging, filters by status and tag, and sorting by last updated, created or published date.
-- Planned: the post editor, publishing and unpublishing, tags, deleting, owner login, post statistics.
+- Today: the post list, with search, counts per status, filters by status and tag, sorting by title or by date, paging, and publishing, unpublishing and deleting from the list.
+- Planned: the post editor and "New post", owner login, post statistics, and more sections (contact messages, meetups, videos and shorts, texts, links with QR codes) in the section rail.
 - Works on phone and laptop widths.
 - English only for the interface.
-- No brand work: plain, functional, system fonts.
+- No brand work: system fonts. The look is light and spacious: slate neutrals, hairlines instead of frames, and one orange accent for what is current, in light and dark (upgrade-studio-post-list design.md §7).
 
 ## Brand Commitments
 
@@ -46,5 +46,5 @@ The owner's real posts through the API. Nothing else.
 
 - The state of each post is never ambiguous: draft or published is stated in words.
 - Standard controls over invented ones.
-- Works without JavaScript where a plain form or link does the job.
+- Plain HTML and CSS where they do the job just as well; JavaScript wherever it makes the page better. Navigation lives in the address (links and GET forms), so pages can be bookmarked and Back works.
 - Nothing is built before a task needs it.

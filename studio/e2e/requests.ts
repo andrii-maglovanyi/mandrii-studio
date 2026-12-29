@@ -8,6 +8,14 @@ export async function recordedRequests(request: APIRequestContext): Promise<Reco
   return (await res.json()) as RecordedRequest[];
 }
 
+/** The queries of the GET /studio/posts/counts requests recorded after the first `since` requests. */
+export async function countQueriesSince(request: APIRequestContext, since: number): Promise<string[]> {
+  return (await recordedRequests(request))
+    .slice(since)
+    .filter((recorded) => recorded.path === '/studio/posts/counts')
+    .map((recorded) => recorded.query);
+}
+
 /** The queries of the GET /studio/posts requests recorded after the first `since` requests. */
 export async function listQueriesSince(request: APIRequestContext, since: number): Promise<string[]> {
   return (await recordedRequests(request))

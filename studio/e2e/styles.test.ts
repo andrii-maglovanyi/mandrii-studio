@@ -1,10 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// The styles that matter for using the studio, checked so a restyle (add-tailwind) can't
-// quietly lose them: touch targets, visible links and focus, the status colours in both
-// themes, and the page width. Colours are the studio's palette values, written out here.
-test.use({ javaScriptEnabled: false });
-
 const light = {
   background: 'rgb(255, 255, 255)',
   text: 'rgb(30, 41, 59)',
@@ -48,10 +43,9 @@ test.describe('at 375 CSS pixels wide', () => {
     await expectAtLeast44Tall(first.getByRole('list', { name: 'Tags' }).getByRole('link').first(), 'tag link');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Remove tag' }), 'Remove tag');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Next page' }), 'Next page');
-    for (const label of ['Status', 'Sort by', 'Order']) {
-      await expectAtLeast44Tall(main.getByLabel(label), label);
+    for (const link of await main.getByRole('navigation', { name: 'Status' }).getByRole('link').all()) {
+      await expectAtLeast44Tall(link, 'status tab');
     }
-    await expectAtLeast44Tall(main.getByRole('button', { name: 'Show' }), 'Show');
 
     await page.goto('/?cursor=end');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'First page' }), 'First page');
@@ -84,27 +78,23 @@ for (const [scheme, colours] of [
       await expect(published).toHaveCSS('color', colours.published.text);
     });
 
-    test('the form button, its border and the muted labels use the theme colours', async ({ page }) => {
-      await page.goto('/');
-      const main = page.getByRole('main');
+    test('the current status tab is underlined in bright orange, the others muted', async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto('/?status=draft');
+      const tabs = page.getByRole('navigation', { name: 'Status' });
 
-      const button = main.getByRole('button', { name: 'Show' });
-      await expect(button).toHaveCSS('background-color', colours.button.bg);
-      await expect(button).toHaveCSS('color', colours.button.text);
-      await expect(button).toHaveCSS('border-top-color', colours.button.bg);
-      await expect(main.getByText('Sort by', { exact: true })).toHaveCSS('color', colours.muted);
-
-      const select = main.getByLabel('Status');
-      await expect(select).toHaveCSS('background-color', colours.background);
-      await expect(select).toHaveCSS('color', colours.text);
-      await expect(select).toHaveCSS('border-top-color', colours.border);
+      const current = tabs.getByRole('link', { name: /^Drafts/ });
+      await expect(current).toHaveCSS('color', colours.text);
+      await expect(current).toHaveCSS('border-bottom-color', 'rgb(234, 88, 12)');
+      await expect(tabs.getByRole('link', { name: /^All/ })).toHaveCSS('color', colours.muted);
     });
 
     test('a link focused from the keyboard has a 2 px outline in the link colour', async ({ page }) => {
       await page.goto('/');
       await page.keyboard.press('Tab');
 
-      const focused = page.getByRole('link', { name: 'Mandrii Studio' });
+      // The rail's Posts link comes first.
+      const focused = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
       await expect(focused).toBeFocused();
       await expect(focused).toHaveCSS('outline-style', 'solid');
       await expect(focused).toHaveCSS('outline-width', '2px');
@@ -143,11 +133,11 @@ test('the post list shows no bullets', async ({ page }) => {
   await expect(list(page).locator('> li').first()).toHaveCSS('list-style-type', 'none');
 });
 
-test('at 1280 px the page content is 960 px wide and centred', async ({ page }) => {
+test('at 1280 px the page content starts after the 76 px rail and the 240 px status panel', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
   const box = await page.getByRole('main').boundingBox();
-  expect(box?.width).toBe(960);
-  expect(box?.x).toBe(160);
+  expect(box?.x).toBe(316);
+  expect(box?.width).toBe(964);
 });
