@@ -53,7 +53,7 @@ Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com)
 - Add a component with a pinned CLI version, then review the diff: `npx shadcn@4.24.1 add <name>` from `studio/`. The CLI must not rewrite `globals.css`; revert it if it does.
 - Update one the same way with `--overwrite`, and keep the studio's edits (the `Readonly` props).
 - `src/components/ui/classes.test.ts` builds every class the components use with `globals.css` and fails on any that generates nothing, such as a colour the theme lacks, and on CSS variables nobody defines.
-- The list page's first-load JavaScript before these components: 467,207 bytes uncompressed (`.next/diagnostics/route-bundle-stats.json`, `firstLoadUncompressedJsBytes` for `/`).
+- The list page's first-load JavaScript (`.next/diagnostics/route-bundle-stats.json`, `firstLoadUncompressedJsBytes` for `/`, uncompressed): 467,207 bytes before upgrade-studio-post-list, 690,518 after it (+223,311: Base UI's menu, dialog, sheet and popover, the icons, and the list's client code).
 
 `e2e/styles.test.ts` guards the styles the studio relies on: 44 px touch targets, link colour and underline, the focus outline, the status, button, select and grey label colours in light and dark, `color-scheme`, the `system-ui` font, the tap highlight, no bullets in the post list, and the page width.
 

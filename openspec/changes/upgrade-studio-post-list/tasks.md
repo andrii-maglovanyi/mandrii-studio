@@ -145,7 +145,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 
 ## 6. Integration
 
-- [ ] 6.1 Final checks. From the repo root, run:
+- [x] 6.1 Final checks. From the repo root, run:
   - `npm test`, `npm run lint`, `npm run typecheck` and `npm audit`
   - `openspec validate upgrade-studio-post-list --strict`
 
