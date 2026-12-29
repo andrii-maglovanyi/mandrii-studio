@@ -12,7 +12,8 @@ export function PageTitle({ children }: Readonly<{ children: ReactNode }>) {
       <h1 className="text-[1.75rem]/tight font-bold tracking-tight lg:text-[1.875rem]" tabIndex={-1}>
         {children}
       </h1>
-      <div className="lg:hidden">
+      {/* -my-2: the 44 px button reaches into the row's margins, so the row stays as tall as the heading and the page doesn't move. */}
+      <div className="-my-2 lg:hidden">
         <ThemeMenu variant="icon" />
       </div>
     </div>

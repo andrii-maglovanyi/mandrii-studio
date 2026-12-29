@@ -162,6 +162,14 @@ test.describe('on a phone', () => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan(phone.width - 24);
   });
 
+  test('the button leaves the page where it was: the title row is as tall as the heading', async ({ page }) => {
+    await page.goto('/');
+
+    const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
+    const row = await heading.locator('xpath=..').boundingBox();
+    expect(row?.height).toBe((await heading.boundingBox())?.height);
+  });
+
   test('its choices are 44 px tall, and picking Dark updates the button', async ({ page }) => {
     await page.goto('/');
     await themeButton(page).click();
