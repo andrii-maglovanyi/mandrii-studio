@@ -26,6 +26,10 @@ export interface RowView {
   status: StudioPostSummary['status'];
   /** "Hello" in quotes, or "the post from 27 December 2026". */
   name: string;
+  /** The menu button's name: "Actions for Hello", "Actions for the post from 27 December 2026". */
+  actionsLabel: string;
+  /** The post on the public site, for published posts when SITE_URL is set. */
+  viewHref: string | null;
   /** An untitled post's date, as its title (27 December 2026). */
   untitled: { text: string; iso: string } | null;
   tags: TagView[];
@@ -41,7 +45,7 @@ function dateView(iso: string, now: Date): DateView {
   return { text: formatRelative(iso, now), exact: formatDateTime(iso), iso };
 }
 
-export function rowView(post: StudioPostSummary, query: ListQuery, now: Date): RowView {
+export function rowView(post: StudioPostSummary, query: ListQuery, now: Date, siteUrl?: string): RowView {
   const sorted = postDate(post, query.sort);
   const untitledIso = untitledDate(post);
   return {
@@ -50,6 +54,8 @@ export function rowView(post: StudioPostSummary, query: ListQuery, now: Date): R
     slug: post.slug,
     status: post.status,
     name: postName(post),
+    actionsLabel: `Actions for ${post.title ?? 'the post from ' + formatDate(untitledIso)}`,
+    viewHref: post.status === 'published' && siteUrl ? `${siteUrl}/posts/${encodeURIComponent(post.slug)}` : null,
     untitled: post.title === null ? { text: formatDate(untitledIso), iso: untitledIso } : null,
     tags: post.tags.map((tag) => ({ name: tag.name, href: listHref({ ...query, tag: tag.slug, cursor: undefined }) })),
     updated: dateView(post.updatedAt, now),

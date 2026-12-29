@@ -115,7 +115,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - add `SITE_URL` to the README's dev command.
 
   Mutation: treating publish 404 as done turns its case red.
-- [ ] 5.2 Row menu and View on site. Start with page tests on 3203:
+- [x] 5.2 Row menu and View on site. Start with page tests on 3203:
   - "Menu of a draft"
   - "Menu of a published post" (keyboard, Escape, focus back)
   - "Touch targets" extended to the row sheet's tag links and actions

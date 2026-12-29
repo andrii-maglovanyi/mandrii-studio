@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { DateView, HeaderView, RowView, SortableColumn } from '../list/rows.ts';
+import { RowMenu, RowSheet, type RowActions } from './row-menu.tsx';
 import { TagLinks } from './tag-links.tsx';
 
 const statusWords = { draft: 'Draft', published: 'Published' } as const;
@@ -80,6 +81,8 @@ export interface PostListProps {
  * accessibility tree. A client component for the row actions to come.
  */
 export function PostList({ rows, headers }: Readonly<PostListProps>) {
+  // The actions come with publishing and deleting (design.md §6).
+  const actionsFor = (): RowActions => ({ onToggle: () => undefined, onDelete: () => undefined, pending: false });
   return (
     <>
       <div className="hidden lg:block">
@@ -138,7 +141,9 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
                 <TableCell className="px-3 text-muted-foreground">
                   {row.published === null ? 'Not published' : <DateText date={row.published} />}
                 </TableCell>
-                <TableCell className="px-2" />
+                <TableCell className="px-2 text-right">
+                  <RowMenu row={row} actions={actionsFor()} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -148,6 +153,9 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
         {rows.map((row) => (
           <li key={row.id} className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-b border-border py-3.5">
             <TitleText row={row} className="line-clamp-2 wrap-anywhere" />
+            <div className="col-start-2 row-span-2 row-start-1 self-center">
+              <RowSheet row={row} actions={actionsFor()} />
+            </div>
             <div className="col-start-1 text-sm text-muted-foreground">
               <PhoneStatus status={row.status} /> · <span>
                 {row.sorted.label}

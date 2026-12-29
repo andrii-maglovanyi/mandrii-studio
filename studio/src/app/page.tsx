@@ -71,6 +71,13 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
   );
 }
 
+/** The public site's address for View on site, read when a request runs, trailing slashes dropped. Unset: no View on site. */
+function siteUrl(): string | undefined {
+  let url = process.env.SITE_URL ?? '';
+  while (url.endsWith('/')) url = url.slice(0, -1);
+  return url === '' ? undefined : url;
+}
+
 /** "First page" and "Next page": at least 44 px tall. */
 const pageLink = 'inline-flex min-h-11 items-center';
 
@@ -80,7 +87,7 @@ function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPo
       {page.items.length === 0 ? (
         <EmptyList query={query} />
       ) : (
-        <PostList rows={page.items.map((post) => rowView(post, query, now))} headers={headerViews(query)} />
+        <PostList rows={page.items.map((post) => rowView(post, query, now, siteUrl()))} headers={headerViews(query)} />
       )}
       {(query.cursor !== undefined || page.nextCursor !== null) && (
         <nav className="mt-4 flex flex-wrap justify-between gap-4" aria-label="Pages">
