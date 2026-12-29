@@ -16,6 +16,14 @@ const ThemeContext = createContext<ThemeState | null>(null);
  */
 export function ThemeProvider({ initial, children }: Readonly<{ initial: ThemeChoice; children: ReactNode }>) {
   const [choice, setChoice] = useState(initial);
+  // A refresh renders the layout again from the cookie as it is now, which another tab may
+  // have changed: take the server's choice, so the button matches the page's colours. In this
+  // tab, after a pick, it equals `choice` (React's "adjusting state when a prop changes").
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (initial !== seenInitial) {
+    setSeenInitial(initial);
+    setChoice(initial);
+  }
   // Applies at once with no request: the attribute switches the CSS, the cookie is for the
   // next load (design.md §3). The server renders the same attribute when the layout is
   // rendered again, since it reads the updated cookie.

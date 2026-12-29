@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { servers } from '../playwright.config.ts';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { chooseTheme } from './theme-setups.ts';
 
 // The Theme menu (add-studio-theme-toggle): System, Light or Dark, kept in the `theme` cookie.
@@ -80,6 +80,7 @@ test.describe('picking a theme on a light system', () => {
     await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
     await expect(page.getByRole('menu')).toBeHidden();
     await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
+    await expect(themeButton(page).locator('svg.lucide-moon')).toHaveCount(1);
     // The page's own request after the pick: requests arrive in order, so any the pick
     // started (a fetch, a refresh) are recorded before this one.
     await page.evaluate(() => fetch('/theme-test-sentinel'));
@@ -144,7 +145,8 @@ test.describe('picking a theme on a light system', () => {
 const phone = { width: 375, height: 812 };
 
 test.describe('on a phone', () => {
-  test.use({ viewport: phone, colorScheme: 'light' });
+  // The menu zooms in from 95% for 100 ms, and a bounding box includes that transform.
+  test.use({ viewport: phone, colorScheme: 'light', reducedMotion: 'reduce' });
 
   test('a 44 px "Theme: System" button ends the heading’s row', async ({ page }) => {
     await page.goto('/');
@@ -184,6 +186,8 @@ test.describe('on a phone', () => {
     await page.goto('/');
     await themeButton(page).click();
 
+    // all() doesn't wait: without this an unopened menu would pass with no items.
+    await expect(page.getByRole('menuitemradio')).toHaveCount(3);
     for (const choice of await page.getByRole('menuitemradio').all()) {
       const box = await choice.boundingBox();
       expect(box?.height ?? 0, await choice.innerText()).toBeGreaterThanOrEqual(44);
@@ -218,3 +222,57 @@ for (const [width, place] of [
     expect(inMain).toBe(place === 'the title row');
   });
 }
+
+test('every Theme button shows the pick: Dark on the rail, then the title-row button at 375 px', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/');
+  await pick(page, 'Dark');
+
+  await page.setViewportSize(phone);
+
+  await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
+  await expect(themeButton(page).evaluate((el) => el.closest('main') !== null)).resolves.toBe(true);
+});
+
+test.describe('on a touch screen 1024 px and wider', () => {
+  test.use({ viewport: laptop, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('the rail menu’s choices are 44 px tall', async ({ page }) => {
+    await page.goto('/');
+    await themeButton(page).click();
+
+    // all() doesn't wait: without this an unopened menu would pass with no items.
+    await expect(page.getByRole('menuitemradio')).toHaveCount(3);
+    for (const choice of await page.getByRole('menuitemradio').all()) {
+      const box = await choice.boundingBox();
+      expect(box?.height ?? 0, await choice.innerText()).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
+
+// A row action refreshes the page from the server (upgrade-studio-post-list design.md §6),
+// which renders the layout again with the cookie as it is then.
+test.describe('after a row action refreshes the page', () => {
+  test.use({ baseURL: servers.actions, viewport: laptop, colorScheme: 'light' });
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${fakeApi}/actions/__reset`);
+  });
+
+  async function publishPlans(page: Page) {
+    await page.getByRole('button', { name: 'Actions for Plans' }).filter({ visible: true }).click();
+    await page.getByRole('menuitem', { name: 'Publish' }).click();
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('Published "Plans".');
+  }
+
+  test('a theme picked in another tab: the button matches the colours the page now has', async ({ page, context }) => {
+    await page.goto('/');
+    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
+    // As if picked in another tab: only the cookie changes.
+    await chooseTheme(context, 'dark');
+
+    await publishPlans(page);
+
+    await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
+    await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
+  });
+});
