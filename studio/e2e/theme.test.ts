@@ -162,6 +162,16 @@ test.describe('on a phone', () => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan(phone.width - 24);
   });
 
+  // The discoverability check (task 3.2) read a bare monitor as "desktop view": for System the
+  // button shows a sun and moon, which reads as the theme; the menu item keeps the monitor.
+  test('for System the button shows a sun and moon, and the menu’s System item a monitor', async ({ page }) => {
+    await page.goto('/');
+
+    await expect(themeButton(page).locator('svg')).toHaveClass(/\blucide-sun-moon\b/);
+    await themeButton(page).click();
+    await expect(page.getByRole('menuitemradio', { name: 'System' }).locator('svg.lucide-monitor')).toHaveCount(1);
+  });
+
   test('the button leaves the page where it was: the title row is as tall as the heading', async ({ page }) => {
     await page.goto('/');
 

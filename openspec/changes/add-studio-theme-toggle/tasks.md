@@ -76,7 +76,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 - [x] 3.1 Run the Impeccable detector on `/` and the 404 page at 1280 and 375 px, in light and dark, with the menu open and closed, and fix what it flags. Take screenshots against the real API at the same widths.
 
   Compare only the Theme trigger and menu with `mockups/theme.png`: placement, icon, label, spacing, tick and states. The mockup simplifies the list, so for the rest check that the toolbar, status controls and table are unchanged from `main`.
-- [ ] 3.2 Discoverability check. Spawn a fresh, zero-context reviewer with only the studio's address, working on the real build at 1280 and 375 px. Ask them to switch the studio to dark and then back to following the system, without saying where the control is. Record how they found it, and any hesitation. Fix only real findings about finding or using the control; this is not a broad design critique.
+- [x] 3.2 Discoverability check. Spawn a fresh, zero-context reviewer with only the studio's address, working on the real build at 1280 and 375 px. Ask them to switch the studio to dark and then back to following the system, without saying where the control is. Record how they found it, and any hesitation. Fix only real findings about finding or using the control; this is not a broad design critique.
 - [ ] 3.3 From the repo root, run `npm test`, `npm run lint`, `npm run typecheck`, `npm audit` and `openspec validate add-studio-theme-toggle --strict`. All must pass, with the output recorded in the report.
 
 ## Workflow follow-up

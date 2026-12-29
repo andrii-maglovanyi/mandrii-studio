@@ -1,6 +1,6 @@
 'use client';
 
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Monitor, Moon, Sun, SunMoon, type LucideIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +13,12 @@ import {
 import type { ThemeChoice } from '../theme/choice.ts';
 import { useTheme } from '../theme/theme-provider.tsx';
 
-const shown: Record<ThemeChoice, { label: string; icon: LucideIcon }> = {
-  system: { label: 'System', icon: Monitor },
-  light: { label: 'Light', icon: Sun },
-  dark: { label: 'Dark', icon: Moon },
+const shown: Record<ThemeChoice, { label: string; icon: LucideIcon; buttonIcon: LucideIcon }> = {
+  // On the button a bare monitor reads as "desktop view" (the discoverability check, task 3.2),
+  // so System shows a sun and moon there; the menu item keeps the monitor.
+  system: { label: 'System', icon: Monitor, buttonIcon: SunMoon },
+  light: { label: 'Light', icon: Sun, buttonIcon: Sun },
+  dark: { label: 'Dark', icon: Moon, buttonIcon: Moon },
 };
 
 /** The menu's order. */
@@ -29,13 +31,13 @@ function isChoice(value: unknown): value is ThemeChoice {
 /**
  * The Theme menu (add-studio-theme-toggle design.md §5, mockups/theme.png). `rail`: an item
  * at the rail's foot, labelled "Theme", opening to the right. `icon`: a 44 px icon button
- * for the title row below 1024 px, opening below. Either shows the current choice's icon
- * and is named "Theme: <choice>", which includes the visible label.
+ * for the title row below 1024 px, opening below. Either shows the current choice's icon (a
+ * sun and moon for System) and is named "Theme: <choice>", which includes the visible label.
  */
 export function ThemeMenu({ variant }: Readonly<{ variant: 'rail' | 'icon' }>) {
   const { choice, choose } = useTheme();
   const current = shown[choice];
-  const Icon = current.icon;
+  const Icon = current.buttonIcon;
   return (
     <DropdownMenu>
       {variant === 'rail' ? (
