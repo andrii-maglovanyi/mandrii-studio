@@ -56,9 +56,9 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - add `@base-ui/react` 1.10.0, `class-variance-authority` 0.7.1, `cn` 0.5.2, `lucide-react` 1.96.0 and `tw-animate-css` 1.5.0 (dev) at exact versions;
   - add the `@/*` alias to `studio/tsconfig.json` and write `studio/components.json`;
   - import `tw-animate-css` and a vendored `src/app/shadcn.css` (the variants the components use, with a source and MIT header);
-  - run `npx shadcn@4.24.1 add button badge input table dropdown-menu alert-dialog select` and revert any `globals.css` rewrite.
+  - run `npx shadcn@4.24.1 add button badge input table dropdown-menu alert-dialog select sheet` and revert any `globals.css` rewrite.
 
-  Start with the guard test that scans `src/components/ui/` for colour utilities, `var(--…)` and custom variants. It is red until the tokens exist (light and dark, D's palette from design.md §7, with the primary moving from blue to orange and an `ink` pair added), and so do the raw-variable aliases and the variants. Update the existing colour assertions in `e2e/styles.test.ts` to the new values. Then make the copied components pass lint and typecheck. Mutation: removing `--color-popover`, or the `data-open` variant, turns the guard red. Verify: `npm audit` shows no new advisory, and the build passes. Note in the studio README how to add and update components.
+  Start with the guard test that scans `src/components/ui/` for colour utilities, `var(--…)` and custom variants. It is red until the tokens exist (light and dark, E's slate and orange palette from design.md §7, with the primary moving from blue to orange, plus `ink` and `accent-fill` pairs), and so do the raw-variable aliases and the variants. Update the existing colour assertions in `e2e/styles.test.ts` to the new values. Then make the copied components pass lint and typecheck. Mutation: removing `--color-popover`, or the `data-open` variant, turns the guard red. Verify: `npm audit` shows no new advisory, and the build passes. Note in the studio README how to add and update components.
 - [ ] 3.2 Component styles. Start with `e2e/styles.test.ts` cases on a test-only fixture route or the list page once it uses them:
   - the menu, dialog, badge and destructive button colours in light and dark
   - AA contrast for each new text and background pair
@@ -73,14 +73,15 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Keeps the tag", "Defaults" and "Unknown query parameter"
   - the current status with `aria-current="page"`, at 1280 px in the side panel and at 375 px as a segment button
 
-  They are red against the current page. Teach the fake API `GET /studio/posts/counts`, `q`, `sort=title` and dates relative to each request. Remove the `javaScriptEnabled: false` settings. Build the shell from mockup D (`mockups/light.html`): the side panel with statuses and count chips at 1024 px and up, the top bar and segment buttons below it, and the "Posts" heading. Request list and counts in parallel, and remove `list-form.tsx`. Update `studio/PRODUCT.md`: Capabilities, the JavaScript principle as the owner put it, and the look (light, spacious, neutral with one orange accent, both themes). Mutation: passing `status` to the counts turns "Counts ignore the status" red. Run the detector.
+  They are red against the current page. Teach the fake API `GET /studio/posts/counts`, `q`, `sort=title` and dates relative to each request. Remove the `javaScriptEnabled: false` settings. Add "Rail on a laptop", "Menu on a phone" and "Navigation on the 404 page" to the tests above. Build the shell from mockup E (`mockups/rail.html`): `sections.ts`, the rail and the phone sheet in the root layout, the status panel with count chips at 1024 px and up, the segment buttons below it, and the "Posts" heading. Request list and counts in parallel, and remove `list-form.tsx`. Update `studio/PRODUCT.md`: Capabilities, the JavaScript principle as the owner put it, and the look (light, spacious, section rail, slate with one bright orange accent, both themes). Mutation: passing `status` to the counts turns "Counts ignore the status" red. Run the detector.
 - [ ] 4.2 Table, stacked rows and sorting. Start with page tests:
   - "Laptop width", "Phone row" and "Titles are not links yet"
   - "Sort by title" (`aria-sort` on the `th`, and on no other), "Reverse the current sort" and "Status doesn't sort"
   - "Sort select on a phone" and "Drafts, oldest created first"
   - "Untitled draft" and "Untitled post once published", rewritten for text titles
+  - "Long title", "Many tags" and "Same height"
 
-  They are red first. Build `post-list.tsx` (client) with both markups from server-computed date strings, the header links with arrows, and the labelled sort select. Mutation: `aria-sort` on the `a` instead of the `th` turns "Sort by title" red. Run the detector.
+  They are red first. Build `post-list.tsx` (client) with both markups from server-computed date strings, the header links with arrows, and the labelled sort select. Mutations: `aria-sort` on the `a` instead of the `th` turns "Sort by title" red, and dropping the empty tag line turns "Same height" red. Run the detector.
 - [ ] 4.3 Dates in the list. Start with page tests:
   - "Hours ago"
   - "Winter time exact" (accessible text and `title`) and "Summer time exact"

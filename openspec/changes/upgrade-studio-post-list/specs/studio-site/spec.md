@@ -64,7 +64,7 @@ The page SHALL offer All, Drafts and Published as links, with the current one ma
 - **THEN** the page shows the drafts, and the API receives `status=draft` and no `utm_source`
 
 ### Requirement: Tag filter
-Each tag name in the list SHALL be a link to the list filtered by that tag's slug, keeping the status, search, sort and order and starting from the first page. While a tag filter is active, the toolbar SHALL name the tag's slug and offer a control that removes it, keeping the other choices.
+Each tag name shown in the list SHALL be a link to the list filtered by that tag's slug, keeping the status, search, sort and order and starting from the first page. While a tag filter is active, the toolbar SHALL name the tag's slug and offer a control that removes it, keeping the other choices.
 
 #### Scenario: Follow a tag
 - **WHEN** the owner, on a list of drafts searched for "sea", follows the tag "Go" on a post
@@ -188,15 +188,15 @@ At 1024 CSS pixels wide and more, the list SHALL be a table with the columns Tit
 - **THEN** each post shows "Created", its relative date and its exact date and time, and the page has no table
 
 ### Requirement: The list fits a phone
-At 375 CSS pixels wide the page SHALL NOT scroll sideways and SHALL show every post's title (or, for an untitled post, its date and slug), status, tags, date and menu button. Every link, button, field and select SHALL be at least 44 CSS pixels tall at that width.
+At 375 CSS pixels wide the page SHALL NOT scroll sideways and SHALL show every post's title (cut after two lines) or, for an untitled post, its date and slug, and its status, tags, date and menu button. Every link, button, field and select SHALL be at least 44 CSS pixels tall at that width.
 
 #### Scenario: Phone width
 - **WHEN** the list with a long title, an untitled post with a 100-character slug and several tags is shown 375 CSS pixels wide
-- **THEN** the page is no wider than the screen, and each post's title or date and slug, status, tags, date and menu button are visible
+- **THEN** the page is no wider than the screen, each post's title (at most two lines) or date and slug, status, tags, date and menu button are visible, and the studio menu button is in the top bar
 
 #### Scenario: Touch targets
 - **WHEN** the list is shown 375 CSS pixels wide with a tag filter active and a next page
-- **THEN** the status links, search field, sort select, tag links, tag remove control, menu buttons and paging links are each at least 44 CSS pixels tall
+- **THEN** the studio menu button, status links, search field, sort select, tag links, tag remove control, menu buttons and paging links are each at least 44 CSS pixels tall
 
 ### Requirement: Exact dates are available everywhere
 Every relative or short date SHALL carry its exact date and 24-hour time in `Europe/London` (`28 Dec 2026, 14:05`) in its accessible text. In the table it SHALL also show on hover; in stacked rows it SHALL be visible.
@@ -361,3 +361,33 @@ A failed row action SHALL show one message at the top of the list, announced to 
 #### Scenario: Untitled post fails
 - **WHEN** unpublishing the untitled post from 27 December 2026 fails
 - **THEN** the message reads `Couldn't unpublish the post from 27 December 2026. Try again.`
+
+### Requirement: Studio navigation
+Every studio page SHALL show the studio's sections as links, each with an icon and a label, the current one marked. At 1024 CSS pixels and wider they SHALL be a vertical rail at the left edge. Narrower, a menu button in the top bar SHALL open a panel with the same links, which Escape, a close button or choosing a link closes, returning focus to the menu button. In this change the only section is Posts, at `/`.
+
+#### Scenario: Rail on a laptop
+- **WHEN** `/` is shown 1280 CSS pixels wide
+- **THEN** a navigation landmark at the left holds a "Posts" link to `/` with an icon, marked with `aria-current="page"`
+
+#### Scenario: Menu on a phone
+- **WHEN** the owner, 375 CSS pixels wide, presses the studio menu button, then Escape
+- **THEN** a panel lists "Posts" as the current section, and after Escape it is closed and focus is on the menu button
+
+#### Scenario: Navigation on the 404 page
+- **WHEN** the owner opens an address the studio doesn't have
+- **THEN** the 404 page shows the same navigation, with no section marked as current
+
+### Requirement: Table rows have one height
+In the table every row SHALL have the same height. Its first line SHALL be the title, or an untitled post's date and slug, on one line, cut with an ellipsis when it doesn't fit; its second line SHALL show up to three tag links and "+N" for the rest, and stays empty when there are none. A cut title SHALL keep its full text in the accessible name and show it on hover.
+
+#### Scenario: Long title
+- **WHEN** a post's title is 200 characters and the table is 1280 CSS pixels wide
+- **THEN** its title shows on one line ending with an ellipsis, its accessible text is the whole title, and hovering it shows the whole title
+
+#### Scenario: Many tags
+- **WHEN** a post has five tags
+- **THEN** its row shows the first three as links followed by "+2"
+
+#### Scenario: Same height
+- **WHEN** the table shows a post with a long title and five tags, a post with no tags, and an untitled post
+- **THEN** the three rows are the same height

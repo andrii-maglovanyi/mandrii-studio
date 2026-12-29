@@ -12,7 +12,7 @@ Owner decisions:
 - **Sorting:** title sort is in this change, status sort isn't.
 - **Left out:** "New post", the title link and the icon rail wait for the editor.
 - **Components:** shadcn/ui on Base UI, with Lucide icons; the owner approved the five packages in §1 on 2026-12-29.
-- **Look:** light and spacious (§7, direction D), with both themes.
+- **Look:** light and spacious (§7, direction E), with a section rail, rows of one height and slate with a bright orange accent, in both themes.
 
 ## Goals / Non-Goals
 
@@ -37,7 +37,7 @@ Packages (exact versions, all checked on npm):
 
 | Package | Version | Why |
 |---|---|---|
-| `@base-ui/react` | 1.10.0 | Menu, AlertDialog, Select behaviour and accessibility |
+| `@base-ui/react` | 1.10.0 | Menu, AlertDialog, Select and Dialog (for the phone sheet) behaviour and accessibility |
 | `class-variance-authority` | 0.7.1 | Variants in Button and Badge |
 | `cn` | 0.5.2 | shadcn's class merger for its Base UI styles (replaces `clsx` + `tailwind-merge`) |
 | `lucide-react` | 1.96.0 | Icons; only the imported ones ship |
@@ -51,7 +51,7 @@ Alternatives:
 - **Mantine or HeroUI:** complete styled libraries whose theming would fight the studio's tokens.
 - **Our own components:** a menu and a dialog with correct focus and keyboard behaviour are what these libraries exist for.
 
-Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`, `select`.
+Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`, `select`, `sheet`.
 
 **Integration:**
 - **Alias:** `tsconfig.json` gains `"paths": { "@/*": ["./src/*"] }`. `components.json` is written by hand: style `base-nova`, `rsc: true`, `tsx: true`, `iconLibrary: lucide`, aliases `@/components`, `@/components/ui`, `@/lib/utils`, `@/hooks`, and `tailwind.css` pointing at `src/app/globals.css`. `shadcn init` is not run, because it would replace `globals.css` with its own palette. Any change the CLI makes to `globals.css` is reverted.
@@ -178,36 +178,49 @@ Alternatives:
 ### 7. Layout and look
 
 **How the direction was chosen.**
-- **Round 1:** two mockups of the studio's current look. A used a sidebar of statuses; B used tabs.
-- **Round 2:** the owner asked for a mix of their two references (slothui's editor and a blog admin), which gave C, with a navy sidebar and a card frame.
-- **Round 3:** the owner added three more references (slothui's editor and report, Fikri's support list and its video). They asked for something lighter and more spacious, with fewer frames but some structure, balanced colours, and both themes. That gave D, the direction this change builds.
+- **Round 1:** the studio's current look, with a status sidebar (A) or tabs (B).
+- **Round 2:** a mix of the owner's two references (C, navy panel and card).
+- **Round 3:** three more references and the Fikri video, with the owner asking for lighter, spacious, fewer frames but some structure, balanced colours, both themes (D).
+- **Round 4:** the owner added three things to D, giving **E, the direction this change builds**:
+  - rows of one height, with long titles cut by an ellipsis;
+  - a left rail for the studio's sections, because Posts is one of many: contact messages, meetups, videos and shorts, texts, links with QR codes;
+  - the blue-grey shades with a bright orange accent from the second reference, in both themes.
 
-The mockup sources are in `mockups/`: `index.html` for A and B, `light.html` for D. Each is rendered at 1280 and 375 px, light and dark, in five states: menu open, dialog, no results, action error, and normal.
+The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.html` (E). `rail.html?later=1` shows the rail with future sections for illustration only; this change ships Posts alone.
 
-**D in one line:** a white page held together by hairlines and whitespace. Neutral ink carries the hierarchy, and one orange accent marks only what is current.
+**Structure** (laptop, 1024 px and up):
+- **Rail, 76 px:** the far-left column, tinted the lightest slate and divided by a hairline. At the top is an ink "M" tile linking to `/`. Then one link per section: icon on a 40 by 36 tile, with a small label under it. The current section's tile is filled bright orange with a white icon. There are labels under the icons, not tooltips, so every item is readable without hovering.
+- **Section panel, 15rem:** "Posts", a small uppercase "Status" label, then All, Drafts and Published, each with an icon and a count chip. The current one is on a light slate fill, and its count chip is ink.
+- **Page:** a bold 30 px "Posts" heading with generous space under it, the toolbar (search with a hairline, tag chip), then the table. There is no card, frame or shadow around the list.
+- **Table:** a soft slate rounded header band, then rows of one fixed height (about 68 px) divided by hairlines.
+  - The first line is the title, with an ellipsis and the full title in `title`. The DOM keeps the whole text for screen readers.
+  - The second line has up to three muted tag links and "+N", and is kept even when empty.
+  - Cells are vertically centred, and the "…" buttons are borderless.
+- **Phone (below 1024 px):**
+  - **Top bar:** a menu button (44 px) and "Mandrii Studio". The button opens a sheet from the left with the same sections, built from shadcn's `sheet` (Base UI Dialog). It is modal, closes on Escape, its close button or a link, and returns focus to the menu button.
+  - **Below the bar:** the heading, the statuses as segment buttons, the full-width search and sort select, then stacked rows.
+  - **Stacked rows:** the title is cut after two lines. One line would leave about 30 characters at 375 px.
+- **Sections:** one list in `src/app/sections.ts` (`{ href, label, icon }`) feeds the rail and the sheet, so a new section is one entry. The rail and the sheet are in the root layout, so the 404 and error pages have them too.
 
-**Structure** (from Fikri's list and slothui's sidebar):
-- **Laptop (1024 px and up):** a 15rem side panel in a barely tinted neutral, divided from the page by one hairline. It holds "Mandrii Studio", a small uppercase "Posts" label, and All, Drafts and Published, each with an icon and a count chip. The current status is a white chip with a hairline outline, and its count is ink-filled.
-- **Page:** a bold 30 px "Posts" heading with generous space under it, then the toolbar (search field with a hairline, tag chip), then the table. There is no card, frame or shadow around the list.
-- **Table:** a soft grey rounded header band, then rows divided by hairlines, with 16 px vertical cell padding. The "…" buttons are borderless.
-- **Phone (below 1024 px):** a white top bar with a hairline under it, the heading, the statuses as soft segment buttons (the current one on a light grey fill), the full-width search and sort select, then stacked rows.
-- **Paging:** "Next page" is a quiet outlined button with an arrow, aligned right.
+A bottom tab bar on phones was rejected. It fits at most five sections, and the studio will have more.
 
-**Colour:**
-- Neutral greys do the work.
-- **Ink** (`#17181a` light, `#ececee` dark) fills the current count chip and the main text.
-- **The one accent is orange,** the deeper shade, for contrast: `#c2410c` on light (5.18:1 on white) and `#fb923c` on dark (7.47:1 on `#111214`). It is used for the focus ring, the sorted column's arrow and links that need to stand out. The reference's bright `#ea580c` fails AA for text (3.56:1).
-- **Tag links** are muted grey with a faint underline, so twenty rows of tags don't compete with the titles.
-- **Status badges:** a soft tint with a coloured dot, amber for Draft and green for Published, labelled in words. No check icons.
-- **Destructive red** only in the menu's Delete and the dialog's Delete button.
-- **Dark theme:** near-black neutrals (`#111214` page, `#151619` panel, `#26282c` hairlines) with the same roles. Each token gets a light and a dark value, and the system setting chooses between them, as today.
+**Colour.** Blue-grey slate does the structure, and one orange does the accent.
+- **Light:**
+  - page `#ffffff`, rail `#f8fafc`, header band and current fills `#f1f5f9`, hairlines `#e2e8f0`;
+  - text `#1e293b`, secondary text `#64748b` (4.76:1 on white).
+- **Dark:**
+  - page `#0f172a`, rail `#0b1222`, panels and header band `#1e293b`;
+  - text `#e2e8f0`, secondary text `#94a3b8` (6.96:1 on `#0f172a`).
+- **Bright orange `#ea580c`** fills the current rail tile, behind a white icon, in both themes. An icon needs 3:1, and white on `#ea580c` is 3.56:1. Orange text uses the deeper `#c2410c` in light (5.18:1 on white) and `#fb923c` in dark (7.89:1). That covers the sorted column's arrow, the focus ring and emphasised links. White text on the bright orange would fail AA (3.56:1), so the bright orange never carries text.
+- **Status badges:** a soft tint with a coloured dot, amber for Draft and green for Published, in words. Destructive red only on Delete.
+- **Themes:** every token has a light and a dark value, and the system setting chooses between them, as today. The toggle is roadmap item 2.
 
-**Rejected from the references:** stat cards, maps, avatars, folders and views, "Manage Table", "View Settings", user greeting, plan card, the "Customize" and "Add New" buttons, breadcrumbs, a command search, and C's navy panel and card frame (too heavy for "lighter").
+**Rejected from the references:** stat cards, maps, avatars, folders and views, "Manage Table", "View Settings", greeting, plan card, "Customize" and "Add New" buttons, breadcrumbs, command search, C's navy panel and card frame, and future sections in the rail before they exist.
 
 **Mechanics:**
 - **Markup:** table and stacked rows are two markups from the same data. The one not in use is `display: none`, so it's out of the accessibility tree. One `<table>` restyled into blocks loses its table semantics in Safari. Each markup has its own menus, sharing one dialog.
-- **Empty and error states:** the empty state is a dashed hairline box with a bold line and an outlined action ("No posts match "sea walk"." / Clear search). The error alert is a softly tinted bar above the list.
-- **Motion:** the menu, select and dialog fade and scale for 150 ms; with reduced motion they don't (§1).
+- **Empty and error states:** the empty state is a dashed hairline box with a bold line and an outlined action. The error alert is a softly tinted bar above the list.
+- **Motion:** menu, select, dialog and sheet animate for 150 ms; with reduced motion they don't (§1).
 - **Touch targets:** 44 px below 1024 px.
 
 ### 8. Dates
@@ -253,8 +266,8 @@ The relative text and the exact value are computed on the server from one `now` 
 
 1. **Who and when:** the owner at a laptop, later a phone. Operate mode: get a task done fast and trust the post states shown.
 2. **Main task and success:** find a post (search, status, sort) and publish, unpublish or delete it in two clicks, seeing the result at once. Proof is the owner's real posts through the API.
-3. **Direction:** D (§7). It is light and spacious: system fonts, neutral ink, hairlines instead of frames, one orange accent for what is current, and status badges in words. It keeps the references' hierarchy (a side panel of statuses with counts, a bold heading, a toolbar, a table with sortable headers, a "…" per row) and rejects their decoration. The table is the focal point.
-4. **Scope:** a production-ready list page and its menu, dialog, select and messages, plus the studio's palette, which moves from blue to the neutral-and-orange set. Unchanged: the 404 and error pages (apart from the new shell around them), the untitled-post look, the London times. Anti-goals: stat cards, avatars, folders, bulk selection, frames around the list, shadows apart from the menu and dialog, decorative colour, motion beyond the 150 ms fades.
+3. **Direction:** E (§7). It is light and spacious: system fonts, slate neutrals, hairlines instead of frames, and one bright orange accent for what is current. Rows have one height, and a left rail carries the studio's sections. It keeps the references' hierarchy (rail, status panel with counts, bold heading, toolbar, table with sortable headers, a "…" per row) and rejects their decoration. The table is the focal point.
+4. **Scope:** a production-ready list page and its menu, dialog, select and messages, plus the studio's shell (section rail and phone menu) and its palette, which moves from blue to slate and orange. Unchanged: the 404 and error pages (apart from the new shell around them), the untitled-post look, the London times. Anti-goals: stat cards, avatars, folders, bulk selection, frames around the list, shadows apart from the menu and dialog, decorative colour, motion beyond the 150 ms fades.
 5. **States and ranges:**
    - 0 to many posts, 20 per page;
    - titles of 1 to 200 characters with long words, Cyrillic and Latin;
