@@ -299,7 +299,10 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
         </AlertDialogContent>
       </AlertDialog>
       {shown.length === 0 && empty}
-      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:block'}>
+      {/* The table from 1024 px when the list is wide enough for it at the current text size
+          (47.5 rem: Title 16, Status 7.5, three dates of 7, the menu 3); otherwise the compact
+          rows (design.md §4). The sort button in the toolbar switches the same way. */}
+      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:@min-[47.5rem]/main:block'}>
         {/* Separate borders: collapsed cells can't round their corners. */}
         <Table className="table-fixed border-separate border-spacing-0">
           <TableHeader className="[&_tr]:border-0">
@@ -316,7 +319,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 return (
                   <TableHead
                     key={key}
-                    className={`${headCell} ${key === 'title' ? '' : 'w-28'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
+                    className={`${headCell} ${key === 'title' ? 'min-w-64' : 'w-28'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
                     aria-sort={view.sorted === null ? undefined : ariaSort[view.sorted]}
                   >
                     <Link className="inline-flex items-center gap-1 text-inherit no-underline" href={view.href}>
@@ -376,7 +379,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
           </TableBody>
         </Table>
       </div>
-      <ul className={shown.length === 0 ? 'hidden' : 'lg:hidden'} role="list" aria-label="Posts">
+      <ul className={shown.length === 0 ? 'hidden' : 'lg:@min-[47.5rem]/main:hidden'} role="list" aria-label="Posts">
         {shown.map((row) => (
           <li
             key={row.id}

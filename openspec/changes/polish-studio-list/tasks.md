@@ -49,12 +49,12 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 4. The list at larger text
 
-- [ ] 4.1 Switch by the list's width (design.md §4). Start red in a new `e2e/text-size.test.ts`, with `page.addStyleTag` setting the root font size:
+- [x] 4.1 Switch by the list's width (design.md §4). Start red in a new `e2e/text-size.test.ts`, with `page.addStyleTag` setting the root font size:
   - at 125%, with the content column measured and the window sized so it is 1 px short of 47.5 rem, the list shows the compact rows and the sort button; at exactly 47.5 rem it shows the table, with a Title column of at least 16 rem;
   - at 200% and 1024 px, there is no table, every title's box is non-empty, the sort button shows, a row's menu opens as the bottom sheet, and the page doesn't scroll sideways;
   - at default text, 1023 px still has no table and 1024 px has one (the existing `layout.test.ts` checks).
 
-  Then make them pass: `PageMain` becomes `@container/main`; the table, the compact rows and the sort button switch on `lg:@min-[47.5rem]/main`; the Title `th` gets `min-w-64`. Mutations: set the threshold to 47rem (the 1 px case shows the table), and drop the container condition (200% shows the table).
+  Then make them pass: `PageMain` becomes `@container/main`; the table, the compact rows and the sort button switch on `lg:@min-[47.5rem]/main`; the Title `th` gets `min-w-64`. Mutations: set the threshold to 47rem (the 1 px case shows the table) and to 48rem (the exact case shows rows), and drop the container condition (200% shows the table). The 200% case also needed the toolbar from 4.2 not to overflow at 1024 px: the search and sort row wraps and the search field may shrink (`max-w-full`); removing both makes the page 1,166 px wide (red), and either one alone is enough.
 - [ ] 4.2 Phone tabs scroll and the toolbar wraps (design.md §5). Start red in `e2e/text-size.test.ts` at 375 px with 200% text:
   - the page's `scrollWidth` is at most its `clientWidth`;
   - the status tab row's `scrollWidth` is greater than its `clientWidth`, and scrolling it shows Published;

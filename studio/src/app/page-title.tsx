@@ -20,7 +20,10 @@ export function PageTitle({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-/** A page's <main>: the content column beside the rail and the status panel. */
+/**
+ * A page's <main>: the content column beside the rail and the status panel. A named
+ * container, so the list can switch to compact rows by its own width (design.md §4).
+ */
 export function PageMain({ children }: Readonly<{ children: ReactNode }>) {
-  return <main className="w-full max-w-304 min-w-0 px-4 pt-5 pb-10 lg:px-12 lg:pt-10">{children}</main>;
+  return <main className="@container/main w-full max-w-304 min-w-0 px-4 pt-5 pb-10 lg:px-12 lg:pt-10">{children}</main>;
 }

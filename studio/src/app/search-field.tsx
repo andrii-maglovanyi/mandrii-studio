@@ -70,7 +70,7 @@ export function SearchField({ query }: Readonly<{ query: ListQuery }>) {
   }
 
   return (
-    <form className="w-full lg:w-88" role="search" method="get" action="/" onSubmit={onSubmit}>
+    <form className="max-w-full grow basis-48 lg:grow-0 lg:basis-88" role="search" method="get" action="/" onSubmit={onSubmit}>
       {query.status !== undefined && <input type="hidden" name="status" value={query.status} />}
       {query.tag !== undefined && <input type="hidden" name="tag" value={query.tag} />}
       {query.sort !== 'updatedAt' && <input type="hidden" name="sort" value={query.sort} />}

@@ -24,7 +24,7 @@ export function SortSheet({ choices }: Readonly<{ choices: SortChoiceView[] }>) 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-muted px-3 text-sm font-semibold text-foreground lg:hidden"
+        className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-muted px-3 text-sm font-semibold text-foreground lg:@min-[47.5rem]/main:hidden"
         aria-label={`Sort: ${current.label}`}
       >
         {current.short}

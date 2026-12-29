@@ -52,7 +52,8 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
       <PageTitle>Posts</PageTitle>
       <StatusTabs query={query} counts={counts} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
-        <div className="flex min-w-0 flex-1 gap-2 lg:flex-none">
+        {/* Wraps rather than overflowing at larger text: the sort button goes under the search (design.md §5). */}
+        <div className="flex max-w-full min-w-0 flex-1 flex-wrap gap-2 lg:flex-none">
           <SearchField query={query} />
           <SortSheet choices={sortChoiceViews(query)} />
         </div>
