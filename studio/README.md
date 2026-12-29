@@ -40,7 +40,7 @@ npx -w studio playwright test e2e/list.test.ts
 
 Tailwind CSS v4, built by its Turbopack loader (`next.config.ts`). The theme is in `src/app/globals.css`:
 
-- **Colours** use shadcn/ui's names (`background`, `foreground`, `muted`, `muted-foreground`, `border`, `primary`, `ring`, plus `draft` and `published` for the status words), with dark values from the system setting. Tailwind's default palette is switched off, so only these colours exist: write `text-muted-foreground`, not `text-gray-600`. A misspelt class generates nothing and no error, so check the page.
+- **Colours** use shadcn/ui's names (`background`, `foreground`, `muted`, `muted-foreground`, `border`, `primary`, `ring`, plus `draft` and `published` for the status words). Dark values follow the Theme choice: the custom `dark` variant applies under `data-theme="dark"` on `<html>`, or on a dark system while System is chosen (no attribute). Write dark styles with `dark:` or in the token block under `@variant dark`, never in a bare `@media (prefers-color-scheme: dark)`, which would ignore the choice. Tailwind's default palette is switched off, so only these colours exist: write `text-muted-foreground`, not `text-gray-600`. A misspelt class generates nothing and no error, so check the page.
 - **Fonts:** `--font-sans` keeps the studio's system stack with `system-ui` first (Tailwind 4.3's default omits it).
 - **Everything else** is Tailwind's default scale: spacing, type sizes, radius, and `sm` (40rem) for the phone-width rules (`max-sm:`, below 640 px).
 - **Base layer:** Tailwind's reset (Preflight) is on; `@layer base` puts back underlined links in the primary colour, the focus outline, the browser's tap highlight and tabular numbers.
@@ -55,7 +55,7 @@ Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com)
 - `src/components/ui/classes.test.ts` builds every class the components use with `globals.css` and fails on any that generates nothing, such as a colour the theme lacks, and on CSS variables nobody defines.
 - The list page's first-load JavaScript (`.next/diagnostics/route-bundle-stats.json`, `firstLoadUncompressedJsBytes` for `/`, uncompressed): 467,207 bytes before upgrade-studio-post-list, 690,518 after it (+223,311: Base UI's menu, dialog, sheet and popover, the icons, and the list's client code).
 
-`e2e/styles.test.ts` guards the styles the studio relies on: 44 px touch targets, link colour and underline, the focus outline, the status badges and status tabs in light and dark, `color-scheme`, the `system-ui` font, the tap highlight, no bullets in the post list, and the page width.
+`e2e/styles.test.ts` guards the styles the studio relies on: 44 px touch targets, link colour and underline, the focus outline, the status badges and status tabs in light and dark (System on each system setting, and each chosen theme against the opposite one, `e2e/theme-setups.ts`), `color-scheme`, a theme change while the page is open, the `system-ui` font, the tap highlight, no bullets in the post list, and the page width.
 
 ## Behaviour worth knowing
 

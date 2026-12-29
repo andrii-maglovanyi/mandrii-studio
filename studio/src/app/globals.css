@@ -2,8 +2,23 @@
 /* The enter and leave animations the shadcn components name (data-open:animate-in…). */
 @import 'tw-animate-css';
 
+/* Dark: the owner chose Dark (data-theme on <html>), or chose System (no attribute) on a
+   dark system. Tailwind's `dark:` classes and the token block below both use it, so one
+   place decides (add-studio-theme-toggle design.md §2). Never add a bare
+   prefers-color-scheme query for colours: it would ignore the choice. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
 /* The studio's design tokens (upgrade-studio-post-list design.md §7): slate neutrals
-   with one orange accent, light and dark from the system setting. Names follow
+   with one orange accent, light and dark from the owner's Theme choice. Names follow
    shadcn/ui's theming, so its components (src/components/ui) find them. Tailwind's
    default palette is switched off, so only these colours exist as utilities
    (bg-muted, text-muted-foreground, border-border...); src/components/ui/classes.test.ts
@@ -62,8 +77,17 @@
     -webkit-tap-highlight-color: revert;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
+  /* A chosen theme fixes native controls and scrollbars too; System leaves both. */
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  :root {
+    @variant dark {
       /* Neutrals are Tailwind's zinc: grey with only a trace of cool, so the page doesn't read as navy. */
       --color-background: #18181b;
       --color-foreground: #e4e4e7;

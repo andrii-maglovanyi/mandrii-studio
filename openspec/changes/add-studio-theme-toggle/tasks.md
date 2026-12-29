@@ -14,7 +14,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
     - the unreachable-API server's 500 response with `theme=light` has `data-theme="light"`.
 
   Then make them pass: `layout.tsx` reads the cookie with `cookies()`, through `parseTheme`, and sets `data-theme`.
-- [ ] 1.2 Colours follow the attribute (design.md §2, §6). Start red in `e2e/styles.test.ts`. Its colour tests run over four setups: system light, system dark, cookie `dark` with a light system, and cookie `light` with a dark system (`context.addCookies`). The two forced setups must fail on a colour assertion. Add:
+- [x] 1.2 Colours follow the attribute (design.md §2, §6). Start red in `e2e/styles.test.ts`. Its colour tests run over four setups: system light, system dark, cookie `dark` with a light system, and cookie `light` with a dark system (`context.addCookies`). The two forced setups must fail on a colour assertion. Add:
   - a JavaScript-off test (cookie `dark`, light system: dark colours and `color-scheme: dark`);
   - the 404 page and the error page (the unreachable-API server), each with the cookie `dark` and a light system: dark colours;
   - an unknown value test (`theme=blue`, dark system: dark colours, `color-scheme: light dark`);
