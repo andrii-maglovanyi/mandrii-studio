@@ -34,7 +34,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 2. The Theme menu
 
-- [ ] 2.1 Rail Theme item, current choice shown (design.md §4, §5). Start red with `e2e/theme.test.ts` at 1280 px:
+- [x] 2.1 Rail Theme item, current choice shown (design.md §4, §5). Start red with `e2e/theme.test.ts` at 1280 px:
   - a button named "Theme: System" sits at the bottom of the rail, outside the "Studio" navigation;
   - its menu lists System, Light, Dark as `menuitemradio` with System checked;
   - with the cookie `dark`, the button is named "Theme: Dark".

@@ -110,6 +110,11 @@ test.describe('layout by width', () => {
       await expect(rail.getByRole('link')).toHaveCount(1);
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('href', '/');
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('aria-current', 'page');
+      // The Theme menu's button is at the rail's foot, outside the section navigation.
+      await expect(rail.getByRole('button')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Theme: System' })).toBeVisible();
+      const theme = await page.getByRole('button', { name: 'Theme: System' }).boundingBox();
+      expect((theme?.y ?? 0) + (theme?.height ?? 0)).toBeGreaterThan(viewport.height - 60);
     }
   });
 

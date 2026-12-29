@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { parseTheme, themeCookieName } from '../theme/choice.ts';
+import { ThemeProvider } from '../theme/theme-provider.tsx';
 import './globals.css';
 import { Rail } from './rail.tsx';
 
@@ -17,11 +18,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" data-theme={theme === 'system' ? undefined : theme}>
       <body>
-        {/* The rail, then the page: each page brings its own <main> (design.md §7). */}
-        <div className="flex min-h-dvh">
-          <Rail />
-          <div className="flex min-w-0 flex-1">{children}</div>
-        </div>
+        <ThemeProvider initial={theme}>
+          {/* The rail, then the page: each page brings its own <main> (design.md §7). */}
+          <div className="flex min-h-dvh">
+            <Rail />
+            <div className="flex min-w-0 flex-1">{children}</div>
+          </div>
+        </ThemeProvider>
       </body>
     </html>
   );
