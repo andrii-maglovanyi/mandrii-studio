@@ -56,7 +56,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - add `@base-ui/react` 1.10.0, `class-variance-authority` 0.7.1, `cn` 0.5.2, `lucide-react` 1.96.0 and `tw-animate-css` 1.5.0 (dev) at exact versions;
   - add the `@/*` alias to `studio/tsconfig.json` and write `studio/components.json`;
   - import `tw-animate-css` and a vendored `src/app/shadcn.css` (the variants the components use, with a source and MIT header);
-  - run `npx shadcn@4.24.1 add button badge input table dropdown-menu alert-dialog select sheet` and revert any `globals.css` rewrite.
+  - run `npx shadcn@4.24.1 add button badge input table dropdown-menu alert-dialog sheet` and revert any `globals.css` rewrite.
 
   Start with the guard test that scans `src/components/ui/` for colour utilities, `var(--…)` and custom variants. It is red until the tokens exist (light and dark, E's slate and orange palette from design.md §7, with the primary moving from blue to orange, plus `ink` and `accent-fill` pairs), and so do the raw-variable aliases and the variants. Update the existing colour assertions in `e2e/styles.test.ts` to the new values. Then make the copied components pass lint and typecheck. Mutation: removing `--color-popover`, or the `data-open` variant, turns the guard red. Verify: `npm audit` shows no new advisory, and the build passes. Note in the studio README how to add and update components.
 - [ ] 3.2 Component styles. Start with `e2e/styles.test.ts` cases on a test-only fixture route or the list page once it uses them:
@@ -73,7 +73,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Keeps the tag", "Defaults" and "Unknown query parameter"
   - the current status with `aria-current="page"`, at 1280 px in the side panel and at 375 px as a segment button
 
-  They are red against the current page. Teach the fake API `GET /studio/posts/counts`, `q`, `sort=title` and dates relative to each request. Remove the `javaScriptEnabled: false` settings. Add "Rail on a laptop", "Menu on a phone" and "Navigation on the 404 page" to the tests above. Build the shell from mockup E (`mockups/rail.html`): `sections.ts`, the rail and the phone sheet in the root layout, the status panel with count chips at 1024 px and up, the segment buttons below it, and the "Posts" heading. Request list and counts in parallel, and remove `list-form.tsx`. Update `studio/PRODUCT.md`: Capabilities, the JavaScript principle as the owner put it, and the look (light, spacious, section rail, slate with one bright orange accent, both themes). Mutation: passing `status` to the counts turns "Counts ignore the status" red. Run the detector.
+  They are red against the current page. Teach the fake API `GET /studio/posts/counts`, `q`, `sort=title` and dates relative to each request. Remove the `javaScriptEnabled: false` settings. Add "Rail on a laptop", "Navigation on the 404 page" and "No navigation bar on a phone" to the tests above. Build the shell from mockup E (`mockups/rail.html`): `sections.ts` and the rail in the root layout, the status panel with count chips at 1024 px and up, and the phone's top (large heading, text tabs with counts) from `mockups/phone.html`. Request list and counts in parallel, and remove `list-form.tsx`. Update `studio/PRODUCT.md`: Capabilities, the JavaScript principle as the owner put it, and the look (light, spacious, section rail, slate with one bright orange accent, both themes). Mutation: passing `status` to the counts turns "Counts ignore the status" red. Run the detector.
 - [ ] 4.2 Table, stacked rows and sorting. Start with page tests:
   - "Laptop width", "Phone row" and "Titles are not links yet"
   - "Sort by title" (`aria-sort` on the `th`, and on no other), "Reverse the current sort" and "Status doesn't sort"
@@ -81,11 +81,10 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Untitled draft" and "Untitled post once published", rewritten for text titles
   - "Long title", "Many tags" and "Same height"
 
-  They are red first. Build `post-list.tsx` (client) with both markups from server-computed date strings, the header links with arrows, and the labelled sort select. Mutations: `aria-sort` on the `a` instead of the `th` turns "Sort by title" red, and dropping the empty tag line turns "Same height" red. Run the detector.
+  They are red first. Build `post-list.tsx` (client) with both markups from server-computed date strings, the header links with arrows, the phone's compact rows, and the sort button with its bottom sheet (`mockups/phone.html`). Mutations: `aria-sort` on the `a` instead of the `th` turns "Sort by title" red, and dropping the empty tag line turns "Same height" red. Run the detector.
 - [ ] 4.3 Dates in the list. Start with page tests:
   - "Hours ago"
   - "Winter time exact" (accessible text and `title`) and "Summer time exact"
-  - the stacked row's visible exact date
   - "Sorted by publication date, never published"
 
   They are red first. Pass `{ text, exact, iso }` from the page. Mutation: dropping the visually hidden exact text turns "Winter time exact" red. Also check that the page logs no hydration error. Run the detector.
@@ -97,7 +96,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Follow a tag", "Remove the tag" (the chip) and "Tag no post carries"
 
   They are red first. Build `search-field.tsx` (§5) and the tag chip, and carry `q` through paging and messages. Mutations: keying the input by `q` turns the focus check red, and not cancelling the timer on navigation turns "Navigation during the pause" red. Update the studio README (search, counts, address rules). Run the detector.
-- [ ] 4.5 Phone fit. Start with "Phone width" and "Touch targets" at 375 px with the long-title fixtures. Fix what is red. Mutation: removing `wrap-anywhere` from the title turns "Phone width" red. Run the detector.
+- [ ] 4.5 Phone fit. Start with "Phone width" and "Touch targets" at 375 px with the long-title fixtures. Fix what is red. Mutation: removing the two-line clamp from the phone title turns "Phone width" red (with the 200-character title). Run the detector.
 
 ## 5. Studio: row actions
 
@@ -118,11 +117,12 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 - [ ] 5.2 Row menu and View on site. Start with page tests on 3203:
   - "Menu of a draft"
   - "Menu of a published post" (keyboard, Escape, focus back)
+  - "Menu on a phone" (bottom sheet with title, status, tag link) and "Exact dates on a phone"
   - "Published post" (the new tab's URL)
   - "No site address" (on 3200)
   - the menu button's name for a titled and an untitled post
 
-  They are red first. Build the menu. Mutation: offering View on site for drafts turns "Menu of a draft" red. Run the detector.
+  They are red first. Build the menu: the dropdown on a laptop, the bottom sheet on a phone. Mutation: offering View on site for drafts turns "Menu of a draft" red. Run the detector.
 - [ ] 5.3 Publish and unpublish. Start with page tests on 3203:
   - "Publish a draft" (optimistic badge during the delay, the requests that follow, the announcement)
   - "Row busy" (`aria-busy`, disabled menu, another row's menu opens)

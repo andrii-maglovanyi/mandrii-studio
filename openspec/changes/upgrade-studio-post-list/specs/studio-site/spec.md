@@ -41,7 +41,7 @@ Each date SHALL show relative to the time of the request: "just now" under a min
 - **THEN** its publication date reads `Not published`
 
 ### Requirement: Status filter and sort
-The page SHALL offer All, Drafts and Published as links, with the current one marked for assistive technology and visually. The sort SHALL be chosen from the table's column headers, or from a labelled sort select when the table isn't shown. Every choice SHALL keep the search and tag, start from the first page, and send the API only the values that differ from its defaults.
+The page SHALL offer All, Drafts and Published as links, with the current one marked for assistive technology and visually. The sort SHALL be chosen from the table's column headers, or, when the table isn't shown, from a sort button that opens a list of the eight sort choices with the current one marked. Every choice SHALL keep the search and tag, start from the first page, and send the API only the values that differ from its defaults.
 
 #### Scenario: Drafts, oldest created first
 - **WHEN** the owner, on a page opened with a cursor, follows Drafts, then the Created header twice
@@ -52,8 +52,8 @@ The page SHALL offer All, Drafts and Published as links, with the current one ma
 - **THEN** the API receives `status=draft`, `tag=go` and `q=sea`
 
 #### Scenario: Sort select on a phone
-- **WHEN** the owner, 375 CSS pixels wide, chooses "Title, A to Z" in the sort select
-- **THEN** the API receives `sort=title` and `order=asc`, and the select shows "Title, A to Z"
+- **WHEN** the owner, 375 CSS pixels wide, presses the sort button and chooses "Title, A to Z"
+- **THEN** the API receives `sort=title` and `order=asc`, and reopening the list shows "Title, A to Z" marked
 
 #### Scenario: Defaults
 - **WHEN** the owner follows All on a list with no search, tag or sort
@@ -171,13 +171,13 @@ A post without a title SHALL show as its title text its publication date, or its
 ## REMOVED Requirements
 
 ### Requirement: The list works without JavaScript and on phones
-**Reason**: The owner's rule is to use plain HTML and CSS where they do the job just as well, and JavaScript freely where it makes the page better. The list's menu, dialog, select and search-as-you-type need it.
+**Reason**: The owner's rule is to use plain HTML and CSS where they do the job just as well, and JavaScript freely where it makes the page better. The list's menu, dialog, sheets and search-as-you-type need it.
 **Migration**: The phone-width rule moves to the ADDED requirement "The list fits a phone". The page-test helpers stop turning JavaScript off.
 
 ## ADDED Requirements
 
 ### Requirement: Table on a laptop, stacked rows on a phone
-At 1024 CSS pixels wide and more, the list SHALL be a table with the columns Title (with the tags under it), Status, Updated, Created and Published, and a menu button per row. Narrower, each post SHALL be a stacked row with its title, status, the date the list is sorted by with its label and exact value, its tags and the menu button.
+At 1024 CSS pixels wide and more, the list SHALL be a table with the columns Title (with the tags under it), Status, Updated, Created and Published, and a menu button per row. Narrower, each post SHALL be a compact row with only its title (cut after two lines) or untitled date, its status in words with a coloured dot, the date the list is sorted by, and the menu button; its tags and exact dates SHALL be in its menu.
 
 #### Scenario: Laptop width
 - **WHEN** the list is shown 1280 CSS pixels wide
@@ -185,21 +185,21 @@ At 1024 CSS pixels wide and more, the list SHALL be a table with the columns Tit
 
 #### Scenario: Phone row
 - **WHEN** the list sorted by creation date is shown 375 CSS pixels wide
-- **THEN** each post shows "Created", its relative date and its exact date and time, and the page has no table
+- **THEN** each post shows its title, its status and its relative creation date on one line, no tags and no slug, and the page has no table
 
 ### Requirement: The list fits a phone
-At 375 CSS pixels wide the page SHALL NOT scroll sideways and SHALL show every post's title (cut after two lines) or, for an untitled post, its date and slug, and its status, tags, date and menu button. Every link, button, field and select SHALL be at least 44 CSS pixels tall at that width.
+At 375 CSS pixels wide the page SHALL NOT scroll sideways and SHALL show every post's title (cut after two lines) or untitled date, its status, its date and its menu button. Every link, button and field SHALL be at least 44 CSS pixels tall at that width.
 
 #### Scenario: Phone width
 - **WHEN** the list with a long title, an untitled post with a 100-character slug and several tags is shown 375 CSS pixels wide
-- **THEN** the page is no wider than the screen, each post's title (at most two lines) or date and slug, status, tags, date and menu button are visible, and the studio menu button is in the top bar
+- **THEN** the page is no wider than the screen, and each post's title (at most two lines) or date, status, date and menu button are visible
 
 #### Scenario: Touch targets
 - **WHEN** the list is shown 375 CSS pixels wide with a tag filter active and a next page
-- **THEN** the studio menu button, status links, search field, sort select, tag links, tag remove control, menu buttons and paging links are each at least 44 CSS pixels tall
+- **THEN** the status links, search field, sort button, tag remove control, menu buttons and paging links are each at least 44 CSS pixels tall
 
 ### Requirement: Exact dates are available everywhere
-Every relative or short date SHALL carry its exact date and 24-hour time in `Europe/London` (`28 Dec 2026, 14:05`) in its accessible text. In the table it SHALL also show on hover; in stacked rows it SHALL be visible.
+Every relative or short date SHALL carry its exact date and 24-hour time in `Europe/London` (`28 Dec 2026, 14:05`) in its accessible text. In the table it SHALL also show on hover; on a phone the post's menu SHALL show the exact updated, created and first published dates.
 
 #### Scenario: Winter time exact
 - **WHEN** a post's `updatedAt` is `2026-12-27T23:30:00.000Z`
@@ -208,6 +208,10 @@ Every relative or short date SHALL carry its exact date and 24-hour time in `Eur
 #### Scenario: Summer time exact
 - **WHEN** a post's `updatedAt` is `2026-06-30T23:30:00.000Z`
 - **THEN** its date's accessible text includes `1 Jul 2026, 00:30`
+
+#### Scenario: Exact dates on a phone
+- **WHEN** the owner, 375 CSS pixels wide, opens the menu of a published post updated at `2026-12-28T11:05:00.000Z`
+- **THEN** the menu shows `Updated 28 Dec 2026, 11:05` with its created and first published dates
 
 ### Requirement: Sortable column headers
 The Title, Updated, Created and Published headers SHALL contain a link that sorts by their column, and the sorted header cell (`th`) SHALL carry `aria-sort` with its order. Following the sorted header SHALL reverse the order; another header SHALL start A to Z for Title and newest first for dates. The Status header SHALL NOT sort.
@@ -285,7 +289,7 @@ Beside All, Drafts and Published the page SHALL show how many posts each has, fr
 - **THEN** `/` responds 500 with the error page
 
 ### Requirement: Row menu
-Each post SHALL have a menu button named after the post ("Actions for Hello", or for an untitled post "Actions for the post from 27 December 2026"). The menu SHALL offer View on site for published posts only, Publish for drafts or Unpublish for published posts, and Delete. It SHALL be usable with the keyboard as well as the pointer.
+Each post SHALL have a menu button named after the post ("Actions for Hello", or for an untitled post "Actions for the post from 27 December 2026"). It SHALL offer View on site (published posts only), Publish or Unpublish, and Delete, and work with keyboard and pointer. From 1024 CSS pixels it opens beside the button; narrower, as a bottom sheet that first shows the post's title, status, exact dates and tag links.
 
 #### Scenario: Menu of a draft
 - **WHEN** the owner opens the menu of a draft
@@ -294,6 +298,10 @@ Each post SHALL have a menu button named after the post ("Actions for Hello", or
 #### Scenario: Menu of a published post
 - **WHEN** the owner opens the menu of a published post with the keyboard
 - **THEN** it offers View on site, Unpublish and Delete, and Escape closes it with focus back on the button
+
+#### Scenario: Menu on a phone
+- **WHEN** the owner, 375 CSS pixels wide, opens the menu of "Hello" tagged "Go"
+- **THEN** a sheet from the bottom shows "Hello", its status, its exact dates, a "Go" tag link and the actions, and following "Go" shows the list filtered by `tag=go`
 
 ### Requirement: View on site
 View on site SHALL open the post on the public site, at `SITE_URL` followed by `/posts/{slug}`, in a new tab. When `SITE_URL` isn't set, the menu SHALL leave the item out.
@@ -363,19 +371,19 @@ A failed row action SHALL show one message at the top of the list, announced to 
 - **THEN** the message reads `Couldn't unpublish the post from 27 December 2026. Try again.`
 
 ### Requirement: Studio navigation
-Every studio page SHALL show the studio's sections as links, each with an icon and a label, the current one marked. At 1024 CSS pixels and wider they SHALL be a vertical rail at the left edge. Narrower, a menu button in the top bar SHALL open a panel with the same links, which Escape, a close button or choosing a link closes, returning focus to the menu button. In this change the only section is Posts, at `/`.
+At 1024 CSS pixels and wider, every studio page SHALL show the studio's sections as links in a vertical rail at the left edge, each with an icon and a label, the current one marked. In this change the only section is Posts, at `/`, so narrower screens SHALL show no section navigation; a bottom navigation bar comes with the second section.
 
 #### Scenario: Rail on a laptop
 - **WHEN** `/` is shown 1280 CSS pixels wide
 - **THEN** a navigation landmark at the left holds a "Posts" link to `/` with an icon, marked with `aria-current="page"`
 
-#### Scenario: Menu on a phone
-- **WHEN** the owner, 375 CSS pixels wide, presses the studio menu button, then Escape
-- **THEN** a panel lists "Posts" as the current section, and after Escape it is closed and focus is on the menu button
-
 #### Scenario: Navigation on the 404 page
-- **WHEN** the owner opens an address the studio doesn't have
-- **THEN** the 404 page shows the same navigation, with no section marked as current
+- **WHEN** the owner opens an address the studio doesn't have, 1280 CSS pixels wide
+- **THEN** the 404 page shows the same rail, with no section marked as current
+
+#### Scenario: No navigation bar on a phone
+- **WHEN** `/` is shown 375 CSS pixels wide
+- **THEN** the page has no section navigation and no menu button, and the "Posts" heading is at the top
 
 ### Requirement: Table rows have one height
 In the table every row SHALL have the same height. Its first line SHALL be the title, or an untitled post's date and slug, on one line, cut with an ellipsis when it doesn't fit; its second line SHALL show up to three tag links and "+N" for the rest, and stays empty when there are none. A cut title SHALL keep its full text in the accessible name and show it on hover.

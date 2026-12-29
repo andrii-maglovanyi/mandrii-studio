@@ -37,11 +37,11 @@ Packages (exact versions, all checked on npm):
 
 | Package | Version | Why |
 |---|---|---|
-| `@base-ui/react` | 1.10.0 | Menu, AlertDialog, Select and Dialog (for the phone sheet) behaviour and accessibility |
+| `@base-ui/react` | 1.10.0 | Menu, AlertDialog and Dialog (for the phone's bottom sheets) behaviour and accessibility |
 | `class-variance-authority` | 0.7.1 | Variants in Button and Badge |
 | `cn` | 0.5.2 | shadcn's class merger for its Base UI styles (replaces `clsx` + `tailwind-merge`) |
 | `lucide-react` | 1.96.0 | Icons; only the imported ones ship |
-| `tw-animate-css` | 1.5.0 (dev) | CSS-only enter and leave animations the menu, select and dialog classes name |
+| `tw-animate-css` | 1.5.0 (dev) | CSS-only enter and leave animations the menu, dialog and sheet classes name |
 
 **Not added: the `shadcn` package.** shadcn's manual setup imports `shadcn/tailwind.css` (custom variants such as `data-open` and `data-closed`, plus accordion keyframes). That package is the CLI, with 32 dependencies, all to provide one CSS file. Instead, `src/app/shadcn.css` vendors the part of that file the added components use. It carries a header naming the source (`shadcn@4.24.1/dist/tailwind.css`, MIT). The CLI itself runs through `npx shadcn@4.24.1`, pinned, never installed.
 
@@ -51,7 +51,7 @@ Alternatives:
 - **Mantine or HeroUI:** complete styled libraries whose theming would fight the studio's tokens.
 - **Our own components:** a menu and a dialog with correct focus and keyboard behaviour are what these libraries exist for.
 
-Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`, `select`, `sheet`.
+Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`, `sheet`.
 
 **Integration:**
 - **Alias:** `tsconfig.json` gains `"paths": { "@/*": ["./src/*"] }`. `components.json` is written by hand: style `base-nova`, `rsc: true`, `tsx: true`, `iconLibrary: lucide`, aliases `@/components`, `@/components/ui`, `@/lib/utils`, `@/hooks`, and `tailwind.css` pointing at `src/app/globals.css`. `shadcn init` is not run, because it would replace `globals.css` with its own palette. Any change the CLI makes to `globals.css` is reverted.
@@ -65,7 +65,7 @@ Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`
 - **Reduced motion:** under `prefers-reduced-motion: reduce`, `globals.css` turns the `tw-animate-css` animations off. A page test checks that the open menu's computed `animation-name` is `none` in that mode.
 - **Lint and types:** the copied components run under the repo's ESLint (including `eslint-plugin-sonarjs`) and strict TypeScript (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`). Generated code that fails is edited, because it's ours. The studio README notes how to add and update components: a pinned CLI version, then review the git diff.
 
-**Cost:** the page gains client JavaScript for the menu, dialog, select, rows and search. Task 3.1 and task 6.1 report the before and after delta of `firstLoadUncompressedJsBytes` for `/`, from `.next/diagnostics/route-bundle-stats.json`, in the studio README and the pull request. `next build` no longer prints first-load sizes.
+**Cost:** the page gains client JavaScript for the menu, dialog, sheets, rows and search. Task 3.1 and task 6.1 report the before and after delta of `firstLoadUncompressedJsBytes` for `/`, from `.next/diagnostics/route-bundle-stats.json`, in the studio README and the pull request. `next build` no longer prints first-load sizes.
 
 ### 2. API: `sort=title`
 
@@ -118,7 +118,7 @@ Alternative, totals (counts with no `q`): rejected by the owner, because a count
 
 The studio's cursor limit becomes 2,048. `listHref` writes `q` after `tag`. Every status link, header link and sort choice is built by `listHref`, without a cursor.
 
-**Header rule:** the sorted column flips `order`. Another column starts at `asc` for title and `desc` for dates. The sort select, shown when the table isn't, offers the eight combinations ("Last updated, newest first" … "Title, Z to A"). It is shadcn's Select with a visible "Sort" label, and it navigates on change.
+**Header rule:** the sorted column flips `order`. Another column starts at `asc` for title and `desc` for dates. On phones a sort button (an icon button beside the search field) opens a bottom sheet listing the eight combinations ("Last updated, newest first" … "Title, Z to A"), the current one checked; each is a link built by `listHref`, and choosing one closes the sheet.
 
 ### 5. Search field
 
@@ -170,7 +170,7 @@ Alternatives:
 
 **Delete dialog.** One `AlertDialog` per list, opened for the chosen post. It reads `Delete "Hello"?`, then "This can't be undone.", with Cancel (focused) and a destructive Delete. Confirming closes the dialog, then runs the optimistic remove. Cancel and Escape return focus to the row's menu button.
 
-**Menu.** A `DropdownMenu` per row. Its trigger is an icon button named `Actions for {postName}`, 32 px in the table and 44 px in stacked rows. The items:
+**Menu.** A `DropdownMenu` per row. Its trigger is an icon button named `Actions for {postName}`, 32 px in the table and 44 px on phones. On phones the same trigger opens a bottom `Sheet` instead of the dropdown. The sheet starts with the post's title, status, its exact updated, created and first published dates, and its tag links. Then come the same items as 52 px rows. The items:
 - View on site: a link item, `target="_blank"`, `rel="noopener noreferrer"`, with an external-link icon;
 - Publish or Unpublish;
 - a separator, then Delete in the destructive colour.
@@ -196,13 +196,17 @@ The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.h
   - The first line is the title, with an ellipsis and the full title in `title`. The DOM keeps the whole text for screen readers.
   - The second line has up to three muted tag links and "+N", and is kept even when empty.
   - Cells are vertically centred, and the "…" buttons are borderless.
-- **Phone (below 1024 px):**
-  - **Top bar:** a menu button (44 px) and "Mandrii Studio". The button opens a sheet from the left with the same sections, built from shadcn's `sheet` (Base UI Dialog). It is modal, closes on Escape, its close button or a link, and returns focus to the menu button.
-  - **Below the bar:** the heading, the statuses as segment buttons, the full-width search and sort select, then stacked rows.
-  - **Stacked rows:** the title is cut after two lines. One line would leave about 30 characters at 375 px.
-- **Sections:** one list in `src/app/sections.ts` (`{ href, label, icon }`) feeds the rail and the sheet, so a new section is one entry. The rail and the sheet are in the root layout, so the 404 and error pages have them too.
+- **Phone (below 1024 px), designed for the phone rather than squeezed from the laptop.** It follows the owner's Nova Poshta app reference: few elements, big touch targets, details on demand.
+  - **Top of the page:** no bar. The large "Posts" heading, then a row with the search field (filled slate, 44 px) and a sort icon button.
+  - **Statuses:** text tabs with counts (All 42 · Drafts 7 · Published 35). The current one is in ink with a bright orange 2 px underline, on a hairline.
+  - **Tag filter:** the tag chip shows only while a filter is active.
+  - **Rows:** compact rows with the title (two lines at most, then "…") or the untitled date, then one line with the status word and its coloured dot and the sorted date ("Published · 3 hours ago"). A vertical "…" sits on the right. There are no tags, slugs or exact dates in the row: they are in the row's bottom sheet (§6). Rows are separated by hairlines.
+  - **Sheets:** the sort choices and the row actions open as bottom sheets with a grab handle, modal, closing on Escape, the scrim or a choice. They are shadcn's `sheet` with `side="bottom"`, on Base UI Dialog.
+  - **Paging:** "Next page" is a centred, filled slate button.
+  - **No section navigation in this change.** With Posts the only section, a menu or bar would lead nowhere else. When the second section arrives, phones get a bottom navigation bar: up to four sections, a centre bright orange "+" tile for "New post" (with the editor), and "More" opening a sheet with the rest. This is the reference's pattern, and it scales past five sections through "More". `rail.html?later=1` and `phone.html?later=1` show that state for illustration only.
+- **Sections:** one list in `src/app/sections.ts` (`{ href, label, icon }`) feeds the rail, and later the bottom bar and its "More" sheet, so a new section is one entry. The rail is in the root layout, so the 404 and error pages have it too.
 
-A bottom tab bar on phones was rejected. It fits at most five sections, and the studio will have more.
+**"New post" (later, with the editor).** On a laptop it goes on the right of the heading row, as a bright orange button. White text on `#ea580c` is 3.56:1, which fails AA for a normal-size label, so that button will use `#c2410c` with white (5.18:1), or the bright orange with a dark label. The editor change decides. On a phone it is the "+" tile in the bottom bar; an icon needs only 3:1. The layout leaves the heading row's right side free for it.
 
 **Colour.** Blue-grey slate does the structure, and one orange does the accent.
 - **Light:**
@@ -220,7 +224,7 @@ A bottom tab bar on phones was rejected. It fits at most five sections, and the 
 **Mechanics:**
 - **Markup:** table and stacked rows are two markups from the same data. The one not in use is `display: none`, so it's out of the accessibility tree. One `<table>` restyled into blocks loses its table semantics in Safari. Each markup has its own menus, sharing one dialog.
 - **Empty and error states:** the empty state is a dashed hairline box with a bold line and an outlined action. The error alert is a softly tinted bar above the list.
-- **Motion:** menu, select, dialog and sheet animate for 150 ms; with reduced motion they don't (§1).
+- **Motion:** menu, dialog and sheets animate for 150 ms (sheets slide up); with reduced motion they don't (§1).
 - **Touch targets:** 44 px below 1024 px.
 
 ### 8. Dates
@@ -230,7 +234,7 @@ The relative text and the exact value are computed on the server from one `now` 
 - **Relative text:** `formatRelative(iso, now)` in `src/format/date.ts` uses `Intl.RelativeTimeFormat('en-GB', { numeric: 'always' })`, so it says "1 day ago" rather than "yesterday", which would be wrong for 30 hours ago late in the evening.
 - **Older dates:** seven days or more gives `formatShortDate` (`27 Dec 2026`, London).
 - **Exact value:** the existing `formatDateTime`.
-- **Markup:** each date is `<time dateTime={iso} title={exact}>{text}<span class="sr-only">, {exact}</span></time>`. The exact value is in the accessible text everywhere, and `title` is an extra on a laptop. Stacked rows also show it visibly. Making 60 dates focusable for a tooltip would bury the keyboard path.
+- **Markup:** each date is `<time dateTime={iso} title={exact}>{text}<span class="sr-only">, {exact}</span></time>`. The exact value is in the accessible text everywhere, and `title` is an extra on a laptop. On phones the row's bottom sheet shows the exact dates. Making 60 dates focusable for a tooltip would bury the keyboard path.
 - **Page tests:** the fake API builds its dates relative to the moment of each request, so the expected text doesn't age.
 
 ### 9. View on site
@@ -267,7 +271,7 @@ The relative text and the exact value are computed on the server from one `now` 
 1. **Who and when:** the owner at a laptop, later a phone. Operate mode: get a task done fast and trust the post states shown.
 2. **Main task and success:** find a post (search, status, sort) and publish, unpublish or delete it in two clicks, seeing the result at once. Proof is the owner's real posts through the API.
 3. **Direction:** E (§7). It is light and spacious: system fonts, slate neutrals, hairlines instead of frames, and one bright orange accent for what is current. Rows have one height, and a left rail carries the studio's sections. It keeps the references' hierarchy (rail, status panel with counts, bold heading, toolbar, table with sortable headers, a "…" per row) and rejects their decoration. The table is the focal point.
-4. **Scope:** a production-ready list page and its menu, dialog, select and messages, plus the studio's shell (section rail and phone menu) and its palette, which moves from blue to slate and orange. Unchanged: the 404 and error pages (apart from the new shell around them), the untitled-post look, the London times. Anti-goals: stat cards, avatars, folders, bulk selection, frames around the list, shadows apart from the menu and dialog, decorative colour, motion beyond the 150 ms fades.
+4. **Scope:** a production-ready list page and its menu, dialog, sheets and messages, plus the studio's shell (the section rail) and its palette, which moves from blue to slate and orange. Unchanged: the 404 and error pages (apart from the new shell around them), the untitled-post look, the London times. Anti-goals: stat cards, avatars, folders, bulk selection, frames around the list, shadows apart from the menu and dialog, decorative colour, motion beyond the 150 ms fades.
 5. **States and ranges:**
    - 0 to many posts, 20 per page;
    - titles of 1 to 200 characters with long words, Cyrillic and Latin;
@@ -284,7 +288,7 @@ The relative text and the exact value are computed on the server from one `now` 
 - [Optimistic delete while a later page is open] → `refresh()` re-reads the same cursor, and the keyset cursor stays valid when rows before it go away (spec "Post deleted between pages").
 - [A slow action queues the next one] → Next runs Server Actions one at a time, so a second row's action can wait up to the first one's 8-second timeout. Busy rows and the progress bar make the wait visible, and it is rare for one person.
 - [shadcn's copied code drifts from upstream] → It is ours by design; updates are deliberate (README).
-- [Client JavaScript grows] → The delta is measured and reported (§1). The page stays server-rendered, and only the list, search, menu, select and dialog hydrate.
+- [Client JavaScript grows] → The delta is measured and reported (§1). The page stays server-rendered, and only the list, search, menu, sheets and dialog hydrate.
 
 ## Migration Plan
 
