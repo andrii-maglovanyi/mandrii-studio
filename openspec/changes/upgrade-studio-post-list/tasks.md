@@ -59,7 +59,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - run `npx shadcn@4.24.1 add button badge input table dropdown-menu alert-dialog sheet popover` and revert any `globals.css` rewrite.
 
   Start with the guard test that scans `src/components/ui/` for colour utilities, `var(--…)` and custom variants. It is red until the tokens exist (light and dark, E's slate and orange palette from design.md §7, with the primary moving from blue to orange, plus `ink` and `accent-fill` pairs), and so do the raw-variable aliases and the variants. Update the existing colour assertions in `e2e/styles.test.ts` to the new values. Then make the copied components pass lint and typecheck. Mutation: removing `--color-popover`, or the `data-open` variant, turns the guard red. Verify: `npm audit` shows no new advisory, and the build passes. Note in the studio README how to add and update components.
-- [ ] 3.2 Component styles. Start with `e2e/styles.test.ts` cases on a test-only fixture route or the list page once it uses them:
+- [x] 3.2 Component styles. Start with `e2e/styles.test.ts` cases on a test-only fixture route or the list page once it uses them:
   - the menu, dialog, badge and destructive button colours in light and dark
   - AA contrast for each new text and background pair
   - with `prefers-reduced-motion: reduce`, the open menu's `animation-name` is `none`

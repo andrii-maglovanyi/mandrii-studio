@@ -103,6 +103,17 @@
     --secondary: var(--color-secondary);
   }
 
+  /* The menu, dialog, sheets and popover fade, scale and slide in (tw-animate-css). With
+     reduced motion they just appear (design.md §7). */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition-duration: 0s !important;
+    }
+  }
+
   body {
     color: var(--color-foreground);
     background: var(--color-background);
