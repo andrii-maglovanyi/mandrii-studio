@@ -75,7 +75,7 @@ export function StatusTabs({ query, counts }: Readonly<StatusNavProps>) {
           return (
             <li key={label}>
               <Link
-                className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 no-underline ${current ? 'border-accent-fill font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'}`}
+                className={`-mb-px inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-b-2 no-underline ${current ? 'border-accent-fill font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'}`}
                 href={hrefFor(query, status)}
                 aria-current={current ? 'page' : undefined}
               >

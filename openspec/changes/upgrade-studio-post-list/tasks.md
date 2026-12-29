@@ -97,7 +97,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Follow a tag", "Remove the tag" (the chip) and "Tag no post carries"
 
   They are red first. Build `search-field.tsx` (§5) and the tag chip, and carry `q` through paging and messages. Mutations: keying the input by `q` turns the focus check red, and not cancelling the timer on navigation turns "Navigation during the pause" red. Update the studio README (search, counts, address rules). Run the detector.
-- [ ] 4.5 Phone fit. Start with "Phone width" and "Touch targets" (the list and the sort sheet; the row sheet joins in 5.2) at 375 px with the long-title fixtures. Fix what is red. Mutation: removing the two-line clamp from the phone title turns "Phone width" red (with the 200-character title). Run the detector.
+- [x] 4.5 Phone fit. Start with "Phone width" and "Touch targets" (the list and the sort sheet; the row sheet joins in 5.2) at 375 px with the long-title fixtures. Fix what is red. Mutation: removing the two-line clamp from the phone title turns "Phone width" red (with the 200-character title). Run the detector.
 
 ## 5. Studio: row actions
 
