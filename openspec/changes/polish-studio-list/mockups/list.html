@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Studio list polish (mockup)</title>
+<!--
+  polish-studio-list mockups. Open with ?view=<name>&scheme=light|dark&rows=dividers|plain&zoom=2
+  Views: laptop (1280), dialog (1280), phone (375), phone-dialog (375), zoom-laptop (1024), zoom-phone (375).
+  Colours are the studio's tokens from studio/src/app/globals.css; sizes are in rem, so zoom=2
+  (the root font at 200%) shows what larger text does.
+-->
+<style>
+.light {
+  --bg:#ffffff; --fg:#1e293b; --muted:#f1f5f9; --muted-fg:#5d6b7f; --border:#e2e8f0; --primary:#c2410c; --primary-fg:#fff;
+  --fill:#ea580c; --ink:#1e293b; --ink-fg:#fff; --rail:#f8fafc; --popover:#fff; --destructive:#b91c1c;
+  --draft:#fff7e6; --draft-fg:#6b4a00; --draft-dot:#d97706; --pub:#e9f7ee; --pub-fg:#1d5b2c; --pub-dot:#16a34a;
+  --draft-text:#b45309; --pub-text:#15803d; color-scheme:light;
+}
+.dark {
+  --bg:#18181b; --fg:#e4e4e7; --muted:#27272a; --muted-fg:#a1a1aa; --border:#3f3f46; --primary:#fb923c; --primary-fg:#18181b;
+  --fill:#ea580c; --ink:#e4e4e7; --ink-fg:#18181b; --rail:#0f0f11; --popover:#27272a; --destructive:#fca5a5;
+  --draft:#33290f; --draft-fg:#f5d58a; --draft-dot:#f59e0b; --pub:#11301d; --pub-fg:#a8dcb5; --pub-dot:#4ade80;
+  --draft-text:#fbbf24; --pub-text:#4ade80; color-scheme:dark;
+}
+* { box-sizing:border-box; }
+html { font-size:100%; }
+html.zoom { font-size:200%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:1rem/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; font-variant-numeric:tabular-nums; }
+svg { width:1rem; height:1rem; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+a { color:var(--primary); }
+.shell { display:flex; min-height:100dvh; }
+.rail { width:4.75rem; flex:none; background:var(--rail); border-right:1px solid var(--border); display:flex; flex-direction:column; align-items:center; gap:.375rem; padding:1.125rem 0; position:sticky; top:0; height:100dvh; }
+.mark { width:2.25rem; height:2.25rem; border-radius:.625rem; background:var(--ink); color:var(--ink-fg); display:grid; place-items:center; font-weight:800; margin-bottom:.875rem; }
+.item { width:3.75rem; display:flex; flex-direction:column; align-items:center; gap:.25rem; padding:.375rem 0; font-size:.75rem; font-weight:600; }
+.item .tile { width:2.5rem; height:2.25rem; border-radius:.625rem; display:grid; place-items:center; background:var(--fill); color:#fff; }
+.item .tile svg { width:1.25rem; height:1.25rem; }
+.panel { width:15rem; flex:none; border-right:1px solid var(--border); padding:1.5rem 1rem; }
+.panel p { margin:0 .625rem .625rem; font-size:.75rem; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--muted-fg); }
+.panel a { display:flex; align-items:center; gap:.625rem; border-radius:.625rem; padding:.5rem .625rem; color:var(--fg); text-decoration:none; font-weight:500; }
+.panel a.cur { background:var(--muted); font-weight:600; }
+.panel a span { margin-left:auto; min-width:1.5rem; text-align:center; font-size:.75rem; font-weight:600; border-radius:.375rem; background:var(--border); padding:0 .375rem; }
+.panel a.cur span { background:var(--ink); color:var(--ink-fg); }
+main { flex:1; min-width:0; max-width:76rem; padding:2.5rem 3rem; }
+.titlerow { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.75rem; }
+h1 { margin:0; font-size:1.875rem; line-height:1.25; font-weight:700; letter-spacing:-.025em; }
+.tabs { display:flex; gap:1.25rem; border-bottom:1px solid var(--border); margin-bottom:1rem; overflow-x:auto; scrollbar-width:none; }
+.tabs a { flex:none; display:inline-flex; gap:.375rem; align-items:center; min-height:2.75rem; border-bottom:2px solid transparent; margin-bottom:-1px; color:var(--muted-fg); text-decoration:none; font-weight:500; white-space:nowrap; }
+.tabs a.cur { border-color:var(--fill); color:var(--fg); font-weight:600; }
+.tabs a small { font-size:.875rem; }
+.toolbar { display:flex; flex-wrap:wrap; gap:.5rem .625rem; margin-bottom:1.25rem; }
+.search { display:flex; align-items:center; gap:.5rem; height:2.375rem; width:min(22rem,100%); border:1px solid var(--border); border-radius:.625rem; padding:0 .75rem; color:var(--muted-fg); font-size:.9375rem; }
+.chip { display:inline-flex; align-items:center; gap:.25rem; height:2rem; border:1px solid var(--border); border-radius:.5rem; padding-left:.625rem; font-size:.8125rem; }
+.chip i { display:grid; place-items:center; width:2rem; height:2rem; color:var(--muted-fg); }
+
+/* The table: header labels over a hairline, no band. */
+/* The page's content column is the container: the toolbar's sort button and the list switch together. */
+main { container-type:inline-size; }
+table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:.875rem; }
+th { height:2.25rem; padding:0 .75rem; text-align:left; font-size:.8125rem; font-weight:500; color:var(--muted-fg); border-bottom:1px solid var(--border); }
+th.sorted { color:var(--fg); font-weight:600; }
+th span { display:inline-flex; align-items:center; gap:.25rem; }
+th svg { width:.875rem; height:.875rem; opacity:.5; }
+th.sorted svg { opacity:1; color:var(--primary); }
+th.title { width:auto; } th.status { width:7.5rem; } th.date { width:7rem; } th.menu { width:3rem; }
+/* 6px of air under the header, so a hovered first row never touches the hairline. */
+tbody::before { content:''; display:table-row; height:.375rem; }
+td { height:4.25rem; padding:0 .75rem; color:var(--muted-fg); vertical-align:middle; }
+td:first-child { color:var(--fg); }
+.dividers td { border-bottom:1px solid var(--border); }
+.dividers tr:last-child td { border-bottom:0; }
+/* The hovered row: the fill with rounded ends; its own and its neighbour's dividers drop out. */
+tr.hover td { background:var(--muted); border-bottom-color:transparent; }
+.dividers tr:has(+ tr.hover) td { border-bottom-color:transparent; }
+tr.hover td:first-child { border-radius:.625rem 0 0 .625rem; }
+tr.hover td:last-child { border-radius:0 .625rem .625rem 0; }
+.t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tags { display:flex; align-items:center; gap:.75rem; margin-top:.25rem; height:1.5rem; font-size:.8125rem; }
+.tags a { color:var(--muted-fg); text-decoration:underline; text-underline-offset:.15em; }
+.untitled { font-style:italic; color:var(--muted-fg); }
+.badge { display:inline-flex; align-items:center; gap:.375rem; border-radius:999px; padding:.125rem .5625rem; font-size:.8125rem; font-weight:600; }
+.badge::before { content:''; width:.375rem; height:.375rem; border-radius:999px; }
+.badge.d { background:var(--draft); color:var(--draft-fg); } .badge.d::before { background:var(--draft-dot); }
+.badge.p { background:var(--pub); color:var(--pub-fg); } .badge.p::before { background:var(--pub-dot); }
+.dots { display:grid; place-items:center; width:2rem; height:2rem; border-radius:.5rem; color:var(--muted-fg); margin-left:auto; }
+tr.hover .dots { color:var(--fg); }
+
+/* Compact rows: when the list itself is narrower than the table needs (a container query). */
+.rows { display:none; list-style:none; margin:0; padding:0; }
+.rows li { display:grid; grid-template-columns:1fr auto; gap:.25rem .5rem; padding:.875rem 0; border-bottom:1px solid var(--border); }
+.rows .t { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+.rows .meta { font-size:.875rem; color:var(--muted-fg); }
+.rows .meta b.d { color:var(--draft-text); } .rows .meta b.p { color:var(--pub-text); }
+.rows .meta b::before { content:''; display:inline-block; width:.4375rem; height:.4375rem; border-radius:999px; margin-right:.375rem; vertical-align:.1em; }
+.rows .meta b.d::before { background:var(--draft-dot); } .rows .meta b.p::before { background:var(--pub-dot); }
+.rows .dots { grid-column:2; grid-row:1/3; align-self:center; width:2.75rem; height:2.75rem; margin-right:-.5rem; }
+/* Title 16rem + status 7.5rem + three dates + menu: below 49rem of list width, compact rows. */
+@container (min-width: 49.01rem) { .sortbtn { display:none !important; } }
+@container (max-width: 49rem) { table { display:none; } .rows { display:block; } }
+
+/* Toasts: bottom right on a laptop, bottom edge on a phone. */
+.toasts { position:fixed; right:1.5rem; bottom:1.5rem; width:min(22rem, calc(100vw - 2rem)); display:grid; gap:.5rem; z-index:5; }
+.toast { display:flex; align-items:flex-start; gap:.625rem; background:var(--popover); color:var(--fg); border-radius:.75rem; padding:.75rem .5rem .75rem .875rem; box-shadow:0 0 0 1px var(--border), 0 .5rem 1.5rem rgb(0 0 0 / .14); font-size:.875rem; }
+.toast > svg { margin-top:.125rem; }
+.toast.ok > svg { color:var(--pub-dot); } .toast.err > svg { color:var(--destructive); }
+.toast p { margin:0; flex:1; }
+.toast button { all:unset; display:grid; place-items:center; width:2rem; height:2rem; margin:-.375rem 0; border-radius:.5rem; color:var(--muted-fg); cursor:pointer; }
+
+/* The confirmation: the studio's AlertDialog (max-w-sm, footer band). */
+.scrim { position:fixed; inset:0; background:rgb(0 0 0 / .1); backdrop-filter:blur(4px); display:grid; place-items:center; z-index:6; }
+.dialog { width:min(24rem, calc(100vw - 2rem)); background:var(--popover); border-radius:.75rem; box-shadow:0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent); overflow:hidden; }
+.dialog .body { padding:1rem; display:grid; gap:.375rem; }
+.dialog h2 { margin:0; font-size:1rem; font-weight:500; }
+.dialog p { margin:0; font-size:.875rem; color:var(--muted-fg); }
+.dialog footer { display:flex; justify-content:flex-end; gap:.5rem; padding:1rem; border-top:1px solid var(--border); background:color-mix(in srgb, var(--muted) 50%, transparent); }
+.btn { display:inline-flex; align-items:center; justify-content:center; height:2rem; padding:0 .75rem; border-radius:.5rem; font-size:.875rem; font-weight:500; border:1px solid var(--border); background:var(--bg); color:var(--fg); }
+.btn.primary { background:var(--primary); border-color:var(--primary); color:var(--primary-fg); }
+.btn.focus { outline:2px solid var(--primary); outline-offset:2px; }
+
+/* Phone */
+.phone main { padding:1.25rem 1rem 2.5rem; }
+.phone .titlerow { margin-bottom:1rem; }
+.phone h1 { font-size:1.75rem; }
+.phone .search { width:auto; flex:1 1 12rem; height:2.75rem; border:0; background:var(--muted); border-radius:.75rem; font-size:1rem; }
+.sortbtn { display:inline-flex; align-items:center; gap:.375rem; height:2.75rem; padding:0 .75rem; border-radius:.75rem; background:var(--muted); font-size:.875rem; font-weight:600; white-space:nowrap; }
+.phone .toasts { left:1rem; right:1rem; bottom:calc(1rem + env(safe-area-inset-bottom)); width:auto; }
+.phone .toast button { width:2.75rem; height:2.75rem; margin:-.75rem -.25rem -.75rem 0; }
+.phone .dialog { width:min(20rem, calc(100vw - 2rem)); }
+.phone .dialog .body { text-align:center; justify-items:center; }
+.phone .dialog footer { flex-direction:column-reverse; }
+.phone .btn { height:2.75rem; padding:0 1rem; }
+.themebtn { display:grid; place-items:center; width:2.75rem; height:2.75rem; margin:-.5rem -.5rem -.5rem 0; color:var(--muted-fg); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const p = new URLSearchParams(location.search);
+const view = p.get('view') ?? 'laptop';
+const scheme = p.get('scheme') ?? 'light';
+const rowsStyle = p.get('rows') ?? 'dividers';
+document.documentElement.className = `${scheme}${p.get('zoom') === '2' ? ' zoom' : ''}`;
+const phone = view.includes('phone');
+document.body.className = phone ? 'phone' : '';
+
+const I = {
+  file:'<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+  list:'<svg viewBox="0 0 24 24"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg>',
+  pen:'<svg viewBox="0 0 24 24"><path d="M13 21h8"/><path d="M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg>',
+  globe:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></svg>',
+  search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  updown:'<svg viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>',
+  down:'<svg viewBox="0 0 24 24"><path d="M12 5v14m7-7-7 7-7-7"/></svg>',
+  more:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+  vmore:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
+  ok:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  alert:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>',
+  x:'<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  system:'<svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+};
+
+const posts = [
+  { t:'Plans for the new year', s:'d', tags:['Life','Notes'], u:'2 hours ago', c:'2 hours ago', pub:'Not published' },
+  { t:'Hello', s:'p', tags:['Go'], u:'3 days ago', c:'18 Dec 2026', pub:'20 Dec 2026' },
+  { t:null, date:'27 December 2026', slug:'27-december-2026', s:'p', tags:[], u:'2 days ago', c:'27 Dec 2026', pub:'27 Dec 2026' },
+  { t:'A much longer title about learning Fastify, Postgres and Kysely in one winter', s:'p', tags:['Go','Postgres','Fastify'], u:'5 days ago', c:'1 Dec 2026', pub:'2 Dec 2026' },
+  { t:'Чернетка про подорож до Карпат', s:'d', tags:[], u:'6 days ago', c:'6 days ago', pub:'Not published' },
+  { t:'Week notes 51', s:'p', tags:['Notes'], u:'21 Dec 2026', c:'19 Dec 2026', pub:'19 Dec 2026' },
+];
+const hovered = view === 'laptop' ? 1 : -1;
+
+const titleCell = (r) => r.t === null
+  ? `<div class="t"><span class="untitled">${r.date}</span> <small style="color:var(--muted-fg);font-weight:400">${r.slug}</small></div>`
+  : `<div class="t">${r.t}</div>`;
+const tagLine = (r) => r.tags.length ? `<div class="tags">${r.tags.map((t) => `<a>${t}</a>`).join('')}</div>` : '';
+const badge = (s) => `<span class="badge ${s}">${s === 'd' ? 'Draft' : 'Published'}</span>`;
+
+const table = `
+<table class="${rowsStyle}">
+  <thead><tr>
+    <th class="title"><span>Title ${I.updown}</span></th>
+    <th class="status">Status</th>
+    <th class="date sorted" aria-sort="descending"><span>Updated ${I.down}</span></th>
+    <th class="date"><span>Created ${I.updown}</span></th>
+    <th class="date"><span>Published ${I.updown}</span></th>
+    <th class="menu"></th>
+  </tr></thead>
+  <tbody>${posts.map((r, i) => `
+    <tr class="${i === hovered ? 'hover' : ''}">
+      <td>${titleCell(r)}${tagLine(r)}</td>
+      <td>${badge(r.s)}</td><td>${r.u}</td><td>${r.c}</td><td>${r.pub}</td>
+      <td><span class="dots">${I.more}</span></td>
+    </tr>`).join('')}
+  </tbody>
+</table>`;
+
+const rows = `
+<ul class="rows">${posts.map((r) => `
+  <li>
+    <div class="t">${r.t ?? `<span class="untitled">${r.date}</span>`}</div>
+    <span class="dots">${I.vmore}</span>
+    <div class="meta"><b class="${r.s}">${r.s === 'd' ? 'Draft' : 'Published'}</b> · Updated ${r.u}</div>
+  </li>`).join('')}
+</ul>`;
+
+const toastsFor = {
+  laptop: [['ok', 'Published "Plans for the new year".']],
+  'laptop-errors': [['err', 'Couldn\u2019t delete "Hello". Try again.'], ['ok', 'Unpublished "Week notes 51".']],
+  phone: [['ok', 'Published "Plans for the new year".']],
+  'phone-errors': [['err', 'Couldn\u2019t unpublish the post from 27 December 2026. Try again.']],
+};
+const toasts = (list) => !list ? '' : `<section class="toasts" aria-label="Notifications">${list.map(([kind, text]) =>
+  `<div class="toast ${kind}">${kind === 'ok' ? I.ok : I.alert}<p>${text}</p><button aria-label="Dismiss">${I.x}</button></div>`).join('')}</section>`;
+
+const dialogs = {
+  publish: { h:'Publish "Plans for the new year"?', p:'It will appear on the public site.', b:'Publish' },
+  unpublish: { h:'Unpublish "Hello"?', p:'It will leave the public site. You can publish it again later.', b:'Unpublish' },
+};
+const dialog = (d) => !d ? '' : `<div class="scrim"><div class="dialog" role="alertdialog">
+  <div class="body"><h2>${d.h}</h2><p>${d.p}</p></div>
+  <footer><span class="btn">Cancel</span><span class="btn primary focus">${d.b}</span></footer></div></div>`;
+
+const tabs = `<nav class="tabs"><a class="cur">All <small>6</small></a><a>Drafts <small>2</small></a><a>Published <small>4</small></a></nav>`;
+const toolbar = phone
+  ? `<div class="toolbar"><span class="search">${I.search} Search posts</span><span class="sortbtn">Updated ${I.down}</span></div>`
+  : `<div class="toolbar"><span class="search">${I.search} Search posts</span><span class="sortbtn">Updated ${I.down}</span></div>`;
+const wide = !phone && !view.startsWith('zoom');
+const panel = `<aside class="panel"><p>Status</p><a class="cur">${I.list} All <span>6</span></a><a>${I.pen} Drafts <span>2</span></a><a>${I.globe} Published <span>4</span></a></aside>`;
+
+const which = p.get('state');
+const dialogKey = view.includes('dialog') ? (scheme === 'dark' ? 'unpublish' : 'publish') : null;
+const toastKey = which === 'errors' ? `${phone ? 'phone' : 'laptop'}-errors` : (view.includes('dialog') || view.startsWith('zoom') ? null : (phone ? 'phone' : 'laptop'));
+
+document.getElementById('app').innerHTML = `
+<div class="shell">
+  ${phone ? '' : `<div class="rail"><div class="mark">M</div><div class="item"><span class="tile">${I.file}</span>Posts</div></div>`}
+  ${wide ? panel : ''}
+  <main>
+    <div class="titlerow"><h1>Posts</h1>${phone ? `<span class="themebtn">${I.system}</span>` : ''}</div>
+    ${wide ? '' : tabs}
+    ${toolbar}
+    <div class="list">${table}${rows}</div>
+  </main>
+</div>
+${toasts(toastsFor[toastKey])}
+${dialog(dialogs[dialogKey])}`;
+</script>
+</body>
+</html>

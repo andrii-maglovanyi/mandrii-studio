@@ -1,0 +1,85 @@
+# Tasks
+
+Every studio e2e run, mutation checks included, starts with `npm run build -w studio` and frees ports 4020 and 3200-3203 first (never 3000, 3001, 3002 or 5432). Each task starts red on an assertion (not a missing module), goes green, and ends with a rebuilt mutation that turns the new tests red. Commit after each task, once `npm test`, `npm run lint` and `npm run typecheck` pass.
+
+## 1. Toasts
+
+- [ ] 1.1 Success toast replaces the message under the toolbar (design.md §1). Start red in `e2e/messages.test.ts`:
+  - publishing "Plans" on Drafts shows a toast reading `Published "Plans".` in a polite live region;
+  - with `page.clock`, the toast is still there at 4.9 s and gone at 5 s;
+  - the table header's `boundingBox()` is the same before, with the toast shown, and after it goes;
+  - at 1280 px the toast's right and bottom edges are 24 px from the window's, and at 375 px it is 16 px from both sides and the bottom;
+  - focus stays on the row's menu button.
+
+  Then make them pass: a new `src/components/ui/toast.tsx` (provider, viewport, toast) on Base UI's Toast, with the provider in `PostList`; `Feedback`'s message goes and the busy bar stays. Update the existing success checks in `publish.test.ts` and `delete.test.ts` from "under the toolbar" to the toast. Mutations: put the old inline message back (header moves), and set the timeout to 6 s.
+- [ ] 1.2 Failures stay, replace and limit (design.md §1). Start red in `e2e/messages.test.ts`:
+  - a failed delete shows `Couldn't delete "Hello". Try again.` in an assertive region, still there after 10 s (clock), and Dismiss removes it;
+  - a failed publish of "Plans" followed by a successful one leaves only `Published "Plans".`;
+  - the problem's `detail` never shows;
+  - the untitled post's failure text;
+  - four failures in a row leave three visible and the oldest inert and hidden, and dismissing one brings it back;
+  - a success hovered for 8 s is still shown, and goes within 5 s of the pointer leaving.
+
+  Then make them pass: `row:<id>` ids, timeout 0 and `priority: 'high'` for failures, limit 3; `unlessError` goes. Mutations: drop the id (two toasts remain), set the failure timeout to 5,000, and set `priority: 'low'`.
+
+## 2. Publish and Unpublish ask first
+
+- [ ] 2.1 One dialog for Publish, Unpublish and Delete (design.md §2). Start red in `e2e/publish.test.ts` on a laptop and a phone:
+  - choosing Publish for "Plans" opens `Publish "Plans"?` with "It will appear on the public site.", the focused button is "Publish", the row still reads "Draft", and the fake API has received no publication request;
+  - Unpublish for "Hello" opens `Unpublish "Hello"?` with its text and a focused "Unpublish";
+  - the untitled post's title is `Publish the post from 27 December 2026?`;
+  - Cancel and Escape close it, focus is on the row's menu button, and no request is sent;
+  - confirming publishes as before.
+
+  Update the existing publish, unpublish and focus tests to confirm in the dialog. Then make them pass: the Delete dialog's state becomes `{ row, action }`, with text per action and Cancel still focused for Delete. Mutations: call `run()` from the menu again (the request is sent before confirming), and focus Cancel for Publish.
+
+## 3. Header and hovered rows
+
+- [ ] 3.1 Header labels over a hairline, rows with a rounded hover fill (design.md §3). Start red in `e2e/styles.test.ts`, over the four setups in `e2e/theme-setups.ts`:
+  - the header cells' background is transparent, the unsorted labels are in the muted text colour, and the header has a 1 px bottom border in the hairline colour;
+  - body cells have no bottom border;
+  - a hovered row's cells have the muted background, its first and last cells have a 10 px outer radius, and another row's cells are transparent;
+  - a row with its menu open has the same fill;
+  - the gap between the header's bottom and a hovered first row's fill is at least 4 px.
+
+  Then make them pass in `post-list.tsx` (`border-separate border-spacing-0`, a spacer row, the fill on the cells). Check that `e2e/table.test.ts`'s same-height and centred-title tests still pass. Mutations: put `bg-muted` back on the header cells, drop the spacer row, and drop `border-separate` (the radius goes).
+
+## 4. The list at larger text
+
+- [ ] 4.1 Switch by the list's width (design.md §4). Start red in a new `e2e/text-size.test.ts`, with `page.addStyleTag` setting the root font size:
+  - at 125%, with the content column measured and the window sized so it is 1 px short of 47.5 rem, the list shows the compact rows and the sort button; at exactly 47.5 rem it shows the table, with a Title column of at least 16 rem;
+  - at 200% and 1024 px, there is no table, every title's box is non-empty, the sort button shows, a row's menu opens as the bottom sheet, and the page doesn't scroll sideways;
+  - at default text, 1023 px still has no table and 1024 px has one (the existing `layout.test.ts` checks).
+
+  Then make them pass: `PageMain` becomes `@container/main`; the table, the compact rows and the sort button switch on `lg:@min-[47.5rem]/main`; the Title `th` gets `min-w-64`. Mutations: set the threshold to 47rem (the 1 px case shows the table), and drop the container condition (200% shows the table).
+- [ ] 4.2 Phone tabs scroll and the toolbar wraps (design.md §5). Start red in `e2e/text-size.test.ts` at 375 px with 200% text:
+  - the page's `scrollWidth` is at most its `clientWidth`;
+  - the status tab row's `scrollWidth` is greater than its `clientWidth`, and scrolling it shows Published;
+  - the search field is at least as wide as its placeholder text, and the sort button sits below it.
+
+  Add the 1280 px case at 200% text: the toolbar is no wider than the content column. Then make them pass in `status-nav.tsx`, `page.tsx` and `search-field.tsx`. Mutations: drop `overflow-x-auto` and drop `flex-wrap`.
+
+## 5. Touch targets and named sizes
+
+- [ ] 5.1 44 px targets on coarse pointers from 1024 px (design.md §6). Start red in a new `e2e/touch.test.ts` with `hasTouch: true` at 1280 px and a tag filter:
+  - the status panel links, search field and sort header links are at least 44 px tall;
+  - Remove tag and the row menu buttons are at least 44 by 44.
+
+  The same block with a mouse checks the compact sizes: menu buttons 32 by 32, search 38 px tall. Then make them pass with `pointer-coarse:` classes. Mutation: drop one `pointer-coarse:` class each from the search and the menu button.
+- [ ] 5.2 Named text sizes and radii (design.md §6). Start red with a new unit test in `src/app/classes.test.ts`: no file under `src/app` uses an arbitrary `text-[…rem]` or `rounded…-[…px]` class, and the named ones (`text-meta`, `text-control`, `text-sheet-title`, `text-page-title`, `rounded-tile`, `rounded-sheet`) exist in `globals.css`'s `@theme`. Then make it pass: add the tokens and replace the classes. The existing style and screenshot checks keep their assertions (refactor). Mutation: put one `text-[0.8125rem]` back.
+
+## 6. Test fix
+
+- [ ] 6.1 `e2e/menu.test.ts` waits before measuring (design.md §7). First show the gap: with the sheet's links and buttons temporarily removed, the current test passes with zero targets. Then wait for the expected link and button counts with `toHaveCount` before `all()`, and add `reducedMotion: 'reduce'` to the describe block. The same mutation now fails. Then restore the sheet and rebuild, and the test passes.
+
+## 7. Docs and checks
+
+- [ ] 7.1 Update `studio/README.md` (toasts, confirming Publish and Unpublish, the container switch, `pointer-coarse:` sizes, named sizes) and `docs/backlog.md`: remove the done "Studio list polish" bullets and the `menu.test.ts` item, and keep the Date column item for `add-studio-date-column`. Verify each README statement against the code.
+- [ ] 7.2 Screenshots against the real API with a studio build on a free port: 1280, 1024 and 375 px, light and dark, plus 1024 and 375 px at 200% text. Compare them with `mockups/*.png` and record differences in this file.
+- [ ] 7.3 Impeccable `audit` (with the detector, `impeccable detect --json --changed` from `studio/`) on the list page. Fix P0 and P1 findings in this change, test first, and add P2 and P3 to `docs/backlog.md`. Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate polish-studio-list --strict`, and record the output.
+
+## Workflow follow-up
+
+- `requesting-code-review` on the change's commits.
+- `openspec-archive-change`, so the spec deltas merge with the code.
+- `finishing-a-development-branch`.
