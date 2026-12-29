@@ -43,7 +43,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 
   They are red against the current code. Mutation: counting `q` with `.length` turns the emoji case red.
 - [x] 2.2 Counts call. Start with `studio/src/api/posts.test.ts` cases: `countPosts({ tag, q })` sends only those, returns `{ draft, published }`, and throws a message without the API's `detail` on 500, a non-JSON body or a timeout. They are red with a stub that returns zeros. Implement with the generated `countStudioPosts`. Mutation: sending `status` turns "Counts ignore the status" red.
-- [ ] 2.3 Dates and names. Start with `studio/src/format/date.test.ts` cases:
+- [x] 2.3 Dates and names. Start with `studio/src/format/date.test.ts` cases:
   - `formatRelative(iso, now)`: just now (and a future date), 1 and 59 minutes, 1 and 23 hours, 1 day, 6 days 23:59, then exactly 7 days giving the short date
   - `formatShortDate` on winter and summer London days
   - `postName`: `"Hello"` in quotes, and `the post from 27 December 2026` for an untitled post
