@@ -53,8 +53,8 @@
 - **WHEN** post A holds "50% off" and post B holds "50 off", and post C holds "a_b" and post D holds "axb"
 - **THEN** `GET /studio/posts?q=50%25` lists A and not B, and `GET /studio/posts?q=a_b` lists C and not D
 
-### Requirement: Studio search ignores case only
-Search SHALL ignore the difference between upper and lower case, and SHALL treat the apostrophes `'` (U+0027), `’` (U+2019) and `ʼ` (U+02BC) as one character. Any other difference between letters SHALL count: letters that differ by a mark or a dot, such as і and ї, г and ґ, е and є, и and й, or e and é, SHALL NOT match each other. A letter SHALL match whether it is stored as one character or as a letter followed by a combining mark.
+### Requirement: Studio search ignores case and stress marks only
+Search SHALL ignore upper and lower case, SHALL ignore a stress mark (U+0301 or U+0300) written as a separate combining character, and SHALL treat `'`, `’` and `ʼ` as one character. Other differences SHALL count: і and ї, г and ґ, е and є, и and й, or e and é SHALL NOT match each other. A letter SHALL match whether stored as one character or as a letter followed by a combining mark.
 
 #### Scenario: Case
 - **WHEN** a post's title is "Їжак у Києві"
@@ -80,6 +80,10 @@ Search SHALL ignore the difference between upper and lower case, and SHALL treat
 #### Scenario: Decomposed letter
 - **WHEN** a post's body holds "ї" stored as "і" followed by U+0308 (combining diaeresis)
 - **THEN** `q=ї` lists the post and `q=і` doesn't
+
+#### Scenario: Stress marks are ignored
+- **WHEN** a post holds "за́мок" (а followed by U+0301) and another holds "замок"
+- **THEN** `q=за`, `q=замок`, `q=за́мок` and `q=замо̀к` (о followed by U+0300) each list both posts
 
 #### Scenario: Accents count
 - **WHEN** a post holds "café" and another holds "cafe"

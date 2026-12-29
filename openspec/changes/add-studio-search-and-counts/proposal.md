@@ -6,7 +6,7 @@ The production-ready studio list (roadmap item 2 in `docs/backlog.md`) needs two
 
 ## What Changes
 
-- `GET /studio/posts` takes `q`: words to find in a post's title or body. Each word must appear somewhere in the title or body, as part of a word or a whole word ("міст" finds "містом"), ignoring case only. Ukrainian letters stay distinct (і/ї, г/ґ, е/є, и/й), and the apostrophes `'`, `’` and `ʼ` match each other. An untitled post is found by its body. Results keep the chosen sort; there is no relevance ranking.
+- `GET /studio/posts` takes `q`: words to find in a post's title or body. Each word must appear somewhere in the title or body, as part of a word or a whole word ("міст" finds "містом"), ignoring case and stress marks only ("замок" finds "за́мок"). Ukrainian letters stay distinct (і/ї, г/ґ, е/є, и/й), and the apostrophes `'`, `’` and `ʼ` match each other. An untitled post is found by its body. Results keep the chosen sort; there is no relevance ranking.
 - `q` combines with `status` and `tag`, and a cursor works only with the same `q` it was issued for.
 - `q` is 1 to 100 characters with at least one visible character and no NUL. An empty or blank `q`, a longer one, a NUL or a repeated `q` gets 400 problem+json naming `q`.
 - New `GET /studio/posts/counts`: `{ "draft": n, "published": n }`, the number of posts with each status. It takes the same optional `tag` and `q` as the list (but not `status`, paging or sort), so the studio can show either totals or counts for the current search.

@@ -41,12 +41,13 @@ Every Postgres result quoted below was run on the project's `postgres:18.7` cont
 Each side is folded with the same SQL expression, and a word matches when `strpos(folded document, folded word) > 0`:
 
 ```sql
-normalize(casefold(translate(x, '’ʼ', '''''') COLLATE pg_unicode_fast), NFC)
+translate(normalize(casefold(translate(x, '’ʼ', '''''') COLLATE pg_unicode_fast), NFC), U&'\0301\0300', '')
 ```
 
 - `translate` turns `’` (U+2019) and `ʼ` (U+02BC) into `'` (U+0027). Ukrainian writes the apostrophe all three ways (`ʼ` is the one Unicode recommends for Ukrainian, `’` comes from autocorrect, `'` from the keyboard).
 - `casefold(... COLLATE pg_unicode_fast)` is Postgres 18's case folding "to facilitate case-insensitive matching" ([string functions](https://www.postgresql.org/docs/18/functions-string.html)). `PG_UNICODE_FAST` is the builtin collation provider, so the result is the same on every Postgres 18 install, whatever the database locale. That matters here: "The libc provider doesn't support case folding, so casefold is identical to lower", and `lower` follows the database's locale. The project already makes ordering locale-independent the same way (`COLLATE "C"` on tag names).
 - `normalize(..., NFC)` makes a letter typed as one character and the same letter written as a base letter plus a combining mark equal. Without it, "і" followed by U+0308 (a decomposed ї) contains "і", so `q=і` would find "їжак". With NFC on both sides it doesn't. Case folding can change the normal form ("It does not always preserve the normalized form", same page), so `normalize` runs last.
+- The outer `translate` drops stress marks, so `q=замок` finds "за́мок" and `q=за́мок` finds "замок" (the owner's choice after the code review). Ukrainian marks stress with U+0301 (sometimes U+0300) on a vowel, and no Cyrillic vowel has a single character with an acute, so after NFC the mark is still a separate character and `translate` can remove it. It runs after NFC on purpose: there NFC has already merged every mark that has a single character (é, à, ѐ), so those letters keep their accents and "Accents count" holds. Measured cost: about 85 ms more per 1 000 posts of 5 000 characters (§7).
 - `strpos` treats the word as plain characters, so `%`, `_` and `\` need no escaping and no search text ever acts as a pattern.
 
 What each option does, measured:
@@ -65,7 +66,7 @@ This follows the W3C's "Unicode canonical case fold" matching: Unicode full case
 
 A known edge: `casefold` turns `İ` (Turkish dotted capital I) into `i` plus U+0307, so `q=istanbul` doesn't find "İstanbul". It's correct Unicode folding, not Ukrainian, and not worth special code.
 
-Another: NFC can only compose a letter and a mark that Unicode has one character for. A Cyrillic stress mark (а + U+0301) stays two characters, so `q=за` finds "за́мок" (one extra result, never a missed one). Stress marks are rare in prose; no special code.
+Another: a stress mark is ignored only where it stays a separate character after NFC. A grave on е or и composes to ѐ or ѝ (single characters), so "ѐ" typed precomposed doesn't match `q=е`. Ukrainian stress uses the acute, which never composes on Cyrillic vowels.
 
 ### 3. One folded document per row, behind a planner fence, words as parameters
 
@@ -121,7 +122,7 @@ GET /studio/posts/counts?tag=travel&q=sea
 
 ### 7. No index now
 
-Measured on this machine with 1 000 bodies of 5 000 characters (5 MB of text), with the fence from §3: a one-word search takes about 320 ms for the list and for the counts (`GROUP BY status`), and 50 words 0.3 to 0.65 s (§3). Of the fold, `normalize` is about 220 ms, `translate` 95 ms, `casefold` 30 ms; a plain `ILIKE` takes 65 ms. The store's own SQL (task 1.3) gives the same for one word: about 330 ms with or without the fence, since one word builds the document once either way. 50 words that all match at the end of every body take 1.3 to 1.6 s, the worst case for a 100-character `q`. The counts query (task 2.2) costs the same: 330 to 400 ms for one word, 1.3 to 1.8 s for 50 words with the fence, 19 to 21 s without it. The dev database has 2 posts, and a blog of a few hundred shorter posts takes a few tens of milliseconds, the same order as the rest of the request.
+Measured on this machine with 1 000 bodies of 5 000 characters (5 MB of text), with the fence from §3: a one-word search takes about 320 ms for the list and for the counts (`GROUP BY status`), and 50 words 0.3 to 0.65 s (§3). Of the fold, `normalize` is about 220 ms, `translate` 95 ms, `casefold` 30 ms; a plain `ILIKE` takes 65 ms. The store's own SQL (task 1.3) gives the same for one word: about 330 ms with or without the fence, since one word builds the document once either way. 50 words that all match at the end of every body take 1.3 to 1.6 s, the worst case for a 100-character `q`. With stress marks dropped (after the code review) one word takes about 420 ms and 50 words 1.35 to 1.55 s, for the list and the counts. The counts query (task 2.2) costs the same: 330 to 400 ms for one word, 1.3 to 1.8 s for 50 words with the fence, 19 to 21 s without it. The dev database has 2 posts, and a blog of a few hundred shorter posts takes a few tens of milliseconds, the same order as the rest of the request.
 
 So no index or migration now, as the "Studio list indexes" backlog item says for sorting. That item gets the search case: at about a thousand posts, if search is slow, store the folded text in a generated column (every function in the fold is `IMMUTABLE`, which a generated column needs) and add a `pg_trgm` GIN index on it, switching `strpos` to `LIKE` with escaped wildcards, which is what the trigram index supports ([pg_trgm](https://www.postgresql.org/docs/18/pgtrgm.html#PGTRGM-INDEX)). `pg_trgm` ships with Postgres; enabling it is a migration.
 

@@ -274,6 +274,17 @@ describe('studio search ignores case only', () => {
     expect(await idsFor(app, q('йти'))).toEqual([yty]);
   });
 
+  it('ignores stress marks', async () => {
+    const stressed = await insertPost(null, 'за\u0301мок');
+    const plain = await insertPost(null, 'замок');
+    const app = setup();
+
+    expect(await idsFor(app, q('за'))).toEqual([plain, stressed]);
+    expect(await idsFor(app, q('замок'))).toEqual([plain, stressed]);
+    expect(await idsFor(app, q('за\u0301мок'))).toEqual([plain, stressed]);
+    expect(await idsFor(app, q('замо\u0300к'))).toEqual([plain, stressed]);
+  });
+
   it('keeps accents', async () => {
     const accented = await insertPost(null, 'café');
     await insertPost(null, 'cafe');

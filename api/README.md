@@ -134,7 +134,7 @@ curl -s 'http://127.0.0.1:3000/posts?limit=2&cursor=eyJzIjoicG9zdHMiLC...'
 Search with `q`:
 
 - `q` is split at whitespace, and every word must appear somewhere in the post's title or body, as part of a word or a whole one: `q=міст` finds "містом", and `q=sea%20trip` finds "trip to the sea". An untitled post is found by its body. Results keep the chosen sort.
-- Only case is ignored (`q=КИЄВІ` finds "Києві", `q=STRASSE` finds "Straße"), and the apostrophes `'`, `’` and `ʼ` match each other. Every other difference counts: і/ї, г/ґ, е/є, и/й and e/é are different letters.
+- Only case and stress marks are ignored (`q=КИЄВІ` finds "Києві", `q=STRASSE` finds "Straße", `q=замок` finds "за́мок"), and the apostrophes `'`, `’` and `ʼ` match each other. Every other difference counts: і/ї, г/ґ, е/є, и/й and e/é are different letters.
 - `%`, `_` and other characters are plain text, not wildcards. `q` matches the stored Markdown, link URLs included.
 - An empty or blank `q`, one over 100 characters, one with NUL or `q` sent twice gets 400 naming `q`.
 

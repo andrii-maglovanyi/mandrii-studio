@@ -180,9 +180,16 @@ async function readPublishedPage(
   };
 }
 
-/** Text as the studio search compares it (design.md §2). */
+/**
+ * Text as the studio search compares it (design.md §2): one apostrophe, case
+ * folded, NFC. Then stress marks (U+0301 acute, U+0300 grave) are dropped.
+ * After NFC they remain only where no letter-plus-mark character exists, such
+ * as a Cyrillic stressed vowel; é, à and ѐ are already single characters and
+ * keep their marks.
+ */
 function fold(text: RawBuilder<string>): RawBuilder<string> {
-  return sql<string>`normalize(casefold(translate(${text}, '’ʼ', '''''') COLLATE pg_unicode_fast), NFC)`;
+  const folded = sql<string>`normalize(casefold(translate(${text}, '’ʼ', '''''') COLLATE pg_unicode_fast), NFC)`;
+  return sql<string>`translate(${folded}, U&'\\0301\\0300', '')`;
 }
 
 /**

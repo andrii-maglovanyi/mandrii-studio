@@ -143,7 +143,7 @@ const StudioSearch = Type.Optional(
   Type.String({
     ...searchRule,
     description:
-      'Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case. Default: no search.',
+      'Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case and stress marks. Default: no search.',
   }),
 );
 
