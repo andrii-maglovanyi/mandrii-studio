@@ -23,6 +23,22 @@
   --alert:#3b1212; --alert-foreground:#fecaca; --shadow:none;
   color-scheme: dark;
 }
+/* Dark palette options (?palette=grey|zinc), for choosing against slate. Orange,
+   status and alert colours stay the same; only the neutrals change. */
+[data-scheme=dark][data-palette=grey] {
+  /* Neutral grey, from mockup D, with the hairline raised to slate's lightness. */
+  --canvas:#111214; --surface:#111214; --foreground:#ececee; --muted:#1f2023; --muted-foreground:#9a9ea6;
+  --border:#3a3c40; --ink:#ececee; --ink-foreground:#111214;
+  --rail:#0b0c0d; --nav:#151619; --nav-foreground:#ececee; --nav-muted:#9a9ea6; --nav-active:#1f2023; --nav-pill:#26282c; --nav-pill-foreground:#c9ccd1;
+  --popover:#1f2023; --accent:#3a3c40;
+}
+[data-scheme=dark][data-palette=zinc] {
+  /* Tailwind zinc: grey with a trace of cool. */
+  --canvas:#18181b; --surface:#18181b; --foreground:#e4e4e7; --muted:#27272a; --muted-foreground:#a1a1aa;
+  --border:#3f3f46; --ink:#e4e4e7; --ink-foreground:#18181b;
+  --rail:#0f0f11; --nav:#1c1c1f; --nav-foreground:#e4e4e7; --nav-muted:#a1a1aa; --nav-active:#27272a; --nav-pill:#27272a; --nav-pill-foreground:#d4d4d8;
+  --popover:#27272a; --accent:#3f3f46;
+}
 * { box-sizing:border-box; }
 body { margin:0; font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; color:var(--foreground); background:var(--canvas); font-variant-numeric:tabular-nums; }
 a { color:var(--primary); text-underline-offset:.15em; }
@@ -158,6 +174,7 @@ td.menu { position:relative; width:48px; padding:8px; }
 <script>
 const p = new URLSearchParams(location.search);
 document.documentElement.dataset.scheme = p.get('scheme') || 'light';
+document.documentElement.dataset.palette = p.get('palette') || 'slate';
 const state = p.get('state') || 'normal';
 const posts = [
   { t:'Зимова прогулянка до моря', s:'published', tags:['Travel','Odesa'], u:'3 hours ago', c:'12 Dec 2026', p:'4 days ago', ue:'28 Dec 2026, 11:05' },
