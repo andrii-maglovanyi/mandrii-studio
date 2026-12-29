@@ -89,7 +89,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Sorted by publication date, never published"
 
   They are red first. Pass `{ text, exact, iso }` from the page. Mutation: dropping the visually hidden exact text turns "Winter time exact" red. Also check that the page logs no hydration error. Run the detector.
-- [ ] 4.4 Search. Start with page tests:
+- [x] 4.4 Search. Start with page tests:
   - "Type a search" (focus and caret kept, one `replace` and no new history entry)
   - "Rapid typing", "Clear the search", "Back and Forward" and "Navigation during the pause"
   - "Blank search", "Search too long" and "NUL in the search"

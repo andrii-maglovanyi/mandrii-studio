@@ -1,6 +1,6 @@
 # studio
 
-The owner's studio: a Next.js 16 app (App Router, React 19) for managing the blog's posts, later at `studio.mandrii.com`. For now it lists posts (filters, sorting, paging) and changes nothing. It talks to the API only, with the typed client in [`@mandrii/api-client`](../packages/api-client/README.md). Why Next.js, and why a separate app from the public site: `docs/decisions/ADR-004-nextjs-for-web-and-studio.md`.
+The owner's studio: a Next.js 16 app (App Router, React 19) for managing the blog's posts, later at `studio.mandrii.com`. For now it lists posts (search, counts per status, filters, sorting, paging). It talks to the API only, with the typed client in [`@mandrii/api-client`](../packages/api-client/README.md). Why Next.js, and why a separate app from the public site: `docs/decisions/ADR-004-nextjs-for-web-and-studio.md`.
 
 The API's studio routes have no login yet, so the studio runs only on this machine and is not deployed until owner login exists.
 
@@ -60,8 +60,10 @@ Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com)
 ## Behaviour worth knowing
 
 - Every page load asks the API again; nothing is cached, so an edit shows at once.
-- The list sends the API only the choices that differ from its defaults, and never `limit`: a page holds the API's 20 posts.
+- The list sends the API only the choices that differ from its defaults, and never `limit`: a page holds the API's 20 posts. The counts beside All, Drafts and Published come from `GET /studio/posts/counts` with the same tag and search (never the status), so each count says what its link shows.
+- Search: the field updates the list 300 ms after typing stops, with `router.replace`, so typing adds no history entries; Enter searches at once. `q` is trimmed, and a blank one is left out (the API answers 400 to it). In the address, a `q` over 100 characters (counted by code point, as the API counts) or with NUL gets "This link isn't valid." A search with no results says so, naming it, with "Clear search".
+- Layout: the section rail from 1024 px, the status panel from 1280 px (tabs below that), the table from 1024 px and compact rows below it. Dates are relative ("3 hours ago", the date from 7 days), with the exact London time in their accessible text and on hover; one `now` per request computes them on the server.
 - A link with a value the API wouldn't accept says "This link isn't valid." without calling the API. A page link the API rejects (a cursor from another query) says "This page link no longer works." with a "First page" link that keeps the filters.
-- A post's title links to `/posts/{id}`, which shows the 404 page until the editor exists. A post without a title is listed by its date (first publication, or creation if never published) in italics and muted, followed by its slug; screen readers hear "Untitled:" first.
+- A post's title is text until the editor exists (`/posts/{id}` is a 404 until then). A post without a title is listed by its date (first publication, or creation if never published) in italics and muted, followed by its slug; screen readers hear "Untitled:" first.
 - Requests whose `Host` isn't `127.0.0.1` or `localhost` get 421 (`src/proxy.ts`), so a web page can't reach the studio through DNS rebinding. Deploying the studio needs owner login and that check set to its real host name.
 - The 404 and error pages have the right status code in the first response, but their text appears only after the page's JavaScript runs (Next sends it in the React payload), as on the public site.

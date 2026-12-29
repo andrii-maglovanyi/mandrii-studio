@@ -140,6 +140,12 @@ export const pages = {
   'tag=rows': { items: [posts.longest, posts.zebra, posts.untitledDraft], nextCursor: null },
   // A summer date, to check British Summer Time.
   'tag=summer': { items: [{ ...posts.zebra, updatedAt: '2026-06-30T23:30:00.000Z' }], nextCursor: null },
+  // The search scenarios: a first page of drafts searched for "sea", sorted by title.
+  'q=sea&sort=title&status=draft': { items: [posts.plans], nextCursor: 'sea-2' },
+  'cursor=sea-2&q=sea&sort=title&status=draft': { items: [posts.long], nextCursor: null },
+  'q=sea&status=draft': { items: [posts.plans], nextCursor: null },
+  'q=sea': { items: [posts.plans, posts.hello], nextCursor: null },
+  'q=sea&status=draft&tag=go': { items: [posts.plans], nextCursor: null },
   // The untitled-post scenarios.
   'tag=untitled': { items: [posts.untitledDraft, posts.untitledPublished, posts.hello], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;

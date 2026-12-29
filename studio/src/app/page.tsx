@@ -1,5 +1,6 @@
 import type { StudioPostPage } from '@mandrii/api-client';
 import type { Metadata } from 'next';
+import { X } from 'lucide-react';
 import Link from 'next/link';
 import { studioApi } from '../api/posts.ts';
 import { listHref, readListQuery, type ListQuery, type SearchParams } from '../list/query.ts';
@@ -7,6 +8,7 @@ import { headerViews, rowView, sortChoiceViews } from '../list/rows.ts';
 import { Message } from './message.tsx';
 import { PageMain, PageTitle } from './page-title.tsx';
 import { PostList } from './post-list.tsx';
+import { SearchField } from './search-field.tsx';
 import { SortSheet } from './sort-sheet.tsx';
 import { StatusPanel, StatusTabs } from './status-nav.tsx';
 
@@ -50,15 +52,11 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
       <PageTitle>Posts</PageTitle>
       <StatusTabs query={query} counts={counts} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
-        {query.tag !== undefined && (
-          <p>
-            Tag: <code className="rounded bg-muted px-1">{query.tag}</code>{' '}
-            <Link className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" href={listHref({ ...query, tag: undefined, cursor: undefined })}>Remove tag</Link>
-          </p>
-        )}
-        <div className="ml-auto lg:hidden">
+        <div className="flex min-w-0 flex-1 gap-2 lg:flex-none">
+          <SearchField query={query} />
           <SortSheet choices={sortChoiceViews(query)} />
         </div>
+        {query.tag !== undefined && <TagChip query={query} tag={query.tag} />}
       </div>
       {result.kind === 'rejected-cursor' ? (
         <Message>
@@ -103,9 +101,37 @@ function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPo
   );
 }
 
+/** The active tag filter, with a control that removes it and keeps the other choices. */
+function TagChip({ query, tag }: Readonly<{ query: ListQuery; tag: string }>) {
+  return (
+    <span
+      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-[0.8125rem] lg:h-8 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5"
+      role="group"
+      aria-label="Tag filter"
+    >
+      Tag: <b>{tag}</b>
+      {/* 44 by 44 px to tap, around a small cross. */}
+      <Link
+        className="-my-1 grid size-11 place-items-center text-muted-foreground hover:text-foreground lg:size-8"
+        href={listHref({ ...query, tag: undefined, cursor: undefined })}
+        aria-label="Remove tag"
+      >
+        <X className="size-3.5" aria-hidden />
+      </Link>
+    </span>
+  );
+}
+
 /** Which empty list this is: a later page, no match for the filters, or no posts at all. */
 function EmptyList({ query }: Readonly<{ query: ListQuery }>) {
   if (query.cursor !== undefined) return <Message>No more posts.</Message>;
+  if (query.q !== undefined) {
+    return (
+      <Message>
+        No posts match &quot;{query.q}&quot;. <Link href={listHref({ ...query, q: undefined, cursor: undefined })}>Clear search</Link>
+      </Message>
+    );
+  }
   if (query.status !== undefined || query.tag !== undefined) {
     return (
       <Message>
