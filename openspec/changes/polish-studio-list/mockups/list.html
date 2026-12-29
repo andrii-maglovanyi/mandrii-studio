@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Studio list polish (mockup)</title>
 <!--
-  polish-studio-list mockups. Open with ?view=<name>&scheme=light|dark&rows=dividers|plain&zoom=2
+  polish-studio-list mockups. Open with ?view=<name>&scheme=light|dark&rows=plain|dividers&zoom=2
   Views: laptop (1280), dialog (1280), phone (375), phone-dialog (375), zoom-laptop (1024), zoom-phone (375).
   Colours are the studio's tokens from studio/src/app/globals.css; sizes are in rem, so zoom=2
   (the root font at 200%) shows what larger text does.
@@ -94,9 +94,9 @@ tr.hover .dots { color:var(--fg); }
 .rows .meta b::before { content:''; display:inline-block; width:.4375rem; height:.4375rem; border-radius:999px; margin-right:.375rem; vertical-align:.1em; }
 .rows .meta b.d::before { background:var(--draft-dot); } .rows .meta b.p::before { background:var(--pub-dot); }
 .rows .dots { grid-column:2; grid-row:1/3; align-self:center; width:2.75rem; height:2.75rem; margin-right:-.5rem; }
-/* Title 16rem + status 7.5rem + three dates + menu: below 49rem of list width, compact rows. */
-@container (min-width: 49.01rem) { .sortbtn { display:none !important; } }
-@container (max-width: 49rem) { table { display:none; } .rows { display:block; } }
+/* Title 16rem + status 7.5rem + three dates of 7rem + menu 3rem = 47.5rem: below it, compact rows. */
+@container (min-width: 47.5rem) { .sortbtn { display:none !important; } }
+@container (max-width: 47.499rem) { table { display:none; } .rows { display:block; } }
 
 /* Toasts: bottom right on a laptop, bottom edge on a phone. */
 .toasts { position:fixed; right:1.5rem; bottom:1.5rem; width:min(22rem, calc(100vw - 2rem)); display:grid; gap:.5rem; z-index:5; }
@@ -123,7 +123,7 @@ tr.hover .dots { color:var(--fg); }
 .phone h1 { font-size:1.75rem; }
 .phone .search { width:auto; flex:1 1 12rem; height:2.75rem; border:0; background:var(--muted); border-radius:.75rem; font-size:1rem; }
 .sortbtn { display:inline-flex; align-items:center; gap:.375rem; height:2.75rem; padding:0 .75rem; border-radius:.75rem; background:var(--muted); font-size:.875rem; font-weight:600; white-space:nowrap; }
-.phone .toasts { left:1rem; right:1rem; bottom:calc(1rem + env(safe-area-inset-bottom)); width:auto; }
+.phone .toasts { left:1rem; right:1rem; bottom:calc(1rem + var(--toast-safe-bottom, env(safe-area-inset-bottom, 0px))); width:auto; }
 .phone .toast button { width:2.75rem; height:2.75rem; margin:-.75rem -.25rem -.75rem 0; }
 .phone .dialog { width:min(20rem, calc(100vw - 2rem)); }
 .phone .dialog .body { text-align:center; justify-items:center; }
@@ -138,7 +138,7 @@ tr.hover .dots { color:var(--fg); }
 const p = new URLSearchParams(location.search);
 const view = p.get('view') ?? 'laptop';
 const scheme = p.get('scheme') ?? 'light';
-const rowsStyle = p.get('rows') ?? 'dividers';
+const rowsStyle = p.get('rows') ?? 'plain';
 document.documentElement.className = `${scheme}${p.get('zoom') === '2' ? ' zoom' : ''}`;
 const phone = view.includes('phone');
 document.body.className = phone ? 'phone' : '';
@@ -218,7 +218,7 @@ const dialogs = {
 };
 const dialog = (d) => !d ? '' : `<div class="scrim"><div class="dialog" role="alertdialog">
   <div class="body"><h2>${d.h}</h2><p>${d.p}</p></div>
-  <footer><span class="btn">Cancel</span><span class="btn primary focus">${d.b}</span></footer></div></div>`;
+  <footer><span class="btn focus">Cancel</span><span class="btn primary">${d.b}</span></footer></div></div>`;
 
 const tabs = `<nav class="tabs"><a class="cur">All <small>6</small></a><a>Drafts <small>2</small></a><a>Published <small>4</small></a></nav>`;
 const toolbar = phone

@@ -74,6 +74,10 @@ Every row action's result SHALL show as a toast, as "Toasts stay out of the way"
 - **WHEN** publishing "Plans" fails and the owner then publishes "Plans" again successfully
 - **THEN** only `Published "Plans".` is shown, and no toast still names the failure
 
+#### Scenario: A replaced result shows as the newest
+- **WHEN** failures for "Plans", "Hello" and "Notes" and then "Ideas" are shown, so the "Plans" failure is hidden, and the owner then publishes "Plans" successfully
+- **THEN** `Published "Plans".` is visible as the newest toast, at the bottom, and no toast names the "Plans" failure
+
 #### Scenario: Error details stay hidden
 - **WHEN** a delete fails and the API's problem has a `detail`
 - **THEN** the toast names the post and the action and doesn't contain that `detail`
@@ -85,23 +89,31 @@ Every row action's result SHALL show as a toast, as "Toasts stay out of the way"
 ## ADDED Requirements
 
 ### Requirement: Toasts stay out of the way
-Toasts SHALL show at the bottom right from 1024 CSS pixels and along the bottom edge narrower, at most three at once. They SHALL be announced to screen readers, a failure urgently, and never take focus. A toast's countdown SHALL pause while it is hovered or focused. Showing or removing a toast SHALL NOT move anything on the page.
+Toasts SHALL show at the bottom right from 1024 CSS pixels and along the bottom edge narrower, above the safe area, newest at the bottom and at most three visible. They SHALL be announced, a failure urgently, and never take focus. A countdown SHALL pause while the toasts are hovered or focused and resume with the time it had left. Showing or removing a toast SHALL NOT move anything on the page.
 
 #### Scenario: Where toasts show
 - **WHEN** a toast shows 1280 CSS pixels wide, and again 375 CSS pixels wide
-- **THEN** at 1280 its right and bottom edges are 24 CSS pixels from the window's, and at 375 it spans the width less 16 CSS pixels on each side, 16 CSS pixels above the bottom
+- **THEN** at 1280 its right and bottom edges are 24 CSS pixels from the window's, and at 375 it spans the width less 16 CSS pixels on each side, and its bottom is 16 CSS pixels plus the bottom safe-area inset above the window's bottom
+
+#### Scenario: Phone with a home indicator
+- **WHEN** a toast shows 375 CSS pixels wide on a screen whose bottom safe-area inset is 34 CSS pixels
+- **THEN** its bottom edge is 50 CSS pixels above the window's bottom, and its Dismiss button is at least 44 by 44 CSS pixels
 
 #### Scenario: The list doesn't move
 - **WHEN** a toast appears and when it goes
 - **THEN** the table's header stays at the same place on the page
 
 #### Scenario: Paused while hovered
-- **WHEN** the owner keeps the pointer on a success toast for eight seconds
-- **THEN** the toast is still shown, and it goes within five seconds after the pointer leaves
+- **WHEN** the owner puts the pointer on a success toast as it appears, keeps it there for eight seconds and moves it away
+- **THEN** the toast is still shown at the end of the eight seconds, is still shown 4.9 seconds after the pointer left, and is gone 5 seconds after
+
+#### Scenario: Paused while focused
+- **WHEN** the owner moves focus into the toasts (F6) as a success toast appears, keeps it there for eight seconds and moves it out
+- **THEN** the toast is still shown at the end of the eight seconds, is still shown 4.9 seconds after focus left, and is gone 5 seconds after
 
 #### Scenario: A fourth toast
 - **WHEN** four failures are shown, one after another
-- **THEN** the three newest are visible, the oldest is hidden and out of the accessibility tree, and dismissing one of the three brings it back
+- **THEN** the three newest are visible, the oldest is hidden and inert, and dismissing one of the three shows it again
 
 ### Requirement: The Title column keeps its width
 The table's Title column SHALL be at least 16 rem wide (256 CSS pixels at default text). When the list's content column can't fit the table with that Title column at the current text size, the list SHALL show the compact rows instead.
@@ -111,15 +123,15 @@ The table's Title column SHALL be at least 16 rem wide (256 CSS pixels at defaul
 - **THEN** first the list shows the compact rows, and then the table with a Title column of at least 16 rem (320 CSS pixels at that size)
 
 ### Requirement: Publish and unpublish ask first
-Choosing Publish SHALL open a dialog titled `Publish "Plans"?` (`Publish the post from 27 December 2026?` when untitled) that says "It will appear on the public site.". Unpublish SHALL open `Unpublish "Hello"?` saying "It will leave the public site. You can publish it again later.". The confirm button SHALL be labelled Publish or Unpublish and be focused. Until confirmed, nothing changes. Cancel or Escape SHALL close the dialog with focus back on the row's menu button.
+Choosing Publish SHALL open a dialog titled with the post's name (`Publish "Plans"?`) that says "It will appear on the public site.". Unpublish SHALL open `Unpublish "Hello"?` saying "It will leave the public site. You can publish it again later.". The confirm button SHALL be labelled Publish or Unpublish, and Cancel SHALL be focused, as for Delete. Until confirmed, nothing changes. Cancel or Escape SHALL close the dialog with focus back on the row's menu button.
 
 #### Scenario: Publish asks
 - **WHEN** the owner chooses Publish for the draft "Plans"
-- **THEN** a dialog titled `Publish "Plans"?` says "It will appear on the public site.", its focused button is "Publish", the row still shows "Draft", and the API has received no publication request
+- **THEN** a dialog titled `Publish "Plans"?` says "It will appear on the public site.", its buttons are "Cancel", focused, and "Publish", the row still shows "Draft", and the API has received no publication request
 
 #### Scenario: Unpublish asks
 - **WHEN** the owner chooses Unpublish for "Hello"
-- **THEN** a dialog titled `Unpublish "Hello"?` says "It will leave the public site. You can publish it again later." and its focused button is "Unpublish"
+- **THEN** a dialog titled `Unpublish "Hello"?` says "It will leave the public site. You can publish it again later.", Cancel is focused, and the other button is "Unpublish"
 
 #### Scenario: Untitled post
 - **WHEN** the owner chooses Publish for the untitled post from 27 December 2026

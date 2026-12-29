@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test';
 const dir = process.argv[2];
 const shots = [
   ['laptop-light', 'view=laptop&scheme=light', 1280, 760],
-  ['laptop-light-plain', 'view=laptop&scheme=light&rows=plain', 1280, 760],
+  ['laptop-light-dividers', 'view=laptop&scheme=light&rows=dividers', 1280, 760],
   ['laptop-dark-errors', 'view=laptop&scheme=dark&state=errors', 1280, 760],
   ['dialog-light', 'view=dialog&scheme=light', 1280, 640],
   ['dialog-dark', 'view=dialog&scheme=dark', 1280, 640],

@@ -8,30 +8,33 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - publishing "Plans" on Drafts shows a toast reading `Published "Plans".` in a polite live region;
   - with `page.clock`, the toast is still there at 4.9 s and gone at 5 s;
   - the table header's `boundingBox()` is the same before, with the toast shown, and after it goes;
-  - at 1280 px the toast's right and bottom edges are 24 px from the window's, and at 375 px it is 16 px from both sides and the bottom;
+  - at 1280 px the toast's right and bottom edges are 24 px from the window's; at 375 px it is 16 px from both sides and 16 px from the bottom, and 50 px from the bottom with `--toast-safe-bottom` set to 34 px; its Dismiss button is at least 44 by 44 px;
   - focus stays on the row's menu button.
 
-  Then make them pass: a new `src/components/ui/toast.tsx` (provider, viewport, toast) on Base UI's Toast, with the provider in `PostList`; `Feedback`'s message goes and the busy bar stays. Update the existing success checks in `publish.test.ts` and `delete.test.ts` from "under the toolbar" to the toast. Mutations: put the old inline message back (header moves), and set the timeout to 6 s.
+  Then make them pass: a new `src/components/ui/toast.tsx` (provider, viewport, toast) on Base UI's Toast. `PostList` renders the provider around a new inner `PostListContent`, which holds today's state and `run()` and calls `useToastManager()`. `Feedback`'s message goes and the busy bar stays. Update the existing success checks in `publish.test.ts` and `delete.test.ts` from "under the toolbar" to the toast. Mutations: put the old inline message back (header moves), set the timeout to 6 s, and drop the safe-area property from the phone's bottom offset.
 - [ ] 1.2 Failures stay, replace and limit (design.md §1). Start red in `e2e/messages.test.ts`:
   - a failed delete shows `Couldn't delete "Hello". Try again.` in an assertive region, still there after 10 s (clock), and Dismiss removes it;
   - a failed publish of "Plans" followed by a successful one leaves only `Published "Plans".`;
   - the problem's `detail` never shows;
   - the untitled post's failure text;
-  - four failures in a row leave three visible and the oldest inert and hidden, and dismissing one brings it back;
-  - a success hovered for 8 s is still shown, and goes within 5 s of the pointer leaving.
+  - four failures in a row leave three visible and the oldest `data-limited`, not visible and `inert`, and dismissing one shows it again;
+  - four failures, then a successful retry of the first post: `Published "…".` is visible and last in the viewport, and no toast names that post's failure;
+  - a success hovered as it appears, for 8 s, is still shown; 4.9 s after the pointer leaves it is still shown, and at 5 s it is gone;
+  - the same with focus moved into the toasts with F6 and then out.
 
-  Then make them pass: `row:<id>` ids, timeout 0 and `priority: 'high'` for failures, limit 3; `unlessError` goes. Mutations: drop the id (two toasts remain), set the failure timeout to 5,000, and set `priority: 'low'`.
+  Then make them pass: a map from post id to its current toast id; a new result closes the old toast and adds one with a fresh id; failures get timeout 0 and `priority: 'high'`; `unlessError` goes. Mutations, each rebuilt and red: replace a post's toast with a same-id `add()` (the retried success stays hidden), don't close the old toast (two toasts name the post), set the failure timeout to 5,000, set `priority: 'low'`, close a success when the pointer or focus leaves the toasts (the 4.9 s check goes red), and give successes timeout 0 (the 5 s check goes red).
 
 ## 2. Publish and Unpublish ask first
 
 - [ ] 2.1 One dialog for Publish, Unpublish and Delete (design.md §2). Start red in `e2e/publish.test.ts` on a laptop and a phone:
-  - choosing Publish for "Plans" opens `Publish "Plans"?` with "It will appear on the public site.", the focused button is "Publish", the row still reads "Draft", and the fake API has received no publication request;
-  - Unpublish for "Hello" opens `Unpublish "Hello"?` with its text and a focused "Unpublish";
+  - choosing Publish for "Plans" opens `Publish "Plans"?` with "It will appear on the public site.", Cancel is focused, the other button is "Publish", the row still reads "Draft", and the fake API has received no publication request;
+  - Unpublish for "Hello" opens `Unpublish "Hello"?` with its text, Cancel focused and an "Unpublish" button;
+  - pressing Enter straight away closes the dialog and sends nothing;
   - the untitled post's title is `Publish the post from 27 December 2026?`;
   - Cancel and Escape close it, focus is on the row's menu button, and no request is sent;
   - confirming publishes as before.
 
-  Update the existing publish, unpublish and focus tests to confirm in the dialog. Then make them pass: the Delete dialog's state becomes `{ row, action }`, with text per action and Cancel still focused for Delete. Mutations: call `run()` from the menu again (the request is sent before confirming), and focus Cancel for Publish.
+  Update the existing publish, unpublish and focus tests to confirm in the dialog. Then make them pass: the Delete dialog's state becomes `{ row, action }`, with text per action and Cancel focused in all three. Mutations: call `run()` from the menu again (the request is sent before confirming), and focus the Publish button (Enter publishes).
 
 ## 3. Header and hovered rows
 
@@ -75,7 +78,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 ## 7. Docs and checks
 
 - [ ] 7.1 Update `studio/README.md` (toasts, confirming Publish and Unpublish, the container switch, `pointer-coarse:` sizes, named sizes) and `docs/backlog.md`: remove the done "Studio list polish" bullets and the `menu.test.ts` item, and keep the Date column item for `add-studio-date-column`. Verify each README statement against the code.
-- [ ] 7.2 Screenshots against the real API with a studio build on a free port: 1280, 1024 and 375 px, light and dark, plus 1024 and 375 px at 200% text. Compare them with `mockups/*.png` and record differences in this file.
+- [ ] 7.2 Screenshots against the real API with a studio build on a free port: 1280, 1024 and 375 px, light and dark, plus 1024 and 375 px at 200% text. Compare them with `mockups/*.png` and record differences in this file. Record one short video (the `browser-recording` workflow) of menu, confirmation, action and toast, with the toast paused under the pointer, and add its path here.
 - [ ] 7.3 Impeccable `audit` (with the detector, `impeccable detect --json --changed` from `studio/`) on the list page. Fix P0 and P1 findings in this change, test first, and add P2 and P3 to `docs/backlog.md`. Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate polish-studio-list --strict`, and record the output.
 
 ## Workflow follow-up
