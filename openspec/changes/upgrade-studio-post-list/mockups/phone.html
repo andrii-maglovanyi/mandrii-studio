@@ -44,9 +44,9 @@ li { display:grid; grid-template-columns:1fr 36px; gap:4px 8px; padding:14px 0; 
 .next { display:flex; justify-content:center; padding:16px; }
 .next a { height:44px; display:inline-flex; align-items:center; gap:6px; padding:0 18px; border-radius:12px; background:var(--muted); color:var(--foreground); text-decoration:none; font-weight:600; }
 nav.bar { position:fixed; left:0; right:0; bottom:0; height:72px; background:var(--bar); border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(5,1fr); align-items:center; padding-bottom:8px; }
-nav.bar a { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:11px; font-weight:600; color:var(--muted-foreground); text-decoration:none; }
+nav.bar a { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12px; font-weight:600; color:var(--muted-foreground); text-decoration:none; }
 nav.bar a[aria-current] { color:var(--primary); }
-nav.bar .plus { width:46px; height:46px; border-radius:14px; background:var(--accent-fill); color:#fff; display:grid; place-items:center; margin:auto; }
+nav.bar a.plus { color:#fff; } nav.bar .plus { width:46px; height:46px; border-radius:14px; background:var(--accent-fill); color:#fff; display:grid; place-items:center; margin:auto; }
 nav.bar .plus svg { width:22px; height:22px; stroke-width:2.4; }
 .scrim { position:fixed; inset:0; background:rgb(15 23 42 / .45); }
 .sheet { position:fixed; left:0; right:0; bottom:0; background:var(--sheet); border-radius:18px 18px 0 0; padding:8px 16px 24px; }
@@ -77,7 +77,7 @@ const I = { search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><pat
   posts:'<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
   mail:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
   qr:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 20h1"/></svg>',
-  grid:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  grid:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>' };
 const posts = [
   ['Зимова прогулянка до моря','published','3 hours ago'],
@@ -88,14 +88,17 @@ const posts = [
   ['Reading list: winter','draft','9 Dec 2026'],
   ['Kyiv in the snow','published','2 Dec 2026'],
 ];
-const lbl = (s,u,i) => i===4||i===5||i===6 ? `Updated ${u}` : `Updated ${u}`;
+const lbl = (s,u) => `Updated ${u}`;
+const tagged = !!p.get('tag');
+const shown = tagged ? [posts[0], posts[4], posts[6]] : posts;
+const counts = tagged ? [3,0,3] : [42,7,35];
 const row = ([t,s,u,d],i) => `<li><div class="t ${t?'':'u'}">${t ?? d}</div><button class="more" aria-label="Actions">${I.dots}</button>
   <div class="meta"><span class="st ${s}">${s==='draft'?'Draft':'Published'}</span><span>· ${lbl(s,u,i)}</span></div></li>`;
 let html = `<header><h1>Posts</h1><div class="searchrow"><label class="search">${I.search}<span>Search posts</span></label><button class="iconbtn" aria-label="Sort: Last updated, newest first">Updated ↓</button></div></header>
-<nav class="tabs"><a href="#" aria-current="page">All<span class="n">42</span></a><a href="#">Drafts<span class="n">7</span></a><a href="#">Published<span class="n">35</span></a></nav>
+<nav class="tabs"><a href="#" aria-current="page">All<span class="n">${counts[0]}</span></a><a href="#">Drafts<span class="n">${counts[1]}</span></a><a href="#">Published<span class="n">${counts[2]}</span></a></nav>
 ${p.get('tag')?`<div class="chiprow"><span class="chip">Tag: <b>travel</b><span class="rm" aria-label="Remove tag">${I.x}</span></span></div>`:''}
-<ul>${posts.map(row).join('')}</ul><div class="next"><a href="#">Next page →</a></div>`;
-if (later) html += `<nav class="bar" aria-label="Studio"><a href="#" aria-current="page">${I.posts}Posts</a><a href="#">${I.mail}Messages</a><span class="plus" aria-label="New post">${I.plus}</span><a href="#">${I.qr}Links</a><a href="#">${I.grid}More</a></nav>`;
+<ul>${shown.map(row).join('')}</ul>${tagged?'':'<div class="next"><a href="#">Next page →</a></div>'}`;
+if (later) html += `<nav class="bar" aria-label="Studio"><a href="#" aria-current="page">${I.posts}Posts</a><a href="#">${I.mail}Messages</a><a class="plus" href="#" aria-label="New post">${I.plus}</a><a href="#">${I.qr}Links</a><a href="#">${I.grid}More</a></nav>`;
 if (state === 'actions') html += `<div class="scrim"></div><div class="sheet" role="dialog"><div class="grab"></div><h2>Зимова прогулянка до моря</h2>
   <p class="info"><span class="st published">Published</span> · first published 24 Dec 2026, 09:30</p><p class="info">Updated 28 Dec 2026, 11:05 · created 12 Dec 2026, 18:40</p>
   <div class="tags"><a href="#">Travel</a><a href="#">Odesa</a></div>
