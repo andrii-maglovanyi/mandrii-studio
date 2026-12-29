@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Theme toggle (mockup)</title>
+<style>
+.light {
+  --bg:#ffffff; --fg:#1e293b; --muted:#f1f5f9; --muted-fg:#5d6b7f; --border:#e2e8f0;
+  --primary:#c2410c; --fill:#ea580c; --ink:#1e293b; --ink-fg:#ffffff; --rail:#f8fafc;
+  --popover:#ffffff; --accent:#f1f5f9; --draft:#fff7e6; --draft-fg:#6b4a00; --pub:#e9f7ee; --pub-fg:#1d5b2c;
+  color-scheme: light;
+}
+.dark {
+  --bg:#18181b; --fg:#e4e4e7; --muted:#27272a; --muted-fg:#a1a1aa; --border:#3f3f46;
+  --primary:#fb923c; --fill:#ea580c; --ink:#e4e4e7; --ink-fg:#18181b; --rail:#0f0f11;
+  --popover:#27272a; --accent:#3f3f46; --draft:#33290f; --draft-fg:#f5d58a; --pub:#11301d; --pub-fg:#a8dcb5;
+  color-scheme: dark;
+}
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:#d4d4d8; font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; display:grid; gap:24px; grid-template-columns:auto auto; align-items:start; width:max-content; }
+.cap { grid-column:1/-1; font:600 13px system-ui; color:#3f3f46; margin:0 0 -16px; }
+svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.frame { position:relative; color:var(--fg); background:var(--bg); border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgb(0 0 0/.2); font-variant-numeric:tabular-nums; }
+.laptop { width:760px; height:440px; display:flex; }
+.phone { width:360px; height:440px; }
+
+/* rail */
+.rail { width:76px; flex:none; background:var(--rail); border-right:1px solid var(--border); display:flex; flex-direction:column; align-items:center; gap:6px; padding:18px 0; }
+.mark { width:36px; height:36px; border-radius:10px; background:var(--ink); color:var(--ink-fg); display:grid; place-items:center; font-weight:800; margin-bottom:14px; }
+.item { width:60px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0; font-size:12px; font-weight:600; color:var(--muted-fg); border-radius:10px; }
+.item .tile { width:40px; height:36px; border-radius:10px; display:grid; place-items:center; }
+.item.current { color:var(--fg); }
+.item.current .tile { background:var(--fill); color:#fff; }
+.item.open .tile { background:var(--muted); color:var(--fg); }
+.item.open { color:var(--fg); }
+.spacer { flex:1; }
+
+/* page */
+main { flex:1; padding:40px 48px; min-width:0; }
+.phone main { padding:20px 16px; }
+.titlerow { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+h1 { margin:0; font-size:30px; line-height:1.15; font-weight:700; letter-spacing:-.02em; }
+.phone h1 { font-size:28px; }
+.iconbtn { width:44px; height:44px; margin-right:-8px; border-radius:10px; display:grid; place-items:center; color:var(--muted-fg); }
+.iconbtn.open { background:var(--muted); color:var(--fg); }
+.row { display:flex; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid var(--border); }
+.row b { font-weight:600; }
+.row small { color:var(--muted-fg); font-size:13px; }
+.badge { font-size:12px; font-weight:600; padding:2px 8px; border-radius:6px; height:max-content; }
+.badge.d { background:var(--draft); color:var(--draft-fg); }
+.badge.p { background:var(--pub); color:var(--pub-fg); }
+
+/* menu */
+.menu { position:absolute; width:184px; background:var(--popover); color:var(--fg); border-radius:10px; padding:4px; box-shadow:0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0/.14); font-size:14px; }
+.menu .label { padding:6px 8px; font-size:12px; font-weight:600; color:var(--muted-fg); }
+.menu .opt { display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:6px; min-height:32px; }
+.menu .opt svg { width:16px; height:16px; }
+.menu .opt .ic { color:var(--muted-fg); }
+.menu .opt.hl { background:var(--accent); }
+.menu .opt .check { margin-left:auto; }
+.phone .menu .opt { min-height:44px; }
+.laptop .menu { left:84px; bottom:18px; }
+.phone .menu { right:12px; top:68px; }
+</style>
+</head>
+<body>
+<template id="icons">
+</template>
+<p class="cap">Laptop (1024 px and wider): Theme at the bottom of the rail, menu open. Left light with Light chosen, right dark with System chosen.</p>
+<div class="frame laptop light" id="l1"></div>
+<div class="frame laptop dark" id="l2"></div>
+<p class="cap">Phone and tablet (below 1024 px): an icon button at the end of the title row, menu open. Rows 44 px tall to tap.</p>
+<div class="frame phone light" id="p1"></div>
+<div class="frame phone dark" id="p2"></div>
+<script>
+const I = {
+  file:'<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
+  system:'<svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
+  light:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+  dark:'<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+};
+const rows = `
+  <div class="row"><div><b>A walk by the sea</b><br><small>Updated 2 hours ago</small></div><span class="badge d">Draft</span></div>
+  <div class="row"><div><b>Hello</b><br><small>Updated yesterday</small></div><span class="badge p">Published</span></div>
+  <div class="row"><div><b>Notes on Kyiv</b><br><small>Updated 3 days ago</small></div><span class="badge p">Published</span></div>`;
+const menu = (chosen, hl) => `<div class="menu" role="menu">
+  <div class="label">Theme</div>
+  ${['system','light','dark'].map(k => `<div class="opt${k===hl?' hl':''}"><span class="ic">${I[k]}</span>${k[0].toUpperCase()+k.slice(1)}${k===chosen?`<span class="check">${I.check}</span>`:''}</div>`).join('')}
+</div>`;
+const laptop = (chosen, hl) => `
+  <div class="rail">
+    <div class="mark">M</div>
+    <div class="item current"><span class="tile">${I.file}</span>Posts</div>
+    <div class="spacer"></div>
+    <div class="item open"><span class="tile">${I[chosen]}</span>Theme</div>
+  </div>
+  <main><div class="titlerow"><h1>Posts</h1></div>${rows}</main>
+  ${menu(chosen, hl)}`;
+const phone = (chosen, hl) => `
+  <main><div class="titlerow"><h1>Posts</h1><span class="iconbtn open">${I[chosen]}</span></div>${rows}</main>
+  ${menu(chosen, hl)}`;
+l1.innerHTML = laptop('light', 'dark');
+l2.innerHTML = laptop('system', 'light');
+p1.innerHTML = phone('light', null);
+p2.innerHTML = phone('system', null);
+</script>
+</body>
+</html>
