@@ -51,7 +51,7 @@ Alternatives:
 - **Mantine or HeroUI:** complete styled libraries whose theming would fight the studio's tokens.
 - **Our own components:** a menu and a dialog with correct focus and keyboard behaviour are what these libraries exist for.
 
-Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`, `sheet`.
+Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`, `sheet`, `popover` (for the "+N" tags).
 
 **Integration:**
 - **Alias:** `tsconfig.json` gains `"paths": { "@/*": ["./src/*"] }`. `components.json` is written by hand: style `base-nova`, `rsc: true`, `tsx: true`, `iconLibrary: lucide`, aliases `@/components`, `@/components/ui`, `@/lib/utils`, `@/hooks`, and `tailwind.css` pointing at `src/app/globals.css`. `shadcn init` is not run, because it would replace `globals.css` with its own palette. Any change the CLI makes to `globals.css` is reverted.
@@ -118,7 +118,7 @@ Alternative, totals (counts with no `q`): rejected by the owner, because a count
 
 The studio's cursor limit becomes 2,048. `listHref` writes `q` after `tag`. Every status link, header link and sort choice is built by `listHref`, without a cursor.
 
-**Header rule:** the sorted column flips `order`. Another column starts at `asc` for title and `desc` for dates. On phones a sort button (an icon button beside the search field) opens a bottom sheet listing the eight combinations ("Last updated, newest first" … "Title, Z to A"), the current one checked; each is a link built by `listHref`, and choosing one closes the sheet.
+**Header rule:** the sorted column flips `order`. Another column starts at `asc` for title and `desc` for dates. On phones a sort button beside the search field shows the current sort in short ("Updated ↓", "Title A–Z", "Title Z–A"); its accessible name is the full choice ("Sort: Title, Z to A"). It opens a bottom sheet listing all eight combinations (Last updated, Created and Published, each newest or oldest first; Title A to Z and Z to A), the current one checked. Each is a link built by `listHref`, and choosing one closes the sheet.
 
 ### 5. Search field
 
@@ -154,11 +154,15 @@ An action:
 
 When the transition ends, React drops the optimistic state. After success or `gone` the props are already the refreshed list. After a failure they are the old list, so the row comes back without rollback code.
 
-A pending row has `aria-busy="true"`, reduced opacity and a disabled menu button, so it can't start a second action while the first is queued. Next runs Server Actions one at a time, so another row's action can queue behind a slow one. The other rows stay usable, and a thin progress bar under the toolbar shows while anything is pending. The announcement goes to a polite `aria-live` region. The error is a `role="alert"` message above the list with a dismiss button, and the next action clears it.
+A pending row has `aria-busy="true"`, reduced opacity and a disabled menu button, so it can't start a second action while the first is queued. Next runs Server Actions one at a time, so another row's action can queue behind a slow one. The other rows stay usable, and a thin progress bar under the toolbar shows while anything is pending. **Feedback** is one message bar under the toolbar, sticky so it stays in view while the list scrolls.
+- **Success:** `Published "Plans".` in a polite `aria-live` region, visible for five seconds. This matters when the row leaves a filtered list (publishing from Drafts).
+- **Failure:** `role="alert"`, with a dismiss button, visible until the next action.
+
+The message bar never takes focus.
 
 **Focus.**
 - **After a delete:** focus goes to the menu button of the row that took the deleted one's place, or of the new last row when there is none, or to the "Posts" `h1` (`tabIndex={-1}`) when the list is empty. It moves after the refresh renders.
-- **After a failure:** focus goes to the error message (`tabIndex={-1}`).
+- **After a failure:** focus returns to the restored row's menu button, or to the "Posts" `h1` when the post is gone (publish got 404).
 - **After publish or unpublish:** focus stays on the row's menu button, where Base UI returns it.
 
 Alternatives:
@@ -188,22 +192,23 @@ Alternatives:
 
 The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.html` (E). `rail.html?later=1` shows the rail with future sections for illustration only; this change ships Posts alone.
 
-**Structure** (laptop, 1024 px and up):
-- **Rail, 76 px:** the far-left column, tinted the lightest slate and divided by a hairline. At the top is an ink "M" tile linking to `/`. Then one link per section: icon on a 40 by 36 tile, with a small label under it. The current section's tile is filled bright orange with a white icon. There are labels under the icons, not tooltips, so every item is readable without hovering.
-- **Section panel, 15rem:** "Posts", a small uppercase "Status" label, then All, Drafts and Published, each with an icon and a count chip. The current one is on a light slate fill, and its count chip is ink.
+**Structure.** The full composition (rail, status panel, table) is for 1280 px and up. From 1024 to 1279 px the rail and the table stay, and the statuses move into tabs above the toolbar (the phone's tabs), because the rail and the 15rem panel together would leave the title column too narrow at 1024. Both widths are checked (task 6.1).
+- **Rail, 76 px:** the far-left column, tinted the lightest slate and divided by a hairline. At the top is an ink "M" mark. It isn't a link, because its only destination would duplicate Posts. Then one link per section: icon on a 40 by 36 tile, with a small label under it. The current section's tile is filled bright orange with a white icon. There are labels under the icons, not tooltips, so every item is readable without hovering.
+- **Status panel, 15rem (1280 px and up):** a small uppercase "Status" label, without repeating "Posts" (the rail and the heading say it), then All, Drafts and Published, each with an icon and a count chip. The current one is on a light slate fill, and its count chip is ink.
 - **Page:** a bold 30 px "Posts" heading with generous space under it, the toolbar (search with a hairline, tag chip), then the table. There is no card, frame or shadow around the list.
 - **Table:** a soft slate rounded header band, then rows of one fixed height (about 68 px) divided by hairlines.
   - The first line is the title, with an ellipsis and the full title in `title`. The DOM keeps the whole text for screen readers.
-  - The second line has up to three muted tag links and "+N", and is kept even when empty.
+  - The second line has up to three muted tag links and a small "+N" button (named "2 more tags"), which opens a `Popover` with the remaining tag links. The line is kept even when empty.
   - Cells are vertically centred, and the "…" buttons are borderless.
 - **Phone (below 1024 px), designed for the phone rather than squeezed from the laptop.** It follows the owner's Nova Poshta app reference: few elements, big touch targets, details on demand.
-  - **Top of the page:** no bar. The large "Posts" heading, then a row with the search field (filled slate, 44 px) and a sort icon button.
+  - **Top of the page:** no bar. The large "Posts" heading, then a row with the search field (filled slate, 44 px) and the sort button showing the current sort in short.
   - **Statuses:** text tabs with counts (All 42 · Drafts 7 · Published 35). The current one is in ink with a bright orange 2 px underline, on a hairline.
-  - **Tag filter:** the tag chip shows only while a filter is active.
-  - **Rows:** compact rows with the title (two lines at most, then "…") or the untitled date, then one line with the status word and its coloured dot and the sorted date ("Published · 3 hours ago"). A vertical "…" sits on the right. There are no tags, slugs or exact dates in the row: they are in the row's bottom sheet (§6). Rows are separated by hairlines.
+  - **Tag filter:** the tag chip shows only while a filter is active. Its remove control has a 44 by 44 px hit area.
+  - **Rows:** compact rows with the title (two lines at most, then "…") or the untitled date, then one line with the status word and its coloured dot and the labelled sorted date ("Published · Updated 3 hours ago", "Draft · Created 2 days ago", "Published · First published 24 Dec 2026"; sorted by title it shows Updated). A vertical "…" with a 44 by 44 px hit area sits on the right. There are no tags, slugs or exact dates in the row: they are in the row's bottom sheet (§6), whose tag links and actions are 44 px tall. Rows are separated by hairlines.
   - **Sheets:** the sort choices and the row actions open as bottom sheets with a grab handle, modal, closing on Escape, the scrim or a choice. They are shadcn's `sheet` with `side="bottom"`, on Base UI Dialog.
   - **Paging:** "Next page" is a centred, filled slate button.
-  - **No section navigation in this change.** With Posts the only section, a menu or bar would lead nowhere else. When the second section arrives, phones get a bottom navigation bar: up to four sections, a centre bright orange "+" tile for "New post" (with the editor), and "More" opening a sheet with the rest. This is the reference's pattern, and it scales past five sections through "More". `rail.html?later=1` and `phone.html?later=1` show that state for illustration only.
+  - **No section navigation in this change.** With Posts the only section, a menu or bar would lead nowhere else. When the second section arrives, phones get a bottom navigation bar: up to four sections, a centre bright orange "+" tile for "New post" (with the editor), and "More" opening a sheet with the rest. This is the reference's pattern, and it scales past five sections through "More". `rail.html?later=1` and `phone.html?later=1` show that state for illustration only. Notes for that change: "More" uses an ellipsis icon, so it doesn't look like Links; labels are at least 12 px; the page keeps bottom padding so paging never sits behind the bar; and the "+" is a real link named "New post".
+- **Mockup sources:** `rail.html` is the laptop source (1024 to 1280 px and up); its narrow layout is superseded. `phone.html` is the only phone source.
 - **Sections:** one list in `src/app/sections.ts` (`{ href, label, icon }`) feeds the rail, and later the bottom bar and its "More" sheet, so a new section is one entry. The rail is in the root layout, so the 404 and error pages have it too.
 
 **"New post" (later, with the editor).** On a laptop it goes on the right of the heading row, as a bright orange button. White text on `#ea580c` is 3.56:1, which fails AA for a normal-size label, so that button will use `#c2410c` with white (5.18:1), or the bright orange with a dark label. The editor change decides. On a phone it is the "+" tile in the bottom bar; an icon needs only 3:1. The layout leaves the heading row's right side free for it.
@@ -211,9 +216,10 @@ The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.h
 **Colour.** Blue-grey slate does the structure, and one orange does the accent.
 - **Light:**
   - page `#ffffff`, rail `#f8fafc`, header band and current fills `#f1f5f9`, hairlines `#e2e8f0`;
-  - text `#1e293b`, secondary text `#64748b` (4.76:1 on white).
+  - text `#1e293b`, secondary text `#5d6b7f`: 5.42:1 on white and 4.95:1 on `#f1f5f9`. The earlier `#64748b` measured 4.34:1 on `#f1f5f9`, below AA, for the search placeholder and header text.
 - **Dark:**
-  - page `#0f172a`, rail `#0b1222`, panels and header band `#1e293b`;
+  - page `#0f172a`, rail `#0b1222`, panels, sheets, popovers and header band `#1e293b`;
+  - hairlines and separators `#334155`, so dividers and the sheet's grab handle stay visible on `#1e293b`, where the earlier `#1e293b` border disappeared;
   - text `#e2e8f0`, secondary text `#94a3b8` (6.96:1 on `#0f172a`).
 - **Bright orange `#ea580c`** fills the current rail tile, behind a white icon, in both themes. An icon needs 3:1, and white on `#ea580c` is 3.56:1. Orange text uses the deeper `#c2410c` in light (5.18:1 on white) and `#fb923c` in dark (7.89:1). That covers the sorted column's arrow, the focus ring and emphasised links. White text on the bright orange would fail AA (3.56:1), so the bright orange never carries text.
 - **Status badges:** a soft tint with a coloured dot, amber for Draft and green for Published, in words. Destructive red only on Delete.
@@ -225,7 +231,7 @@ The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.h
 - **Markup:** table and stacked rows are two markups from the same data. The one not in use is `display: none`, so it's out of the accessibility tree. One `<table>` restyled into blocks loses its table semantics in Safari. Each markup has its own menus, sharing one dialog.
 - **Empty and error states:** the empty state is a dashed hairline box with a bold line and an outlined action. The error alert is a softly tinted bar above the list.
 - **Motion:** menu, dialog and sheets animate for 150 ms (sheets slide up); with reduced motion they don't (§1).
-- **Touch targets:** 44 px below 1024 px.
+- **Touch targets:** below 1024 px, every interactive element has a 44 by 44 px hit area, in the list and in the sheets. Small visuals such as the tag chip's ×, the "…" and tag links get their size from padding or a hit-area pseudo-element, not by growing the visual.
 
 ### 8. Dates
 

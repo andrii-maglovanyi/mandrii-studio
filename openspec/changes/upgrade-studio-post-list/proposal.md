@@ -15,7 +15,7 @@ This change is list management: find, filter, sort, publish, unpublish, delete. 
 - **Counts follow the search.** The count beside each status is for the current search and tag, so it matches what choosing that status shows.
 - **Table.** Columns: title (with tags and, for an untitled post, its slug), status badge, updated, created, published, and a "…" menu. Title and the three dates sort from their headers. Status doesn't, because the statuses already filter by it. On phones, a sort button opens the sort choices in a bottom sheet.
 - **Titles are text for now.** They stop linking to `/posts/{id}`, which is a 404 until the editor exists. The editor change adds the link.
-- **Relative dates.** "3 hours ago", "4 days ago", then the date for anything older than a week. The exact London date and time is in the accessible name, shown on hover on a laptop, and shown in the row on a phone.
+- **Relative dates.** "3 hours ago", "4 days ago", then the date for anything older than a week. The exact London date and time is in the accessible name, shown on hover on a laptop, and shown in the post's bottom sheet on a phone.
 - **Row actions in the "…" menu.** View on site (published posts only, opens the public site), Publish or Unpublish, and Delete, which asks for confirmation in a dialog naming the post. The row updates at once (optimistic) and is busy until the API answers. Success is announced; on failure the row goes back and an error names the post.
 - **"No results" names the search:** "No posts match "sea walk"."
 - **Removed:** the old status, sort and order selects and the "Show" button, and the rule that the list works without JavaScript. The studio uses plain HTML and CSS where they do the job just as well, and JavaScript where it makes the page better.
@@ -24,7 +24,7 @@ This change is list management: find, filter, sort, publish, unpublish, delete. 
 ## Out of scope
 
 - Sorting by status (the statuses already filter by it).
-- The "New post" button, the title link to the post, and the icon rail: they wait for the editor and a second studio section (`docs/backlog.md`).
+- The "New post" button and the title link to the post (they wait for the editor), and a phone navigation bar (it waits for a second studio section; `docs/backlog.md`).
 - Stat cards, checkboxes and bulk actions, folders, avatars.
 - A trash or undo for delete (already a backlog item).
 - A tag dropdown (needs `GET /studio/tags`, already a backlog item) and a theme toggle (roadmap item 2).

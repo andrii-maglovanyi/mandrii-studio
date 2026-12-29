@@ -41,7 +41,7 @@ Each date SHALL show relative to the time of the request: "just now" under a min
 - **THEN** its publication date reads `Not published`
 
 ### Requirement: Status filter and sort
-The page SHALL offer All, Drafts and Published as links, with the current one marked for assistive technology and visually. The sort SHALL be chosen from the table's column headers, or, when the table isn't shown, from a sort button that opens a list of the eight sort choices with the current one marked. Every choice SHALL keep the search and tag, start from the first page, and send the API only the values that differ from its defaults.
+All, Drafts and Published SHALL be links, the current one marked: in a status panel from 1280 CSS pixels, as tabs above the toolbar when narrower. Sorting SHALL use the table's headers, or without the table a sort button showing the current sort in short and opening the eight choices. Every choice SHALL keep the search and tag, start from the first page, and send the API only the values that differ from its defaults.
 
 #### Scenario: Drafts, oldest created first
 - **WHEN** the owner, on a page opened with a cursor, follows Drafts, then the Created header twice
@@ -52,8 +52,12 @@ The page SHALL offer All, Drafts and Published as links, with the current one ma
 - **THEN** the API receives `status=draft`, `tag=go` and `q=sea`
 
 #### Scenario: Sort select on a phone
-- **WHEN** the owner, 375 CSS pixels wide, presses the sort button and chooses "Title, A to Z"
-- **THEN** the API receives `sort=title` and `order=asc`, and reopening the list shows "Title, A to Z" marked
+- **WHEN** the owner, 375 CSS pixels wide, presses the sort button and chooses "Title, Z to A"
+- **THEN** the API receives `sort=title`, the button reads "Title Z–A" and is named "Sort: Title, Z to A", and the sheet lists eight choices with "Title, Z to A" marked
+
+#### Scenario: Status tabs between laptop widths
+- **WHEN** the list is shown 1100 CSS pixels wide
+- **THEN** the statuses are tabs above the toolbar, the table is shown, and there is no status panel
 
 #### Scenario: Defaults
 - **WHEN** the owner follows All on a list with no search, tag or sort
@@ -157,16 +161,20 @@ An address the studio doesn't have, including `/posts/{id}` until the post page 
 - **THEN** the studio's 500 response contains neither that detail nor a stack trace
 
 ### Requirement: Untitled posts stand out in the list
-A post without a title SHALL show as its title text its publication date, or its creation date when never published, as day, month name and year (`27 December 2026`) in the `Europe/London` time zone. The text SHALL be in italics and the muted text colour, so it differs from a title by more than colour, it SHALL be announced starting with "Untitled:", and the post's slug SHALL follow it in muted text.
+A post without a title SHALL show as its title text its publication date, or its creation date when never published, as day, month name and year (`27 December 2026`) in the `Europe/London` time zone. The text SHALL be in italics and the muted text colour, so it differs from a title by more than colour, and it SHALL be announced starting with "Untitled:". The post's slug SHALL follow it in muted text in the table, and in the post's sheet on a phone.
 
 #### Scenario: Untitled draft
 - **WHEN** the API lists a draft with `title` null, `publishedAt` null, `createdAt` `2026-12-27T23:30:00.000Z` and slug `sea-walk`, and a post titled "Hello"
-- **THEN** the draft's title reads "27 December 2026" in italics and the muted colour, is announced as "Untitled: 27 December 2026", and is followed by `sea-walk`
+- **THEN** the draft's title reads "27 December 2026" in italics and the muted colour, is announced as "Untitled: 27 December 2026", and in the table is followed by `sea-walk`
 - **AND** "Hello" shows upright in the normal title colour, with no "Untitled:" and no slug
 
 #### Scenario: Untitled post once published
 - **WHEN** the API lists a post with `title` null, `createdAt` on 1 January 2027 and `publishedAt` on 5 January 2027
 - **THEN** its title reads "5 January 2027"
+
+#### Scenario: Untitled post on a phone
+- **WHEN** the owner, 375 CSS pixels wide, opens the sheet of the untitled post with slug `sea-walk`
+- **THEN** the sheet shows "27 December 2026" and `sea-walk`
 
 ## REMOVED Requirements
 
@@ -177,26 +185,30 @@ A post without a title SHALL show as its title text its publication date, or its
 ## ADDED Requirements
 
 ### Requirement: Table on a laptop, stacked rows on a phone
-At 1024 CSS pixels wide and more, the list SHALL be a table with the columns Title (with the tags under it), Status, Updated, Created and Published, and a menu button per row. Narrower, each post SHALL be a compact row with only its title (cut after two lines) or untitled date, its status in words with a coloured dot, the date the list is sorted by, and the menu button; its tags and exact dates SHALL be in its menu.
+At 1024 CSS pixels wide and more, the list SHALL be a table with the columns Title (with the tags under it), Status, Updated, Created and Published, and a menu button per row. Narrower, each post SHALL be a compact row with its title (cut after two lines) or untitled date, its status in words with a coloured dot, the sorted date with its label (Updated when sorted by title), and the menu button.
 
 #### Scenario: Laptop width
-- **WHEN** the list is shown 1280 CSS pixels wide
-- **THEN** it is a table whose header cells are Title, Status, Updated, Created and Published, with one row per post
+- **WHEN** the list is shown 1024 or 1280 CSS pixels wide
+- **THEN** it is a table whose header cells are Title, Status, Updated, Created and Published, with one row per post, and the page doesn't scroll sideways
 
 #### Scenario: Phone row
 - **WHEN** the list sorted by creation date is shown 375 CSS pixels wide
-- **THEN** each post shows its title, its status and its relative creation date on one line, no tags and no slug, and the page has no table
+- **THEN** a draft created two days ago reads `Draft · Created 2 days ago`, with no tags and no slug, and the page has no table
+
+#### Scenario: Phone row sorted by title
+- **WHEN** the list sorted by title is shown 375 CSS pixels wide
+- **THEN** a published post updated three hours ago reads `Published · Updated 3 hours ago`
 
 ### Requirement: The list fits a phone
-At 375 CSS pixels wide the page SHALL NOT scroll sideways and SHALL show every post's title (cut after two lines) or untitled date, its status, its date and its menu button. Every link, button and field SHALL be at least 44 CSS pixels tall at that width.
+At 375 CSS pixels wide the page SHALL NOT scroll sideways and SHALL show every post's title (cut after two lines) or untitled date, its status, its date and its menu button. Every link, button and field SHALL have an interactive area at least 44 by 44 CSS pixels at that width, in the list and in its sheets.
 
 #### Scenario: Phone width
 - **WHEN** the list with a long title, an untitled post with a 100-character slug and several tags is shown 375 CSS pixels wide
 - **THEN** the page is no wider than the screen, and each post's title (at most two lines) or date, status, date and menu button are visible
 
 #### Scenario: Touch targets
-- **WHEN** the list is shown 375 CSS pixels wide with a tag filter active and a next page
-- **THEN** the status links, search field, sort button, tag remove control, menu buttons and paging links are each at least 44 CSS pixels tall
+- **WHEN** the list is shown 375 CSS pixels wide with a tag filter active and a next page, and a post's sheet and the sort sheet are opened
+- **THEN** the status tabs, search field, sort button, tag chip's remove control, row menu buttons, paging links, sort choices, the sheet's tag links and its actions each have an interactive area at least 44 by 44 CSS pixels
 
 ### Requirement: Exact dates are available everywhere
 Every relative or short date SHALL carry its exact date and 24-hour time in `Europe/London` (`28 Dec 2026, 14:05`) in its accessible text. In the table it SHALL also show on hover; on a phone the post's menu SHALL show the exact updated, created and first published dates.
@@ -289,7 +301,7 @@ Beside All, Drafts and Published the page SHALL show how many posts each has, fr
 - **THEN** `/` responds 500 with the error page
 
 ### Requirement: Row menu
-Each post SHALL have a menu button named after the post ("Actions for Hello", or for an untitled post "Actions for the post from 27 December 2026"). It SHALL offer View on site (published posts only), Publish or Unpublish, and Delete, and work with keyboard and pointer. From 1024 CSS pixels it opens beside the button; narrower, as a bottom sheet that first shows the post's title, status, exact dates and tag links.
+Each post SHALL have a menu button named after the post ("Actions for Hello", or for an untitled post "Actions for the post from 27 December 2026"). It SHALL offer View on site (published posts only), Publish or Unpublish, and Delete, and work with keyboard and pointer. From 1024 CSS pixels it opens beside the button; narrower, as a bottom sheet that first shows the post's title (and slug when untitled), status, exact dates and tag links.
 
 #### Scenario: Menu of a draft
 - **WHEN** the owner opens the menu of a draft
@@ -315,11 +327,11 @@ View on site SHALL open the post on the public site, at `SITE_URL` followed by `
 - **THEN** no menu offers View on site
 
 ### Requirement: Publish and unpublish from the list
-Choosing Publish or Unpublish SHALL change the row's status at once and call the API's publication route for that post. When the API confirms, the list and the counts SHALL be read again and the change announced. A 404 SHALL count as done for Unpublish. For Publish, a 404 SHALL read the list and counts again and say the post no longer exists.
+Choosing Publish or Unpublish SHALL change the row's status at once and call the API's publication route for that post. When the API confirms, the list and the counts SHALL be read again and the change shown and announced as in "Row action feedback". A 404 SHALL count as done for Unpublish. For Publish, a 404 SHALL read the list and counts again and say the post no longer exists.
 
 #### Scenario: Publish a draft
 - **WHEN** the owner chooses Publish for the draft "Plans"
-- **THEN** the row shows "Published" before the API answers, the API receives `PUT /studio/posts/{id}/publication`, then the list and counts are requested again and `Published "Plans".` is announced
+- **THEN** the row shows "Published" before the API answers, the API receives `PUT /studio/posts/{id}/publication`, then the list and counts are requested again and `Published "Plans".` is shown and announced
 
 #### Scenario: Publish fails
 - **WHEN** the owner chooses Publish for "Plans" and the API answers 500
@@ -330,11 +342,11 @@ Choosing Publish or Unpublish SHALL change the row's status at once and call the
 - **THEN** the list and counts are requested again, "Plans" is gone from the list, and the page says `"Plans" no longer exists.`
 
 ### Requirement: Delete from the list after confirmation
-Choosing Delete SHALL open a dialog titled with the post's name (`Delete "Hello"?`, or `Delete the post from 27 December 2026?` for an untitled post) that says it can't be undone, with Cancel focused and a Delete button. Confirming SHALL remove the row at once and call `DELETE /studio/posts/{id}`; when the API confirms, or answers 404, the list and the counts SHALL be read again and the deletion announced. Cancel or Escape SHALL close the dialog and change nothing.
+Choosing Delete SHALL open a dialog titled with the post's name (`Delete "Hello"?`, or `Delete the post from 27 December 2026?` for an untitled post) that says it can't be undone, with Cancel focused and a Delete button. Confirming SHALL remove the row at once and call `DELETE /studio/posts/{id}`; when the API confirms, or answers 404, the list and the counts SHALL be read again and the deletion shown and announced. Cancel or Escape SHALL close the dialog and change nothing.
 
 #### Scenario: Delete a post
 - **WHEN** the owner chooses Delete for "Hello" and confirms
-- **THEN** the row disappears before the API answers, the API receives `DELETE /studio/posts/{id}`, then the list and counts are requested again and `Deleted "Hello".` is announced
+- **THEN** the row disappears before the API answers, the API receives `DELETE /studio/posts/{id}`, then the list and counts are requested again and `Deleted "Hello".` is shown and announced
 
 #### Scenario: Cancel
 - **WHEN** the owner chooses Delete for "Hello" and presses Cancel or Escape
@@ -345,7 +357,7 @@ Choosing Delete SHALL open a dialog titled with the post's name (`Delete "Hello"
 - **THEN** the row comes back and the page shows an error naming "Hello"
 
 ### Requirement: Row actions show progress and keep focus
-While a row's action is waiting for the API, that row SHALL be marked busy for assistive technology and its menu button disabled; other rows SHALL stay usable. After a deletion succeeds, focus SHALL move to the next row's menu button, or to the "Posts" heading when no row follows. After an action fails, focus SHALL move to the error message.
+While a row's action is waiting for the API, that row SHALL be marked busy for assistive technology and its menu button disabled; other rows SHALL stay usable. After a deletion succeeds, focus SHALL move to the next row's menu button, or to the "Posts" heading when no row follows. After an action fails, focus SHALL return to the restored row's menu button, or to the "Posts" heading when the post no longer exists.
 
 #### Scenario: Row busy
 - **WHEN** the owner chooses Publish for "Plans" and the API takes two seconds to answer
@@ -356,11 +368,15 @@ While a row's action is waiting for the API, that row SHALL be marked busy for a
 - **THEN** focus is on the remaining row's menu button
 
 #### Scenario: Focus after a failure
-- **WHEN** a delete fails
-- **THEN** focus is on the error message
+- **WHEN** deleting "Hello" fails
+- **THEN** the "Hello" row is back and focus is on its menu button
 
-### Requirement: Row action errors
-A failed row action SHALL show one message at the top of the list, announced to screen readers, naming the post and the action (`Couldn't delete "Hello". Try again.`, or `Couldn't delete the post from 27 December 2026. Try again.` for an untitled post), and SHALL NOT show anything from the API's error. The message SHALL stay until the next action or until the owner dismisses it.
+### Requirement: Row action feedback
+Every row action's result SHALL show as one message under the toolbar, announced to screen readers: on success (`Published "Plans".`) for five seconds, on failure naming the post and the action (`Couldn't delete "Hello". Try again.`, or `Couldn't delete the post from 27 December 2026. Try again.` for an untitled post) until the next action or until dismissed. It SHALL NOT show anything from the API's error, and it SHALL stay in view while the list scrolls.
+
+#### Scenario: Success stays visible
+- **WHEN** the owner, on the Drafts list, publishes "Plans"
+- **THEN** "Plans" leaves the list and `Published "Plans".` shows under the toolbar for five seconds
 
 #### Scenario: Error details stay hidden
 - **WHEN** a delete fails and the API's problem has a `detail`
@@ -371,11 +387,11 @@ A failed row action SHALL show one message at the top of the list, announced to 
 - **THEN** the message reads `Couldn't unpublish the post from 27 December 2026. Try again.`
 
 ### Requirement: Studio navigation
-At 1024 CSS pixels and wider, every studio page SHALL show the studio's sections as links in a vertical rail at the left edge, each with an icon and a label, the current one marked. In this change the only section is Posts, at `/`, so narrower screens SHALL show no section navigation; a bottom navigation bar comes with the second section.
+At 1024 CSS pixels and wider, every studio page SHALL show the studio's sections as links in a vertical rail at the left edge, each with an icon and a label, the current one marked; the studio's mark at its top SHALL NOT be a link. In this change the only section is Posts, at `/`, so narrower screens SHALL show no section navigation; a bottom navigation bar comes with the second section.
 
 #### Scenario: Rail on a laptop
 - **WHEN** `/` is shown 1280 CSS pixels wide
-- **THEN** a navigation landmark at the left holds a "Posts" link to `/` with an icon, marked with `aria-current="page"`
+- **THEN** a navigation landmark at the left holds a "Posts" link to `/` with an icon, marked with `aria-current="page"`, and no other link
 
 #### Scenario: Navigation on the 404 page
 - **WHEN** the owner opens an address the studio doesn't have, 1280 CSS pixels wide
@@ -386,16 +402,17 @@ At 1024 CSS pixels and wider, every studio page SHALL show the studio's sections
 - **THEN** the page has no section navigation and no menu button, and the "Posts" heading is at the top
 
 ### Requirement: Table rows have one height
-In the table every row SHALL have the same height. Its first line SHALL be the title, or an untitled post's date and slug, on one line, cut with an ellipsis when it doesn't fit; its second line SHALL show up to three tag links and "+N" for the rest, and stays empty when there are none. A cut title SHALL keep its full text in the accessible name and show it on hover.
+In the table every row SHALL have the same height. Its first line SHALL be the title, or an untitled post's date and slug, on one line, cut with an ellipsis when it doesn't fit; its second line SHALL show up to three tag links and, for more, a "+N" button that opens the remaining tag links; it stays empty when there are none. A cut title SHALL keep its full text in the accessible name and show it on hover.
 
 #### Scenario: Long title
-- **WHEN** a post's title is 200 characters and the table is 1280 CSS pixels wide
+- **WHEN** a post's title is 200 characters and the table is 1024 CSS pixels wide
 - **THEN** its title shows on one line ending with an ellipsis, its accessible text is the whole title, and hovering it shows the whole title
 
 #### Scenario: Many tags
-- **WHEN** a post has five tags
-- **THEN** its row shows the first three as links followed by "+2"
+- **WHEN** a post has five tags and the owner presses its "+2" button, named "2 more tags"
+- **THEN** a popup lists the other two as links, and following one filters the list by that tag
 
 #### Scenario: Same height
 - **WHEN** the table shows a post with a long title and five tags, a post with no tags, and an untitled post
 - **THEN** the three rows are the same height
+
