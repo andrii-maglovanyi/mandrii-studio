@@ -61,7 +61,16 @@ test.describe('the table', () => {
     const draft = rows.nth(0).getByText('27 December 2026', { exact: true });
     await expect(draft).toHaveCSS('font-style', 'italic');
     await expect(rows.nth(0).locator('td').first()).toContainText('Untitled: 27 December 2026');
-    await expect(rows.nth(0).getByText(posts.untitledDraft.slug, { exact: true })).toBeVisible();
+    // "Untitled:" is for screen readers only: visually hidden, not removed.
+    const prefix = rows.nth(0).getByText('Untitled:');
+    expect(
+      await prefix.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { position: style.position, width: style.width, height: style.height, overflow: style.overflow };
+      }),
+    ).toEqual({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' });
+    const slug = rows.nth(0).getByText(posts.untitledDraft.slug, { exact: true });
+    await expect(slug).toBeVisible();
     await expect(rows.nth(1)).toContainText('5 January 2027');
     const hello = rows.nth(2).getByText('Hello', { exact: true });
     await expect(hello).toHaveCSS('font-style', 'normal');
@@ -74,6 +83,7 @@ test.describe('the table', () => {
     });
     await expect(draft).toHaveCSS('color', muted);
     await expect(hello).not.toHaveCSS('color', muted);
+    await expect(slug).toHaveCSS('color', muted);
   });
 
   test('a long title stays on one line with an ellipsis, whole in its text and on hover', async ({ page }) => {

@@ -23,14 +23,29 @@ export function SearchField({ query }: Readonly<{ query: ListQuery }>) {
   const address = searchParams.toString();
   const [text, setText] = useState(query.q ?? '');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** The address this field last navigated to, to tell its own changes from others. */
+  /** The address this field navigated to and hasn't seen arrive yet, to tell its own changes from others. */
   const ownAddress = useRef<string | undefined>(undefined);
+  /** The search last sent, or taken from the address: what a new search is compared with, never the render's (possibly stale) `q`. */
+  const lastQ = useRef<string | undefined>(query.q);
+  /** The choices of the latest render, for building the next address. */
+  const currentQuery = useRef(query);
 
   useEffect(() => {
-    if (address === ownAddress.current) return;
-    // Someone else changed the address: drop the pending search and follow it.
+    currentQuery.current = query;
+  }, [query]);
+
+  useEffect(() => {
+    if (address === ownAddress.current) {
+      // Our own navigation arrived; anything after it is someone else's.
+      ownAddress.current = undefined;
+      return;
+    }
+    // Someone else changed the address (Back, a link): drop the pending search and follow it.
     clearTimeout(timer.current);
-    setText(new URLSearchParams(address).get('q') ?? '');
+    ownAddress.current = undefined;
+    const q = new URLSearchParams(address).get('q') ?? undefined;
+    lastQ.current = q;
+    setText(q ?? '');
   }, [address]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -38,9 +53,9 @@ export function SearchField({ query }: Readonly<{ query: ListQuery }>) {
   function send(value: string) {
     clearTimeout(timer.current);
     const q = value.trim() === '' ? undefined : value.trim();
-    // `query` is this render's: any navigation since would have cancelled the timer.
-    if (q === query.q) return;
-    const href = listHref({ ...query, q, cursor: undefined });
+    if (q === lastQ.current) return;
+    lastQ.current = q;
+    const href = listHref({ ...currentQuery.current, q, cursor: undefined });
     // Compared the way URLSearchParams writes it (a space as +).
     ownAddress.current = new URLSearchParams(href.startsWith('/?') ? href.slice(2) : '').toString();
     startTransition(() => {

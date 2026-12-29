@@ -84,11 +84,12 @@ const pageLink = 'inline-flex min-h-11 items-center';
 function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPostPage; now: Date }>) {
   return (
     <>
-      {page.items.length === 0 ? (
-        <EmptyList query={query} />
-      ) : (
-        <PostList rows={page.items.map((post) => rowView(post, query, now, siteUrl()))} headers={headerViews(query)} />
-      )}
+      {/* Always mounted, so an action that empties the list keeps its message and focus (design.md §6). */}
+      <PostList
+        rows={page.items.map((post) => rowView(post, query, now, siteUrl()))}
+        headers={headerViews(query)}
+        empty={<EmptyList query={query} />}
+      />
       {(query.cursor !== undefined || page.nextCursor !== null) && (
         <nav className="mt-4 flex flex-wrap justify-between gap-4" aria-label="Pages">
           {query.cursor !== undefined && (

@@ -43,7 +43,7 @@ Packages (exact versions, all checked on npm):
 | `lucide-react` | 1.96.0 | Icons; only the imported ones ship |
 | `tw-animate-css` | 1.5.0 (dev) | CSS-only enter and leave animations the menu, dialog and sheet classes name |
 
-**Not added: the `shadcn` package.** shadcn's manual setup imports `shadcn/tailwind.css` (custom variants such as `data-open` and `data-closed`, plus accordion keyframes). That package is the CLI, with 32 dependencies, all to provide one CSS file. Instead, `src/app/shadcn.css` vendors the part of that file the added components use. It carries a header naming the source (`shadcn@4.24.1/dist/tailwind.css`, MIT). The CLI itself runs through `npx shadcn@4.24.1`, pinned, never installed.
+**Not added: the `shadcn` package, nor a copy of its CSS.** shadcn's manual setup imports `shadcn/tailwind.css` (custom variants such as `data-open` and `data-closed`, plus accordion keyframes). That package is the CLI, with 32 dependencies. The plan was to copy the needed part of that file into the studio; during apply it turned out unnecessary: Tailwind v4's built-in `data-*` variants match the attributes Base UI sets, and `src/components/ui/classes.test.ts` proves every class the components use generates CSS. The CLI itself runs through `npx shadcn@4.24.1`, pinned, never installed.
 
 Alternatives:
 - **Radix primitives:** shadcn's older base.
@@ -55,12 +55,12 @@ Components: `button`, `badge`, `input`, `table`, `dropdown-menu`, `alert-dialog`
 
 **Integration:**
 - **Alias:** `tsconfig.json` gains `"paths": { "@/*": ["./src/*"] }`. `components.json` is written by hand: style `base-nova`, `rsc: true`, `tsx: true`, `iconLibrary: lucide`, aliases `@/components`, `@/components/ui`, `@/lib/utils`, `@/hooks`, and `tailwind.css` pointing at `src/app/globals.css`. `shadcn init` is not run, because it would replace `globals.css` with its own palette. Any change the CLI makes to `globals.css` is reverted.
-- **CSS imports** in `globals.css`: `@import 'tailwindcss'; @import 'tw-animate-css'; @import './shadcn.css';`.
+- **CSS imports** in `globals.css`: `@import 'tailwindcss'; @import 'tw-animate-css';`.
 - **Tokens:** the components use colour utilities (`bg-popover`, `text-destructive`…) and raw variables (`var(--secondary)`, `var(--foreground)`, `var(--radius-md)`).
   - For each colour, `globals.css` adds `--color-<name>` in `@theme` with a dark value: `popover`, `popover-foreground`, `destructive`, `destructive-foreground`, `input`, `accent`, `accent-foreground`, `secondary`, `secondary-foreground`, `black`.
   - Raw variables get aliases on `:root` (`--secondary: var(--color-secondary)`, and so on), so both spellings resolve in light and dark.
   - `--radius-md` is Tailwind's own.
-- **Guard:** a test scans `src/components/ui/` for every colour utility, `var(--…)` and custom variant it uses. It fails when one is undefined in `@theme`, on `:root` or in `shadcn.css`.
+- **Guard:** `src/components/ui/classes.test.ts` builds every class the components use with `globals.css` and fails on any that generates no CSS (a colour `@theme` lacks, a variant nothing defines), and on any CSS variable they read that nothing defines.
 - **Computed styles:** `e2e/styles.test.ts` checks the menu, dialog, badge and button colours in light and dark, and AA contrast for each new text and background pair.
 - **Reduced motion:** under `prefers-reduced-motion: reduce`, `globals.css` turns the `tw-animate-css` animations off. A page test checks that the open menu's computed `animation-name` is `none` in that mode.
 - **Lint and types:** the copied components run under the repo's ESLint (including `eslint-plugin-sonarjs`) and strict TypeScript (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`). Generated code that fails is edited, because it's ours. The studio README notes how to add and update components: a pinned CLI version, then review the git diff.

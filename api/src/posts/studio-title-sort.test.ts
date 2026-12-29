@@ -174,16 +174,37 @@ describe('studio cursor length', () => {
     expect(next.json<Page>().items.map((item) => item.title)).toEqual([null]);
   });
 
-  it('rejects a studio cursor of 2,049 characters', async () => {
-    const res = await setup().inject({ method: 'GET', url: `/studio/posts?cursor=${'A'.repeat(2049)}` });
+  /**
+   * A well-formed cursor of exactly `length` characters (a multiple of 4), so only its
+   * length can make the API reject it: the JSON is padded with spaces after its `{`.
+   */
+  function paddedCursor(fields: { s: string; t: string; i: string }, length: number): string {
+    const json = JSON.stringify(fields);
+    const padding = (length / 4) * 3 - Buffer.byteLength(json);
+    return Buffer.from(`{${' '.repeat(padding)}${json.slice(1)}`).toString('base64url');
+  }
 
+  const position = { t: '2026-01-05T10:00:00.123456Z', i: '01940000-abcd-7def-8000-00000000000f' };
+
+  it('accepts a well-formed studio cursor of 2,048 characters and rejects one over that', async () => {
+    const app = setup();
+    const atLimit = paddedCursor({ s: 'studio:::updatedAt:desc', ...position }, 2048);
+    const over = paddedCursor({ s: 'studio:::updatedAt:desc', ...position }, 2052);
+    expect([atLimit.length, over.length]).toEqual([2048, 2052]);
+
+    expect((await app.inject({ method: 'GET', url: `/studio/posts?cursor=${atLimit}` })).statusCode).toBe(200);
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?cursor=${over}` });
     expect(res.statusCode).toBe(400);
     expect(res.json<{ errors: { field: string }[] }>().errors.map((e) => e.field)).toEqual(['cursor']);
   });
 
   it('keeps the public list cursor limit at 400 characters', async () => {
-    const res = await setup().inject({ method: 'GET', url: `/posts?cursor=${'A'.repeat(401)}` });
+    const app = setup();
+    const atLimit = paddedCursor({ s: 'posts', ...position }, 400);
+    const over = paddedCursor({ s: 'posts', ...position }, 404);
 
+    expect((await app.inject({ method: 'GET', url: `/posts?cursor=${atLimit}` })).statusCode).toBe(200);
+    const res = await app.inject({ method: 'GET', url: `/posts?cursor=${over}` });
     expect(res.statusCode).toBe(400);
     expect(res.json<{ errors: { field: string }[] }>().errors.map((e) => e.field)).toEqual(['cursor']);
   });

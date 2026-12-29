@@ -140,3 +140,81 @@ test('the error can be dismissed', async ({ page, request }) => {
 
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
+
+test.describe('when the action empties or changes the shown list', () => {
+  test('unpublishing the only published post keeps the message and moves focus to the heading', async ({ page }) => {
+    await page.goto('/?status=published');
+
+    await choose(page, 'Hello', 'Unpublish');
+
+    await expect(page.getByText('No posts match these filters.')).toBeVisible();
+    await expect(message(page)).toHaveText('Unpublished "Hello".');
+    await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
+  });
+
+  test('publishing a post that stays in the list returns focus to its menu', async ({ page }) => {
+    await page.goto('/');
+
+    await choose(page, 'Plans', 'Publish');
+
+    await expect(message(page)).toHaveText('Published "Plans".');
+    await expect(menuButton(page, 'Plans')).toBeFocused();
+  });
+
+  test('publishing from Drafts, where the row leaves, moves focus to the heading', async ({ page }) => {
+    await page.goto('/?status=draft');
+
+    await choose(page, 'Plans', 'Publish');
+
+    await expect(row(page, 'Plans')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
+  });
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  async function chooseInSheet(page: Page, name: string, title: string, action: string) {
+    await menuButton(page, name).click();
+    await page.getByRole('dialog', { name: title }).getByRole('button', { name: action }).click();
+  }
+
+  test('a failed publish puts the row back, shows the error and returns focus to the sheet’s button', async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
+    await page.goto('/');
+
+    await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
+
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't publish "Plans". Try again.`);
+    await expect(page.getByRole('list', { name: 'Posts' })).toContainText('Plans');
+    await expect(menuButton(page, 'Plans')).toBeFocused();
+  });
+
+  test('while it waits, the row’s sheet button is disabled', async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+    await page.goto('/');
+
+    await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
+
+    await expect(menuButton(page, 'Plans')).toBeDisabled();
+  });
+
+  test('unpublishing the only published post keeps the message and focuses the heading', async ({ page }) => {
+    await page.goto('/?status=published');
+
+    await chooseInSheet(page, 'Hello', 'Hello', 'Unpublish');
+
+    await expect(message(page)).toHaveText('Unpublished "Hello".');
+    await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
+  });
+
+  test('the error’s Dismiss button has a 44 by 44 px area', async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
+    await page.goto('/');
+    await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
+
+    const box = await page.getByRole('button', { name: 'Dismiss' }).boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  });
+});

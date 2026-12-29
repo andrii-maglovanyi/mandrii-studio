@@ -55,7 +55,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 - [x] 3.1 Set up shadcn. Record `firstLoadUncompressedJsBytes` for `/` from `.next/diagnostics/route-bundle-stats.json` (today 467,207) in the studio README draft. Then:
   - add `@base-ui/react` 1.10.0, `class-variance-authority` 0.7.1, `cn` 0.5.2, `lucide-react` 1.96.0 and `tw-animate-css` 1.5.0 (dev) at exact versions;
   - add the `@/*` alias to `studio/tsconfig.json` and write `studio/components.json`;
-  - import `tw-animate-css` and a vendored `src/app/shadcn.css` (the variants the components use, with a source and MIT header);
+  - import `tw-animate-css` (no copy of shadcn's CSS was needed: Tailwind's built-in variants cover Base UI's attributes, as the class guard below proves);
   - run `npx shadcn@4.24.1 add button badge input table dropdown-menu alert-dialog sheet popover` and revert any `globals.css` rewrite.
 
   Start with the guard test that scans `src/components/ui/` for colour utilities, `var(--…)` and custom variants. It is red until the tokens exist (light and dark, E's slate and orange palette from design.md §7, with the primary moving from blue to orange, plus `ink` and `accent-fill` pairs), and so do the raw-variable aliases and the variants. Update the existing colour assertions in `e2e/styles.test.ts` to the new values. Then make the copied components pass lint and typecheck. Mutation: removing `--color-popover`, or the `data-open` variant, turns the guard red. Verify: `npm audit` shows no new advisory, and the build passes. Note in the studio README how to add and update components.

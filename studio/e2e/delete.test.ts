@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
-import { posts } from './fixtures.ts';
+import { posts, secretDetail } from './fixtures.ts';
 import { actionRequestsSince, recordedRequests } from './requests.ts';
 
 // Delete from the list after a confirmation (upgrade-studio-post-list design.md §6).
@@ -124,4 +124,80 @@ test('Back after a delete doesn’t show the deleted post', async ({ page }) => 
   await expect(page).toHaveURL(/\/$/);
   await expect(row(page, 'Plans')).toHaveCount(1);
   await expect(row(page, 'Hello')).toHaveCount(0);
+});
+
+test('a failed delete shows nothing from the API’s error', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500`);
+  await page.goto('/');
+
+  const dialog = await askToDelete(page, 'Hello');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(secretDetail);
+});
+
+test('deleting the last row moves focus to the new last row', async ({ page }) => {
+  await page.goto('/');
+
+  const dialog = await askToDelete(page, 'the post from 27 December 2026');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page.locator('main tbody tr')).toHaveCount(2);
+  await expect(menuButton(page, 'Hello')).toBeFocused();
+});
+
+test('deleting the only row of a filter keeps the message and focuses the heading', async ({ page }) => {
+  await page.goto('/?status=published');
+
+  const dialog = await askToDelete(page, 'Hello');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page.getByText('No posts match these filters.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+  await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
+});
+
+test('the dialog keeps the post’s name while it closes', async ({ page }) => {
+  await page.goto('/');
+  const titles: string[] = [];
+  await page.exposeFunction('recordTitle', (text: string) => titles.push(text));
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const heading = document.querySelector('[role="alertdialog"] h2');
+      if (heading?.textContent) (window as unknown as { recordTitle: (t: string) => Promise<void> }).recordTitle(heading.textContent).catch(() => undefined);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+
+  const dialog = await askToDelete(page, 'Hello');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(titles.filter((title) => title !== 'Delete "Hello"?')).toEqual([]);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('deleting from the sheet announces it and moves focus to the next row', async ({ page }) => {
+    await page.goto('/');
+
+    await menuButton(page, 'Plans').click();
+    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Plans".');
+    await expect(menuButton(page, 'Hello')).toBeFocused();
+  });
+
+  test('deleting the only row of a filter from the sheet focuses the heading', async ({ page }) => {
+    await page.goto('/?status=published');
+
+    await menuButton(page, 'Hello').click();
+    await page.getByRole('dialog', { name: 'Hello' }).getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+    await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
+  });
 });

@@ -47,7 +47,11 @@ function isValid(query: URLSearchParams, only?: string[]) {
   });
 }
 
-function listPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) {
+/** POST /__list-delay?ms=… holds every GET /studio/posts answer of the main API this long (search races); 0 by default. */
+let listDelayMs = 0;
+
+async function listPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) {
+  if (listDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, listDelayMs));
   if (!isValid(query)) return problem(res, 400, 'Bad Request');
   if (query.get('tag') === failingTag) return problem(res, 500, 'Internal Server Error');
   if (query.get('cursor') === staleCursor) return problem(res, 400, 'Bad Request');
@@ -137,6 +141,10 @@ const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const method = req.method ?? 'GET';
   if (method === 'GET' && url.pathname === '/__requests') return json(res, 200, requests);
+  if (method === 'POST' && url.pathname === '/__list-delay') {
+    listDelayMs = Number(url.searchParams.get('ms') ?? 0);
+    return json(res, 200, {});
+  }
   requests.push({ method, path: url.pathname, query: url.search });
 
   // `/empty/...` is a second API with no posts, so one process serves both scenarios.
@@ -146,7 +154,7 @@ const server = createServer((req, res) => {
   const path = empty ? url.pathname.slice('/empty'.length) : url.pathname;
 
   if (method !== 'GET') return problem(res, 405, 'Method Not Allowed');
-  if (path === '/studio/posts') return listPosts(res, url.searchParams, empty);
+  if (path === '/studio/posts') return void listPosts(res, url.searchParams, empty);
   if (path === '/studio/posts/counts') return countPosts(res, url.searchParams, empty);
   problem(res, 404, 'Not Found');
 });

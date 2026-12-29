@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, ChevronsUpDown, CircleAlert, X } from 'lucide-react';
 import Link from 'next/link';
-import { startTransition, useEffect, useOptimistic, useRef, useState } from 'react';
+import { startTransition, useEffect, useOptimistic, useRef, useState, type ReactNode } from 'react';
 import type { ActionResult } from '../api/posts.ts';
 import {
   AlertDialog,
@@ -86,6 +86,8 @@ const headCell = 'h-9 px-3 text-[0.8125rem] font-semibold text-muted-foreground'
 export interface PostListProps {
   rows: RowView[];
   headers: Record<SortableColumn, HeaderView>;
+  /** What to show when no rows are left, rendered by the server. */
+  empty: ReactNode;
 }
 
 /**
@@ -117,23 +119,28 @@ function menuButtonOf(id: string): HTMLElement | undefined {
   return [...buttons].find((button) => button.offsetParent !== null);
 }
 
-/** Focus a row's menu button, or the page's heading. */
+/** Focus a row's menu button, or the page's heading when that row isn't shown (any more). */
 function moveFocus(target: Exclude<FocusTarget, null>) {
-  if (target === 'heading') document.querySelector<HTMLElement>('main h1')?.focus();
-  else menuButtonOf(target.row)?.focus();
+  const button = target === 'heading' ? undefined : menuButtonOf(target.row);
+  if (button === undefined) document.querySelector<HTMLElement>('main h1')?.focus();
+  else button.focus();
 }
 
-export function PostList({ rows, headers }: Readonly<PostListProps>) {
+export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
   const [shown, change] = useOptimistic(rows, applyChange);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
-  /** The post the delete dialog asks about. */
+  /** The post the delete dialog asks about: kept while the dialog closes, so its title never goes blank. */
   const [confirming, setConfirming] = useState<RowView | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  /** Set when the dialog closes by confirming: the delete moves focus itself. */
+  const confirmed = useRef(false);
 
   function confirmDelete() {
     if (confirming === null) return;
     const row = confirming;
-    setConfirming(null);
+    confirmed.current = true;
+    setDialogOpen(false);
     // Focus goes where the deleted row was: the next row, else the new last one, else the heading.
     const index = shown.findIndex((candidate) => candidate.id === row.id);
     const neighbour = shown[index + 1] ?? shown[index - 1];
@@ -172,7 +179,8 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
     setNotice(null);
     startTransition(async () => {
       change(optimistic);
-      const result = await action(row.id);
+      // A Server Action can also reject (the studio server unreachable): a failure like any other.
+      const result = await action(row.id).catch((): ActionResult => ({ ok: false }));
       startTransition(() => {
         setPending((ids) => {
           const next = new Set(ids);
@@ -196,25 +204,26 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
   const actionsFor = (row: RowView): RowActions => ({
     onToggle: () =>
       row.status === 'draft'
-        ? run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published')
-        : run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished'),
+        ? run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published', { row: row.id })
+        : run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id }),
     // Delete asks first (design.md §6).
-    onDelete: () => setConfirming(row),
+    onDelete: () => {
+      confirmed.current = false;
+      setConfirming(row);
+      setDialogOpen(true);
+    },
     pending: pending.has(row.id),
   });
 
   return (
     <>
       <Feedback notice={notice} busy={pending.size > 0} onDismiss={() => setNotice(null)} />
-      <AlertDialog
-        open={confirming !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(null);
-        }}
-      >
-        {/* Cancel and Escape send focus back to the row's menu. A confirmed delete has cleared
-            `confirming`, and moves focus itself once the list has re-rendered. */}
-        <AlertDialogContent finalFocus={() => (confirming === null ? null : (menuButtonOf(confirming.id) ?? null))}>
+      <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        {/* Cancel and Escape send focus back to the row's menu. A confirmed delete moves focus
+            itself once the list has re-rendered. */}
+        <AlertDialogContent
+          finalFocus={() => (confirmed.current || confirming === null ? null : (menuButtonOf(confirming.id) ?? null))}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {confirming?.name}?</AlertDialogTitle>
             <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>
@@ -227,7 +236,8 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <div className="hidden lg:block">
+      {shown.length === 0 && empty}
+      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:block'}>
         <Table className="table-fixed">
           <TableHeader className="[&_tr]:border-0">
             <TableRow className="hover:bg-transparent">
@@ -295,7 +305,7 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
           </TableBody>
         </Table>
       </div>
-      <ul className="lg:hidden" role="list" aria-label="Posts">
+      <ul className={shown.length === 0 ? 'hidden' : 'lg:hidden'} role="list" aria-label="Posts">
         {shown.map((row) => (
           <li
             key={row.id}
@@ -352,7 +362,7 @@ function Feedback({ notice, busy, onDismiss }: Readonly<{ notice: Notice | null;
         <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive" role="alert">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span className="flex-1">{notice.text}</span>
-          <button className="-m-2.5 grid size-10 cursor-pointer place-items-center" type="button" onClick={onDismiss} aria-label="Dismiss">
+          <button className="-m-3 grid size-11 cursor-pointer place-items-center" type="button" onClick={onDismiss} aria-label="Dismiss">
             <X className="size-4" aria-hidden />
           </button>
         </div>

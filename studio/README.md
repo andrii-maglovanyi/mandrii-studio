@@ -26,8 +26,8 @@ Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.
 
 ## Tests
 
-- **Unit tests** (Vitest, `src/**/*.test.ts`): reading the list's address and building its links (`src/list/query.ts`), the London date format (`src/format/date.ts`), the API call (`src/api/posts.ts`), and the server scripts' `-H 127.0.0.1`.
-- **Page tests** (Playwright, `e2e/`): the production build in Chromium. `playwright.config.ts` starts a fake API (`e2e/fake-api.ts`, port 4020, answering canned pages from `e2e/fixtures.ts`) and four studio servers through `npm run start`: 3200 (posts), 3201 (no posts), 3202 (an API that can't be reached) and 3203 (the fake API's `/actions/` list, which row actions change, with `SITE_URL` set). The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. JavaScript is on; a few tests turn it off to check that links and the search form still work without it.
+- **Unit tests** (Vitest, `src/**/*.test.ts`): reading the list's address and building its links (`src/list/query.ts`), relative and London dates and post names (`src/format/date.ts`), the API calls and row actions (`src/api/posts.ts`), the component classes (`src/components/ui/classes.test.ts`), and the server scripts' `-H 127.0.0.1`.
+- **Page tests** (Playwright, `e2e/`): the production build in Chromium. `playwright.config.ts` starts a fake API (`e2e/fake-api.ts`, port 4020, answering canned pages from `e2e/fixtures.ts`) and four studio servers through `npm run start`: 3200 (posts), 3201 (no posts), 3202 (an API that can't be reached) and 3203 (the fake API's `/actions/` list, which row actions change, with `SITE_URL` set). The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. JavaScript is on; one test turns it off to check that the status links, tag links and paging still work without it.
 
 Install the browser once: `npx playwright install chromium`. To rerun one page test file after a build:
 
@@ -55,7 +55,7 @@ Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com)
 - `src/components/ui/classes.test.ts` builds every class the components use with `globals.css` and fails on any that generates nothing, such as a colour the theme lacks, and on CSS variables nobody defines.
 - The list page's first-load JavaScript (`.next/diagnostics/route-bundle-stats.json`, `firstLoadUncompressedJsBytes` for `/`, uncompressed): 467,207 bytes before upgrade-studio-post-list, 690,518 after it (+223,311: Base UI's menu, dialog, sheet and popover, the icons, and the list's client code).
 
-`e2e/styles.test.ts` guards the styles the studio relies on: 44 px touch targets, link colour and underline, the focus outline, the status, button, select and grey label colours in light and dark, `color-scheme`, the `system-ui` font, the tap highlight, no bullets in the post list, and the page width.
+`e2e/styles.test.ts` guards the styles the studio relies on: 44 px touch targets, link colour and underline, the focus outline, the status badges and status tabs in light and dark, `color-scheme`, the `system-ui` font, the tap highlight, no bullets in the post list, and the page width.
 
 ## Behaviour worth knowing
 

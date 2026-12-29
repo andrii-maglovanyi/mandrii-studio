@@ -50,7 +50,7 @@ function isTagSlug(tag: string) {
 
 const names = ['status', 'tag', 'q', 'sort', 'order', 'cursor'] as const;
 
-/** The five parameters' values, without empty ones; `undefined` if one is repeated. */
+/** The list's parameters' values, without empty ones; `undefined` if one is repeated. */
 function singleValues(params: SearchParams) {
   const values: Partial<Record<(typeof names)[number], string>> = {};
   for (const name of names) {
@@ -65,7 +65,7 @@ function singleValues(params: SearchParams) {
  * Reads the list's parameters from the page's address. Other parameters are ignored and
  * never sent to the API, which would answer 400. A parameter given more than once is
  * invalid, empty values included (`?status=&status=draft`); a single empty value is "not
- * given", because the form's "All" option sends `status=`. The cursor is opaque
+ * given", as a hand-edited or old link may carry `status=`. The cursor is opaque
  * (api/README.md), so only its length is checked; the API answers 400 to a bad one.
  */
 export function readListQuery(params: SearchParams): ReadQuery {

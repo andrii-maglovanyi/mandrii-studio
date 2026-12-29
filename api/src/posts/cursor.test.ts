@@ -62,14 +62,17 @@ describe('cursor', () => {
     ['an empty title', ''],
     ['201 characters', 'x'.repeat(201)],
     ['a NUL character', 'a\u0000b'],
-    ['a time where a title belongs', undefined],
-  ])('rejects %s in title mode', (_name, value) => {
+  ])('rejects %s in title mode', (_name, t) => {
     const scope = 'studio:::title:asc';
-    const t = value === undefined ? '2026-01-05T10:00:00.123456Z' : value;
-    // A time is a fine title; only the other values must fail.
-    const expected = value === undefined ? { value: t, id } : undefined;
 
-    expect(decodeCursor(raw({ s: scope, t, i: id }), scope, { value: 'title' })).toEqual(expected);
+    expect(decodeCursor(raw({ s: scope, t, i: id }), scope, { value: 'title' })).toBeUndefined();
+  });
+
+  it('accepts a title that looks like a time in title mode', () => {
+    const scope = 'studio:::title:asc';
+    const t = '2026-01-05T10:00:00.123456Z';
+
+    expect(decodeCursor(raw({ s: scope, t, i: id }), scope, { value: 'title' })).toEqual({ value: t, id });
   });
 
   it('rejects a title in time mode', () => {

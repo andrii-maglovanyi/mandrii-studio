@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fakeApi } from '../playwright.config.ts';
 import { posts, staleCursor } from './fixtures.ts';
 import { activeTag } from './locators.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
@@ -208,4 +209,45 @@ test('the list shows the search results', async ({ page }) => {
 
   await expect(page.locator('main tbody tr')).toHaveCount(2);
   await expect(page.locator('main tbody tr').first()).toContainText(posts.plans.title);
+});
+
+test.describe('searches while a navigation is in flight', () => {
+  test.afterEach(async ({ request }) => {
+    await request.post(`${fakeApi}/__list-delay?ms=0`);
+  });
+
+  test('typing then deleting a letter during a slow search ends on the field’s text', async ({ page, request }) => {
+    await page.goto('/?q=sea');
+    await request.post(`${fakeApi}/__list-delay?ms=1500`);
+    const before = (await recordedRequests(request)).length;
+
+    await field(page).press('End');
+    await field(page).press('b');
+    await expect.poll(() => listQueriesSince(request, before)).toContain('?q=seab');
+    await field(page).press('Backspace');
+
+    await expect(page).toHaveURL(/\?q=sea$/, { timeout: 10_000 });
+    await expect.poll(() => listQueriesSince(request, before), { timeout: 10_000 }).toContain('?q=sea');
+    await expect(field(page)).toHaveValue('sea');
+    await expect(page).toHaveURL(/\?q=sea$/);
+  });
+
+  test('Back during the pause wins over the pending search', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/');
+    await field(page).fill('sea');
+    await field(page).press('Enter');
+    await expect(page).toHaveURL(/\?q=sea$/);
+    await statusLink(page, 'Drafts').click();
+    await expect(page).toHaveURL(/\?status=draft&q=sea$/);
+
+    await field(page).press('End');
+    await field(page).pressSequentially('x');
+    await page.goBack();
+    await expect(page).toHaveURL(/\?q=sea$/);
+    await page.clock.runFor(1000);
+
+    await expect(page).toHaveURL(/\?q=sea$/);
+    await expect(field(page)).toHaveValue('sea');
+  });
 });

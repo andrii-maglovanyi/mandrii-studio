@@ -357,7 +357,7 @@ Choosing Delete SHALL open a dialog titled with the post's name (`Delete "Hello"
 - **THEN** the row comes back and the page shows an error naming "Hello"
 
 ### Requirement: Row actions show progress and keep focus
-While a row's action is waiting for the API, that row SHALL be marked busy for assistive technology and its menu button disabled; other rows SHALL stay usable. After a deletion succeeds, focus SHALL move to the next row's menu button, or to the "Posts" heading when no row follows. After an action fails, focus SHALL return to the restored row's menu button, or to the "Posts" heading when the post no longer exists.
+A waiting row SHALL be marked busy with its menu button disabled; other rows stay usable. After a delete, focus SHALL move to the next row's menu button, else the new last row's, else the "Posts" heading. After a publish, unpublish or failure, focus SHALL return to the row's menu button, or the heading when the row is no longer shown.
 
 #### Scenario: Row busy
 - **WHEN** the owner chooses Publish for "Plans" and the API takes two seconds to answer
@@ -370,6 +370,18 @@ While a row's action is waiting for the API, that row SHALL be marked busy for a
 #### Scenario: Focus after a failure
 - **WHEN** deleting "Hello" fails
 - **THEN** the "Hello" row is back and focus is on its menu button
+
+#### Scenario: Focus after deleting the last row
+- **WHEN** the owner deletes the last of three rows
+- **THEN** focus is on the menu button of the row that is now last
+
+#### Scenario: Focus when the list empties
+- **WHEN** the owner, on the Published list holding only "Hello", unpublishes or deletes it
+- **THEN** the page says no posts match the filters, the success message is shown and announced, and focus is on the "Posts" heading
+
+#### Scenario: Focus after a publish
+- **WHEN** the owner publishes "Plans" on the list of all posts
+- **THEN** focus is back on the "Plans" row's menu button
 
 ### Requirement: Row action feedback
 Every row action's result SHALL show as one message under the toolbar, announced to screen readers: on success (`Published "Plans".`) for five seconds, on failure naming the post and the action (`Couldn't delete "Hello". Try again.`, or `Couldn't delete the post from 27 December 2026. Try again.` for an untitled post) until the next action or until dismissed. It SHALL NOT show anything from the API's error, and it SHALL stay in view while the list scrolls.
