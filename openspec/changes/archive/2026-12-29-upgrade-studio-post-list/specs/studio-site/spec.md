@@ -431,4 +431,3 @@ In the table every row SHALL have the same height. Its first line SHALL be the t
 #### Scenario: No tags
 - **WHEN** the table shows a post without tags
 - **THEN** its title is centred on the row, in line with its status and dates
-

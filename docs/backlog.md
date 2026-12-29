@@ -15,6 +15,7 @@ Ideas, bugs and improvements noticed outside the current change. One line each (
 - Move to TypeScript 7 when typescript-eslint supports it (needs the TS 7.1 compiler API). Also check `eslint-plugin-sonarjs`: its `typescript` range is `>=5 <6.1.0`, so it blocks TypeScript 6.1 and later until a release widens it.
 - CD, once a host is picked and the API has authentication: build a Docker image of `api/` in CI, publish it (e.g. GHCR), deploy to the host, and add a `production` environment with its secrets.
 - Test coverage report in CI (`@vitest/coverage-v8`, report only at first; a threshold later if it helps).
+- Flaky API time checks: `api/src/posts/publication.test.ts` ("publishes a draft…") and `api/src/posts/posts.test.ts:109` compare a Postgres `now()` timestamp with `Date.now() - 1` from Node. On 2026-12-29 one isolated `npm test` run failed by 1 ms (`…469` against `>= …470`), and the rerun passed. Take the lower bound from the database (`SELECT now()`), or allow a few milliseconds.
 - OpenSpec validation in CI (`openspec validate --all --strict`) once the CLI's `skills` dependency moves to a fixed `tar` (8.0.2+). Until then it pulls in high-severity advisories that fail dependency review.
 - When CI has several jobs that path filters can skip (Go, Python): add a `ci-ok` job that `needs:` all of them, and require only that check in the ruleset.
 - Maybe: actionlint for workflow files. Needs a non-GitHub action or a downloaded binary; the first CI run already catches syntax errors.
