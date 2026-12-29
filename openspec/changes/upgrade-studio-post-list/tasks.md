@@ -58,7 +58,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - import `tw-animate-css` and a vendored `src/app/shadcn.css` (the variants the components use, with a source and MIT header);
   - run `npx shadcn@4.24.1 add button badge input table dropdown-menu alert-dialog select` and revert any `globals.css` rewrite.
 
-  Start with the guard test that scans `src/components/ui/` for colour utilities, `var(--…)` and custom variants. It is red until the tokens (light and dark), the raw-variable aliases and the variants exist. Then make the copied components pass lint and typecheck. Mutation: removing `--color-popover`, or the `data-open` variant, turns the guard red. Verify: `npm audit` shows no new advisory, and the build passes. Note in the studio README how to add and update components.
+  Start with the guard test that scans `src/components/ui/` for colour utilities, `var(--…)` and custom variants. It is red until the tokens exist (light and dark, D's palette from design.md §7, with the primary moving from blue to orange and an `ink` pair added), and so do the raw-variable aliases and the variants. Update the existing colour assertions in `e2e/styles.test.ts` to the new values. Then make the copied components pass lint and typecheck. Mutation: removing `--color-popover`, or the `data-open` variant, turns the guard red. Verify: `npm audit` shows no new advisory, and the build passes. Note in the studio README how to add and update components.
 - [ ] 3.2 Component styles. Start with `e2e/styles.test.ts` cases on a test-only fixture route or the list page once it uses them:
   - the menu, dialog, badge and destructive button colours in light and dark
   - AA contrast for each new text and background pair
@@ -71,9 +71,9 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 - [ ] 4.1 Layout, status tabs and counts. Start with page tests:
   - "Counts for a search", "Counts ignore the status", "Counts fail" and "Two loads"
   - "Keeps the tag", "Defaults" and "Unknown query parameter"
-  - the current tab with `aria-current="page"`
+  - the current status with `aria-current="page"`, at 1280 px in the side panel and at 375 px as a segment button
 
-  They are red against the current page. Teach the fake API `GET /studio/posts/counts`, `q`, `sort=title` and dates relative to each request. Remove the `javaScriptEnabled: false` settings. Build the top bar, the "Posts" heading and the tabs (mockup B, or the sidebar if the owner picked A), request list and counts in parallel, and remove `list-form.tsx`. Update `studio/PRODUCT.md`: Capabilities, and the JavaScript principle as the owner put it. Mutation: passing `status` to the counts turns "Counts ignore the status" red. Run the detector.
+  They are red against the current page. Teach the fake API `GET /studio/posts/counts`, `q`, `sort=title` and dates relative to each request. Remove the `javaScriptEnabled: false` settings. Build the shell from mockup D (`mockups/light.html`): the side panel with statuses and count chips at 1024 px and up, the top bar and segment buttons below it, and the "Posts" heading. Request list and counts in parallel, and remove `list-form.tsx`. Update `studio/PRODUCT.md`: Capabilities, the JavaScript principle as the owner put it, and the look (light, spacious, neutral with one orange accent, both themes). Mutation: passing `status` to the counts turns "Counts ignore the status" red. Run the detector.
 - [ ] 4.2 Table, stacked rows and sorting. Start with page tests:
   - "Laptop width", "Phone row" and "Titles are not links yet"
   - "Sort by title" (`aria-sort` on the `th`, and on no other), "Reverse the current sort" and "Status doesn't sort"

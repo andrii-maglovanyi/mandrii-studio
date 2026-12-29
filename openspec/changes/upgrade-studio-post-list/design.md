@@ -11,7 +11,8 @@ Owner decisions:
 - **Statuses and actions:** counts follow the search; Delete is confirmed in a dialog; row actions are optimistic.
 - **Sorting:** title sort is in this change, status sort isn't.
 - **Left out:** "New post", the title link and the icon rail wait for the editor.
-- **Components:** shadcn/ui on Base UI, with Lucide icons.
+- **Components:** shadcn/ui on Base UI, with Lucide icons; the owner approved the five packages in §1 on 2026-12-29.
+- **Look:** light and spacious (§7, direction D), with both themes.
 
 ## Goals / Non-Goals
 
@@ -174,35 +175,40 @@ Alternatives:
 - Publish or Unpublish;
 - a separator, then Delete in the destructive colour.
 
-### 7. Layout
+### 7. Layout and look
 
-Mockups of both directions used the studio's real tokens, at 1280 and 375 px, in light and dark, with an open menu, the delete dialog, no results and an action error. Screenshots go to the owner with this plan for review.
+**How the direction was chosen.**
+- **Round 1:** two mockups of the studio's current look. A used a sidebar of statuses; B used tabs.
+- **Round 2:** the owner asked for a mix of their two references (slothui's editor and a blog admin), which gave C, with a navy sidebar and a card frame.
+- **Round 3:** the owner added three more references (slothui's editor and report, Fikri's support list and its video). They asked for something lighter and more spacious, with fewer frames but some structure, balanced colours, and both themes. That gave D, the direction this change builds.
 
-- **A, sidebar:** a 13rem muted sidebar with "Mandrii Studio" and the three statuses with counts. Next to it: the heading, the toolbar and the table. Below 1024 px it falls back to B's tabs.
-- **B, tabs (recommended):** a thin top bar with "Mandrii Studio", the "Posts" heading, status tabs with counts under it, the toolbar, then the table. It is the same at every width; on phones the tabs stay, and stacked rows replace the table.
+The mockup sources are in `mockups/`: `index.html` for A and B, `light.html` for D. Each is rendered at 1280 and 375 px, light and dark, in five states: menu open, dialog, no results, action error, and normal.
 
-B is recommended because:
-- three links leave most of A's sidebar empty;
-- B gives the table the full width;
-- one status pattern serves every width, which is one markup and one set of tests;
-- A's sidebar earns its place once the studio has a second section (statistics), the same moment the icon rail does (`docs/backlog.md`).
+**D in one line:** a white page held together by hairlines and whitespace. Neutral ink carries the hierarchy, and one orange accent marks only what is current.
 
-The owner picks during plan review; choosing A changes only task 4.1 and this section.
+**Structure** (from Fikri's list and slothui's sidebar):
+- **Laptop (1024 px and up):** a 15rem side panel in a barely tinted neutral, divided from the page by one hairline. It holds "Mandrii Studio", a small uppercase "Posts" label, and All, Drafts and Published, each with an icon and a count chip. The current status is a white chip with a hairline outline, and its count is ink-filled.
+- **Page:** a bold 30 px "Posts" heading with generous space under it, then the toolbar (search field with a hairline, tag chip), then the table. There is no card, frame or shadow around the list.
+- **Table:** a soft grey rounded header band, then rows divided by hairlines, with 16 px vertical cell padding. The "…" buttons are borderless.
+- **Phone (below 1024 px):** a white top bar with a hairline under it, the heading, the statuses as soft segment buttons (the current one on a light grey fill), the full-width search and sort select, then stacked rows.
+- **Paging:** "Next page" is a quiet outlined button with an arrow, aligned right.
 
-**Details:**
-- **Hierarchy:** the bold `h1` "Posts", then the tabs, with the current one in the foreground colour and a 2 px underline (`aria-current="page"`). Counts are muted numbers beside each label.
-- **Toolbar:** search, 22rem on a laptop and full width on a phone, 44 px tall; the tag chip; on phones the full-width sort select.
-- **Table:**
-  - rows about 64 px tall with 12 px cell padding;
-  - semibold titles (in italics, muted, with the slug for untitled posts) and the tags as small links under them;
-  - small rounded status badges in the existing draft and published colours, with the word as the label and no icon;
-  - dates muted and tabular; header labels muted, with the sorted one in the foreground colour and an arrow, and unsorted sortable headers showing a faint up-down icon;
-  - the "…" button in the last column.
-- **Stacked rows:** title, then badge and "Updated 3 hours ago", then the exact date in small muted text, then tags. The menu button sits at the right, spanning the rows.
+**Colour:**
+- Neutral greys do the work.
+- **Ink** (`#17181a` light, `#ececee` dark) fills the current count chip and the main text.
+- **The one accent is orange,** the deeper shade, for contrast: `#c2410c` on light (5.18:1 on white) and `#fb923c` on dark (7.47:1 on `#111214`). It is used for the focus ring, the sorted column's arrow and links that need to stand out. The reference's bright `#ea580c` fails AA for text (3.56:1).
+- **Tag links** are muted grey with a faint underline, so twenty rows of tags don't compete with the titles.
+- **Status badges:** a soft tint with a coloured dot, amber for Draft and green for Published, labelled in words. No check icons.
+- **Destructive red** only in the menu's Delete and the dialog's Delete button.
+- **Dark theme:** near-black neutrals (`#111214` page, `#151619` panel, `#26282c` hairlines) with the same roles. Each token gets a light and a dark value, and the system setting chooses between them, as today.
+
+**Rejected from the references:** stat cards, maps, avatars, folders and views, "Manage Table", "View Settings", user greeting, plan card, the "Customize" and "Add New" buttons, breadcrumbs, a command search, and C's navy panel and card frame (too heavy for "lighter").
+
+**Mechanics:**
 - **Markup:** table and stacked rows are two markups from the same data. The one not in use is `display: none`, so it's out of the accessibility tree. One `<table>` restyled into blocks loses its table semantics in Safari. Each markup has its own menus, sharing one dialog.
-- **Empty states:** a dashed box with a bold line and its action ("No posts match "sea walk"." / Clear search). The error alert is a tinted bar above the list.
-- **Motion:** the menu, select and dialog fade and scale for 150 ms. With reduced motion they don't animate (§1).
-- **Touch targets:** 44 px below 1024 px, as the spec requires.
+- **Empty and error states:** the empty state is a dashed hairline box with a bold line and an outlined action ("No posts match "sea walk"." / Clear search). The error alert is a softly tinted bar above the list.
+- **Motion:** the menu, select and dialog fade and scale for 150 ms; with reduced motion they don't (§1).
+- **Touch targets:** 44 px below 1024 px.
 
 ### 8. Dates
 
@@ -247,8 +253,8 @@ The relative text and the exact value are computed on the server from one `now` 
 
 1. **Who and when:** the owner at a laptop, later a phone. Operate mode: get a task done fast and trust the post states shown.
 2. **Main task and success:** find a post (search, status, sort) and publish, unpublish or delete it in two clicks, seeing the result at once. Proof is the owner's real posts through the API.
-3. **Direction:** the incumbent studio look (system fonts, one neutral palette, one blue primary, status badges in words), laid out as the mockup the owner picks (§7; B recommended). It keeps the reference's hierarchy (heading, statuses with counts, toolbar, table with sortable headers, "…" per row) and rejects its avatars, check-icon badges, "Manage Table", "View Settings", folders and extra tabs. The table is the focal point.
-4. **Scope:** a production-ready list page and its menu, dialog, select and messages. Unchanged: the 404 and error pages (apart from the new layout around them), the untitled-post look, the London times. Anti-goals: stat cards, avatars, folders, bulk selection, decorative colour, motion beyond the 150 ms fades.
+3. **Direction:** D (§7). It is light and spacious: system fonts, neutral ink, hairlines instead of frames, one orange accent for what is current, and status badges in words. It keeps the references' hierarchy (a side panel of statuses with counts, a bold heading, a toolbar, a table with sortable headers, a "…" per row) and rejects their decoration. The table is the focal point.
+4. **Scope:** a production-ready list page and its menu, dialog, select and messages, plus the studio's palette, which moves from blue to the neutral-and-orange set. Unchanged: the 404 and error pages (apart from the new shell around them), the untitled-post look, the London times. Anti-goals: stat cards, avatars, folders, bulk selection, frames around the list, shadows apart from the menu and dialog, decorative colour, motion beyond the 150 ms fades.
 5. **States and ranges:**
    - 0 to many posts, 20 per page;
    - titles of 1 to 200 characters with long words, Cyrillic and Latin;

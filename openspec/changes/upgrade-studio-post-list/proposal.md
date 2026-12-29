@@ -9,7 +9,7 @@ This change is list management: find, filter, sort, publish, unpublish, delete. 
 ## What Changes
 
 - **API: sort by title.** `GET /studio/posts` accepts `sort=title`, in Ukrainian alphabetical order (Cyrillic before Latin, `г` before `ґ`), with untitled posts last in both orders. A title sort's cursor carries the title, so studio cursors may be up to 2,048 characters. Public list cursors keep their 400-character limit.
-- **Studio layout.** A heading, the statuses (All, Drafts, Published) with their counts, a toolbar with search, and the list. On a laptop it is a table; on a phone, stacked rows. The exact arrangement of the statuses (sidebar or tabs) is chosen from mockups in design.md §7.
+- **Studio layout and look.** Light and spacious, held together by hairlines and whitespace instead of frames. On a laptop, a light side panel lists All, Drafts and Published with counts, next to a bold heading, a toolbar and the table. On a phone, the statuses are segment buttons above stacked rows. Neutral ink with one orange accent replaces today's blue, in light and dark (design.md §7).
 - **Search.** A search field filters the list as the owner types, kept in the address as `q`. A blank search is not sent.
 - **Counts follow the search.** The count beside each status is for the current search and tag, so it matches what choosing that status shows.
 - **Table.** Columns: title (with tags and, for an untitled post, its slug), status badge, updated, created, published, and a "…" menu. Title and the three dates sort from their headers. Status doesn't, because the statuses already filter by it. On phones, a sort select replaces the headers.
@@ -46,4 +46,4 @@ None.
 - `api/`: the studio list sort and its cursor (`api/src/posts/`), `api/openapi.yaml` (`sort` enum, studio `cursor` maxLength), regenerated `packages/api-client`. Public routes and `web/` are unchanged.
 - `studio/`: most of `src/app/`, `src/list/query.ts`, `src/format/date.ts`, `src/api/posts.ts`, new Server Actions, `src/components/ui/` (shadcn), `globals.css` and a vendored subset of shadcn's Tailwind variants, `tsconfig.json` (`@/*` alias), the e2e fake API (it gains state for row actions), `README.md`, `PRODUCT.md`.
 - New studio variable `SITE_URL` (the public site's address, for View on site), set in the documented dev command.
-- New studio packages (design.md §1), which need the owner's approval.
+- New studio packages (design.md §1), approved by the owner.
