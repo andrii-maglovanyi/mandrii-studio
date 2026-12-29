@@ -6,17 +6,22 @@ const light = {
   border: 'rgb(226, 232, 240)',
   link: 'rgb(194, 65, 12)',
   muted: 'rgb(93, 107, 127)',
+  rail: 'rgb(248, 250, 252)',
+  fill: 'rgb(241, 245, 249)',
   button: { bg: 'rgb(194, 65, 12)', text: 'rgb(255, 255, 255)' },
   draft: { bg: 'rgb(255, 247, 230)', text: 'rgb(107, 74, 0)' },
   published: { bg: 'rgb(233, 247, 238)', text: 'rgb(29, 91, 44)' },
 };
+// Dark neutrals are Tailwind's zinc: grey with only a trace of cool.
 const dark = {
-  background: 'rgb(15, 23, 42)',
-  text: 'rgb(226, 232, 240)',
-  border: 'rgb(51, 65, 85)',
+  background: 'rgb(24, 24, 27)',
+  text: 'rgb(228, 228, 231)',
+  border: 'rgb(63, 63, 70)',
   link: 'rgb(251, 146, 60)',
-  muted: 'rgb(148, 163, 184)',
-  button: { bg: 'rgb(251, 146, 60)', text: 'rgb(15, 23, 42)' },
+  muted: 'rgb(161, 161, 170)',
+  rail: 'rgb(15, 15, 17)',
+  fill: 'rgb(39, 39, 42)',
+  button: { bg: 'rgb(251, 146, 60)', text: 'rgb(24, 24, 27)' },
   draft: { bg: 'rgb(51, 41, 15)', text: 'rgb(245, 213, 138)' },
   published: { bg: 'rgb(17, 48, 29)', text: 'rgb(168, 220, 181)' },
 };
@@ -74,6 +79,19 @@ for (const [scheme, colours] of [
       const published = table(page).locator('tbody').getByText('Published', { exact: true }).first();
       await expect(published).toHaveCSS('background-color', colours.published.bg);
       await expect(published).toHaveCSS('color', colours.published.text);
+    });
+
+    test('at 1280 px the rail, the current status fill and the hairlines use the theme neutrals', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/');
+
+      const rail = page.getByRole('navigation', { name: 'Studio' }).locator('xpath=ancestor::div[contains(@class, "bg-rail")][1]');
+      await expect(rail).toHaveCSS('background-color', colours.rail);
+      await expect(rail).toHaveCSS('border-right-color', colours.border);
+      const current = page.locator('aside a[aria-current="page"]');
+      await expect(current).toHaveCSS('background-color', colours.fill);
+      await expect(table(page).locator('thead th').first()).toHaveCSS('background-color', colours.fill);
+      await expect(table(page).locator('tbody tr').first()).toHaveCSS('border-bottom-color', colours.border);
     });
 
     test('the current status tab is underlined in bright orange, the others muted', async ({ page }) => {

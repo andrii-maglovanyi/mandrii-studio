@@ -287,7 +287,7 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
             {shown.map((row) => (
               <TableRow
                 key={row.id}
-                className={`h-17 border-border hover:bg-transparent ${pending.has(row.id) ? 'opacity-55' : ''}`}
+                className={`h-17 border-border hover:bg-muted/60 ${pending.has(row.id) ? 'opacity-55' : ''}`}
                 aria-busy={pending.has(row.id) || undefined}
               >
                 <TableCell className="px-3">
@@ -299,10 +299,13 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
                       </span>
                     )}
                   </div>
-                  {/* Kept when empty, so every row has the same two lines. */}
-                  <div className="mt-1 h-6">
-                    <TagLinks tags={row.tags} />
-                  </div>
+                  {/* Only with tags: without them the title centres on the row, in line with the
+                      other columns. The row's fixed height keeps every row the same. */}
+                  {row.tags.length > 0 && (
+                    <div className="mt-1 h-6">
+                      <TagLinks tags={row.tags} />
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="px-3">
                   <StatusBadge status={row.status} />

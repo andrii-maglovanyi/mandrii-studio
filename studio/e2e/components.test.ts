@@ -82,7 +82,7 @@ async function openMenu(page: Page, name: string) {
 
 const palette = {
   light: { popover: 'rgb(255, 255, 255)', destructive: 'rgb(185, 28, 28)', published: 'rgb(233, 247, 238)' },
-  dark: { popover: 'rgb(30, 41, 59)', destructive: 'rgb(252, 165, 165)', published: 'rgb(17, 48, 29)' },
+  dark: { popover: 'rgb(39, 39, 42)', destructive: 'rgb(252, 165, 165)', published: 'rgb(17, 48, 29)' },
 } as const;
 
 for (const scheme of ['light', 'dark'] as const) {

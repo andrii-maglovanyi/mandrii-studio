@@ -200,7 +200,8 @@ The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.h
 - **Page:** a bold 30 px "Posts" heading with generous space under it, the toolbar (search with a hairline, tag chip), then the table. There is no card, frame or shadow around the list.
 - **Table:** a soft slate rounded header band, then rows of one fixed height (about 68 px) divided by hairlines.
   - The first line is the title, with an ellipsis and the full title in `title`. The DOM keeps the whole text for screen readers.
-  - The second line has up to three muted tag links and a small "+N" button (named "2 more tags"), which opens a `Popover` with the remaining tag links. The line is kept even when empty.
+  - The second line has up to three muted tag links and a small "+N" button (named "2 more tags"), which opens a `Popover` with the remaining tag links. A post without tags has no second line. Its title centres on the row, in line with the other columns, and the row's fixed height keeps every row the same. An empty line kept the title high, out of line with the dates (owner, 2026-12-29).
+  - A row is lightly filled (`muted` at 60%) while the pointer is over it.
   - Cells are vertically centred, and the "…" buttons are borderless.
 - **Phone (below 1024 px), designed for the phone rather than squeezed from the laptop.** It follows the owner's Nova Poshta app reference: few elements, big touch targets, details on demand.
   - **Top of the page:** no bar. The large "Posts" heading, then a row with the search field (filled slate, 44 px) and the sort button showing the current sort in short.
@@ -215,15 +216,15 @@ The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.h
 
 **"New post" (later, with the editor).** On a laptop it goes on the right of the heading row, as a bright orange button. White text on `#ea580c` is 3.56:1, which fails AA for a normal-size label, so that button will use `#c2410c` with white (5.18:1), or the bright orange with a dark label. The editor change decides. On a phone it is the "+" tile in the bottom bar; an icon needs only 3:1. The layout leaves the heading row's right side free for it.
 
-**Colour.** Blue-grey slate does the structure, and one orange does the accent.
+**Colour.** Blue-grey slate does the structure in light, neutral zinc does it in dark, and one orange does the accent.
 - **Light:**
   - page `#ffffff`, rail `#f8fafc`, header band and current fills `#f1f5f9`, hairlines `#e2e8f0`;
   - text `#1e293b`, secondary text `#5d6b7f`: 5.42:1 on white and 4.95:1 on `#f1f5f9`. The earlier `#64748b` measured 4.34:1 on `#f1f5f9`, below AA, for the search placeholder and header text.
-- **Dark:**
-  - page `#0f172a`, rail `#0b1222`, panels, sheets, popovers and header band `#1e293b`;
-  - hairlines and separators `#334155`, so dividers and the sheet's grab handle stay visible on `#1e293b`, where the earlier `#1e293b` border disappeared;
-  - text `#e2e8f0`, secondary text `#94a3b8` (6.96:1 on `#0f172a`).
-- **Bright orange `#ea580c`** fills the current rail tile, behind a white icon, in both themes. An icon needs 3:1, and white on `#ea580c` is 3.56:1. Orange text uses the deeper `#c2410c` in light (5.18:1 on white) and `#fb923c` in dark (7.89:1). That covers the sorted column's arrow, the focus ring and emphasised links. White text on the bright orange would fail AA (3.56:1), so the bright orange never carries text.
+- **Dark:** Tailwind's zinc. The owner chose it over mockup E's slate on 2026-12-29, because slate read as navy across a whole dark page. The three options are in `mockups/rail.html?scheme=dark&palette=slate|grey|zinc`.
+  - page `#18181b`, rail `#0f0f11`, panels, sheets, popovers and header band `#27272a`;
+  - hairlines and separators `#3f3f46`, so dividers and the sheet's grab handle stay visible on `#27272a`;
+  - text `#e4e4e7`, secondary text `#a1a1aa` (6.85:1 on `#18181b`).
+- **Bright orange `#ea580c`** fills the current rail tile, behind a white icon, in both themes. An icon needs 3:1, and white on `#ea580c` is 3.56:1. Orange text uses the deeper `#c2410c` in light (5.18:1 on white) and `#fb923c` in dark (7.83:1 on `#18181b`). That covers the sorted column's arrow, the focus ring and emphasised links. White text on the bright orange would fail AA (3.56:1), so the bright orange never carries text.
 - **Status badges:** a soft tint with a coloured dot, amber for Draft and green for Published, in words. Destructive red only on Delete.
 - **Themes:** every token has a light and a dark value, and the system setting chooses between them, as today. The toggle is roadmap item 2.
 

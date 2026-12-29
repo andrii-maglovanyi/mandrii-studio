@@ -126,6 +126,45 @@ test.describe('the table', () => {
     expect(heights).toHaveLength(3);
     expect(new Set(heights).size).toBe(1);
   });
+
+  test('in a row without tags, the title sits on the same line as the other columns', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    await page.goto('/?tag=rows');
+
+    // The vertical centre of each cell's text, measured from the text itself.
+    const offsets = await table(page)
+      .locator('tbody tr')
+      .evaluateAll((rows) =>
+        rows
+          .filter((row) => row.querySelector('td a[href*="tag="]') === null)
+          .map((row) => {
+            const centre = (node: Element) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const box = range.getBoundingClientRect();
+              return box.top + box.height / 2;
+            };
+            const [titleCell, , updated, created] = [...row.querySelectorAll('td')];
+            // The title's own text (or an untitled post's date), not the whole cell.
+            const title = titleCell!.querySelector('.font-semibold')!;
+            return [centre(updated!) - centre(title), centre(created!) - centre(title)].map((value) => Math.abs(value));
+          }),
+      );
+
+    expect(offsets.length).toBeGreaterThan(0);
+    for (const offset of offsets.flat()) expect(offset).toBeLessThanOrEqual(2);
+  });
+
+  test('a row is lightly filled while the pointer is over it', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    await page.goto('/?tag=rows');
+    const row = table(page).locator('tbody tr').nth(1);
+    await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    await row.hover();
+
+    await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  });
 });
 
 test.describe('sorting from the headers', () => {
