@@ -1,12 +1,16 @@
 import type { StudioPostPage } from '@mandrii/api-client';
 import type { Metadata } from 'next';
+import { X } from 'lucide-react';
 import Link from 'next/link';
 import { studioApi } from '../api/posts.ts';
 import { listHref, readListQuery, type ListQuery, type SearchParams } from '../list/query.ts';
-import { ListForm } from './list-form.tsx';
+import { headerViews, rowView, sortChoiceViews } from '../list/rows.ts';
 import { Message } from './message.tsx';
-import { PageTitle } from './page-title.tsx';
-import { PostRow } from './post-row.tsx';
+import { PageMain, PageTitle } from './page-title.tsx';
+import { PostList } from './post-list.tsx';
+import { SearchField } from './search-field.tsx';
+import { SortSheet } from './sort-sheet.tsx';
+import { StatusPanel, StatusTabs } from './status-nav.tsx';
 
 // The layout's title template applies only to child segments, not to this page beside it.
 export const metadata: Metadata = { title: 'Posts · Mandrii Studio' };
@@ -25,55 +29,67 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
   const read = readListQuery(await searchParams);
   if (read.kind === 'invalid') {
     return (
-      <>
+      <PageMain>
         <PageTitle>Posts</PageTitle>
         <Message>
           This link isn&apos;t valid. <Link href="/">Show all posts</Link>
         </Message>
-      </>
+      </PageMain>
     );
   }
 
   const { query } = read;
-  const result = await studioApi().listPosts(query);
+  // Both from the API at once; either failing gets the error page.
+  const api = studioApi();
+  const [result, counts] = await Promise.all([api.listPosts(query), api.countPosts(query)]);
+  // One time for every relative date on the page (design.md §8).
+  const now = new Date();
 
   return (
     <>
+      <StatusPanel query={query} counts={counts} />
+      <PageMain>
       <PageTitle>Posts</PageTitle>
-      <ListForm query={query} />
-      {query.tag !== undefined && (
-        <p className="mb-4">
-          Tag: <code className="rounded bg-muted px-1">{query.tag}</code>{' '}
-          <Link className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" href={listHref({ ...query, tag: undefined, cursor: undefined })}>Remove tag</Link>
-        </p>
-      )}
+      <StatusTabs query={query} counts={counts} />
+      <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
+        <div className="flex min-w-0 flex-1 gap-2 lg:flex-none">
+          <SearchField query={query} />
+          <SortSheet choices={sortChoiceViews(query)} />
+        </div>
+        {query.tag !== undefined && <TagChip query={query} tag={query.tag} />}
+      </div>
       {result.kind === 'rejected-cursor' ? (
         <Message>
           This page link no longer works.{' '}
           <Link href={listHref({ ...query, cursor: undefined })}>First page</Link>
         </Message>
       ) : (
-        <PostList query={query} page={result.page} />
+        <Posts query={query} page={result.page} now={now} />
       )}
+      </PageMain>
     </>
   );
+}
+
+/** The public site's address for View on site, read when a request runs, trailing slashes dropped. Unset: no View on site. */
+function siteUrl(): string | undefined {
+  let url = process.env.SITE_URL ?? '';
+  while (url.endsWith('/')) url = url.slice(0, -1);
+  return url === '' ? undefined : url;
 }
 
 /** "First page" and "Next page": at least 44 px tall. */
 const pageLink = 'inline-flex min-h-11 items-center';
 
-function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPostPage }>) {
+function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPostPage; now: Date }>) {
   return (
     <>
-      {page.items.length === 0 ? (
-        <EmptyList query={query} />
-      ) : (
-        <ol className="border-t border-border" role="list">
-          {page.items.map((post) => (
-            <PostRow key={post.id} post={post} query={query} />
-          ))}
-        </ol>
-      )}
+      {/* Always mounted, so an action that empties the list keeps its message and focus (design.md §6). */}
+      <PostList
+        rows={page.items.map((post) => rowView(post, query, now, siteUrl()))}
+        headers={headerViews(query)}
+        empty={<EmptyList query={query} />}
+      />
       {(query.cursor !== undefined || page.nextCursor !== null) && (
         <nav className="mt-4 flex flex-wrap justify-between gap-4" aria-label="Pages">
           {query.cursor !== undefined && (
@@ -93,9 +109,37 @@ function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPost
   );
 }
 
+/** The active tag filter, with a control that removes it and keeps the other choices. */
+function TagChip({ query, tag }: Readonly<{ query: ListQuery; tag: string }>) {
+  return (
+    <span
+      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-[0.8125rem] lg:h-8 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5"
+      role="group"
+      aria-label="Tag filter"
+    >
+      Tag: <b>{tag}</b>
+      {/* 44 by 44 px to tap, around a small cross. */}
+      <Link
+        className="-my-1 grid size-11 place-items-center text-muted-foreground hover:text-foreground lg:size-8"
+        href={listHref({ ...query, tag: undefined, cursor: undefined })}
+        aria-label="Remove tag"
+      >
+        <X className="size-3.5" aria-hidden />
+      </Link>
+    </span>
+  );
+}
+
 /** Which empty list this is: a later page, no match for the filters, or no posts at all. */
 function EmptyList({ query }: Readonly<{ query: ListQuery }>) {
   if (query.cursor !== undefined) return <Message>No more posts.</Message>;
+  if (query.q !== undefined) {
+    return (
+      <Message>
+        No posts match &quot;{query.q}&quot;. <Link href={listHref({ ...query, q: undefined, cursor: undefined })}>Clear search</Link>
+      </Message>
+    );
+  }
   if (query.status !== undefined || query.tag !== undefined) {
     return (
       <Message>

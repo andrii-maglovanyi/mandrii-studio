@@ -289,9 +289,9 @@ export type ListStudioPostsData = {
          */
         q?: string;
         /**
-         * The time to sort by; posts never published come last by publishedAt. Default updatedAt.
+         * What to sort by: a time, or the title in Ukrainian alphabetical order (Cyrillic before Latin). Posts never published come last by publishedAt, untitled posts last by title. Default updatedAt.
          */
-        sort?: 'updatedAt' | 'createdAt' | 'publishedAt';
+        sort?: 'updatedAt' | 'createdAt' | 'publishedAt' | 'title';
         /**
          * Newest (desc) or oldest (asc) first. Default desc.
          */

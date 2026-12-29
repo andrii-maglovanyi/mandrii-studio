@@ -27,12 +27,23 @@ const summaryColumns = columns.filter((column): column is Exclude<typeof column,
  * The studio list's sort columns and directions (design.md §3). Only these
  * fixed keys reach the SQL: the request's text never does.
  */
-const studioSortColumns = { updatedAt: 'updated_at', createdAt: 'created_at', publishedAt: 'published_at' } as const;
+const studioSortColumns = { updatedAt: 'updated_at', createdAt: 'created_at', publishedAt: 'published_at', title: 'title' } as const;
 const studioOrders = { desc: { direction: 'desc', after: '<' }, asc: { direction: 'asc', after: '>' } } as const;
 
-/** A sort column as text with all six fractional digits, for the cursor. */
+/**
+ * Titles sort in Ukrainian alphabetical order (design.md §2): Cyrillic before
+ * Latin, `г` before `ґ`, case only breaking ties. ICU's data is the same on
+ * every host, unlike the database's libc locale.
+ */
+const titleCollation = sql.raw('"uk-x-icu"');
+
+/**
+ * The sort value for the cursor: the title itself, or a time as text with all
+ * six fractional digits.
+ */
 function sortValueText(column: string) {
   const ref = sql.ref(`posts.${column}`);
+  if (column === 'title') return sql<string | null>`${ref}`.as('sort_value');
   // Null for a post never published, when sorting by published_at.
   return sql<string | null>`to_char(${ref} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
 }
@@ -232,17 +243,23 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       // Only published_at can be null. Its posts never published come after the
       // dated ones in both orders, so the cursor condition has two cases.
       const ref = sql.ref(columnPath);
-      const nullable = column === 'published_at';
+      // Untitled posts, like posts never published, come last in both orders.
+      const nullable = column === 'published_at' || column === 'title';
+      const orderValue = column === 'title' ? sql`${ref} COLLATE ${titleCollation}` : ref;
       const cmp = sql.raw(comparison);
       if (after?.value != null) {
-        const afterDated = sql<boolean>`(${ref}, posts.id) ${cmp} (${after.value}::timestamptz, ${after.id}::uuid)`;
+        // A title compares in the same collation it sorts in, on both sides, or the
+        // cursor would skip or repeat posts where the orders differ (design.md §2).
+        const afterValue =
+          column === 'title' ? sql`${after.value}::text COLLATE ${titleCollation}` : sql`${after.value}::timestamptz`;
+        const afterDated = sql<boolean>`(${orderValue}, posts.id) ${cmp} (${afterValue}, ${after.id}::uuid)`;
         select = select.where(nullable ? sql<boolean>`(${ref} IS NULL OR ${afterDated})` : afterDated);
       } else if (after) {
         select = select.where(sql<boolean>`(${ref} IS NULL AND posts.id ${cmp} ${after.id}::uuid)`);
       }
       const rows = await select
         .$if(nullable, (q) => q.orderBy(sql`${ref} IS NULL`))
-        .orderBy(column, direction)
+        .orderBy(orderValue, direction)
         .orderBy('id', direction)
         .limit(query.limit + 1)
         .execute();

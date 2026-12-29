@@ -9,14 +9,10 @@ async function expectBackLink(page: Page) {
   await expect(page.getByRole('main').getByRole('link', { name: 'Back to posts' })).toHaveAttribute('href', '/');
 }
 
-test('a post title link gets the 404 page until the post page exists', async ({ page }) => {
-  await page.goto('/');
-  const [res] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith(`/posts/${posts.plans.id}`) && r.request().resourceType() === 'document'),
-    page.getByRole('link', { name: 'Plans' }).click(),
-  ]);
+test('a post page gets the 404 page until the editor exists', async ({ page }) => {
+  const res = await page.goto(`/posts/${posts.plans.id}`);
 
-  expect(res.status()).toBe(404);
+  expect(res?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
   await expectBackLink(page);
 });

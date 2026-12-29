@@ -15,6 +15,7 @@ import {
   StudioPostCountsResponse,
   StudioPostPageResponse,
   StudioPostQuery,
+  studioCursorMaxLength,
   TagsBody,
 } from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
@@ -105,8 +106,13 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
       const limit = query.limit === undefined ? defaultLimit : Number(query.limit);
       let after;
       if (query.cursor !== undefined) {
-        // Only a list sorted by publishedAt can end a page on a post with no date.
-        after = decodeCursor(query.cursor, scope, { nullable: query.sort === 'publishedAt' });
+        // Only a list sorted by publishedAt can end a page on a post with no date;
+        // one sorted by title ends on a title, or on an untitled post.
+        const maxLength = studioCursorMaxLength;
+        after =
+          query.sort === 'title'
+            ? decodeCursor(query.cursor, scope, { value: 'title', maxLength })
+            : decodeCursor(query.cursor, scope, { nullable: query.sort === 'publishedAt', maxLength });
         // The same answer as a cursor the schema rejects (problem.ts).
         if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
       }

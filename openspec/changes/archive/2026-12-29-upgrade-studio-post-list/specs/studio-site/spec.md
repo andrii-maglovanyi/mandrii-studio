@@ -1,0 +1,433 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The post list shows every post
+`/` SHALL show one page of `GET /studio/posts`, in the API's order. For each post it SHALL show its title as text, its status in words ("Draft" or "Published"), its tag names, its dates as "Table on a laptop, stacked rows on a phone" says, and a menu button. A post without a title SHALL show as in "Untitled posts stand out in the list". The page SHALL have one `h1`, "Posts". Drafts and published posts SHALL both appear.
+
+#### Scenario: Drafts and published posts
+- **WHEN** the API lists a draft "Plans" updated on 28 Dec 2026 and a published "Hello" updated on 27 Dec 2026
+- **THEN** `/` responds 200 and shows "Plans" before "Hello", with "Draft" and "Published", their tag names and their dates
+
+#### Scenario: Titles are not links yet
+- **WHEN** the list shows the post "Hello"
+- **THEN** "Hello" is not a link, and no element on the page links to `/posts/{id}`
+
+#### Scenario: API fails
+- **WHEN** the API answers `GET /studio/posts` with 500
+- **THEN** `/` responds 500 with the error page
+
+### Requirement: Dates show London date and time
+Each date SHALL show relative to the time of the request: "just now" under a minute or in the future, then "N minutes ago", "N hours ago" and "N days ago" (singular for 1) up to 7 days, then day, short month name and year (`27 Dec 2026`) in the `Europe/London` time zone, whatever time zone the server runs in. The `<time>` element's `dateTime` SHALL be the API's value unchanged. A post never published SHALL show "Not published" as its publication date.
+
+#### Scenario: Winter time
+- **WHEN** the page is requested at `2027-01-10T12:00:00Z` and a post's `updatedAt` is `2026-12-27T23:30:00.000Z`
+- **THEN** its updated date reads `27 Dec 2026`
+
+#### Scenario: Summer time
+- **WHEN** the page is requested at `2026-07-20T12:00:00Z` and a post's `updatedAt` is `2026-06-30T23:30:00.000Z`
+- **THEN** its updated date reads `1 Jul 2026`
+
+#### Scenario: Hours ago
+- **WHEN** a post's `updatedAt` is three hours before the request
+- **THEN** its updated date reads `3 hours ago`
+
+#### Scenario: Days ago
+- **WHEN** a post was created 6 days, 23 hours and 59 minutes before the request, and another exactly 7 days before
+- **THEN** the first reads `6 days ago` and the second shows its day, month and year
+
+#### Scenario: Sorted by publication date, never published
+- **WHEN** a post's `publishedAt` is null
+- **THEN** its publication date reads `Not published`
+
+### Requirement: Status filter and sort
+All, Drafts and Published SHALL be links, the current one marked: in a status panel from 1280 CSS pixels, as tabs above the toolbar when narrower. Sorting SHALL use the table's headers, or without the table a sort button showing the current sort in short and opening the eight choices. Every choice SHALL keep the search and tag, start from the first page, and send the API only the values that differ from its defaults.
+
+#### Scenario: Drafts, oldest created first
+- **WHEN** the owner, on a page opened with a cursor, follows Drafts, then the Created header twice
+- **THEN** the API receives `status=draft`, `sort=createdAt` and `order=asc`, no `cursor`, and Drafts and the Created header are marked as current
+
+#### Scenario: Keeps the tag
+- **WHEN** the owner, on `/?tag=go&q=sea`, follows Drafts
+- **THEN** the API receives `status=draft`, `tag=go` and `q=sea`
+
+#### Scenario: Sort select on a phone
+- **WHEN** the owner, 375 CSS pixels wide, presses the sort button and chooses "Title, Z to A"
+- **THEN** the API receives `sort=title`, the button reads "Title Z–A" and is named "Sort: Title, Z to A", and the sheet lists eight choices with "Title, Z to A" marked
+
+#### Scenario: Status tabs between laptop widths
+- **WHEN** the list is shown 1100 CSS pixels wide
+- **THEN** the statuses are tabs above the toolbar, the table is shown, and there is no status panel
+
+#### Scenario: Defaults
+- **WHEN** the owner follows All on a list with no search, tag or sort
+- **THEN** the API receives `GET /studio/posts` with no query parameters
+
+#### Scenario: Unknown query parameter
+- **WHEN** the owner opens `/?utm_source=x&status=draft`
+- **THEN** the page shows the drafts, and the API receives `status=draft` and no `utm_source`
+
+### Requirement: Tag filter
+Each tag name shown in the list SHALL be a link to the list filtered by that tag's slug, keeping the status, search, sort and order and starting from the first page. While a tag filter is active, the toolbar SHALL name the tag's slug and offer a control that removes it, keeping the other choices.
+
+#### Scenario: Follow a tag
+- **WHEN** the owner, on a list of drafts searched for "sea", follows the tag "Go" on a post
+- **THEN** the API receives `status=draft`, `q=sea` and `tag=go`, and the toolbar names `go` with a control to remove it
+
+#### Scenario: Remove the tag
+- **WHEN** the owner removes the tag
+- **THEN** the API receives `status=draft` and `q=sea`, and no `tag`
+
+#### Scenario: Tag no post carries
+- **WHEN** the owner opens `/?tag=unused` and the API returns no posts
+- **THEN** the page says no posts match the filters, names `unused` and offers the control that removes it
+
+### Requirement: The list pages forward
+When the API's `nextCursor` is not null, the list SHALL end with a "Next page" link that carries the cursor, URL-encoded, and the current status, tag, search, sort and order. A page opened with a cursor SHALL also have a "First page" link with the same choices and no cursor. On the last page there SHALL be no "Next page" link.
+
+#### Scenario: Next page with filters
+- **WHEN** the first page of drafts searched for "sea" and sorted by title has a `nextCursor` and the owner follows "Next page"
+- **THEN** the API receives that cursor with `status=draft`, `q=sea` and `sort=title`, and the page shows the next posts and a "First page" link
+
+#### Scenario: Last page
+- **WHEN** the API returns `nextCursor: null`
+- **THEN** the page has no "Next page" link
+
+### Requirement: Links with bad values
+When `status`, `tag`, `q`, `sort`, `order` or `cursor` in the page's address is given more than once, when `status`, `tag`, `sort` or `order` has a value the API's contract doesn't allow, or when `cursor` is longer than the API allows, the page SHALL say the link isn't valid, offer a link to all posts and SHALL NOT call the API. A single empty value SHALL count as not given. The cursor is opaque: its characters are left to the API.
+
+#### Scenario: Unknown status
+- **WHEN** the owner opens `/?status=archived`
+- **THEN** the page says the link isn't valid, links to `/`, and the API receives no request
+
+#### Scenario: Repeated parameter
+- **WHEN** the owner opens `/?sort=createdAt&sort=updatedAt` or `/?q=a&q=b`
+- **THEN** the page says the link isn't valid, and the API receives no request
+
+#### Scenario: Empty value
+- **WHEN** the owner opens `/?status=&sort=`
+- **THEN** the page shows the default list, and the API receives no `status` or `sort`
+
+#### Scenario: Repeated with an empty value
+- **WHEN** the owner opens `/?status=&status=draft`
+- **THEN** the page says the link isn't valid, and the API receives no request
+
+### Requirement: Page links the API rejects
+When the API answers 400 to a request with a cursor, the page SHALL say the page link no longer works and offer a "First page" link with the same status, tag, search, sort and order. A 400 to a request without a cursor SHALL get the error page.
+
+#### Scenario: Cursor from another query
+- **WHEN** the owner opens `/?status=draft&q=sea&cursor=stale` and the API answers 400
+- **THEN** the page says the page link no longer works and links to `/?status=draft&q=sea`
+
+### Requirement: Empty lists
+On a first page with no filter, no search and no posts, the list SHALL say there are no posts yet. On a first page with a status or tag filter and no search that matches no post, it SHALL say no posts match the filters and offer a link to all posts. On an empty page opened with a cursor, it SHALL say there are no more posts and offer the "First page" link.
+
+#### Scenario: No posts
+- **WHEN** the API returns no posts for `GET /studio/posts`
+- **THEN** `/` says there are no posts yet, with no "Next page" link
+
+#### Scenario: No match
+- **WHEN** the API returns no posts for `status=published`
+- **THEN** the page says no posts match the filters and links to `/`
+
+#### Scenario: Empty later page
+- **WHEN** the owner opens a page with a cursor and the API returns no posts and `nextCursor: null` (the posts after the previous page were deleted)
+- **THEN** the page says there are no more posts and has a "First page" link
+
+### Requirement: The list is always current
+Every load of the list SHALL request the API anew, and so SHALL every successful row action, for both the list and the counts. The studio SHALL NOT serve an earlier answer, and going Back after a row action SHALL NOT show the list from before it.
+
+#### Scenario: Two loads
+- **WHEN** the owner loads `/` twice
+- **THEN** the API receives two list requests and two count requests
+
+#### Scenario: Back after a delete
+- **WHEN** the owner deletes "Hello", follows a tag, then goes Back
+- **THEN** the list doesn't show "Hello"
+
+#### Scenario: API unreachable
+- **WHEN** the API can't be reached or doesn't answer within 8 seconds
+- **THEN** `/` responds 500 with the error page
+
+### Requirement: 404 and error pages
+An address the studio doesn't have, including `/posts/{id}` until the post page exists, SHALL get status 404 with a page that links to the list. An API failure, an API answer the studio can't use, or a missing API address SHALL get status 500 with an error page that links to the list. Neither page SHALL show anything from the API's error or a stack trace.
+
+#### Scenario: Post link before the editor exists
+- **WHEN** the owner opens `/posts/{id}` for an existing post
+- **THEN** the studio responds 404 with the 404 page
+
+#### Scenario: Error details stay hidden
+- **WHEN** the API answers 500 with a problem `detail`
+- **THEN** the studio's 500 response contains neither that detail nor a stack trace
+
+### Requirement: Untitled posts stand out in the list
+A post without a title SHALL show as its title text its publication date, or its creation date when never published, as day, month name and year (`27 December 2026`) in the `Europe/London` time zone. The text SHALL be in italics and the muted text colour, so it differs from a title by more than colour, and it SHALL be announced starting with "Untitled:". The post's slug SHALL follow it in muted text in the table, and in the post's sheet on a phone.
+
+#### Scenario: Untitled draft
+- **WHEN** the API lists a draft with `title` null, `publishedAt` null, `createdAt` `2026-12-27T23:30:00.000Z` and slug `sea-walk`, and a post titled "Hello"
+- **THEN** the draft's title reads "27 December 2026" in italics and the muted colour, is announced as "Untitled: 27 December 2026", and in the table is followed by `sea-walk`
+- **AND** "Hello" shows upright in the normal title colour, with no "Untitled:" and no slug
+
+#### Scenario: Untitled post once published
+- **WHEN** the API lists a post with `title` null, `createdAt` on 1 January 2027 and `publishedAt` on 5 January 2027
+- **THEN** its title reads "5 January 2027"
+
+#### Scenario: Untitled post on a phone
+- **WHEN** the owner, 375 CSS pixels wide, opens the sheet of the untitled post with slug `sea-walk`
+- **THEN** the sheet shows "27 December 2026" and `sea-walk`
+
+## REMOVED Requirements
+
+### Requirement: The list works without JavaScript and on phones
+**Reason**: The owner's rule is to use plain HTML and CSS where they do the job just as well, and JavaScript freely where it makes the page better. The list's menu, dialog, sheets and search-as-you-type need it.
+**Migration**: The phone-width rule moves to the ADDED requirement "The list fits a phone". The page-test helpers stop turning JavaScript off.
+
+## ADDED Requirements
+
+### Requirement: Table on a laptop, stacked rows on a phone
+At 1024 CSS pixels wide and more, the list SHALL be a table with the columns Title (with the tags under it), Status, Updated, Created and Published, and a menu button per row. Narrower, each post SHALL be a compact row with its title (cut after two lines) or untitled date, its status in words with a coloured dot, the sorted date with its label (Updated when sorted by title), and the menu button.
+
+#### Scenario: Laptop width
+- **WHEN** the list is shown 1024 or 1280 CSS pixels wide
+- **THEN** it is a table whose header cells are Title, Status, Updated, Created and Published, with one row per post, and the page doesn't scroll sideways
+
+#### Scenario: Phone row
+- **WHEN** the list sorted by creation date is shown 375 CSS pixels wide
+- **THEN** a draft created two days ago reads `Draft · Created 2 days ago`, with no tags and no slug, and the page has no table
+
+#### Scenario: Phone row sorted by title
+- **WHEN** the list sorted by title is shown 375 CSS pixels wide
+- **THEN** a published post updated three hours ago reads `Published · Updated 3 hours ago`
+
+### Requirement: The list fits a phone
+At 375 CSS pixels wide the page SHALL NOT scroll sideways and SHALL show every post's title (cut after two lines) or untitled date, its status, its date and its menu button. Every link, button and field SHALL have an interactive area at least 44 by 44 CSS pixels at that width, in the list and in its sheets.
+
+#### Scenario: Phone width
+- **WHEN** the list with a long title, an untitled post with a 100-character slug and several tags is shown 375 CSS pixels wide
+- **THEN** the page is no wider than the screen, and each post's title (at most two lines) or date, status, date and menu button are visible
+
+#### Scenario: Touch targets
+- **WHEN** the list is shown 375 CSS pixels wide with a tag filter active and a next page, and a post's sheet and the sort sheet are opened
+- **THEN** the status tabs, search field, sort button, tag chip's remove control, row menu buttons, paging links, sort choices, the sheet's tag links and its actions each have an interactive area at least 44 by 44 CSS pixels
+
+### Requirement: Exact dates are available everywhere
+Every relative or short date SHALL carry its exact date and 24-hour time in `Europe/London` (`28 Dec 2026, 14:05`) in its accessible text. In the table it SHALL also show on hover; on a phone the post's menu SHALL show the exact updated, created and first published dates.
+
+#### Scenario: Winter time exact
+- **WHEN** a post's `updatedAt` is `2026-12-27T23:30:00.000Z`
+- **THEN** its date's accessible text includes `27 Dec 2026, 23:30`, and hovering it in the table shows the same
+
+#### Scenario: Summer time exact
+- **WHEN** a post's `updatedAt` is `2026-06-30T23:30:00.000Z`
+- **THEN** its date's accessible text includes `1 Jul 2026, 00:30`
+
+#### Scenario: Exact dates on a phone
+- **WHEN** the owner, 375 CSS pixels wide, opens the menu of a published post updated at `2026-12-28T11:05:00.000Z`
+- **THEN** the menu shows `Updated 28 Dec 2026, 11:05` with its created and first published dates
+
+### Requirement: Sortable column headers
+The Title, Updated, Created and Published headers SHALL contain a link that sorts by their column, and the sorted header cell (`th`) SHALL carry `aria-sort` with its order. Following the sorted header SHALL reverse the order; another header SHALL start A to Z for Title and newest first for dates. The Status header SHALL NOT sort.
+
+#### Scenario: Sort by title
+- **WHEN** the owner follows the Title header on the default list
+- **THEN** the API receives `sort=title` and `order=asc`, the Title `th` has `aria-sort="ascending"`, and no other `th` has `aria-sort`
+
+#### Scenario: Reverse the current sort
+- **WHEN** the owner, on the default list, follows the Updated header
+- **THEN** the API receives `order=asc` and no `sort`, and the Updated `th` has `aria-sort="ascending"`
+
+#### Scenario: Status doesn't sort
+- **WHEN** the table is shown
+- **THEN** the Status header contains no link and has no `aria-sort`
+
+### Requirement: Search values in the address
+A `q` in the page's address of only whitespace SHALL count as not given. A `q` over 100 characters, counted by code point as the API counts them, or containing the NUL character SHALL get the message that the link isn't valid, without an API request.
+
+#### Scenario: Blank search
+- **WHEN** the owner opens `/?q=%20%20` or `/?q=%09`
+- **THEN** the page shows the default list, and the API receives no `q`
+
+#### Scenario: Search too long
+- **WHEN** the owner opens the list with a `q` of 101 letters, and then with one of 51 emoji (102 UTF-16 units, 51 code points)
+- **THEN** the first says the link isn't valid with no API request, and the second shows the list for that search
+
+#### Scenario: NUL in the search
+- **WHEN** the owner opens `/?q=a%00b`
+- **THEN** the page says the link isn't valid, and the API receives no request
+
+### Requirement: Search the list
+The toolbar SHALL have a labelled search field showing the current `q`, accepting at most 100 characters. Typing SHALL update the list and the address after a short pause, with `q` trimmed, from the first page, keeping the status, tag, sort and order, and without adding a history entry per keystroke. Enter SHALL search at once. The field SHALL keep its focus and caret while the list updates, and SHALL follow the address on Back and Forward.
+
+#### Scenario: Type a search
+- **WHEN** the owner, on a list of drafts sorted by title, types " sea walk "
+- **THEN** after the pause the address and the API request carry `q=sea walk` with `status=draft` and `sort=title`, and no `cursor`, and the field still has focus with the caret at the end
+
+#### Scenario: Rapid typing
+- **WHEN** the owner types "sea" one key at a time without pausing
+- **THEN** the API receives one list request for `q=sea` and none for `q=s` or `q=se`
+
+#### Scenario: Clear the search
+- **WHEN** the owner empties the search field, or leaves only spaces in it
+- **THEN** the API receives no `q`
+
+#### Scenario: Back and Forward
+- **WHEN** the owner searches for "sea", then follows Drafts, then goes Back and Forward
+- **THEN** the field shows "sea" on both pages
+
+#### Scenario: Navigation during the pause
+- **WHEN** the owner types "sea" and follows Drafts before the pause ends
+- **THEN** the page shows the drafts with no `q` change made by the pending search afterwards
+
+### Requirement: No results names the search
+On a first page with a search that matches no post, the list SHALL say no posts match the search, quoting it, and offer a control that clears the search, keeping the status and tag.
+
+#### Scenario: No match for a search
+- **WHEN** the owner searches for "sea walk" on the drafts and the API returns no posts
+- **THEN** the page says `No posts match "sea walk".`, and clearing the search shows the drafts without `q`
+
+### Requirement: Status counts follow the search
+Beside All, Drafts and Published the page SHALL show how many posts each has, from `GET /studio/posts/counts` with the current `tag` and `q`; All SHALL be drafts plus published. If the counts request fails, the page SHALL get the error page, as for the list.
+
+#### Scenario: Counts for a search
+- **WHEN** the owner searches for "kyiv" and the API counts 1 draft and 2 published posts for it
+- **THEN** the page shows All 3, Drafts 1 and Published 2, and the counts request carried `q=kyiv`
+
+#### Scenario: Counts ignore the status
+- **WHEN** the owner is on `/?status=draft&tag=go`
+- **THEN** the counts request carries `tag=go` and no `status`
+
+#### Scenario: Counts fail
+- **WHEN** the API answers `GET /studio/posts/counts` with 500
+- **THEN** `/` responds 500 with the error page
+
+### Requirement: Row menu
+Each post SHALL have a menu button named after the post ("Actions for Hello", or for an untitled post "Actions for the post from 27 December 2026"). It SHALL offer View on site (published posts only), Publish or Unpublish, and Delete, and work with keyboard and pointer. From 1024 CSS pixels it opens beside the button; narrower, as a bottom sheet that first shows the post's title (and slug when untitled), status, exact dates and tag links.
+
+#### Scenario: Menu of a draft
+- **WHEN** the owner opens the menu of a draft
+- **THEN** it offers Publish and Delete, and no View on site or Unpublish
+
+#### Scenario: Menu of a published post
+- **WHEN** the owner opens the menu of a published post with the keyboard
+- **THEN** it offers View on site, Unpublish and Delete, and Escape closes it with focus back on the button
+
+#### Scenario: Menu on a phone
+- **WHEN** the owner, 375 CSS pixels wide, opens the menu of "Hello" tagged "Go"
+- **THEN** a sheet from the bottom shows "Hello", its status, its exact dates, a "Go" tag link and the actions, and following "Go" shows the list filtered by `tag=go`
+
+### Requirement: View on site
+View on site SHALL open the post on the public site, at `SITE_URL` followed by `/posts/{slug}`, in a new tab. When `SITE_URL` isn't set, the menu SHALL leave the item out.
+
+#### Scenario: Published post
+- **WHEN** `SITE_URL` is `http://127.0.0.1:3001` and the owner chooses View on site for the post with slug `hello`
+- **THEN** a new tab opens `http://127.0.0.1:3001/posts/hello`
+
+#### Scenario: No site address
+- **WHEN** `SITE_URL` isn't set
+- **THEN** no menu offers View on site
+
+### Requirement: Publish and unpublish from the list
+Choosing Publish or Unpublish SHALL change the row's status at once and call the API's publication route for that post. When the API confirms, the list and the counts SHALL be read again and the change shown and announced as in "Row action feedback". A 404 SHALL count as done for Unpublish. For Publish, a 404 SHALL read the list and counts again and say the post no longer exists.
+
+#### Scenario: Publish a draft
+- **WHEN** the owner chooses Publish for the draft "Plans"
+- **THEN** the row shows "Published" before the API answers, the API receives `PUT /studio/posts/{id}/publication`, then the list and counts are requested again and `Published "Plans".` is shown and announced
+
+#### Scenario: Publish fails
+- **WHEN** the owner chooses Publish for "Plans" and the API answers 500
+- **THEN** the row shows "Draft" again and the page shows an error naming "Plans"
+
+#### Scenario: Publish a deleted post
+- **WHEN** the owner chooses Publish for "Plans" and the API answers 404
+- **THEN** the list and counts are requested again, "Plans" is gone from the list, and the page says `"Plans" no longer exists.`
+
+### Requirement: Delete from the list after confirmation
+Choosing Delete SHALL open a dialog titled with the post's name (`Delete "Hello"?`, or `Delete the post from 27 December 2026?` for an untitled post) that says it can't be undone, with Cancel focused and a Delete button. Confirming SHALL remove the row at once and call `DELETE /studio/posts/{id}`; when the API confirms, or answers 404, the list and the counts SHALL be read again and the deletion shown and announced. Cancel or Escape SHALL close the dialog and change nothing.
+
+#### Scenario: Delete a post
+- **WHEN** the owner chooses Delete for "Hello" and confirms
+- **THEN** the row disappears before the API answers, the API receives `DELETE /studio/posts/{id}`, then the list and counts are requested again and `Deleted "Hello".` is shown and announced
+
+#### Scenario: Cancel
+- **WHEN** the owner chooses Delete for "Hello" and presses Cancel or Escape
+- **THEN** the dialog closes, focus returns to the row's menu button, the row stays, and the API receives no delete
+
+#### Scenario: Delete fails
+- **WHEN** the owner confirms deleting "Hello" and the API answers 500 or can't be reached
+- **THEN** the row comes back and the page shows an error naming "Hello"
+
+### Requirement: Row actions show progress and keep focus
+A waiting row SHALL be marked busy with its menu button disabled; other rows stay usable. After a delete, focus SHALL move to the next row's menu button, else the new last row's, else the "Posts" heading. After a publish, unpublish or failure, focus SHALL return to the row's menu button, or the heading when the row is no longer shown.
+
+#### Scenario: Row busy
+- **WHEN** the owner chooses Publish for "Plans" and the API takes two seconds to answer
+- **THEN** during that time the row has `aria-busy="true"`, its menu button is disabled, and another row's menu still opens
+
+#### Scenario: Focus after a delete
+- **WHEN** the owner deletes the first of two rows
+- **THEN** focus is on the remaining row's menu button
+
+#### Scenario: Focus after a failure
+- **WHEN** deleting "Hello" fails
+- **THEN** the "Hello" row is back and focus is on its menu button
+
+#### Scenario: Focus after deleting the last row
+- **WHEN** the owner deletes the last of three rows
+- **THEN** focus is on the menu button of the row that is now last
+
+#### Scenario: Focus when the list empties
+- **WHEN** the owner, on the Published list holding only "Hello", unpublishes or deletes it
+- **THEN** the page says no posts match the filters, the success message is shown and announced, and focus is on the "Posts" heading
+
+#### Scenario: Focus after a publish
+- **WHEN** the owner publishes "Plans" on the list of all posts
+- **THEN** focus is back on the "Plans" row's menu button
+
+### Requirement: Row action feedback
+Every row action's result SHALL show as one message under the toolbar, announced to screen readers: on success (`Published "Plans".`) for five seconds, on failure naming the post and the action (`Couldn't delete "Hello". Try again.`, or `Couldn't delete the post from 27 December 2026. Try again.` for an untitled post) until the next action or until dismissed. It SHALL NOT show anything from the API's error, and it SHALL stay in view while the list scrolls.
+
+#### Scenario: Success stays visible
+- **WHEN** the owner, on the Drafts list, publishes "Plans"
+- **THEN** "Plans" leaves the list and `Published "Plans".` shows under the toolbar for five seconds
+
+#### Scenario: Error details stay hidden
+- **WHEN** a delete fails and the API's problem has a `detail`
+- **THEN** the message names the post and the action and doesn't contain that `detail`
+
+#### Scenario: Untitled post fails
+- **WHEN** unpublishing the untitled post from 27 December 2026 fails
+- **THEN** the message reads `Couldn't unpublish the post from 27 December 2026. Try again.`
+
+### Requirement: Studio navigation
+At 1024 CSS pixels and wider, every studio page SHALL show the studio's sections as links in a vertical rail at the left edge, each with an icon and a label, the current one marked; the studio's mark at its top SHALL NOT be a link. In this change the only section is Posts, at `/`, so narrower screens SHALL show no section navigation; a bottom navigation bar comes with the second section.
+
+#### Scenario: Rail on a laptop
+- **WHEN** `/` is shown 1280 CSS pixels wide
+- **THEN** a navigation landmark at the left holds a "Posts" link to `/` with an icon, marked with `aria-current="page"`, and no other link
+
+#### Scenario: Navigation on the 404 page
+- **WHEN** the owner opens an address the studio doesn't have, 1280 CSS pixels wide
+- **THEN** the 404 page shows the same rail, with no section marked as current
+
+#### Scenario: No navigation bar on a phone
+- **WHEN** `/` is shown 375 CSS pixels wide
+- **THEN** the page has no section navigation and no menu button, and the "Posts" heading is at the top
+
+### Requirement: Table rows have one height
+In the table every row SHALL have the same height. Its first line SHALL be the title, or an untitled post's date and slug, on one line, cut with an ellipsis when it doesn't fit; its second line SHALL show up to three tag links and, for more, a "+N" button that opens the remaining tag links. A post without tags SHALL have no second line, and its title SHALL be centred on the row, in line with the other columns. A cut title SHALL keep its full text in the accessible name and show it on hover.
+
+#### Scenario: Long title
+- **WHEN** a post's title is 200 characters and the table is 1024 CSS pixels wide
+- **THEN** its title shows on one line ending with an ellipsis, its accessible text is the whole title, and hovering it shows the whole title
+
+#### Scenario: Many tags
+- **WHEN** a post has five tags and the owner presses its "+2" button, named "2 more tags"
+- **THEN** a popup lists the other two as links, and following one filters the list by that tag
+
+#### Scenario: Same height
+- **WHEN** the table shows a post with a long title and five tags, a post with no tags, and an untitled post
+- **THEN** the three rows are the same height
+
+#### Scenario: No tags
+- **WHEN** the table shows a post without tags
+- **THEN** its title is centred on the row, in line with its status and dates

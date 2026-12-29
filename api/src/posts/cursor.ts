@@ -10,8 +10,11 @@
 
 import type { DatedPosition, Position } from './store.js';
 
-/** Longer input can't be a cursor: the longest scope, a studio search with a 100-character tag, gives 351. */
-const maxLength = 400;
+/**
+ * Longer input can't be a public cursor. Studio cursors pass their own, larger
+ * limit: a title sort carries the title (schemas.ts, studioCursorMaxLength).
+ */
+const defaultMaxLength = 400;
 const base64url = /^[A-Za-z0-9_-]+$/;
 // Years 0001 to 9999: Postgres rejects year 0000, which JavaScript's Date accepts.
 const timestamp = /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
@@ -31,13 +34,23 @@ function isRealTime(value: string): boolean {
 export interface DecodeOptions {
   /** The list sorts by a time some posts don't have, so `t` may be null. */
   nullable?: boolean;
+  /** The list sorts by title: `t` is a title (1 to 200 characters, no NUL) or null for an untitled post. */
+  value?: 'time' | 'title';
+  /** The longest cursor this list issues. Default 400. */
+  maxLength?: number;
+}
+
+/** A post title as the API stores it: 1 to 200 characters (code points), no NUL. */
+function isTitle(value: string): boolean {
+  const length = [...value].length;
+  return length >= 1 && length <= 200 && !value.includes('\u0000');
 }
 
 /** The position in `cursor`, or undefined when it isn't a cursor of the list named by `scope`. */
 export function decodeCursor(cursor: string, scope: string, options?: { nullable?: false }): DatedPosition | undefined;
 export function decodeCursor(cursor: string, scope: string, options: DecodeOptions): Position | undefined;
 export function decodeCursor(cursor: string, scope: string, options: DecodeOptions = {}): Position | undefined {
-  if (cursor.length > maxLength || !base64url.test(cursor)) return undefined;
+  if (cursor.length > (options.maxLength ?? defaultMaxLength) || !base64url.test(cursor)) return undefined;
   let value: unknown;
   try {
     value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
@@ -50,6 +63,10 @@ export function decodeCursor(cursor: string, scope: string, options: DecodeOptio
   if (Object.keys(fields).length !== 3) return undefined;
   const { s, t, i } = fields;
   if (s !== scope || typeof i !== 'string' || !uuid.test(i)) return undefined;
+  if (options.value === 'title') {
+    if (t === null) return { value: null, id: i };
+    return typeof t === 'string' && isTitle(t) ? { value: t, id: i } : undefined;
+  }
   if (t === null && options.nullable === true) return { value: null, id: i };
   if (typeof t !== 'string' || !timestamp.test(t) || !isRealTime(t)) return undefined;
   return { value: t, id: i };

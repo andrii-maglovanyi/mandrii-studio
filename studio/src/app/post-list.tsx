@@ -1,0 +1,394 @@
+'use client';
+
+import { ArrowDown, ArrowUp, ChevronsUpDown, CircleAlert, X } from 'lucide-react';
+import Link from 'next/link';
+import { startTransition, useEffect, useOptimistic, useRef, useState, type ReactNode } from 'react';
+import type { ActionResult } from '../api/posts.ts';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { deletePost, publishPost, unpublishPost } from './actions.ts';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import type { DateView, HeaderView, RowView, SortableColumn } from '../list/rows.ts';
+import { RowMenu, RowSheet, type RowActions } from './row-menu.tsx';
+import { TagLinks } from './tag-links.tsx';
+
+const statusWords = { draft: 'Draft', published: 'Published' } as const;
+
+/** The status in words, on a soft tint with a coloured dot: never colour alone. */
+function StatusBadge({ status }: Readonly<{ status: RowView['status'] }>) {
+  const tint = status === 'draft' ? 'bg-draft text-draft-foreground' : 'bg-published text-published-foreground';
+  const dot = status === 'draft' ? 'bg-draft-dot' : 'bg-published-dot';
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.25 py-0.5 text-[0.8125rem] font-semibold ${tint}`}>
+      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden />
+      {statusWords[status]}
+    </span>
+  );
+}
+
+/** The title, or an untitled post's date in italics and muted, announced as untitled. */
+function TitleText({ row, className = '' }: Readonly<{ row: RowView; className?: string }>) {
+  if (row.untitled === null) {
+    return (
+      <span className={`font-semibold ${className}`} title={row.title ?? undefined}>
+        {row.title}
+      </span>
+    );
+  }
+  return (
+    <span className={`font-semibold text-muted-foreground italic ${className}`}>
+      <span className="sr-only">Untitled: </span>
+      <time dateTime={row.untitled.iso}>{row.untitled.text}</time>
+    </span>
+  );
+}
+
+/**
+ * A relative date: the exact London time is in its accessible text everywhere, and on
+ * hover as an extra (design.md §8). Making each date focusable for a tooltip would bury
+ * the keyboard path in 60 tab stops.
+ */
+function DateText({ date }: Readonly<{ date: DateView }>) {
+  return (
+    <time dateTime={date.iso} title={date.exact}>
+      {date.text}
+      <span className="sr-only">, {date.exact}</span>
+    </time>
+  );
+}
+
+const columns: readonly { key: SortableColumn | 'status'; label: string }[] = [
+  { key: 'title', label: 'Title' },
+  { key: 'status', label: 'Status' },
+  { key: 'updatedAt', label: 'Updated' },
+  { key: 'createdAt', label: 'Created' },
+  { key: 'publishedAt', label: 'Published' },
+];
+
+const ariaSort = { asc: 'ascending', desc: 'descending' } as const;
+
+function SortIcon({ sorted }: Readonly<{ sorted: HeaderView['sorted'] }>) {
+  if (sorted === null) return <ChevronsUpDown className="size-3.5 opacity-50" aria-hidden />;
+  const Icon = sorted === 'desc' ? ArrowDown : ArrowUp;
+  return <Icon className="size-3.5 text-primary" aria-hidden />;
+}
+
+const headCell = 'h-9 px-3 text-[0.8125rem] font-semibold text-muted-foreground';
+
+export interface PostListProps {
+  rows: RowView[];
+  headers: Record<SortableColumn, HeaderView>;
+  /** What to show when no rows are left, rendered by the server. */
+  empty: ReactNode;
+}
+
+/**
+ * The posts: a table from 1024 px, compact rows below it (design.md §7). Both come
+ * from the same rows; the one not in use is display: none, so it is out of the
+ * accessibility tree. A client component for the row actions to come.
+ */
+type Change = { type: 'status'; id: string; status: RowView['status'] } | { type: 'remove'; id: string };
+
+function applyChange(rows: RowView[], change: Change): RowView[] {
+  if (change.type === 'remove') return rows.filter((row) => row.id !== change.id);
+  return rows.map((row) => (row.id === change.id ? { ...row, status: change.status } : row));
+}
+
+type Notice = { kind: 'status' | 'error'; text: string };
+type FocusTarget = { row: string } | 'heading' | null;
+
+/** "The post from…" at the start of a sentence. */
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** How long a success stays on screen. */
+const successMs = 5000;
+
+/** The visible menu button of a row: the table's or the phone's. */
+function menuButtonOf(id: string): HTMLElement | undefined {
+  const buttons = document.querySelectorAll<HTMLElement>(`[data-row-menu="${id}"]`);
+  return [...buttons].find((button) => button.offsetParent !== null);
+}
+
+/**
+ * A status message that never replaces an error: actions on other rows can finish
+ * after one failed, and the failure must stay shown until dismissed or a new action starts.
+ */
+function unlessError(next: Notice) {
+  return (current: Notice | null): Notice => (current?.kind === 'error' ? current : next);
+}
+
+/** Focus a row's menu button, or the page's heading when that row isn't shown (any more). */
+function moveFocus(target: Exclude<FocusTarget, null>) {
+  const button = target === 'heading' ? undefined : menuButtonOf(target.row);
+  if (button === undefined) document.querySelector<HTMLElement>('main h1')?.focus();
+  else button.focus();
+}
+
+export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
+  const [shown, change] = useOptimistic(rows, applyChange);
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** The post the delete dialog asks about: kept while the dialog closes, so its title never goes blank. */
+  const [confirming, setConfirming] = useState<RowView | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  /** Set when the dialog closes by confirming: the delete moves focus itself. */
+  const confirmed = useRef(false);
+
+  function confirmDelete() {
+    if (confirming === null) return;
+    const row = confirming;
+    confirmed.current = true;
+    setDialogOpen(false);
+    // Focus goes where the deleted row was: the next row, else the new last one, else the heading.
+    const index = shown.findIndex((candidate) => candidate.id === row.id);
+    const neighbour = shown[index + 1] ?? shown[index - 1];
+    run(row, { type: 'remove', id: row.id }, deletePost, 'delete', 'Deleted', neighbour ? { row: neighbour.id } : 'heading');
+  }
+  /** Where focus goes once the result has rendered: set with the result, used after the commit. */
+  const focusTarget = useRef<FocusTarget>(null);
+
+  useEffect(() => {
+    if (notice?.kind !== 'status') return;
+    const timer = setTimeout(() => setNotice(null), successMs);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (focusTarget.current === null) return;
+    moveFocus(focusTarget.current);
+    focusTarget.current = null;
+  });
+
+  /**
+   * Runs a row action (design.md §6): the optimistic change at once, the row busy
+   * until the API answers, then one message. When the transition ends React drops
+   * the optimistic state: after a success the props are the refreshed list, after a
+   * failure the old one, so the row comes back by itself.
+   */
+  function run(
+    row: RowView,
+    optimistic: Change,
+    action: (id: string) => Promise<ActionResult>,
+    verb: string,
+    done: string,
+    focusOnSuccess: FocusTarget = null,
+  ) {
+    setPending((ids) => new Set(ids).add(row.id));
+    setNotice(null);
+    startTransition(async () => {
+      change(optimistic);
+      // A Server Action can also reject (the studio server unreachable): a failure like any other.
+      const result = await action(row.id).catch((): ActionResult => ({ ok: false }));
+      startTransition(() => {
+        setPending((ids) => {
+          const next = new Set(ids);
+          next.delete(row.id);
+          return next;
+        });
+        if (result.ok) {
+          setNotice(unlessError({ kind: 'status', text: `${done} ${row.name}.` }));
+          focusTarget.current = focusOnSuccess;
+        } else if (result.reason === 'gone') {
+          setNotice(unlessError({ kind: 'status', text: `${capitalised(row.name)} no longer exists.` }));
+          focusTarget.current = 'heading';
+        } else {
+          setNotice({ kind: 'error', text: `Couldn't ${verb} ${row.name}. Try again.` });
+          focusTarget.current = { row: row.id };
+        }
+      });
+    });
+  }
+
+  const actionsFor = (row: RowView): RowActions => ({
+    onToggle: () =>
+      row.status === 'draft'
+        ? run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published', { row: row.id })
+        : run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id }),
+    // Delete asks first (design.md §6).
+    onDelete: () => {
+      confirmed.current = false;
+      setConfirming(row);
+      setDialogOpen(true);
+    },
+    pending: pending.has(row.id),
+  });
+
+  return (
+    <>
+      <Feedback notice={notice} busy={pending.size > 0} onDismiss={() => setNotice(null)} />
+      <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        {/* Cancel and Escape send focus back to the row's menu. A confirmed delete moves focus
+            itself once the list has re-rendered. */}
+        <AlertDialogContent
+          // Never null: null makes Base UI focus an element of its own choosing. A row gone
+          // while its dialog was open (a refresh) sends focus to the heading.
+          finalFocus={() =>
+            confirmed.current || confirming === null
+              ? false
+              : (menuButtonOf(confirming.id) ?? document.querySelector<HTMLElement>('main h1') ?? false)
+          }
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {confirming?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {/* 44 by 44 px to tap, below 1024 px. */}
+            <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
+            <Button className="max-lg:h-11 max-lg:px-4" variant="destructive" onClick={confirmDelete}>
+              Delete
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {shown.length === 0 && empty}
+      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:block'}>
+        <Table className="table-fixed">
+          <TableHeader className="[&_tr]:border-0">
+            <TableRow className="hover:bg-transparent">
+              {columns.map(({ key, label }) => {
+                if (key === 'status') {
+                  return (
+                    <TableHead key={key} className={`w-30 bg-muted ${headCell}`}>
+                      {label}
+                    </TableHead>
+                  );
+                }
+                const view = headers[key];
+                return (
+                  <TableHead
+                    key={key}
+                    className={`bg-muted ${headCell} ${key === 'title' ? 'rounded-l-[10px]' : 'w-28'} ${view.sorted === null ? '' : 'text-foreground'}`}
+                    aria-sort={view.sorted === null ? undefined : ariaSort[view.sorted]}
+                  >
+                    <Link className="inline-flex items-center gap-1 text-inherit no-underline" href={view.href}>
+                      {label}
+                      <SortIcon sorted={view.sorted} />
+                    </Link>
+                  </TableHead>
+                );
+              })}
+              <TableHead className={`w-12 rounded-r-[10px] bg-muted ${headCell}`}>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.map((row) => (
+              <TableRow
+                key={row.id}
+                className={`h-17 border-border hover:bg-muted ${pending.has(row.id) ? 'opacity-55' : ''}`}
+                aria-busy={pending.has(row.id) || undefined}
+              >
+                <TableCell className="px-3">
+                  <div className="flex min-w-0 items-baseline gap-1.5">
+                    <TitleText row={row} className="truncate" />
+                    {row.untitled !== null && (
+                      <span className="truncate text-[0.8125rem] text-muted-foreground" title={row.slug}>
+                        {row.slug}
+                      </span>
+                    )}
+                  </div>
+                  {/* Only with tags: without them the title centres on the row, in line with the
+                      other columns. The row's fixed height keeps every row the same. */}
+                  {row.tags.length > 0 && (
+                    <div className="mt-1 h-6">
+                      <TagLinks tags={row.tags} />
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="px-3">
+                  <StatusBadge status={row.status} />
+                </TableCell>
+                <TableCell className="px-3 text-muted-foreground">
+                  <DateText date={row.updated} />
+                </TableCell>
+                <TableCell className="px-3 text-muted-foreground">
+                  <DateText date={row.created} />
+                </TableCell>
+                <TableCell className="px-3 text-muted-foreground">
+                  {row.published === null ? 'Not published' : <DateText date={row.published} />}
+                </TableCell>
+                <TableCell className="px-2 text-right">
+                  <RowMenu row={row} actions={actionsFor(row)} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul className={shown.length === 0 ? 'hidden' : 'lg:hidden'} role="list" aria-label="Posts">
+        {shown.map((row) => (
+          <li
+            key={row.id}
+            className={`grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-b border-border py-3.5 ${pending.has(row.id) ? 'opacity-55' : ''}`}
+            aria-busy={pending.has(row.id) || undefined}
+          >
+            <TitleText row={row} className="line-clamp-2 wrap-anywhere" />
+            <div className="col-start-2 row-span-2 row-start-1 self-center">
+              <RowSheet row={row} actions={actionsFor(row)} />
+            </div>
+            <div className="col-start-1 text-sm text-muted-foreground">
+              <PhoneStatus status={row.status} /> · <span>
+                {row.sorted.label}
+                {row.sorted.date !== null && (
+                  <>
+                    {' '}
+                    <DateText date={row.sorted.date} />
+                  </>
+                )}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** A phone row's status: the word in its colour, after a dot. */
+function PhoneStatus({ status }: Readonly<{ status: RowView['status'] }>) {
+  const colour = status === 'draft' ? 'text-draft-text' : 'text-published-text';
+  const dot = status === 'draft' ? 'bg-draft-dot' : 'bg-published-dot';
+  return (
+    <span className={`inline-flex items-center gap-1.5 font-semibold ${colour}`}>
+      <span className={`size-1.75 rounded-full ${dot}`} aria-hidden />
+      {statusWords[status]}
+    </span>
+  );
+}
+
+/**
+ * One message bar under the toolbar, sticky while the list scrolls (design.md §6): a
+ * success in the polite live region for five seconds, a failure as an alert until
+ * dismissed or the next action. A thin bar shows while an action waits. It never takes focus.
+ */
+function Feedback({ notice, busy, onDismiss }: Readonly<{ notice: Notice | null; busy: boolean; onDismiss: () => void }>) {
+  return (
+    <div className="sticky top-0 z-10 bg-background">
+      <div className={`h-0.5 ${busy ? 'animate-pulse bg-primary' : 'bg-transparent'}`} aria-hidden />
+      <div className={notice?.kind === 'status' ? 'mb-3 rounded-xl bg-muted px-3 py-2.5 text-sm text-foreground' : ''} role="status">
+        {notice?.kind === 'status' ? notice.text : ''}
+      </div>
+      {notice?.kind === 'error' && (
+        <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive" role="alert">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="flex-1">{notice.text}</span>
+          <button className="-m-3 grid size-11 cursor-pointer place-items-center" type="button" onClick={onDismiss} aria-label="Dismiss">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

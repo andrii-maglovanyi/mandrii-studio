@@ -123,10 +123,12 @@ curl -s 'http://127.0.0.1:3000/posts?limit=2&cursor=eyJzIjoicG9zdHMiLC...'
 | `status` | `draft` or `published` (an unpublished post is a draft) | every status |
 | `tag` | a tag slug, such as `go`; a tag no post carries gives an empty list | any tags |
 | `q` | words to find in the title or body, 1 to 100 characters (see below) | no search |
-| `sort` | `updatedAt`, `createdAt` or `publishedAt` | `updatedAt` |
-| `order` | `desc` (newest first) or `asc` | `desc` |
+| `sort` | `updatedAt`, `createdAt`, `publishedAt` or `title` | `updatedAt` |
+| `order` | `desc` (newest first, or Z to A for `title`) or `asc` | `desc` |
 
 - Sorted by `publishedAt`, posts never published come last in both orders. An unpublished post keeps its date.
+- Sorted by `title`, titles follow Ukrainian alphabetical order (Postgres collation `uk-x-icu`): Cyrillic before Latin, `г` before `ґ`, `и` before `і` before `ї`, case only breaking ties. Untitled posts come last in both orders.
+- A studio cursor can be up to 2,048 characters, because a title sort's cursor carries the title. Public list cursors stay within 400.
 - A cursor works only with the same `status`, `tag`, `q`, `sort` and `order` it came from (leaving a parameter out and sending its default are the same; `q` must be the exact same text, so `q=Sea` and `q=sea` don't share cursors). Anything else gets 400 naming `cursor`.
 - A bad value, a parameter sent twice or an unknown parameter gets 400 naming it.
 - A post that exists for the whole walk and isn't changed (tags included), deleted, published or unpublished shows up exactly once. Editing a post moves it to the top of the default order.

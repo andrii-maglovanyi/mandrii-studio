@@ -1,4 +1,4 @@
-import { listStudioPosts, type ListStudioPostsData, type StudioPostPage } from '@mandrii/api-client';
+import { countStudioPosts, deletePost, listStudioPosts, publishPost, unpublishPost, type ListStudioPostsData, type StudioPostCounts, type StudioPostPage } from '@mandrii/api-client';
 import { createClient, createConfig } from '@mandrii/api-client/client';
 import { defaultOrder, defaultSort, type ListQuery } from '../list/query.ts';
 
@@ -13,6 +13,8 @@ export interface StudioApiOptions {
   /** Replaces the 8-second timeout (tests). */
   timeoutMs?: number;
 }
+
+export type ActionResult = { ok: true } | { ok: false; reason?: 'gone' };
 
 export type ListResult = { kind: 'page'; page: StudioPostPage } | { kind: 'rejected-cursor' };
 
@@ -49,6 +51,37 @@ function isPage(data: unknown): data is StudioPostPage {
   return Array.isArray(items) && (nextCursor === null || typeof nextCursor === 'string');
 }
 
+/** Whether a 200's body is the counts: two whole numbers. */
+function isCounts(data: unknown): data is StudioPostCounts {
+  if (typeof data !== 'object' || data === null) return false;
+  const { draft, published } = data as Record<string, unknown>;
+  return Number.isInteger(draft) && Number.isInteger(published);
+}
+
+/** The API's post ids are UUIDs. A Server Action is a public endpoint, so anything else is refused before it reaches the API. */
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Runs one row action: `{ ok: true }` on success, `{ ok: false }` on any failure,
+ * never anything the API wrote. A 404 counts as done for unpublish and delete, and
+ * as gone for publish.
+ */
+async function rowAction(
+  id: string,
+  onNotFound: 'done' | 'gone',
+  call: (options: { path: { id: string } }) => Promise<{ error?: unknown; response?: Response }>,
+): Promise<ActionResult> {
+  if (!uuid.test(id)) return { ok: false };
+  try {
+    const result = await call({ path: { id } });
+    if (result.error === undefined && result.response?.ok === true) return { ok: true };
+    if (result.response?.status === 404) return onNotFound === 'done' ? { ok: true } : { ok: false, reason: 'gone' };
+    return { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
 /**
  * The query for the API: only the values that differ from its defaults, and never
  * `limit`, so the page size is the API's 20 (design.md §3).
@@ -57,6 +90,7 @@ function apiQuery(query: ListQuery): NonNullable<ListStudioPostsData['query']> {
   return {
     ...(query.status && { status: query.status }),
     ...(query.tag && { tag: query.tag }),
+    ...(query.q && { q: query.q }),
     ...(query.sort !== defaultSort && { sort: query.sort }),
     ...(query.order !== defaultOrder && { order: query.order }),
     ...(query.cursor && { cursor: query.cursor }),
@@ -79,6 +113,28 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
   }
 
   return {
+    /** Publish a post. A 404 means it is gone: the list should be read again. */
+    publishPost: (id: string) =>
+      rowAction(id, 'gone', (options) => publishPost({ ...request(), ...options })),
+    /** Turn a post back into a draft. A 404 means it's not there, which is what was asked. */
+    unpublishPost: (id: string) =>
+      rowAction(id, 'done', (options) => unpublishPost({ ...request(), ...options })),
+    /** Delete a post. A 404 means it's already gone, which is what was asked. */
+    deletePost: (id: string) =>
+      rowAction(id, 'done', (options) => deletePost({ ...request(), ...options })),
+
+    /**
+     * How many posts each status has for the list's tag and search, but not its
+     * status: the counts say what each status link would show.
+     */
+    async countPosts(query: ListQuery): Promise<StudioPostCounts> {
+      const counts = { ...(query.tag && { tag: query.tag }), ...(query.q && { q: query.q }) };
+      const result = await countStudioPosts({ ...request(), parseAs: 'json', query: counts });
+      if (result.error !== undefined) throw failure('GET /studio/posts/counts', result);
+      if (isCounts(result.data)) return result.data;
+      throw new Error(`GET /studio/posts/counts failed: 200 with a body that isn't counts`);
+    },
+
     async listPosts(query: ListQuery): Promise<ListResult> {
       // JSON whatever the Content-Type says: an HTML page from a proxy is then an error.
       const result = await listStudioPosts({ ...request(), parseAs: 'json', query: apiQuery(query) });

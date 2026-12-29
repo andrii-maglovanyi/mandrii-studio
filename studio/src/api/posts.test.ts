@@ -32,6 +32,7 @@ function problem(status: number) {
 }
 
 interface Call {
+  method?: string;
   url: string;
   cache: RequestCache | undefined;
   next: unknown;
@@ -40,7 +41,13 @@ interface Call {
 function recordingFetch(respond: () => Response | Promise<Response>) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit & { next?: unknown }) => {
-    calls.push({ url: input instanceof Request ? input.url : String(input), cache: init?.cache, next: init?.next });
+    const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+    calls.push({
+      ...(method !== 'GET' && { method }),
+      url: input instanceof Request ? input.url : String(input),
+      cache: init?.cache,
+      next: init?.next,
+    });
     return respond();
   }) as typeof globalThis.fetch;
   return { calls, fetch };
@@ -78,6 +85,14 @@ describe('listPosts', () => {
       'http://api.test/studio/posts?status=draft&tag=go&sort=createdAt&order=asc&cursor=bmV4dA',
       'http://api.test/studio/posts?status=published',
     ]);
+  });
+
+  it('sends the search, encoded', async () => {
+    const { studio, calls } = api(() => Response.json(page));
+
+    await studio.listPosts({ ...defaults, q: 'sea walk' });
+
+    expect(calls.map((call) => call.url)).toEqual(['http://api.test/studio/posts?q=sea%20walk']);
   });
 
   it('sends a cursor with reserved characters encoded', async () => {
@@ -165,6 +180,45 @@ describe('listPosts', () => {
   });
 });
 
+describe('countPosts', () => {
+  it('returns the counts, asking with only the tag and search, never the status or sort', async () => {
+    const { studio, calls } = api(() => Response.json({ draft: 1, published: 2 }));
+
+    await expect(
+      studio.countPosts({ status: 'draft', tag: 'go', q: 'kyiv', sort: 'title', order: 'asc', cursor: 'bmV4dA' }),
+    ).resolves.toEqual({ draft: 1, published: 2 });
+    expect(calls).toEqual([{ url: 'http://api.test/studio/posts/counts?tag=go&q=kyiv', cache: 'no-store', next: undefined }]);
+  });
+
+  it('asks with no parameters for the default list', async () => {
+    const { studio, calls } = api(() => Response.json({ draft: 0, published: 0 }));
+
+    await studio.countPosts(defaults);
+
+    expect(calls.map((call) => call.url)).toEqual(['http://api.test/studio/posts/counts']);
+  });
+
+  it('throws on a 500 without the problem detail', async () => {
+    const { studio } = api(() => problem(500));
+
+    const error = await rejection(studio.countPosts(defaults));
+
+    expect(error.message).toBe('GET /studio/posts/counts failed: 500');
+    expect(JSON.stringify(error)).not.toContain(secretDetail);
+  });
+
+  it.each([
+    ['a body that is not JSON', () => new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })],
+    ['JSON that is not counts', () => Response.json({ draft: 'one' })],
+  ])('throws on a 200 with %s', async (_name, respond) => {
+    const { studio } = api(respond);
+
+    const error = await rejection(studio.countPosts(defaults));
+
+    expect(error.message).toMatch(/^GET \/studio\/posts\/counts failed: 200/);
+  });
+});
+
 describe('the API address', () => {
   it('throws, naming API_URL, when it is not set', async () => {
     const { fetch, calls } = recordingFetch(() => Response.json(page));
@@ -192,5 +246,58 @@ describe('the timeout', () => {
 
     const error = await rejection(createStudioApi({ baseUrl, fetch: hung, timeoutMs: 50 }).listPosts(defaults));
     expect(error.message).toContain('no response');
+  });
+});
+
+describe('row actions', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const noContent = () => new Response(null, { status: 204 });
+
+  it.each(['not-a-uuid', '../../studio/posts', ''])('refuses the id %j without a request', async (bad) => {
+    const { studio, calls } = api(noContent);
+
+    for (const action of [studio.publishPost, studio.unpublishPost, studio.deletePost]) {
+      await expect(action(bad)).resolves.toEqual({ ok: false });
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it('publishes with PUT on the publication, unpublishes with DELETE on it, deletes with DELETE on the post', async () => {
+    const { studio, calls } = api(noContent);
+
+    await expect(studio.publishPost(id)).resolves.toEqual({ ok: true });
+    await expect(studio.unpublishPost(id)).resolves.toEqual({ ok: true });
+    await expect(studio.deletePost(id)).resolves.toEqual({ ok: true });
+
+    expect(calls.map((call) => [call.method, call.url])).toEqual([
+      ['PUT', `http://api.test/studio/posts/${id}/publication`],
+      ['DELETE', `http://api.test/studio/posts/${id}/publication`],
+      ['DELETE', `http://api.test/studio/posts/${id}`],
+    ]);
+  });
+
+  it('counts a 404 as done for unpublish and delete, and as gone for publish', async () => {
+    const { studio } = api(() => problem(404));
+
+    await expect(studio.unpublishPost(id)).resolves.toEqual({ ok: true });
+    await expect(studio.deletePost(id)).resolves.toEqual({ ok: true });
+    await expect(studio.publishPost(id)).resolves.toEqual({ ok: false, reason: 'gone' });
+  });
+
+  it('fails on a 500, returning nothing from the API', async () => {
+    const { studio } = api(() => problem(500));
+
+    for (const action of [studio.publishPost, studio.unpublishPost, studio.deletePost]) {
+      await expect(action(id)).resolves.toEqual({ ok: false });
+    }
+  });
+
+  it('fails when the API never answers', async () => {
+    const hung = ((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+      })) as typeof globalThis.fetch;
+
+    await expect(createStudioApi({ baseUrl, fetch: hung, timeoutMs: 50 }).deletePost(id)).resolves.toEqual({ ok: false });
   });
 });

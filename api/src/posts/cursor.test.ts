@@ -50,6 +50,35 @@ describe('cursor', () => {
     expect(decodeCursor(encodeCursor(scope, undated), scope, { nullable: true })).toEqual(undated);
   });
 
+  it('a title, or null for an untitled post, comes back unchanged in title mode', () => {
+    const scope = 'studio:::title:asc';
+    for (const value of ['Ґанок і гора: «нотатки»', 'x'.repeat(200), null]) {
+      expect(decodeCursor(encodeCursor(scope, { value, id }), scope, { value: 'title' })).toEqual({ value, id });
+    }
+  });
+
+  it.each([
+    ['a number', 42],
+    ['an empty title', ''],
+    ['201 characters', 'x'.repeat(201)],
+    ['a NUL character', 'a\u0000b'],
+  ])('rejects %s in title mode', (_name, t) => {
+    const scope = 'studio:::title:asc';
+
+    expect(decodeCursor(raw({ s: scope, t, i: id }), scope, { value: 'title' })).toBeUndefined();
+  });
+
+  it('accepts a title that looks like a time in title mode', () => {
+    const scope = 'studio:::title:asc';
+    const t = '2026-01-05T10:00:00.123456Z';
+
+    expect(decodeCursor(raw({ s: scope, t, i: id }), scope, { value: 'title' })).toEqual({ value: t, id });
+  });
+
+  it('rejects a title in time mode', () => {
+    expect(decodeCursor(raw({ s: 'studio:::updatedAt:desc', t: 'Абетка', i: id }), 'studio:::updatedAt:desc')).toBeUndefined();
+  });
+
   it('rejects a null value when the list sorts by a time every post has', () => {
     const cursor = raw({ s: 'posts', t: null, i: id });
 
@@ -72,6 +101,36 @@ describe('cursor', () => {
 
     expect(cursor.length).toBeGreaterThan(400);
     expect(decodeCursor(cursor, scope)).toBeUndefined();
+  });
+
+  /** A well-formed cursor of exactly `length` characters (a multiple of 4): its JSON is padded through the scope. */
+  function cursorOfLength(length: number): { cursor: string; scope: string } {
+    const bytes = (length / 4) * 3;
+    const fixed = JSON.stringify({ s: '', t: 'x', i: id }).length;
+    const scope = 's'.repeat(bytes - fixed);
+    return { cursor: raw({ s: scope, t: 'x', i: id }), scope };
+  }
+
+  it('accepts a 2,048-character cursor with the studio limit, and rejects 2,049', () => {
+    const exact = cursorOfLength(2048);
+    // One more base64url character decodes to the same JSON, so only the length can reject it.
+    const over = `${exact.cursor}A`;
+    expect([exact.cursor.length, over.length]).toEqual([2048, 2049]);
+    expect(decodeCursor(over, exact.scope, { value: 'title', maxLength: 4096 })).toEqual({ value: 'x', id });
+
+    expect(decodeCursor(exact.cursor, exact.scope, { value: 'title', maxLength: 2048 })).toEqual({ value: 'x', id });
+    expect(decodeCursor(over, exact.scope, { value: 'title', maxLength: 2048 })).toBeUndefined();
+    expect(decodeCursor(exact.cursor, exact.scope, { value: 'title' })).toBeUndefined();
+  });
+
+  it('accepts a 400-character cursor by default, and rejects 401', () => {
+    const exact = cursorOfLength(400);
+    const over = `${exact.cursor}A`;
+    expect([exact.cursor.length, over.length]).toEqual([400, 401]);
+    expect(decodeCursor(over, exact.scope, { value: 'title', maxLength: 4096 })).toEqual({ value: 'x', id });
+
+    expect(decodeCursor(exact.cursor, exact.scope, { value: 'title' })).toEqual({ value: 'x', id });
+    expect(decodeCursor(over, exact.scope, { value: 'title' })).toBeUndefined();
   });
 
   it('rejects a cursor from another list', () => {

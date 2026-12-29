@@ -1,29 +1,29 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// The styles that matter for using the studio, checked so a restyle (add-tailwind) can't
-// quietly lose them: touch targets, visible links and focus, the status colours in both
-// themes, and the page width. Colours are the studio's palette values, written out here.
-test.use({ javaScriptEnabled: false });
-
 const light = {
   background: 'rgb(255, 255, 255)',
-  text: 'rgb(28, 29, 31)',
-  border: 'rgb(217, 220, 225)',
-  link: 'rgb(11, 87, 208)',
-  muted: 'rgb(90, 94, 102)',
-  button: { bg: 'rgb(11, 87, 208)', text: 'rgb(255, 255, 255)' },
-  draft: { bg: 'rgb(255, 244, 214)', text: 'rgb(92, 67, 0)' },
-  published: { bg: 'rgb(227, 243, 231)', text: 'rgb(29, 91, 44)' },
+  text: 'rgb(30, 41, 59)',
+  border: 'rgb(226, 232, 240)',
+  link: 'rgb(194, 65, 12)',
+  muted: 'rgb(93, 107, 127)',
+  rail: 'rgb(248, 250, 252)',
+  fill: 'rgb(241, 245, 249)',
+  button: { bg: 'rgb(194, 65, 12)', text: 'rgb(255, 255, 255)' },
+  draft: { bg: 'rgb(255, 247, 230)', text: 'rgb(107, 74, 0)' },
+  published: { bg: 'rgb(233, 247, 238)', text: 'rgb(29, 91, 44)' },
 };
+// Dark neutrals are Tailwind's zinc: grey with only a trace of cool.
 const dark = {
-  background: 'rgb(22, 24, 27)',
-  text: 'rgb(230, 231, 234)',
-  border: 'rgb(54, 58, 65)',
-  link: 'rgb(138, 180, 248)',
-  muted: 'rgb(164, 169, 178)',
-  button: { bg: 'rgb(138, 180, 248)', text: 'rgb(22, 24, 27)' },
-  draft: { bg: 'rgb(61, 48, 0)', text: 'rgb(255, 224, 138)' },
-  published: { bg: 'rgb(22, 58, 33)', text: 'rgb(168, 220, 181)' },
+  background: 'rgb(24, 24, 27)',
+  text: 'rgb(228, 228, 231)',
+  border: 'rgb(63, 63, 70)',
+  link: 'rgb(251, 146, 60)',
+  muted: 'rgb(161, 161, 170)',
+  rail: 'rgb(15, 15, 17)',
+  fill: 'rgb(39, 39, 42)',
+  button: { bg: 'rgb(251, 146, 60)', text: 'rgb(24, 24, 27)' },
+  draft: { bg: 'rgb(51, 41, 15)', text: 'rgb(245, 213, 138)' },
+  published: { bg: 'rgb(17, 48, 29)', text: 'rgb(168, 220, 181)' },
 };
 
 async function expectAtLeast44Tall(target: Locator, name: string) {
@@ -31,27 +31,23 @@ async function expectAtLeast44Tall(target: Locator, name: string) {
   expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
 }
 
-function list(page: Page) {
-  return page.getByRole('main').locator('ol');
+function table(page: Page) {
+  return page.getByRole('main').getByRole('table');
 }
 
 test.describe('at 375 CSS pixels wide', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('every link and control in the list is at least 44 px tall', async ({ page }) => {
-    await page.goto('/?tag=long');
+    await page.goto('/?status=draft&tag=go');
     const main = page.getByRole('main');
-    const first = list(page).locator('> li').first();
 
-    // A one-line title: the long first title wraps to about 94 px whatever its min-height.
-    await expectAtLeast44Tall(list(page).getByRole('link', { name: 'Hello', exact: true }), 'one-line title');
-    await expectAtLeast44Tall(first.getByRole('list', { name: 'Tags' }).getByRole('link').first(), 'tag link');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Remove tag' }), 'Remove tag');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Next page' }), 'Next page');
-    for (const label of ['Status', 'Sort by', 'Order']) {
-      await expectAtLeast44Tall(main.getByLabel(label), label);
+    await expectAtLeast44Tall(main.getByRole('button', { name: /^Sort:/ }), 'sort button');
+    for (const link of await main.getByRole('navigation', { name: 'Status' }).getByRole('link').all()) {
+      await expectAtLeast44Tall(link, 'status tab');
     }
-    await expectAtLeast44Tall(main.getByRole('button', { name: 'Show' }), 'Show');
 
     await page.goto('/?cursor=end');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'First page' }), 'First page');
@@ -69,42 +65,52 @@ for (const [scheme, colours] of [
     test.use({ colorScheme: scheme });
 
     test('the page, links and status words use the theme colours', async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/?status=draft&tag=go');
 
       await expect(page.locator('body')).toHaveCSS('background-color', colours.background);
-      const title = list(page).locator('> li').first().getByRole('link').first();
-      await expect(title).toHaveCSS('color', colours.link);
-      await expect(title).toHaveCSS('text-decoration-line', 'underline');
+      const link = page.getByRole('main').getByRole('link', { name: 'Next page' });
+      await expect(link).toHaveCSS('color', colours.link);
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
 
-      const draft = list(page).getByText('Draft', { exact: true }).first();
+      await page.goto('/');
+      const draft = table(page).locator('tbody').getByText('Draft', { exact: true }).first();
       await expect(draft).toHaveCSS('background-color', colours.draft.bg);
       await expect(draft).toHaveCSS('color', colours.draft.text);
-      const published = list(page).getByText('Published', { exact: true }).first();
+      const published = table(page).locator('tbody').getByText('Published', { exact: true }).first();
       await expect(published).toHaveCSS('background-color', colours.published.bg);
       await expect(published).toHaveCSS('color', colours.published.text);
     });
 
-    test('the form button, its border and the muted labels use the theme colours', async ({ page }) => {
+    test('at 1280 px the rail, the current status fill and the hairlines use the theme neutrals', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/');
-      const main = page.getByRole('main');
 
-      const button = main.getByRole('button', { name: 'Show' });
-      await expect(button).toHaveCSS('background-color', colours.button.bg);
-      await expect(button).toHaveCSS('color', colours.button.text);
-      await expect(button).toHaveCSS('border-top-color', colours.button.bg);
-      await expect(main.getByText('Sort by', { exact: true })).toHaveCSS('color', colours.muted);
+      const rail = page.getByRole('navigation', { name: 'Studio' }).locator('xpath=ancestor::div[contains(@class, "bg-rail")][1]');
+      await expect(rail).toHaveCSS('background-color', colours.rail);
+      await expect(rail).toHaveCSS('border-right-color', colours.border);
+      const current = page.locator('aside a[aria-current="page"]');
+      await expect(current).toHaveCSS('background-color', colours.fill);
+      await expect(table(page).locator('thead th').first()).toHaveCSS('background-color', colours.fill);
+      await expect(table(page).locator('tbody tr').first()).toHaveCSS('border-bottom-color', colours.border);
+    });
 
-      const select = main.getByLabel('Status');
-      await expect(select).toHaveCSS('background-color', colours.background);
-      await expect(select).toHaveCSS('color', colours.text);
-      await expect(select).toHaveCSS('border-top-color', colours.border);
+    test('the current status tab is underlined in bright orange, the others muted', async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto('/?status=draft');
+      const tabs = page.getByRole('navigation', { name: 'Status' });
+
+      const current = tabs.getByRole('link', { name: /^Drafts/ });
+      await expect(current).toHaveCSS('color', colours.text);
+      await expect(current).toHaveCSS('border-bottom-color', 'rgb(234, 88, 12)');
+      await expect(tabs.getByRole('link', { name: /^All/ })).toHaveCSS('color', colours.muted);
     });
 
     test('a link focused from the keyboard has a 2 px outline in the link colour', async ({ page }) => {
       await page.goto('/');
       await page.keyboard.press('Tab');
 
-      const focused = page.getByRole('link', { name: 'Mandrii Studio' });
+      // The rail's Posts link comes first.
+      const focused = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
       await expect(focused).toBeFocused();
       await expect(focused).toHaveCSS('outline-style', 'solid');
       await expect(focused).toHaveCSS('outline-width', '2px');
@@ -136,18 +142,20 @@ test("touch devices show the browser's tap highlight on links and buttons", asyn
   expect(highlight).not.toBe('rgba(0, 0, 0, 0)');
 });
 
-test('the post list shows no bullets', async ({ page }) => {
+test('the phone list shows no bullets', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
+  const list = page.getByRole('main').getByRole('list', { name: 'Posts' });
 
-  await expect(list(page)).toHaveCSS('list-style-type', 'none');
-  await expect(list(page).locator('> li').first()).toHaveCSS('list-style-type', 'none');
+  await expect(list).toHaveCSS('list-style-type', 'none');
+  await expect(list.locator('> li').first()).toHaveCSS('list-style-type', 'none');
 });
 
-test('at 1280 px the page content is 960 px wide and centred', async ({ page }) => {
+test('at 1280 px the page content starts after the 76 px rail and the 240 px status panel', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
   const box = await page.getByRole('main').boundingBox();
-  expect(box?.width).toBe(960);
-  expect(box?.x).toBe(160);
+  expect(box?.x).toBe(316);
+  expect(box?.width).toBe(964);
 });

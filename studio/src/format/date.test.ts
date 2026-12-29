@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, postDate, untitledDate } from './date.ts';
+import { formatDate, formatDateTime, formatRelative, formatShortDate, postDate, postName, untitledDate } from './date.ts';
 
 describe('formatDateTime', () => {
   it('shows London time in winter (GMT)', () => {
@@ -56,7 +56,53 @@ describe('postDate', () => {
     expect(postDate(post, 'publishedAt')).toEqual({ label: 'First published', iso: '2026-12-01T09:00:00.000Z' });
   });
 
+  it('gives the update time when sorted by title', () => {
+    expect(postDate(post, 'title')).toEqual({ label: 'Updated', iso: '2026-12-27T23:30:00.000Z' });
+  });
+
   it('says a never-published post is not published, sorted by publishedAt', () => {
     expect(postDate({ ...post, publishedAt: null }, 'publishedAt')).toEqual({ label: 'Not published' });
+  });
+});
+
+describe('formatRelative', () => {
+  const now = new Date('2026-12-28T12:00:00.000Z');
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+
+  it.each([
+    ['under a minute', ago(59_999), 'just now'],
+    ['a future time', ago(-5 * minute), 'just now'],
+    ['one minute', ago(minute), '1 minute ago'],
+    ['59 minutes', ago(59 * minute + 59_999), '59 minutes ago'],
+    ['one hour', ago(hour), '1 hour ago'],
+    ['23 hours', ago(23 * hour + 59 * minute), '23 hours ago'],
+    ['one day', ago(day), '1 day ago'],
+    ['six days 23:59', ago(7 * day - minute), '6 days ago'],
+    ['exactly seven days', ago(7 * day), '21 Dec 2026'],
+  ])('says %s', (_name, iso, text) => {
+    expect(formatRelative(iso, now)).toBe(text);
+  });
+});
+
+describe('formatShortDate', () => {
+  it('gives the London day in winter (GMT)', () => {
+    expect(formatShortDate('2026-12-27T23:30:00.000Z')).toBe('27 Dec 2026');
+  });
+
+  it('gives the next London day in summer (BST)', () => {
+    expect(formatShortDate('2026-06-30T23:30:00.000Z')).toBe('1 Jul 2026');
+  });
+});
+
+describe('postName', () => {
+  it('quotes the title', () => {
+    expect(postName({ title: 'Hello', createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('"Hello"');
+  });
+
+  it('names an untitled post by its date', () => {
+    expect(postName({ title: null, createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('the post from 27 December 2026');
   });
 });

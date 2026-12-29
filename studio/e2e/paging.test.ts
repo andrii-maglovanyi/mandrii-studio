@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
-test.use({ javaScriptEnabled: false });
-
-const items = 'main ol > li';
+const items = 'main tbody tr';
 
 test('"Next page" carries the cursor and the filters; the next page links to the first', async ({ page, request }) => {
   await page.goto('/?status=draft&sort=createdAt');
@@ -12,7 +10,7 @@ test('"Next page" carries the cursor and the filters; the next page links to the
   await page.getByRole('link', { name: 'Next page' }).click();
   await page.waitForLoadState();
 
-  expect(await listQueriesSince(request, before)).toEqual(['?status=draft&sort=createdAt&cursor=drafts-2']);
+  await expect.poll(() => listQueriesSince(request, before)).toEqual(['?status=draft&sort=createdAt&cursor=drafts-2']);
   await expect(page.locator(items)).toHaveText([/Hello/]);
   await expect(page.getByRole('link', { name: 'First page' })).toHaveAttribute('href', '/?status=draft&sort=createdAt');
 });
@@ -32,6 +30,6 @@ test('a cursor with reserved characters reaches the API exactly', async ({ page,
   await page.getByRole('link', { name: 'Next page' }).click();
   await page.waitForLoadState();
 
-  expect(await listQueriesSince(request, before)).toEqual(['?tag=notes&cursor=a%2Bb%2Fc%3D']);
+  await expect.poll(() => listQueriesSince(request, before)).toEqual(['?tag=notes&cursor=a%2Bb%2Fc%3D']);
   await expect(page.locator(items)).toHaveText([/Zebra/]);
 });
