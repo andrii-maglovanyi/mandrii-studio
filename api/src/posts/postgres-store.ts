@@ -1,4 +1,4 @@
-import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
+import { type Kysely, type RawBuilder, type Selectable, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
 import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostSummary, TagRef } from './store.js';
 
@@ -180,6 +180,37 @@ async function readPublishedPage(
   };
 }
 
+/**
+ * Text as the studio search compares it (design.md §2): one apostrophe, case
+ * folded, NFC. Then stress marks (U+0301 acute, U+0300 grave) are dropped.
+ * After NFC they remain only where no letter-plus-mark character exists, such
+ * as a Cyrillic stressed vowel; é, à and ѐ are already single characters and
+ * keep their marks.
+ */
+function fold(text: RawBuilder<string>): RawBuilder<string> {
+  const folded = sql<string>`normalize(casefold(translate(${text}, '’ʼ', '''''') COLLATE pg_unicode_fast), NFC)`;
+  return sql<string>`translate(${folded}, U&'\\0301\\0300', '')`;
+}
+
+/**
+ * The studio search (design.md §3): every word appears in the post's title or
+ * body. Title and body form one document per post, joined by a newline, which
+ * no word contains. Each word is a bound parameter; none becomes a pattern.
+ *
+ * The document is built in a subquery behind `OFFSET 0`. Without the fence
+ * Postgres flattens the subquery and copies the document's expression into
+ * every word's condition, building it once per word. As a condition, not a
+ * join, it leaves the query builder's tables as they are.
+ */
+function matchesWords(words: string[]) {
+  const document = sql<string>`coalesce(posts.title, '') || E'\n' || posts.body`;
+  // A word of stress marks only folds to '', which strpos finds in every text.
+  // NULLIF turns it into NULL, and a NULL condition matches no post.
+  const conditions = words.map((word) => sql<boolean>`strpos(search.doc, NULLIF(${fold(sql.val(word))}, '')) > 0`);
+  const and = sql` AND `;
+  return sql<boolean>`EXISTS (SELECT FROM (SELECT ${fold(document)} AS doc OFFSET 0) AS search WHERE ${sql.join(conditions, and)})`;
+}
+
 /** Thrown inside the transaction to roll it back: a new tag's name belongs to a tag with another slug. */
 class TagNameTaken extends Error {}
 
@@ -194,9 +225,10 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       const columnPath = `posts.${column}`;
       const { direction, after: comparison } = studioOrders[query.order];
       let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText(column)]);
-      const { after, status, tag } = query;
+      const { after, status, tag, words } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
+      if (words !== undefined) select = select.where(matchesWords(words));
       // Only published_at can be null. Its posts never published come after the
       // dated ones in both orders, so the cursor condition has two cases.
       const ref = sql.ref(columnPath);
@@ -220,6 +252,21 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
         items: items.map(toSummary),
         next: rows.length > query.limit && last ? { value: last.sort_value, id: last.id } : null,
       };
+    },
+
+    async countStudioPosts({ tag, words }) {
+      // The same tag and word conditions as the list, so a count matches what it lists.
+      let select = db.selectFrom('posts');
+      if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
+      if (words !== undefined) select = select.where(matchesWords(words));
+      const rows = await select
+        .select(['posts.status', sql<string>`count(*)`.as('count')])
+        .groupBy('posts.status')
+        .execute();
+      // A status no post has has no row. pg returns a bigint count as a string.
+      const counts = { draft: 0, published: 0 };
+      for (const row of rows) counts[row.status] = Number(row.count);
+      return counts;
     },
 
     async get(id) {

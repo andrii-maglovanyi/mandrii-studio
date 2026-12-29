@@ -58,7 +58,8 @@ describe('cursor', () => {
   });
 
   it('keeps the longest studio cursor within 400 characters', () => {
-    const scope = `studio:published:${'a'.repeat(100)}:publishedAt:desc`;
+    // A 100-character tag and a search, whose SHA-256 in base64url is 43 characters.
+    const scope = `studio:published:${'a'.repeat(100)}:publishedAt:desc:${'h'.repeat(43)}`;
     const cursor = encodeCursor(scope, position);
 
     expect(cursor.length).toBeLessThanOrEqual(400);

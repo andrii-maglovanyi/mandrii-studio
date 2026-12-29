@@ -120,6 +120,8 @@ const publishedPostFields = {
 export const PublishedPostSummaryResponse = Type.Object(publishedPostFields, { additionalProperties: false });
 
 const limitRule = { pattern: '^(?:[1-9][0-9]?|100)$' };
+/** The studio search (design.md §4): a visible character, no NUL, at most 100 characters (Ajv counts code points). */
+const searchRule = { maxLength: 100, pattern: visibleNoNul };
 const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
 
 /**
@@ -132,6 +134,17 @@ const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
 export const PageQuery = Type.Object(
   { limit: Type.Optional(Type.String(limitRule)), cursor: Type.Optional(Type.String(cursorRule)) },
   { additionalProperties: false },
+);
+
+const StudioTagFilter = Type.Optional(
+  Type.String({ ...slugRule, description: 'Only posts with the tag that has this slug. Default: any tags.' }),
+);
+const StudioSearch = Type.Optional(
+  Type.String({
+    ...searchRule,
+    description:
+      'Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case and stress marks. Default: no search.',
+  }),
 );
 
 /**
@@ -147,7 +160,8 @@ export const StudioPostQuery = Type.Object(
       Type.String({ ...cursorRule, description: 'The `nextCursor` of the previous page, with the same filters and sort.' }),
     ),
     status: Type.Optional(Type.Enum(['draft', 'published'], { description: 'Only posts with this status. Default: every status.' })),
-    tag: Type.Optional(Type.String({ ...slugRule, description: 'Only posts with the tag that has this slug. Default: any tags.' })),
+    tag: StudioTagFilter,
+    q: StudioSearch,
     sort: Type.Optional(
       Type.Enum(['updatedAt', 'createdAt', 'publishedAt'], {
         description: 'The time to sort by; posts never published come last by publishedAt. Default updatedAt.',
@@ -157,6 +171,15 @@ export const StudioPostQuery = Type.Object(
   },
   { additionalProperties: false },
 );
+
+/** GET /studio/posts/counts: how many posts have each status (design.md §6). */
+export const StudioPostCountsResponse = Type.Object(
+  { draft: Type.Integer(), published: Type.Integer() },
+  { additionalProperties: false },
+);
+
+/** GET /studio/posts/counts query: the list's `tag` and `q`, with the same rules. */
+export const StudioPostCountsQuery = Type.Object({ tag: StudioTagFilter, q: StudioSearch }, { additionalProperties: false });
 
 /** A page of a public list. `nextCursor` is null on the last page. */
 export const PublishedPostPageResponse = Type.Object(

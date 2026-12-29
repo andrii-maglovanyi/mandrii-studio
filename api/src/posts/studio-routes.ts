@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
 import { operation } from '../openapi/operations.js';
@@ -5,7 +6,17 @@ import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
 import { cursorMessage, type FieldError, sendRejectedProblem } from '../problem.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { parseTagName } from '../tags/names.js';
-import { IdParams, NewPostBody, PostChangesBody, PostResponse, StudioPostPageResponse, StudioPostQuery, TagsBody } from './schemas.js';
+import {
+  IdParams,
+  NewPostBody,
+  PostChangesBody,
+  PostResponse,
+  StudioPostCountsQuery,
+  StudioPostCountsResponse,
+  StudioPostPageResponse,
+  StudioPostQuery,
+  TagsBody,
+} from './schemas.js';
 import type { NewTag, PostStore } from './store.js';
 
 export interface PostRoutesOptions {
@@ -26,9 +37,22 @@ const defaultLimit = 20;
 /**
  * The list a studio cursor belongs to: every option that shapes the list, with
  * defaults filled in, so a cursor only works on the same query (design.md §4).
+ * A search adds the SHA-256 of `q` exactly as sent (add-studio-search-and-counts
+ * design.md §5): it keeps the cursor short, and without `q` the scope, and so
+ * every cursor issued before, is unchanged.
  */
-function studioScope(query: { status?: string; tag?: string; sort: string; order: string }): string {
-  return `studio:${query.status ?? ''}:${query.tag ?? ''}:${query.sort}:${query.order}`;
+function studioScope(query: { status?: string; tag?: string; q?: string; sort: string; order: string }): string {
+  const scope = `studio:${query.status ?? ''}:${query.tag ?? ''}:${query.sort}:${query.order}`;
+  return query.q === undefined ? scope : `${scope}:${createHash('sha256').update(query.q).digest('base64url')}`;
+}
+
+/**
+ * The words of a studio search (design.md §3): `q` split at whitespace, the
+ * same `\s` the schema's pattern uses, each word once. Every word must match
+ * anyway, so a repeat would only add work.
+ */
+function searchWords(q: string): string[] {
+  return [...new Set(q.split(/\s+/).filter((word) => word !== ''))];
 }
 
 /** A post carries at most this many different tags. */
@@ -71,7 +95,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         querystring: StudioPostQuery,
         response: {
           200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse),
-          ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
+          ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `q`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
         },
       },
     },
@@ -87,8 +111,28 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         if (!after) return sendRejectedProblem(reply, 400, 'The querystring is invalid.', [{ field: 'cursor', message: cursorMessage }]);
       }
       const { status, tag, sort, order } = query;
-      const page = await store.listStudioPosts({ limit, after, status, tag, sort, order });
+      const words = query.q === undefined ? undefined : searchWords(query.q);
+      const page = await store.listStudioPosts({ limit, after, status, tag, words, sort, order });
       return { items: page.items, nextCursor: page.next && encodeCursor(scope, page.next) };
+    },
+  );
+
+  // A static path, so Fastify's router tries it before `/posts/:id` (design.md §6).
+  app.get(
+    '/posts/counts',
+    {
+      schema: {
+        ...operation('countStudioPosts', 'studio', 'Count posts per status'),
+        querystring: StudioPostCountsQuery,
+        response: {
+          200: json('How many posts have each status.', StudioPostCountsResponse),
+          ...errors({ 400: 'A bad `tag` or `q`, a repeated or unknown query parameter.' }),
+        },
+      },
+    },
+    async (request) => {
+      const { tag, q } = request.query;
+      return store.countStudioPosts({ tag, words: q === undefined ? undefined : searchWords(q) });
     },
   );
 

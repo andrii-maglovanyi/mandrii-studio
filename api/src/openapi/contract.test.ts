@@ -64,6 +64,7 @@ describe('the OpenAPI document', () => {
         'GET /tags',
         'GET /tags/{slug}/posts',
         'GET /studio/posts',
+        'GET /studio/posts/counts',
         'POST /studio/posts',
         'GET /studio/posts/{id}',
         'PATCH /studio/posts/{id}',
@@ -121,6 +122,16 @@ describe('named components', () => {
     expect(body.content?.['application/json']?.schema).toEqual({ $ref: `#/components/schemas/${name}` });
   });
 
+  it('names the post counts and references them from their response', () => {
+    expect(jsonSchemaOf('get', '/studio/posts/counts', '200')).toEqual({ $ref: '#/components/schemas/StudioPostCounts' });
+    expect(components().StudioPostCounts).toEqual({
+      type: 'object',
+      properties: { draft: { type: 'integer' }, published: { type: 'integer' } },
+      required: ['draft', 'published'],
+      additionalProperties: false,
+    });
+  });
+
   it('keeps path and query parameters expanded', () => {
     const parameters = (method: string, path: string) =>
       (operation(method, path).parameters as { in: string; name: string; schema: unknown }[]).map((p) => ({
@@ -133,11 +144,16 @@ describe('named components', () => {
       { in: 'query', name: 'cursor', isRef: false },
     ]);
     expect(parameters('get', '/studio/posts/{id}')).toEqual([{ in: 'path', name: 'id', isRef: false }]);
+    expect(parameters('get', '/studio/posts/counts')).toEqual([
+      { in: 'query', name: 'tag', isRef: false },
+      { in: 'query', name: 'q', isRef: false },
+    ]);
     expect(parameters('get', '/studio/posts')).toEqual([
       { in: 'query', name: 'limit', isRef: false },
       { in: 'query', name: 'cursor', isRef: false },
       { in: 'query', name: 'status', isRef: false },
       { in: 'query', name: 'tag', isRef: false },
+      { in: 'query', name: 'q', isRef: false },
       { in: 'query', name: 'sort', isRef: false },
       { in: 'query', name: 'order', isRef: false },
     ]);
@@ -150,6 +166,7 @@ describe('named components', () => {
     expect(described.limit).toContain('Default 20');
     expect(described.status).toContain('Default: every status');
     expect(described.tag).toContain('Default: any tags');
+    expect(described.q).toContain('Default: no search');
     expect(described.sort).toContain('Default updatedAt');
     expect(described.order).toContain('Default desc');
   });
@@ -191,6 +208,7 @@ describe('named components', () => {
       'PostSummary',
       'Problem',
       'PublicPost',
+      'StudioPostCounts',
       'StudioPostPage',
       'StudioPostSummary',
       'Tag',
@@ -279,6 +297,10 @@ describe('error responses', () => {
     expect(problemSchemaOf('get', '/studio/posts', '400')).toEqual(problemRef);
   });
 
+  it('documents 400 for bad filters on the post counts', () => {
+    expect(problemSchemaOf('get', '/studio/posts/counts', '400')).toEqual(problemRef);
+  });
+
   it('documents the contact form errors, with Retry-After on 429', () => {
     for (const status of ['400', '413', '415', '429', '503']) {
       expect(problemSchemaOf('post', '/contact', status), status).toEqual(problemRef);
@@ -348,6 +370,7 @@ describe('operation names', () => {
     ['get', '/tags', 'listTags', 'public'],
     ['get', '/tags/{slug}/posts', 'listPostsWithTag', 'public'],
     ['get', '/studio/posts', 'listStudioPosts', 'studio'],
+    ['get', '/studio/posts/counts', 'countStudioPosts', 'studio'],
     ['post', '/studio/posts', 'createPost', 'studio'],
     ['get', '/studio/posts/{id}', 'getStudioPost', 'studio'],
     ['patch', '/studio/posts/{id}', 'updatePost', 'studio'],

@@ -37,6 +37,11 @@ export type StudioPostPage = {
     nextCursor: string | null;
 };
 
+export type StudioPostCounts = {
+    draft: number;
+    published: number;
+};
+
 export type PostSummary = {
     slug: string;
     title: string | null;
@@ -280,6 +285,10 @@ export type ListStudioPostsData = {
          */
         tag?: string;
         /**
+         * Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case and stress marks. Default: no search.
+         */
+        q?: string;
+        /**
          * The time to sort by; posts never published come last by publishedAt. Default updatedAt.
          */
         sort?: 'updatedAt' | 'createdAt' | 'publishedAt';
@@ -293,7 +302,7 @@ export type ListStudioPostsData = {
 
 export type ListStudioPostsErrors = {
     /**
-     * A bad `limit`, `cursor`, `status`, `tag`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.
+     * A bad `limit`, `cursor`, `status`, `tag`, `q`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.
      */
     400: Problem;
     /**
@@ -353,6 +362,44 @@ export type CreatePostResponses = {
 };
 
 export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
+
+export type CountStudioPostsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only posts with the tag that has this slug. Default: any tags.
+         */
+        tag?: string;
+        /**
+         * Words to find in the title or body, 1 to 100 characters. Every word must appear, as part of a word or a whole one, ignoring case and stress marks. Default: no search.
+         */
+        q?: string;
+    };
+    url: '/studio/posts/counts';
+};
+
+export type CountStudioPostsErrors = {
+    /**
+     * A bad `tag` or `q`, a repeated or unknown query parameter.
+     */
+    400: Problem;
+    /**
+     * Any other error, such as 500 when the server fails.
+     */
+    default: Problem;
+};
+
+export type CountStudioPostsError = CountStudioPostsErrors[keyof CountStudioPostsErrors];
+
+export type CountStudioPostsResponses = {
+    /**
+     * How many posts have each status.
+     */
+    200: StudioPostCounts;
+};
+
+export type CountStudioPostsResponse = CountStudioPostsResponses[keyof CountStudioPostsResponses];
 
 export type DeletePostData = {
     body?: never;
