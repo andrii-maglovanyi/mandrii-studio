@@ -134,7 +134,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - "Error details stay hidden" and "Untitled post fails"
 
   They are red first. Implement `useOptimistic`, the pending set and the sticky message bar (success for five seconds, failures until dismissed). Mutations: skipping `refresh()` on `gone` turns "Publish a deleted post" red, and not disabling a pending row's menu turns "Row busy" red. Run the detector.
-- [ ] 5.4 Delete. Start with page tests on 3203:
+- [x] 5.4 Delete. Start with page tests on 3203:
   - "Delete a post" (gone during the delay, `DELETE` sent, refreshed, announced)
   - "Cancel" (button and Escape, focus back, no `DELETE`)
   - "Delete fails" (500, and no answer within the timeout)

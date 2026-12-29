@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
+import { posts } from './fixtures.ts';
+import { actionRequestsSince, recordedRequests } from './requests.ts';
+
+// Delete from the list after a confirmation (upgrade-studio-post-list design.md §6).
+// The actions API starts as Plans (draft), Hello (published) and the untitled draft.
+test.use({ baseURL: servers.actions });
+test.beforeEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__reset`);
+});
+
+function row(page: Page, title: string) {
+  return page.locator('main tbody tr').filter({ hasText: title });
+}
+
+function menuButton(page: Page, name: string) {
+  return page.getByRole('button', { name: `Actions for ${name}` }).filter({ visible: true });
+}
+
+async function askToDelete(page: Page, name: string) {
+  await menuButton(page, name).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  return page.getByRole('alertdialog');
+}
+
+test('the dialog names the post, says it can’t be undone, and starts on Cancel', async ({ page }) => {
+  await page.goto('/');
+
+  const dialog = await askToDelete(page, 'Hello');
+
+  await expect(dialog.getByRole('heading')).toHaveText('Delete "Hello"?');
+  await expect(dialog).toContainText("This can't be undone.");
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+});
+
+test('an untitled post’s dialog names it by its date', async ({ page }) => {
+  await page.goto('/');
+
+  const dialog = await askToDelete(page, 'the post from 27 December 2026');
+
+  await expect(dialog.getByRole('heading')).toHaveText('Delete the post from 27 December 2026?');
+});
+
+test('confirming removes the row at once, deletes it, reads the list again and says so', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await page.goto('/');
+  const before = (await recordedRequests(request)).length;
+
+  const dialog = await askToDelete(page, 'Hello');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(row(page, 'Hello')).toHaveCount(0);
+  expect(await actionRequestsSince(request, before)).not.toContain('GET /studio/posts');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+  expect(await actionRequestsSince(request, before)).toEqual([
+    `DELETE /studio/posts/${posts.hello.id}`,
+    'GET /studio/posts',
+    'GET /studio/posts/counts',
+  ]);
+});
+
+for (const how of ['Cancel', 'Escape']) {
+  test(`${how} closes the dialog, keeps the row and returns focus to its menu`, async ({ page, request }) => {
+    await page.goto('/');
+    const before = (await recordedRequests(request)).length;
+
+    const dialog = await askToDelete(page, 'Hello');
+    if (how === 'Cancel') await dialog.getByRole('button', { name: 'Cancel' }).click();
+    else await page.keyboard.press('Escape');
+
+    await expect(dialog).toHaveCount(0);
+    await expect(row(page, 'Hello')).toHaveCount(1);
+    await expect(menuButton(page, 'Hello')).toBeFocused();
+    expect((await actionRequestsSince(request, before)).filter((line) => line.startsWith('DELETE'))).toEqual([]);
+  });
+}
+
+test('after a delete, focus moves to the next row’s menu', async ({ page }) => {
+  await page.goto('/');
+
+  const dialog = await askToDelete(page, 'Plans');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(row(page, 'Plans')).toHaveCount(0);
+  await expect(menuButton(page, 'Hello')).toBeFocused();
+});
+
+test('a failed delete brings the row back with an error and focus on its menu', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500`);
+  await page.goto('/');
+
+  const dialog = await askToDelete(page, 'Hello');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't delete "Hello". Try again.`);
+  await expect(row(page, 'Hello')).toHaveCount(1);
+  await expect(menuButton(page, 'Hello')).toBeFocused();
+});
+
+test('a delete the API never answers fails after the timeout and brings the row back', async ({ page, request }) => {
+  test.setTimeout(30_000);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=hang`);
+  await page.goto('/');
+
+  const dialog = await askToDelete(page, 'Hello');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(row(page, 'Hello')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't delete "Hello". Try again.`, { timeout: 15_000 });
+  await expect(row(page, 'Hello')).toHaveCount(1);
+});
+
+test('Back after a delete doesn’t show the deleted post', async ({ page }) => {
+  await page.goto('/');
+  const dialog = await askToDelete(page, 'Hello');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Hello".');
+
+  await page.getByRole('navigation', { name: 'Status' }).getByRole('link', { name: /^Drafts/ }).click();
+  await expect(page).toHaveURL(/status=draft/);
+  await page.goBack();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(row(page, 'Plans')).toHaveCount(1);
+  await expect(row(page, 'Hello')).toHaveCount(0);
+});

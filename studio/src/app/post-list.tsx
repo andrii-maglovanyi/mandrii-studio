@@ -4,7 +4,17 @@ import { ArrowDown, ArrowUp, ChevronsUpDown, CircleAlert, X } from 'lucide-react
 import Link from 'next/link';
 import { startTransition, useEffect, useOptimistic, useRef, useState } from 'react';
 import type { ActionResult } from '../api/posts.ts';
-import { publishPost, unpublishPost } from './actions.ts';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { deletePost, publishPost, unpublishPost } from './actions.ts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { DateView, HeaderView, RowView, SortableColumn } from '../list/rows.ts';
 import { RowMenu, RowSheet, type RowActions } from './row-menu.tsx';
@@ -101,20 +111,34 @@ function capitalised(text: string): string {
 /** How long a success stays on screen. */
 const successMs = 5000;
 
-/** Focus the visible menu button of a row (the table's or the phone's), or the page's heading. */
+/** The visible menu button of a row: the table's or the phone's. */
+function menuButtonOf(id: string): HTMLElement | undefined {
+  const buttons = document.querySelectorAll<HTMLElement>(`[data-row-menu="${id}"]`);
+  return [...buttons].find((button) => button.offsetParent !== null);
+}
+
+/** Focus a row's menu button, or the page's heading. */
 function moveFocus(target: Exclude<FocusTarget, null>) {
-  if (target === 'heading') {
-    document.querySelector<HTMLElement>('main h1')?.focus();
-    return;
-  }
-  const buttons = document.querySelectorAll<HTMLElement>(`[data-row-menu="${target.row}"]`);
-  [...buttons].find((button) => button.offsetParent !== null)?.focus();
+  if (target === 'heading') document.querySelector<HTMLElement>('main h1')?.focus();
+  else menuButtonOf(target.row)?.focus();
 }
 
 export function PostList({ rows, headers }: Readonly<PostListProps>) {
   const [shown, change] = useOptimistic(rows, applyChange);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
+  /** The post the delete dialog asks about. */
+  const [confirming, setConfirming] = useState<RowView | null>(null);
+
+  function confirmDelete() {
+    if (confirming === null) return;
+    const row = confirming;
+    setConfirming(null);
+    // Focus goes where the deleted row was: the next row, else the new last one, else the heading.
+    const index = shown.findIndex((candidate) => candidate.id === row.id);
+    const neighbour = shown[index + 1] ?? shown[index - 1];
+    run(row, { type: 'remove', id: row.id }, deletePost, 'delete', 'Deleted', neighbour ? { row: neighbour.id } : 'heading');
+  }
   /** Where focus goes once the result has rendered: set with the result, used after the commit. */
   const focusTarget = useRef<FocusTarget>(null);
 
@@ -136,7 +160,14 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
    * the optimistic state: after a success the props are the refreshed list, after a
    * failure the old one, so the row comes back by itself.
    */
-  function run(row: RowView, optimistic: Change, action: (id: string) => Promise<ActionResult>, verb: string, done: string) {
+  function run(
+    row: RowView,
+    optimistic: Change,
+    action: (id: string) => Promise<ActionResult>,
+    verb: string,
+    done: string,
+    focusOnSuccess: FocusTarget = null,
+  ) {
     setPending((ids) => new Set(ids).add(row.id));
     setNotice(null);
     startTransition(async () => {
@@ -150,6 +181,7 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
         });
         if (result.ok) {
           setNotice({ kind: 'status', text: `${done} ${row.name}.` });
+          focusTarget.current = focusOnSuccess;
         } else if (result.reason === 'gone') {
           setNotice({ kind: 'status', text: `${capitalised(row.name)} no longer exists.` });
           focusTarget.current = 'heading';
@@ -167,13 +199,34 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
         ? run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published')
         : run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished'),
     // Delete asks first (design.md §6).
-    onDelete: () => undefined,
+    onDelete: () => setConfirming(row),
     pending: pending.has(row.id),
   });
 
   return (
     <>
       <Feedback notice={notice} busy={pending.size > 0} onDismiss={() => setNotice(null)} />
+      <AlertDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+      >
+        {/* Cancel and Escape send focus back to the row's menu. A confirmed delete has cleared
+            `confirming`, and moves focus itself once the list has re-rendered. */}
+        <AlertDialogContent finalFocus={() => (confirming === null ? null : (menuButtonOf(confirming.id) ?? null))}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {confirming?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button variant="destructive" onClick={confirmDelete}>
+              Delete
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="hidden lg:block">
         <Table className="table-fixed">
           <TableHeader className="[&_tr]:border-0">
