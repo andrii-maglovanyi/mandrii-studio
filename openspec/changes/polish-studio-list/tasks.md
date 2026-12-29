@@ -26,7 +26,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 2. Publish and Unpublish ask first
 
-- [ ] 2.1 One dialog for Publish, Unpublish and Delete (design.md §2). Start red in `e2e/publish.test.ts` on a laptop and a phone:
+- [x] 2.1 One dialog for Publish, Unpublish and Delete (design.md §2). Start red in `e2e/publish.test.ts` on a laptop and a phone:
   - choosing Publish for "Plans" opens `Publish "Plans"?` with "It will appear on the public site.", Cancel is focused, the other button is "Publish", the row still reads "Draft", and the fake API has received no publication request;
   - Unpublish for "Hello" opens `Unpublish "Hello"?` with its text, Cancel focused and an "Unpublish" button;
   - pressing Enter straight away closes the dialog and sends nothing;
@@ -34,7 +34,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - Cancel and Escape close it, focus is on the row's menu button, and no request is sent;
   - confirming publishes as before.
 
-  Update the existing publish, unpublish and focus tests to confirm in the dialog. Then make them pass: the Delete dialog's state becomes `{ row, action }`, with text per action and Cancel focused in all three. Mutations: call `run()` from the menu again (the request is sent before confirming), and focus the Publish button (Enter publishes).
+  Update the existing publish, unpublish and focus tests to confirm in the dialog. Then make them pass: the Delete dialog's state becomes `{ row, action }`, with text per action and Cancel focused in all three. Mutations: call `run()` from the menu again (the request is sent before confirming), and put the confirm button first so it gets focus (the Cancel-focused checks go red). Confirming Publish or Unpublish returns focus to the row's menu button while the row waits; only a confirmed Delete leaves focus to the list.
 
 ## 3. Header and hovered rows
 

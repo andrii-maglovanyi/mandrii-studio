@@ -23,10 +23,70 @@ function menuButton(page: Page, name: string) {
   return page.getByRole('button', { name: `Actions for ${name}` }).filter({ visible: true });
 }
 
-async function choose(page: Page, name: string, item: string) {
+/** Chooses Publish or Unpublish in the row's menu: the confirmation dialog opens. */
+async function ask(page: Page, name: string, item: 'Publish' | 'Unpublish') {
   await menuButton(page, name).click();
   await page.getByRole('menuitem', { name: item }).click();
+  return page.getByRole('alertdialog');
 }
+
+/** Chooses Publish or Unpublish and confirms it. */
+async function choose(page: Page, name: string, item: 'Publish' | 'Unpublish') {
+  const dialog = await ask(page, name, item);
+  await dialog.getByRole('button', { name: item }).click();
+}
+
+test.describe('the confirmation (polish-studio-list design.md §2)', () => {
+  test('Publish names the post, says it will appear on the site, starts on Cancel and changes nothing yet', async ({ page, request }) => {
+    await page.goto('/');
+    const before = (await recordedRequests(request)).length;
+
+    const dialog = await ask(page, 'Plans', 'Publish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Publish "Plans"?');
+    await expect(dialog).toContainText('It will appear on the public site.');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Publish' })).toBeVisible();
+    await expect(row(page, 'Plans')).toContainText('Draft');
+    expect(await actionRequestsSince(request, before)).toEqual([]);
+  });
+
+  test('Unpublish says the post will leave the site and starts on Cancel', async ({ page }) => {
+    await page.goto('/');
+
+    const dialog = await ask(page, 'Hello', 'Unpublish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Unpublish "Hello"?');
+    await expect(dialog).toContainText('It will leave the public site. You can publish it again later.');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Unpublish' })).toBeVisible();
+  });
+
+  test('an untitled post’s dialog names it by its date', async ({ page }) => {
+    await page.goto('/');
+
+    const dialog = await ask(page, 'the post from 27 December 2026', 'Publish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Publish the post from 27 December 2026?');
+  });
+
+  for (const how of ['Cancel', 'Escape', 'Enter straight away'] as const) {
+    test(`${how} closes the dialog, returns focus to the menu and sends nothing`, async ({ page, request }) => {
+      await page.goto('/');
+      const before = (await recordedRequests(request)).length;
+      const dialog = await ask(page, 'Hello', 'Unpublish');
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+      if (how === 'Cancel') await dialog.getByRole('button', { name: 'Cancel' }).click();
+      else await page.keyboard.press(how === 'Escape' ? 'Escape' : 'Enter');
+
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(menuButton(page, 'Hello')).toBeFocused();
+      await expect(row(page, 'Hello')).toContainText('Published');
+      expect(await actionRequestsSince(request, before)).toEqual([]);
+    });
+  }
+});
 
 /** The toasts' polite region: a success or "no longer exists" shows in it. */
 function message(page: Page) {
@@ -150,7 +210,8 @@ for (const [outcome, mode] of [
   ['finds its post gone', '404'],
 ] as const) {
   test(`a failure stays shown when another row’s action ${outcome} after it`, async ({ page, request }) => {
-    await request.post(`${fakeApi}/actions/__delay?ms=500`);
+    // Long enough for Hello's menu and dialog to be used while Plans waits.
+    await request.post(`${fakeApi}/actions/__delay?ms=1000`);
     await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
     if (mode !== undefined) await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=${mode}`);
     await page.goto('/');
@@ -238,9 +299,10 @@ test.describe('when the action empties or changes the shown list', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  async function chooseInSheet(page: Page, name: string, title: string, action: string) {
+  async function chooseInSheet(page: Page, name: string, title: string, action: 'Publish' | 'Unpublish') {
     await menuButton(page, name).click();
     await page.getByRole('dialog', { name: title }).getByRole('button', { name: action }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: action }).click();
   }
 
   test('a failed publish puts the row back, shows the error and returns focus to the sheet’s button', async ({ page, request }) => {

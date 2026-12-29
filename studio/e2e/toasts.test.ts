@@ -13,6 +13,7 @@ test.beforeEach(async ({ request }) => {
 async function choose(page: Page, name: string, item: 'Publish' | 'Unpublish') {
   await menuButton(page, name).click();
   await page.getByRole('menuitem', { name: item }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: item }).click();
 }
 
 async function publish(page: Page, name: string) {
@@ -201,6 +202,7 @@ test.describe('on a phone', () => {
   async function publishInSheet(page: Page, name: string) {
     await menuButton(page, name).click();
     await page.getByRole('dialog', { name }).getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
   }
 
   test('the toast spans the width less 16 px a side, 16 px above the bottom', async ({ page }) => {

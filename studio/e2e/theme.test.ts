@@ -261,6 +261,7 @@ test.describe('after a row action refreshes the page', () => {
   async function publishPlans(page: Page) {
     await page.getByRole('button', { name: 'Actions for Plans' }).filter({ visible: true }).click();
     await page.getByRole('menuitem', { name: 'Publish' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Published "Plans".');
   }
 

@@ -160,6 +160,8 @@ test('cancelling the dialog of a row that has gone meanwhile focuses the heading
   await page.goto('/');
   await menuButton(page, 'Hello').click();
   await page.getByRole('menuitem', { name: 'Unpublish' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   const dialog = await askToDelete(page, 'Plans');
   // Plans is deleted elsewhere, at once, before Hello's answer comes back.
   await request.post(`${fakeApi}/actions/__delay?ms=0`);

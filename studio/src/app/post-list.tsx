@@ -106,6 +106,15 @@ function applyChange(rows: RowView[], change: Change): RowView[] {
 type FocusTarget = { row: string } | 'heading' | null;
 type ResultToast = { post: string; type: 'success' | 'error'; title: string };
 
+type ConfirmedAction = 'publish' | 'unpublish' | 'delete';
+
+/** What each dialog asks and says changes for the public site (design.md §2). */
+const questions = {
+  publish: { verb: 'Publish', consequence: 'It will appear on the public site.', variant: 'default' },
+  unpublish: { verb: 'Unpublish', consequence: 'It will leave the public site. You can publish it again later.', variant: 'default' },
+  delete: { verb: 'Delete', consequence: "This can't be undone.", variant: 'destructive' },
+} as const satisfies Record<ConfirmedAction, { verb: string; consequence: string; variant: 'default' | 'destructive' }>;
+
 /** "The post from…" at the start of a sentence. */
 function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -141,21 +150,34 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
   const [shown, change] = useOptimistic(rows, applyChange);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const toasts = useToastManager();
-  /** The post the delete dialog asks about: kept while the dialog closes, so its title never goes blank. */
-  const [confirming, setConfirming] = useState<RowView | null>(null);
+  /** What the dialog asks about: kept while the dialog closes, so its title never goes blank. */
+  const [confirming, setConfirming] = useState<{ row: RowView; action: ConfirmedAction } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  /** Set when the dialog closes by confirming: the delete moves focus itself. */
+  /** Set when the dialog closes by confirming: a delete then moves focus itself. */
   const confirmed = useRef(false);
 
-  function confirmDelete() {
+  function ask(row: RowView, action: ConfirmedAction) {
+    confirmed.current = false;
+    setConfirming({ row, action });
+    setDialogOpen(true);
+  }
+
+  /** Runs the action the dialog asked about (design.md §2): nothing changes before this. */
+  function confirm() {
     if (confirming === null) return;
-    const row = confirming;
+    const { row, action } = confirming;
     confirmed.current = true;
     setDialogOpen(false);
-    // Focus goes where the deleted row was: the next row, else the new last one, else the heading.
-    const index = shown.findIndex((candidate) => candidate.id === row.id);
-    const neighbour = shown[index + 1] ?? shown[index - 1];
-    run(row, { type: 'remove', id: row.id }, deletePost, 'delete', 'Deleted', neighbour ? { row: neighbour.id } : 'heading');
+    if (action === 'publish') {
+      run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published', { row: row.id });
+    } else if (action === 'unpublish') {
+      run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id });
+    } else {
+      // Focus goes where the deleted row was: the next row, else the new last one, else the heading.
+      const index = shown.findIndex((candidate) => candidate.id === row.id);
+      const neighbour = shown[index + 1] ?? shown[index - 1];
+      run(row, { type: 'remove', id: row.id }, deletePost, 'delete', 'Deleted', neighbour ? { row: neighbour.id } : 'heading');
+    }
   }
   /** Where focus goes once the result has rendered: set with the result, used after the commit. */
   const focusTarget = useRef<FocusTarget>(null);
@@ -230,44 +252,42 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
     });
   }
 
+  // Every row action asks first (design.md §2).
   const actionsFor = (row: RowView): RowActions => ({
-    onToggle: () =>
-      row.status === 'draft'
-        ? run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published', { row: row.id })
-        : run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id }),
-    // Delete asks first (design.md §6).
-    onDelete: () => {
-      confirmed.current = false;
-      setConfirming(row);
-      setDialogOpen(true);
-    },
+    onToggle: () => ask(row, row.status === 'draft' ? 'publish' : 'unpublish'),
+    onDelete: () => ask(row, 'delete'),
     pending: pending.has(row.id),
   });
+  const question = confirming === null ? null : questions[confirming.action];
 
   return (
     <>
       <BusyBar busy={pending.size > 0} />
       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        {/* Cancel and Escape send focus back to the row's menu. A confirmed delete moves focus
-            itself once the list has re-rendered. */}
+        {/* Cancel, Escape and a confirmed publish or unpublish send focus back to the row's
+            menu, which waits there while the row is busy. A confirmed delete moves focus itself
+            once the list has re-rendered. */}
         <AlertDialogContent
           // Never null: null makes Base UI focus an element of its own choosing. A row gone
           // while its dialog was open (a refresh) sends focus to the heading.
           finalFocus={() =>
-            confirmed.current || confirming === null
+            confirming === null || (confirmed.current && confirming.action === 'delete')
               ? false
-              : (menuButtonOf(confirming.id) ?? document.querySelector<HTMLElement>('main h1') ?? false)
+              : (menuButtonOf(confirming.row.id) ?? document.querySelector<HTMLElement>('main h1') ?? false)
           }
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {confirming?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>
+            <AlertDialogTitle>
+              {question?.verb} {confirming?.row.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>{question?.consequence}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            {/* 44 by 44 px to tap, below 1024 px. */}
+            {/* Cancel is focused first in every dialog, so Enter never confirms by habit
+                (design.md §2). 44 by 44 px to tap, below 1024 px. */}
             <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
-            <Button className="max-lg:h-11 max-lg:px-4" variant="destructive" onClick={confirmDelete}>
-              Delete
+            <Button className="max-lg:h-11 max-lg:px-4" variant={question?.variant ?? 'default'} onClick={confirm}>
+              {question?.verb}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
