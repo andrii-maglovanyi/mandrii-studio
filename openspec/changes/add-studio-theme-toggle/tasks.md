@@ -4,7 +4,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 1. The server renders the chosen theme
 
-- [ ] 1.1 The first response carries the choice (design.md §1). Start red with:
+- [x] 1.1 The first response carries the choice (design.md §1). Start red with:
   - unit tests in `src/theme/choice.test.ts` for a pure `parseTheme(value)`: `light`, `dark`, missing, `blue`, `Dark` and empty. Start them red with a stub that always returns `system`;
   - response-level checks in a new `e2e/first-response.test.ts`. Each one reads the raw HTML of a request sent with a `Cookie` header and checks the opening `<html>` tag, so no script can have corrected it:
     - `/` with `theme=dark` has `data-theme="dark"`;
