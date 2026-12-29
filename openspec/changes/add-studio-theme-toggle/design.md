@@ -96,11 +96,18 @@ With no `data-theme`, the media-query branch of the variant applies. The browser
 
 The server accepts only `light` or `dark`. Anything else is System.
 
+Both rules live as pure functions in `src/theme/choice.ts`, so unit tests cover them without a browser or an HTTPS server:
+- `parseTheme(value)`, used by the layout;
+- `themeCookie(choice, protocol)`, the string the menu assigns to `document.cookie`. It covers HTTPS too, which the e2e servers (plain HTTP) can't exercise.
+
 ### 8. Tests
 
 - **Colour tests:** in `styles.test.ts` and `components.test.ts` they run over four setups: system light, system dark, cookie `dark` with a light system, and cookie `light` with a dark system. The cookie is set with `context.addCookies`. The forced cases fail today, because the CSS ignores the cookie, and that is the red.
-- **No flash:** a JavaScript-off context (`javaScriptEnabled: false`) with the cookie shows the forced colours.
-- **No reload or request:** the pick test checks that no document request or RSC request leaves the page, using `page.on('request')`.
+- **First response:**
+  - response-level checks read the raw HTML of `/`, the 404 page and the unreachable-API 500 page, each requested with a `Cookie` header, and assert the opening `<html>` tag's `data-theme`, so no script can have corrected it;
+  - a JavaScript-off context (`javaScriptEnabled: false`) with the cookie shows the forced colours and `color-scheme`.
+- **No request:** after the page settles, the pick test records every request to the studio's origin, of any type, with `page.on('request')`, and expects none. Two separate mutations prove it: a plain same-origin `fetch`, and `router.refresh()`.
+- **Breakpoint:** at 1023, 1024 and 1280 px exactly one Theme button is visible, the right one for the width.
 - **Live System:** `page.emulateMedia({ colorScheme })` while the page stays open.
 - Studio e2e runs against the prebuilt `.next`, so every run, mutation checks included, starts with `npm run build -w studio`.
 
