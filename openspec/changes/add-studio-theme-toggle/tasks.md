@@ -30,7 +30,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - drop the `color-scheme` rule.
 
   Update the README's theme paragraph: dark values follow the Theme choice; write `dark:` or the token block, never a bare `prefers-color-scheme` query.
-- [ ] 1.3 shadcn `dark:` classes follow the choice. Start in `e2e/components.test.ts`: its menu, dialog, badge and sheet colour tests run over the same four setups. If they pass already because of 1.2, prove them able to fail by changing one component's `dark:` colour class to `[@media(prefers-color-scheme:dark)]:` (the forced setups go red). Verify that `src/components/ui/classes.test.ts` still passes with the custom variant.
+- [x] 1.3 shadcn `dark:` classes follow the choice. Start in `e2e/components.test.ts`: its menu, dialog, badge and sheet colour tests run over the same four setups. If they pass already because of 1.2, prove them able to fail by changing one component's `dark:` colour class to `[@media(prefers-color-scheme:dark)]:` (the forced setups go red). Verify that `src/components/ui/classes.test.ts` still passes with the custom variant.
 
 ## 2. The Theme menu
 

@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { chooseTheme, themeSetups } from './theme-setups.ts';
 
 // The shadcn components as the studio renders them (upgrade-studio-post-list design.md
-// §1, §7): their colours in both themes, AA contrast for text, and no animation when
-// the system asks for reduced motion.
+// §1, §7): their colours in both themes, followed from the system or chosen
+// (add-studio-theme-toggle), AA contrast for text, and no animation when the system asks
+// for reduced motion.
 test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
@@ -53,6 +55,14 @@ async function backgroundOf(target: Locator): Promise<string> {
   });
 }
 
+/** A computed colour's alpha: the value after `/` in oklab() or color(), or rgba()'s fourth, else 1. */
+function alphaOf(colour: string): number {
+  const slash = /\/\s*([\d.]+)\s*\)$/.exec(colour);
+  if (slash) return Number(slash[1]);
+  const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(colour);
+  return rgba ? Number(rgba[1]) : 1;
+}
+
 async function expectReadable(target: Locator, name: string) {
   const colour = await target.evaluate((el) => getComputedStyle(el).color);
   const background = await backgroundOf(target);
@@ -85,9 +95,12 @@ const palette = {
   dark: { popover: 'rgb(39, 39, 42)', destructive: 'rgb(252, 165, 165)', published: 'rgb(17, 48, 29)' },
 } as const;
 
-for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`${scheme} theme`, () => {
-    test.use({ colorScheme: scheme });
+for (const { name, system, chosen, shows: scheme } of themeSetups) {
+  test.describe(name, () => {
+    test.use({ colorScheme: system });
+    test.beforeEach(async ({ context }) => {
+      if (chosen !== undefined) await chooseTheme(context, chosen);
+    });
 
     test('the menu: popover colours, Delete in the destructive colour, all text AA', async ({ page }) => {
       await page.goto('/');
@@ -111,6 +124,9 @@ for (const scheme of ['light', 'dark'] as const) {
       const remove = dialog.getByRole('button', { name: 'Delete' });
       await expect(remove).toHaveCSS('color', palette[scheme].destructive);
       await expectReadable(remove, 'Delete');
+      // shadcn's `dark:` classes must follow the theme too: its tint is 10% in light, 20% in dark.
+      const tint = await remove.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(alphaOf(tint), tint).toBeCloseTo(scheme === 'dark' ? 0.2 : 0.1, 2);
     });
 
     test('a menu item focused from the keyboard has a solid 2 px outline at 3:1', async ({ page }) => {
