@@ -47,6 +47,12 @@ function isValid(query: URLSearchParams, only?: string[]) {
   });
 }
 
+/** A delay from `?ms=`: whole milliseconds from 0 to 10 s, so no request can set an endless timer; anything else is 0. */
+function delayFrom(url: URL): number {
+  const ms = Number(url.searchParams.get('ms') ?? 0);
+  return Number.isFinite(ms) ? Math.min(Math.max(Math.trunc(ms), 0), 10_000) : 0;
+}
+
 /** POST /__list-delay?ms=… holds every GET /studio/posts answer of the main API this long (search races); 0 by default. */
 let listDelayMs = 0;
 
@@ -126,7 +132,7 @@ function actionsApi(res: ServerResponse, method: string, url: URL, path: string)
     return json(res, 200, {});
   }
   if (method === 'POST' && path === '/__delay') {
-    delayMs = Number(url.searchParams.get('ms') ?? 0);
+    delayMs = delayFrom(url);
     return json(res, 200, {});
   }
   if (method === 'GET' && path === '/studio/posts') {
@@ -142,7 +148,7 @@ const server = createServer((req, res) => {
   const method = req.method ?? 'GET';
   if (method === 'GET' && url.pathname === '/__requests') return json(res, 200, requests);
   if (method === 'POST' && url.pathname === '/__list-delay') {
-    listDelayMs = Number(url.searchParams.get('ms') ?? 0);
+    listDelayMs = delayFrom(url);
     return json(res, 200, {});
   }
   requests.push({ method, path: url.pathname, query: url.search });
