@@ -154,7 +154,7 @@ An action:
 
 When the transition ends, React drops the optimistic state. After success or `gone` the props are already the refreshed list. After a failure they are the old list, so the row comes back without rollback code.
 
-A pending row has `aria-busy="true"`, reduced opacity and a disabled menu button, so it can't start a second action while the first is queued. Next runs Server Actions one at a time, so another row's action can queue behind a slow one. The other rows stay usable, and a thin progress bar under the toolbar shows while anything is pending. **Feedback** is one message bar under the toolbar, sticky so it stays in view while the list scrolls. A success or "no longer exists" message never replaces an error. Another row's queued action can finish after one failed, and that failure stays until it is dismissed or a new action starts.
+A pending row has `aria-busy="true"`, reduced opacity and an `aria-disabled` menu button, so it can't start a second action while the first is queued. Next runs Server Actions one at a time, so another row's action can queue behind a slow one. The other rows stay usable, and a thin progress bar under the toolbar shows while anything is pending. **Feedback** is one message bar under the toolbar, sticky so it stays in view while the list scrolls. A success or "no longer exists" message never replaces an error. Another row's queued action can finish after one failed, and that failure stays until it is dismissed or a new action starts.
 - **Success:** `Published "Plans".` in a polite `aria-live` region, visible for five seconds. This matters when the row leaves a filtered list (publishing from Drafts).
 - **Failure:** `role="alert"`, with a dismiss button, visible until the next action.
 
@@ -165,7 +165,7 @@ The message bar never takes focus.
 - **After a failure:** focus returns to the restored row's menu button, or to the "Posts" `h1` when the post is gone (publish got 404).
 - **After publish or unpublish:** once the result renders, the list moves focus to the row's menu button. When the row has left the shown list (a status tab), focus goes to the "Posts" `h1` instead.
 - **While an action waits:** the row's menu button is `aria-disabled`, not `disabled`, so it keeps focus. The menu and the sheet refuse to open.
-- **Closing the delete dialog:** Cancel and Escape return focus to the row's menu button. After a confirmed delete, `finalFocus` returns `false`, so Base UI moves nothing, and the list moves focus as above. Base UI treats `null` as "use the default", which could focus another row's earlier trigger.
+- **Closing the delete dialog:** Cancel and Escape return focus to the row's menu button, or to the "Posts" `h1` when a refresh removed the row while the dialog was open. After a confirmed delete, `finalFocus` returns `false`, so Base UI moves nothing, and the list moves focus as above. Base UI treats `null` as "use the default", which could focus another row's earlier trigger.
 
 Alternatives:
 - **`router.refresh()` from the client:** an extra round trip.

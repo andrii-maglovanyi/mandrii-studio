@@ -153,6 +153,25 @@ test('after another row’s menu was opened and closed, a delete still moves foc
   await expect(menuButton(page, 'Hello')).toBeFocused();
 });
 
+test('cancelling the dialog of a row that has gone meanwhile focuses the heading', async ({ page, request }) => {
+  // Hello's unpublish is held, so its refresh arrives while Plans' dialog is open.
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await page.goto('/');
+  await menuButton(page, 'Hello').click();
+  await page.getByRole('menuitem', { name: 'Unpublish' }).click();
+  const dialog = await askToDelete(page, 'Plans');
+  // Plans is deleted elsewhere, at once, before Hello's answer comes back.
+  await request.post(`${fakeApi}/actions/__delay?ms=0`);
+  expect((await request.delete(`${fakeApi}/actions/studio/posts/${posts.plans.id}`)).status()).toBe(204);
+
+  await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0);
+  await expect(row(page, 'Plans')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
+});
+
 test('deleting the last row moves focus to the new last row', async ({ page }) => {
   await page.goto('/');
 

@@ -230,8 +230,13 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
         {/* Cancel and Escape send focus back to the row's menu. A confirmed delete moves focus
             itself once the list has re-rendered. */}
         <AlertDialogContent
-          // false, not null: null makes Base UI focus an element of its own choosing.
-          finalFocus={() => (confirmed.current || confirming === null ? false : (menuButtonOf(confirming.id) ?? null))}
+          // Never null: null makes Base UI focus an element of its own choosing. A row gone
+          // while its dialog was open (a refresh) sends focus to the heading.
+          finalFocus={() =>
+            confirmed.current || confirming === null
+              ? false
+              : (menuButtonOf(confirming.id) ?? document.querySelector<HTMLElement>('main h1') ?? false)
+          }
         >
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {confirming?.name}?</AlertDialogTitle>

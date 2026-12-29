@@ -133,10 +133,12 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await page.keyboard.press('Tab');
       await expect(dialog.getByRole('button', { name: 'Delete' })).toBeFocused();
-      await expectFocusIndicator(dialog.getByRole('button', { name: 'Delete' }), dialog, 'Delete');
+      // The buttons sit on the footer's band, so that is the colour around their outline.
+      const footer = dialog.locator('[data-slot="alert-dialog-footer"]');
+      await expectFocusIndicator(dialog.getByRole('button', { name: 'Delete' }), footer, 'Delete');
       await page.keyboard.press('Shift+Tab');
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-      await expectFocusIndicator(dialog.getByRole('button', { name: 'Cancel' }), dialog, 'Cancel');
+      await expectFocusIndicator(dialog.getByRole('button', { name: 'Cancel' }), footer, 'Cancel');
     });
 
     test('the status badges and phone status words are AA', async ({ page }) => {
