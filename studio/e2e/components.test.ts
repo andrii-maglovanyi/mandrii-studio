@@ -91,8 +91,8 @@ async function openMenu(page: Page, name: string) {
 }
 
 const palette = {
-  light: { popover: 'rgb(255, 255, 255)', destructive: 'rgb(185, 28, 28)', published: 'rgb(233, 247, 238)' },
-  dark: { popover: 'rgb(39, 39, 42)', destructive: 'rgb(252, 165, 165)', published: 'rgb(17, 48, 29)' },
+  light: { popover: 'rgb(255, 255, 255)', destructive: 'rgb(185, 28, 28)', published: 'rgb(233, 247, 238)', border: 'rgb(226, 232, 240)' },
+  dark: { popover: 'rgb(39, 39, 42)', destructive: 'rgb(252, 165, 165)', published: 'rgb(17, 48, 29)', border: 'rgb(63, 63, 70)' },
 } as const;
 
 for (const { name, system, chosen, shows: scheme } of themeSetups) {
@@ -155,6 +155,18 @@ for (const { name, system, chosen, shows: scheme } of themeSetups) {
       await page.keyboard.press('Shift+Tab');
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
       await expectFocusIndicator(dialog.getByRole('button', { name: 'Cancel' }), footer, 'Cancel');
+    });
+
+    // A border with no colour class is the text colour in Tailwind 4, which drew a bright line
+    // along the top of the dark sheet: borders default to the theme's hairline.
+    test('the phone sheet’s top edge is the theme hairline, not the text colour', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Actions for Hello' }).filter({ visible: true }).click();
+
+      const sheet = page.getByRole('dialog', { name: 'Hello' });
+      await expect(sheet).toHaveCSS('border-top-width', '1px');
+      await expect(sheet).toHaveCSS('border-top-color', palette[scheme].border);
     });
 
     test('the status badges and phone status words are AA', async ({ page }) => {

@@ -122,6 +122,16 @@
     }
   }
 
+  /* A border with no colour class is the text colour in Tailwind 4 (Preflight sets only
+     `border: 0 solid`); shadcn's own setup makes it the hairline, as here. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border);
+  }
+
   /* shadcn's components also read a few colours by their bare names. */
   :root {
     --foreground: var(--color-foreground);
