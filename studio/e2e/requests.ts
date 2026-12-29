@@ -8,6 +8,14 @@ export async function recordedRequests(request: APIRequestContext): Promise<Reco
   return (await res.json()) as RecordedRequest[];
 }
 
+/** The method and path of each request to the actions API after the first `since` requests, such as `PUT /studio/posts/…/publication`. */
+export async function actionRequestsSince(request: APIRequestContext, since: number): Promise<string[]> {
+  return (await recordedRequests(request))
+    .slice(since)
+    .filter((recorded) => recorded.path.startsWith('/actions/studio/'))
+    .map((recorded) => `${recorded.method} ${recorded.path.slice('/actions'.length)}`);
+}
+
 /** The queries of the GET /studio/posts/counts requests recorded after the first `since` requests. */
 export async function countQueriesSince(request: APIRequestContext, since: number): Promise<string[]> {
   return (await recordedRequests(request))

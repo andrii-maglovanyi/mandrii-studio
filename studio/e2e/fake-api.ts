@@ -95,8 +95,10 @@ async function action(res: ServerResponse, method: string, path: string) {
   const mode = failures.get(id ?? '');
   if (mode === 'hang') return; // Never answers; the studio's timeout gives up.
   if (mode === '500') return problem(res, 500, 'Internal Server Error');
+  // '404': the post was deleted elsewhere, just before this action.
+  if (mode === '404') store = store.filter((candidate) => candidate.id !== id);
   const post = store.find((candidate) => candidate.id === id);
-  if (mode === '404' || post === undefined) return problem(res, 404, 'Not Found');
+  if (post === undefined) return problem(res, 404, 'Not Found');
   if (publication !== undefined && method === 'PUT') {
     post.status = 'published';
     post.publishedAt ??= new Date().toISOString();

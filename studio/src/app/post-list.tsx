@@ -1,7 +1,10 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUpDown, CircleAlert, X } from 'lucide-react';
 import Link from 'next/link';
+import { startTransition, useEffect, useOptimistic, useRef, useState } from 'react';
+import type { ActionResult } from '../api/posts.ts';
+import { publishPost, unpublishPost } from './actions.ts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { DateView, HeaderView, RowView, SortableColumn } from '../list/rows.ts';
 import { RowMenu, RowSheet, type RowActions } from './row-menu.tsx';
@@ -80,11 +83,97 @@ export interface PostListProps {
  * from the same rows; the one not in use is display: none, so it is out of the
  * accessibility tree. A client component for the row actions to come.
  */
+type Change = { type: 'status'; id: string; status: RowView['status'] } | { type: 'remove'; id: string };
+
+function applyChange(rows: RowView[], change: Change): RowView[] {
+  if (change.type === 'remove') return rows.filter((row) => row.id !== change.id);
+  return rows.map((row) => (row.id === change.id ? { ...row, status: change.status } : row));
+}
+
+type Notice = { kind: 'status' | 'error'; text: string };
+type FocusTarget = { row: string } | 'heading' | null;
+
+/** "The post from…" at the start of a sentence. */
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** How long a success stays on screen. */
+const successMs = 5000;
+
+/** Focus the visible menu button of a row (the table's or the phone's), or the page's heading. */
+function moveFocus(target: Exclude<FocusTarget, null>) {
+  if (target === 'heading') {
+    document.querySelector<HTMLElement>('main h1')?.focus();
+    return;
+  }
+  const buttons = document.querySelectorAll<HTMLElement>(`[data-row-menu="${target.row}"]`);
+  [...buttons].find((button) => button.offsetParent !== null)?.focus();
+}
+
 export function PostList({ rows, headers }: Readonly<PostListProps>) {
-  // The actions come with publishing and deleting (design.md §6).
-  const actionsFor = (): RowActions => ({ onToggle: () => undefined, onDelete: () => undefined, pending: false });
+  const [shown, change] = useOptimistic(rows, applyChange);
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** Where focus goes once the result has rendered: set with the result, used after the commit. */
+  const focusTarget = useRef<FocusTarget>(null);
+
+  useEffect(() => {
+    if (notice?.kind !== 'status') return;
+    const timer = setTimeout(() => setNotice(null), successMs);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (focusTarget.current === null) return;
+    moveFocus(focusTarget.current);
+    focusTarget.current = null;
+  });
+
+  /**
+   * Runs a row action (design.md §6): the optimistic change at once, the row busy
+   * until the API answers, then one message. When the transition ends React drops
+   * the optimistic state: after a success the props are the refreshed list, after a
+   * failure the old one, so the row comes back by itself.
+   */
+  function run(row: RowView, optimistic: Change, action: (id: string) => Promise<ActionResult>, verb: string, done: string) {
+    setPending((ids) => new Set(ids).add(row.id));
+    setNotice(null);
+    startTransition(async () => {
+      change(optimistic);
+      const result = await action(row.id);
+      startTransition(() => {
+        setPending((ids) => {
+          const next = new Set(ids);
+          next.delete(row.id);
+          return next;
+        });
+        if (result.ok) {
+          setNotice({ kind: 'status', text: `${done} ${row.name}.` });
+        } else if (result.reason === 'gone') {
+          setNotice({ kind: 'status', text: `${capitalised(row.name)} no longer exists.` });
+          focusTarget.current = 'heading';
+        } else {
+          setNotice({ kind: 'error', text: `Couldn't ${verb} ${row.name}. Try again.` });
+          focusTarget.current = { row: row.id };
+        }
+      });
+    });
+  }
+
+  const actionsFor = (row: RowView): RowActions => ({
+    onToggle: () =>
+      row.status === 'draft'
+        ? run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published')
+        : run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished'),
+    // Delete asks first (design.md §6).
+    onDelete: () => undefined,
+    pending: pending.has(row.id),
+  });
+
   return (
     <>
+      <Feedback notice={notice} busy={pending.size > 0} onDismiss={() => setNotice(null)} />
       <div className="hidden lg:block">
         <Table className="table-fixed">
           <TableHeader className="[&_tr]:border-0">
@@ -117,8 +206,12 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.id} className="h-17 border-border hover:bg-transparent">
+            {shown.map((row) => (
+              <TableRow
+                key={row.id}
+                className={`h-17 border-border hover:bg-transparent ${pending.has(row.id) ? 'opacity-55' : ''}`}
+                aria-busy={pending.has(row.id) || undefined}
+              >
                 <TableCell className="px-3">
                   <div className="flex min-w-0 items-baseline gap-1.5">
                     <TitleText row={row} className="truncate" />
@@ -142,7 +235,7 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
                   {row.published === null ? 'Not published' : <DateText date={row.published} />}
                 </TableCell>
                 <TableCell className="px-2 text-right">
-                  <RowMenu row={row} actions={actionsFor()} />
+                  <RowMenu row={row} actions={actionsFor(row)} />
                 </TableCell>
               </TableRow>
             ))}
@@ -150,11 +243,15 @@ export function PostList({ rows, headers }: Readonly<PostListProps>) {
         </Table>
       </div>
       <ul className="lg:hidden" role="list" aria-label="Posts">
-        {rows.map((row) => (
-          <li key={row.id} className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-b border-border py-3.5">
+        {shown.map((row) => (
+          <li
+            key={row.id}
+            className={`grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-b border-border py-3.5 ${pending.has(row.id) ? 'opacity-55' : ''}`}
+            aria-busy={pending.has(row.id) || undefined}
+          >
             <TitleText row={row} className="line-clamp-2 wrap-anywhere" />
             <div className="col-start-2 row-span-2 row-start-1 self-center">
-              <RowSheet row={row} actions={actionsFor()} />
+              <RowSheet row={row} actions={actionsFor(row)} />
             </div>
             <div className="col-start-1 text-sm text-muted-foreground">
               <PhoneStatus status={row.status} /> · <span>
@@ -183,5 +280,30 @@ function PhoneStatus({ status }: Readonly<{ status: RowView['status'] }>) {
       <span className={`size-1.75 rounded-full ${dot}`} aria-hidden />
       {statusWords[status]}
     </span>
+  );
+}
+
+/**
+ * One message bar under the toolbar, sticky while the list scrolls (design.md §6): a
+ * success in the polite live region for five seconds, a failure as an alert until
+ * dismissed or the next action. A thin bar shows while an action waits. It never takes focus.
+ */
+function Feedback({ notice, busy, onDismiss }: Readonly<{ notice: Notice | null; busy: boolean; onDismiss: () => void }>) {
+  return (
+    <div className="sticky top-0 z-10 bg-background">
+      <div className={`h-0.5 ${busy ? 'animate-pulse bg-primary' : 'bg-transparent'}`} aria-hidden />
+      <div className={notice?.kind === 'status' ? 'mb-3 rounded-xl bg-muted px-3 py-2.5 text-sm text-foreground' : ''} role="status">
+        {notice?.kind === 'status' ? notice.text : ''}
+      </div>
+      {notice?.kind === 'error' && (
+        <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive" role="alert">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="flex-1">{notice.text}</span>
+          <button className="-m-2.5 grid size-10 cursor-pointer place-items-center" type="button" onClick={onDismiss} aria-label="Dismiss">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

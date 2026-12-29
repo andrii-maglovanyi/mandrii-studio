@@ -125,7 +125,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - the menu button's name for a titled and an untitled post
 
   They are red first. Build the menu: the dropdown on a laptop, the bottom sheet on a phone. Mutation: offering View on site for drafts turns "Menu of a draft" red. Run the detector.
-- [ ] 5.3 Publish and unpublish. Start with page tests on 3203:
+- [x] 5.3 Publish and unpublish. Start with page tests on 3203:
   - "Publish a draft" (optimistic badge during the delay, the requests that follow, the announcement)
   - "Row busy" (`aria-busy`, disabled menu, another row's menu opens)
   - "Publish fails", "Focus after a failure" and "Success stays visible"

@@ -31,6 +31,7 @@ export function RowMenu({ row, actions }: Readonly<{ row: RowView; actions: RowA
       <DropdownMenuTrigger
         className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground"
         aria-label={row.actionsLabel}
+        data-row-menu={row.id}
         disabled={actions.pending}
       >
         <MoreHorizontal className="size-4" aria-hidden />
@@ -85,6 +86,7 @@ export function RowSheet({ row, actions }: Readonly<{ row: RowView; actions: Row
       <SheetTrigger
         className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-lg text-muted-foreground disabled:opacity-50"
         aria-label={row.actionsLabel}
+        data-row-menu={row.id}
         disabled={actions.pending}
       >
         <MoreVertical className="size-4" aria-hidden />
