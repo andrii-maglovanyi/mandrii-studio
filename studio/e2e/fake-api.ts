@@ -82,7 +82,8 @@ function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean)
 // The `/actions/...` API keeps a small list that row actions change, for the action
 // tests (upgrade-studio-post-list design.md §10). POST /__reset restores it. A post's
 // failure mode, set with POST /__fail?id=…&mode=500|404|hang, applies to its next
-// actions; POST /__delay?ms=… delays every action's answer.
+// actions; POST /__delay?ms=… delays every action's answer. POST /__add-zebra adds the
+// published post Zebra, for tests that need a fourth post.
 const initial = (): StudioPostSummary[] => [
   { ...posts.plans, title: 'Plans' },
   { ...posts.hello },
@@ -131,6 +132,10 @@ function actionsApi(res: ServerResponse, method: string, url: URL, path: string)
   }
   if (method === 'POST' && path === '/__fail') {
     failures.set(url.searchParams.get('id') ?? '', url.searchParams.get('mode') ?? '500');
+    return json(res, 200, {});
+  }
+  if (method === 'POST' && path === '/__add-zebra') {
+    if (!store.some((post) => post.id === posts.zebra.id)) store.push({ ...posts.zebra });
     return json(res, 200, {});
   }
   if (method === 'POST' && path === '/__delay') {

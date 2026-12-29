@@ -12,7 +12,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - focus stays on the row's menu button.
 
   Then make them pass: a new `src/components/ui/toast.tsx` (provider, viewport, toast) on Base UI's Toast. `PostList` renders the provider around a new inner `PostListContent`, which holds today's state and `run()` and calls `useToastManager()`. `Feedback`'s message goes and the busy bar stays. Update the existing success checks in `publish.test.ts` and `delete.test.ts` from "under the toolbar" to the toast. Mutations: put the old inline message back (header moves), set the timeout to 6 s, and drop the safe-area property from the phone's bottom offset.
-- [ ] 1.2 Failures stay, replace and limit (design.md §1). Start red in `e2e/toasts.test.ts`:
+- [x] 1.2 Failures stay, replace and limit (design.md §1). Start red in `e2e/toasts.test.ts`:
   - a failed delete shows `Couldn't delete "Hello". Try again.` in an assertive region, still there after 10 s (clock), and Dismiss removes it;
   - a failed publish of "Plans" followed by a successful one leaves only `Published "Plans".`;
   - the problem's `detail` never shows;
@@ -22,7 +22,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - a success hovered as it appears, for 8 s, is still shown; 4.9 s after the pointer leaves it is still shown, and at 5 s it is gone;
   - the same with focus moved into the toasts with F6 and then out.
 
-  Then make them pass: a map from post id to its current toast id; a new result closes the old toast and adds one with a fresh id; failures get timeout 0 and `priority: 'high'`; `unlessError` goes. Mutations, each rebuilt and red: replace a post's toast with a same-id `add()` (the retried success stays hidden), don't close the old toast (two toasts name the post), set the failure timeout to 5,000, set `priority: 'low'`, close a success when the pointer or focus leaves the toasts (the 4.9 s check goes red), and give successes timeout 0 (the 5 s check goes red).
+  Then make them pass: a map from post id to its current toast id; a new result closes the old toast and adds one with a fresh id; failures get timeout 0 and `priority: 'high'`; `unlessError` goes. Mutations, each rebuilt and red: replace a post's toast with a same-id `add()` (the retried success stays hidden), don't close the old toast (two toasts name the post), set the failure timeout to 5,000, set `priority: 'low'`, close the toasts when focus leaves them (the focus test goes red), make the toasts unreachable by the pointer (`pointer-events-none`: the hover test goes red), and give successes timeout 0 (the 5 s check goes red). The clock checks use 4.8 s and 5 s: the timer starts a moment before the test can stop the page clock.
 
 ## 2. Publish and Unpublish ask first
 

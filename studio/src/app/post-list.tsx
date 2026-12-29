@@ -104,6 +104,7 @@ function applyChange(rows: RowView[], change: Change): RowView[] {
 }
 
 type FocusTarget = { row: string } | 'heading' | null;
+type ResultToast = { post: string; type: 'success' | 'error'; title: string };
 
 /** "The post from…" at the start of a sentence. */
 function capitalised(text: string): string {
@@ -163,14 +164,31 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
    * transition would render this component at once, outside it, and move focus too early.
    * A queue: two rows' actions can finish in the same commit.
    */
-  const resultToasts = useRef<{ type: 'success' | 'error'; title: string }[]>([]);
+  const resultToasts = useRef<ResultToast[]>([]);
+  /** Each post's current toast, so a new result replaces it (design.md §1). */
+  const toastOfPost = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (focusTarget.current !== null) {
       moveFocus(focusTarget.current);
       focusTarget.current = null;
     }
-    for (const toast of resultToasts.current.splice(0)) toasts.add(toast);
+    for (const { post, type, title } of resultToasts.current.splice(0)) {
+      // Closed and added again rather than updated by id: an update keeps the old toast's
+      // place in the stack, hidden when it was past the limit; a new one is the newest.
+      const previous = toastOfPost.current.get(post);
+      if (previous !== undefined) toasts.close(previous);
+      const id: string = toasts.add({
+        type,
+        title,
+        // A failure stays until dismissed or replaced, and is announced urgently.
+        ...(type === 'error' && { timeout: 0, priority: 'high' as const }),
+        onRemove: () => {
+          if (toastOfPost.current.get(post) === id) toastOfPost.current.delete(post);
+        },
+      });
+      toastOfPost.current.set(post, id);
+    }
   });
 
   /**
@@ -199,13 +217,13 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
           return next;
         });
         if (result.ok) {
-          resultToasts.current.push({ type: 'success', title: `${done} ${row.name}.` });
+          resultToasts.current.push({ post: row.id, type: 'success', title: `${done} ${row.name}.` });
           focusTarget.current = focusOnSuccess;
         } else if (result.reason === 'gone') {
-          resultToasts.current.push({ type: 'success', title: `${capitalised(row.name)} no longer exists.` });
+          resultToasts.current.push({ post: row.id, type: 'success', title: `${capitalised(row.name)} no longer exists.` });
           focusTarget.current = 'heading';
         } else {
-          resultToasts.current.push({ type: 'error', title: `Couldn't ${verb} ${row.name}. Try again.` });
+          resultToasts.current.push({ post: row.id, type: 'error', title: `Couldn't ${verb} ${row.name}. Try again.` });
           focusTarget.current = { row: row.id };
         }
       });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { actionRequestsSince, recordedRequests } from './requests.ts';
-import { failureToast, toastRegion } from './toast-locators.ts';
+import { dismissButton, failureToast, toastRegion } from './toast-locators.ts';
 
 // Publish and unpublish from the list (upgrade-studio-post-list design.md §6): the row
 // changes at once, is busy until the API answers, and the result is shown and
@@ -140,7 +140,7 @@ test('the error can be dismissed', async ({ page, request }) => {
   // Base UI shows the close button to assistive tech once the toasts are hovered or focused.
   await toast.hover();
 
-  await toast.getByRole('button', { name: 'Dismiss' }).click();
+  await dismissButton(toast).click();
 
   await expect(toast).toHaveCount(0);
 });
@@ -296,7 +296,7 @@ test.describe('on a phone', () => {
     const toast = failureToast(page, `Couldn't publish "Plans". Try again.`);
     await toast.hover();
 
-    const box = await toast.getByRole('button', { name: 'Dismiss' }).boundingBox();
+    const box = await dismissButton(toast).boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
