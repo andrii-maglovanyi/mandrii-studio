@@ -40,7 +40,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - with the cookie `dark`, the button is named "Theme: Dark".
 
   Update the rail scenario in `e2e/shell.test.ts`. Build a `ThemeProvider` seeded by the layout, and a `ThemeMenu` (rail variant) on `DropdownMenuRadioGroup` with Lucide `Monitor`, `Sun` and `Moon`.
-- [ ] 2.2 Picking applies at once and is kept (design.md §3, §7). Start red with these tests.
+- [x] 2.2 Picking applies at once and is kept (design.md §3, §7). Start red with these tests.
 
   Unit tests in `src/theme/choice.test.ts` for a pure `themeCookie(choice, protocol)`, started red with a stub that returns an empty string:
   - `dark` over `http:` gives `theme=dark; Path=/; Max-Age=31536000; SameSite=Lax`, with no `Secure`;

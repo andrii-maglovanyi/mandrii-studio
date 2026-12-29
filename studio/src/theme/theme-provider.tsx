@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import type { ThemeChoice } from './choice.ts';
+import { themeCookie, type ThemeChoice } from './choice.ts';
 
 interface ThemeState {
   choice: ThemeChoice;
@@ -16,7 +16,17 @@ const ThemeContext = createContext<ThemeState | null>(null);
  */
 export function ThemeProvider({ initial, children }: Readonly<{ initial: ThemeChoice; children: ReactNode }>) {
   const [choice, setChoice] = useState(initial);
-  return <ThemeContext value={{ choice, choose: setChoice }}>{children}</ThemeContext>;
+  // Applies at once with no request: the attribute switches the CSS, the cookie is for the
+  // next load (design.md §3). The server renders the same attribute when the layout is
+  // rendered again, since it reads the updated cookie.
+  const choose = (next: ThemeChoice) => {
+    const root = document.documentElement;
+    if (next === 'system') delete root.dataset.theme;
+    else root.dataset.theme = next;
+    document.cookie = themeCookie(next, location.protocol);
+    setChoice(next);
+  };
+  return <ThemeContext value={{ choice, choose }}>{children}</ThemeContext>;
 }
 
 export function useTheme(): ThemeState {

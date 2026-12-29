@@ -71,7 +71,7 @@ export function ThemeMenu({ variant }: Readonly<{ variant: 'rail' | 'icon' }>) {
             }}
           >
             {choices.map(({ value, label, icon: ChoiceIcon }) => (
-              <DropdownMenuRadioItem key={value} value={value} className="h-9 gap-2.5 px-2.5 max-lg:h-11">
+              <DropdownMenuRadioItem key={value} value={value} closeOnClick className="h-9 gap-2.5 px-2.5 max-lg:h-11">
                 <ChoiceIcon className="text-muted-foreground" aria-hidden />
                 {label}
               </DropdownMenuRadioItem>
