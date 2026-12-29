@@ -49,6 +49,9 @@
   --color-published: #e9f7ee;
   --color-published-foreground: #1d5b2c;
   --color-published-dot: #16a34a;
+  /* The status word on its own (phone rows): 5.0:1 and 5.0:1 on white. */
+  --color-draft-text: #b45309;
+  --color-published-text: #15803d;
 }
 
 @layer base {
@@ -89,6 +92,8 @@
       --color-published: #11301d;
       --color-published-foreground: #a8dcb5;
       --color-published-dot: #4ade80;
+      --color-draft-text: #fbbf24;
+      --color-published-text: #4ade80;
     }
   }
 

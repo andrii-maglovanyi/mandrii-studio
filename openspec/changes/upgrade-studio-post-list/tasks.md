@@ -75,7 +75,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - the rail present at both 1024 and 1280 px, and absent at 375 px
 
   They are red against the current page. Teach the fake API `GET /studio/posts/counts`, `q`, `sort=title` and dates relative to each request. Remove the `javaScriptEnabled: false` settings. Add "Rail on a laptop", "Navigation on the 404 page" and "No navigation bar on a phone" to the tests above. Build the shell from mockup E (`mockups/rail.html`): `sections.ts` and the rail in the root layout (1024 px and up), the status panel with count chips at 1280 px and up, the status tabs from 1024 through 1279 px and below 1024 px, and the phone's top (large heading, text tabs with counts) from `mockups/phone.html`. Request list and counts in parallel, and remove `list-form.tsx`. Update `studio/PRODUCT.md`: Capabilities, the JavaScript principle as the owner put it, and the look (light, spacious, section rail, slate with one bright orange accent, both themes). Mutation: passing `status` to the counts turns "Counts ignore the status" red. Run the detector.
-- [ ] 4.2 Table, stacked rows and sorting. Start with page tests:
+- [x] 4.2 Table, stacked rows and sorting. Start with page tests:
   - "Laptop width" (at 1024 and 1280), "Status tabs between laptop widths", "Phone row", "Phone row sorted by title" and "Titles are not links yet"
   - "Sort by title" (`aria-sort` on the `th`, and on no other), "Reverse the current sort" and "Status doesn't sort"
   - "Sort select on a phone" and "Drafts, oldest created first"

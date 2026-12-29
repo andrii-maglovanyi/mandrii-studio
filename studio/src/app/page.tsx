@@ -3,9 +3,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { studioApi } from '../api/posts.ts';
 import { listHref, readListQuery, type ListQuery, type SearchParams } from '../list/query.ts';
+import { headerViews, rowView, sortChoiceViews } from '../list/rows.ts';
 import { Message } from './message.tsx';
 import { PageMain, PageTitle } from './page-title.tsx';
-import { PostRow } from './post-row.tsx';
+import { PostList } from './post-list.tsx';
+import { SortSheet } from './sort-sheet.tsx';
 import { StatusPanel, StatusTabs } from './status-nav.tsx';
 
 // The layout's title template applies only to child segments, not to this page beside it.
@@ -38,6 +40,8 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
   // Both from the API at once; either failing gets the error page.
   const api = studioApi();
   const [result, counts] = await Promise.all([api.listPosts(query), api.countPosts(query)]);
+  // One time for every relative date on the page (design.md §8).
+  const now = new Date();
 
   return (
     <>
@@ -45,19 +49,24 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
       <PageMain>
       <PageTitle>Posts</PageTitle>
       <StatusTabs query={query} counts={counts} />
-      {query.tag !== undefined && (
-        <p className="mb-4">
-          Tag: <code className="rounded bg-muted px-1">{query.tag}</code>{' '}
-          <Link className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" href={listHref({ ...query, tag: undefined, cursor: undefined })}>Remove tag</Link>
-        </p>
-      )}
+      <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
+        {query.tag !== undefined && (
+          <p>
+            Tag: <code className="rounded bg-muted px-1">{query.tag}</code>{' '}
+            <Link className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" href={listHref({ ...query, tag: undefined, cursor: undefined })}>Remove tag</Link>
+          </p>
+        )}
+        <div className="ml-auto lg:hidden">
+          <SortSheet choices={sortChoiceViews(query)} />
+        </div>
+      </div>
       {result.kind === 'rejected-cursor' ? (
         <Message>
           This page link no longer works.{' '}
           <Link href={listHref({ ...query, cursor: undefined })}>First page</Link>
         </Message>
       ) : (
-        <PostList query={query} page={result.page} />
+        <Posts query={query} page={result.page} now={now} />
       )}
       </PageMain>
     </>
@@ -67,17 +76,13 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
 /** "First page" and "Next page": at least 44 px tall. */
 const pageLink = 'inline-flex min-h-11 items-center';
 
-function PostList({ query, page }: Readonly<{ query: ListQuery; page: StudioPostPage }>) {
+function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPostPage; now: Date }>) {
   return (
     <>
       {page.items.length === 0 ? (
         <EmptyList query={query} />
       ) : (
-        <ol className="border-t border-border" role="list">
-          {page.items.map((post) => (
-            <PostRow key={post.id} post={post} query={query} />
-          ))}
-        </ol>
+        <PostList rows={page.items.map((post) => rowView(post, query, now))} headers={headerViews(query)} />
       )}
       {(query.cursor !== undefined || page.nextCursor !== null) && (
         <nav className="mt-4 flex flex-wrap justify-between gap-4" aria-label="Pages">

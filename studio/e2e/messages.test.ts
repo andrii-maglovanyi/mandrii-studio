@@ -4,7 +4,7 @@ import { staleCursor } from './fixtures.ts';
 import { activeTag } from './locators.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
-const items = 'main ol > li';
+const items = 'main tbody tr';
 
 for (const [name, address] of [
   ['an unknown status', '/?status=archived'],

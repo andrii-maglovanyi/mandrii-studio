@@ -6,7 +6,7 @@ test('following a tag filters by its slug and keeps the other choices', async ({
   await page.goto('/?status=draft');
   const before = (await recordedRequests(request)).length;
 
-  await page.locator('main ol > li').first().getByRole('link', { name: 'Go' }).click();
+  await page.locator('main tbody tr').first().getByRole('link', { name: 'Go' }).click();
   await page.waitForLoadState();
 
   await expect.poll(() => listQueriesSince(request, before)).toEqual(['?status=draft&tag=go']);
@@ -35,7 +35,7 @@ test('a tag no post carries is named, with the link that removes it', async ({ p
 test('a tag link drops the cursor', async ({ page }) => {
   await page.goto('/?status=draft&cursor=tag-start');
 
-  await expect(page.locator('main ol > li').first().getByRole('link', { name: 'Go' })).toHaveAttribute(
+  await expect(page.locator('main tbody tr').first().getByRole('link', { name: 'Go' })).toHaveAttribute(
     'href',
     '/?status=draft&tag=go',
   );

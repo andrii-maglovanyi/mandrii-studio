@@ -79,6 +79,23 @@ export const posts = {
     createdAt: '2027-01-01T09:00:00.000Z',
     updatedAt: '2027-01-05T09:00:00.000Z',
   },
+  // The longest title a post can have, with five tags, for one-height rows.
+  longest: {
+    id: '00000000-0000-4000-8000-000000000008',
+    title: `${'Long title '.repeat(18)}end ok`.slice(0, 200),
+    slug: 'longest',
+    status: 'published',
+    publishedAt: '2026-12-02T09:00:00.000Z',
+    tags: [
+      { slug: 'code', name: 'Code' },
+      { slug: 'nextjs', name: 'Next.js' },
+      { slug: 'tailwind', name: 'Tailwind' },
+      { slug: 'css', name: 'CSS' },
+      { slug: 'studio', name: 'Studio' },
+    ],
+    createdAt: '2026-12-01T09:00:00.000Z',
+    updatedAt: '2026-12-03T09:00:00.000Z',
+  },
   // The longest slug a post can have, for phone widths.
   untitledLong: {
     id: '00000000-0000-4000-8000-000000000007',
@@ -99,8 +116,11 @@ export const posts = {
  */
 export const pages = {
   '': { items: [posts.plans, posts.hello, posts.zebra], nextCursor: null },
-  // The form scenarios.
+  // The header sort scenarios.
+  'order=asc': { items: [posts.hello, posts.plans, posts.zebra], nextCursor: null },
+  'order=asc&sort=title': { items: [posts.hello, posts.plans, posts.zebra], nextCursor: null },
   'order=asc&sort=createdAt&status=draft': { items: [posts.plans], nextCursor: null },
+  // The form scenarios.
   'status=draft': { items: [posts.plans], nextCursor: null },
   // The tag scenarios.
   'status=draft&tag=go': { items: [posts.plans], nextCursor: 'walk-2' },
@@ -116,6 +136,8 @@ export const pages = {
   'sort=publishedAt': { items: [posts.hello, posts.plans], nextCursor: null },
   // The phone-width scenario.
   'tag=long': { items: [posts.long, posts.untitledLong, posts.hello], nextCursor: 'long-2' },
+  // The table-row scenarios: a 200-character title with five tags, no tags, untitled.
+  'tag=rows': { items: [posts.longest, posts.zebra, posts.untitledDraft], nextCursor: null },
   // The untitled-post scenarios.
   'tag=untitled': { items: [posts.untitledDraft, posts.untitledPublished, posts.hello], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;
@@ -130,6 +152,20 @@ export const counts = {
 
 /** A search the counts call answers 500 for, while the list answers as usual. */
 export const failingCountsSearch = 'countsboom';
+
+/** A tag whose posts the fake API dates relative to each request, so relative dates don't age. */
+export const recentTag = 'recent';
+
+const hourMs = 3_600_000;
+
+/** The `recent` posts at `now`: a draft created 2 days and updated 1 day ago, a post published 4 days and updated 3 hours ago. */
+export function recentPosts(now: number): StudioPostSummary[] {
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  return [
+    { ...posts.plans, createdAt: ago(48 * hourMs), updatedAt: ago(24 * hourMs) },
+    { ...posts.hello, publishedAt: ago(96 * hourMs), createdAt: ago(240 * hourMs), updatedAt: ago(3 * hourMs) },
+  ];
+}
 
 /** A tag the fake API answers 500 for. */
 export const failingTag = 'boom';

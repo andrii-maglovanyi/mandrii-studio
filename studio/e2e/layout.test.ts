@@ -5,31 +5,27 @@ import { listQueriesSince, recordedRequests } from './requests.ts';
 test.describe('at 375 CSS pixels wide', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('nothing scrolls sideways, and each post shows its title (or date and slug), status, date and tags', async ({ page }) => {
+  test('nothing scrolls sideways, and each post shows its title (or date), status and date, without tags', async ({ page }) => {
     await page.goto('/?tag=long');
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 
     const shown = [
-      { post: posts.long, name: posts.long.title, status: 'Draft', date: 'Updated 22 Dec 2026, 09:00' },
-      { post: posts.untitledLong, name: 'Untitled: 23 December 2026', status: 'Draft', date: 'Updated 23 Dec 2026, 09:00' },
-      { post: posts.hello, name: posts.hello.title, status: 'Published', date: 'Updated 27 Dec 2026, 23:30' },
+      { post: posts.long, name: posts.long.title, status: 'Draft' },
+      { post: posts.untitledLong, name: '23 December 2026', status: 'Draft' },
+      { post: posts.hello, name: posts.hello.title, status: 'Published' },
     ];
-    const items = page.locator('main ol > li');
-    await expect(items).toHaveCount(shown.length);
-    for (const [i, { post, name, status, date }] of shown.entries()) {
-      const item = items.nth(i);
-      // Three rows are taller than the screen: bring each one into view first.
-      await item.scrollIntoViewIfNeeded();
-      await expect(item.getByRole('link', { name })).toBeInViewport();
-      if (post.title === null) await expect(item.getByText(post.slug)).toBeInViewport();
-      await expect(item.getByText(status, { exact: true })).toBeVisible();
-      await expect(item.getByText(date)).toBeVisible();
-      for (const tag of post.tags) {
-        await expect(item.getByRole('link', { name: tag.name })).toBeVisible();
-      }
-      const box = await item.boundingBox();
+    const rows = page.getByRole('main').getByRole('list', { name: 'Posts' }).locator('> li');
+    await expect(rows).toHaveCount(shown.length);
+    for (const [i, { post, name, status }] of shown.entries()) {
+      const row = rows.nth(i);
+      await row.scrollIntoViewIfNeeded();
+      await expect(row.getByText(name, { exact: true })).toBeInViewport();
+      await expect(row.getByText(status, { exact: true })).toBeVisible();
+      await expect(row).toContainText(`${status} · Updated `);
+      await expect(row.getByRole('link')).toHaveCount(0);
+      const box = await row.boundingBox();
       expect(box?.width ?? Infinity, post.slug).toBeLessThanOrEqual(375);
     }
   });
@@ -44,13 +40,13 @@ test.describe('without JavaScript', () => {
 
     await page.getByRole('navigation', { name: 'Status' }).getByRole('link', { name: /^Drafts/ }).click();
     await page.waitForLoadState();
-    await page.locator('main ol > li').first().getByRole('link', { name: 'Go' }).click();
+    await page.locator('main tbody tr').first().getByRole('link', { name: 'Go' }).click();
     await page.waitForLoadState();
     await page.getByRole('link', { name: 'Next page' }).click();
     await page.waitForLoadState();
 
     expect(await listQueriesSince(request, before)).toEqual(['?status=draft', '?status=draft&tag=go', '?status=draft&tag=go&cursor=walk-2']);
-    await expect(page.locator('main ol > li')).toHaveText([/A very long title/]);
+    await expect(page.locator('main tbody tr')).toHaveText([/A very long title/]);
   });
 });
 

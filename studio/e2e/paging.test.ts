@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
-const items = 'main ol > li';
+const items = 'main tbody tr';
 
 test('"Next page" carries the cursor and the filters; the next page links to the first', async ({ page, request }) => {
   await page.goto('/?status=draft&sort=createdAt');

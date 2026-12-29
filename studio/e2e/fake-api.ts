@@ -4,7 +4,7 @@
 // pages from fixtures.ts, and never changes state. Every request except GET /__requests
 // is recorded there.
 import { createServer, type ServerResponse } from 'node:http';
-import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, secretDetail, staleCursor } from './fixtures.ts';
+import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, recentPosts, recentTag, secretDetail, staleCursor } from './fixtures.ts';
 
 export interface RecordedRequest {
   method: string;
@@ -17,7 +17,7 @@ const requests: RecordedRequest[] = [];
 
 const allowed: Record<string, (value: string) => boolean> = {
   status: (value) => value === 'draft' || value === 'published',
-  sort: (value) => value === 'updatedAt' || value === 'createdAt' || value === 'publishedAt',
+  sort: (value) => value === 'updatedAt' || value === 'createdAt' || value === 'publishedAt' || value === 'title',
   order: (value) => value === 'desc' || value === 'asc',
   tag: (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 100,
   // The contract's pattern: not blank, no NUL, at most 100 characters.
@@ -51,6 +51,7 @@ function listPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) 
   if (query.get('tag') === failingTag) return problem(res, 500, 'Internal Server Error');
   if (query.get('cursor') === staleCursor) return problem(res, 400, 'Bad Request');
   if (empty) return json(res, 200, emptyPage);
+  if (query.get('tag') === recentTag) return json(res, 200, { items: recentPosts(Date.now()), nextCursor: null });
   query.sort();
   const key = query.toString();
   json(res, 200, Object.hasOwn(pages, key) ? pages[key as keyof typeof pages] : emptyPage);

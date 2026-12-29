@@ -26,23 +26,20 @@ async function expectAtLeast44Tall(target: Locator, name: string) {
   expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
 }
 
-function list(page: Page) {
-  return page.getByRole('main').locator('ol');
+function table(page: Page) {
+  return page.getByRole('main').getByRole('table');
 }
 
 test.describe('at 375 CSS pixels wide', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('every link and control in the list is at least 44 px tall', async ({ page }) => {
-    await page.goto('/?tag=long');
+    await page.goto('/?status=draft&tag=go');
     const main = page.getByRole('main');
-    const first = list(page).locator('> li').first();
 
-    // A one-line title: the long first title wraps to about 94 px whatever its min-height.
-    await expectAtLeast44Tall(list(page).getByRole('link', { name: 'Hello', exact: true }), 'one-line title');
-    await expectAtLeast44Tall(first.getByRole('list', { name: 'Tags' }).getByRole('link').first(), 'tag link');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Remove tag' }), 'Remove tag');
     await expectAtLeast44Tall(main.getByRole('link', { name: 'Next page' }), 'Next page');
+    await expectAtLeast44Tall(main.getByRole('button', { name: /^Sort:/ }), 'sort button');
     for (const link of await main.getByRole('navigation', { name: 'Status' }).getByRole('link').all()) {
       await expectAtLeast44Tall(link, 'status tab');
     }
@@ -63,17 +60,18 @@ for (const [scheme, colours] of [
     test.use({ colorScheme: scheme });
 
     test('the page, links and status words use the theme colours', async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/?status=draft&tag=go');
 
       await expect(page.locator('body')).toHaveCSS('background-color', colours.background);
-      const title = list(page).locator('> li').first().getByRole('link').first();
-      await expect(title).toHaveCSS('color', colours.link);
-      await expect(title).toHaveCSS('text-decoration-line', 'underline');
+      const link = page.getByRole('main').getByRole('link', { name: 'Next page' });
+      await expect(link).toHaveCSS('color', colours.link);
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
 
-      const draft = list(page).getByText('Draft', { exact: true }).first();
+      await page.goto('/');
+      const draft = table(page).locator('tbody').getByText('Draft', { exact: true }).first();
       await expect(draft).toHaveCSS('background-color', colours.draft.bg);
       await expect(draft).toHaveCSS('color', colours.draft.text);
-      const published = list(page).getByText('Published', { exact: true }).first();
+      const published = table(page).locator('tbody').getByText('Published', { exact: true }).first();
       await expect(published).toHaveCSS('background-color', colours.published.bg);
       await expect(published).toHaveCSS('color', colours.published.text);
     });
@@ -126,11 +124,13 @@ test("touch devices show the browser's tap highlight on links and buttons", asyn
   expect(highlight).not.toBe('rgba(0, 0, 0, 0)');
 });
 
-test('the post list shows no bullets', async ({ page }) => {
+test('the phone list shows no bullets', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
+  const list = page.getByRole('main').getByRole('list', { name: 'Posts' });
 
-  await expect(list(page)).toHaveCSS('list-style-type', 'none');
-  await expect(list(page).locator('> li').first()).toHaveCSS('list-style-type', 'none');
+  await expect(list).toHaveCSS('list-style-type', 'none');
+  await expect(list.locator('> li').first()).toHaveCSS('list-style-type', 'none');
 });
 
 test('at 1280 px the page content starts after the 76 px rail and the 240 px status panel', async ({ page }) => {
