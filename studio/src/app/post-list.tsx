@@ -287,7 +287,7 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
             {shown.map((row) => (
               <TableRow
                 key={row.id}
-                className={`h-17 border-border hover:bg-muted/60 ${pending.has(row.id) ? 'opacity-55' : ''}`}
+                className={`h-17 border-border hover:bg-muted ${pending.has(row.id) ? 'opacity-55' : ''}`}
                 aria-busy={pending.has(row.id) || undefined}
               >
                 <TableCell className="px-3">

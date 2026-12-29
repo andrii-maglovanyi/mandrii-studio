@@ -163,7 +163,8 @@ test.describe('the table', () => {
 
     await row.hover();
 
-    await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    // The theme's muted fill (#f1f5f9 in light), the same as the header band: visible, still light.
+    await expect(row).toHaveCSS('background-color', 'rgb(241, 245, 249)');
   });
 });
 

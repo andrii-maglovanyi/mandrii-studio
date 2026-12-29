@@ -201,7 +201,7 @@ The sources are in `mockups/`: `index.html` (A, B), `light.html` (D) and `rail.h
 - **Table:** a soft slate rounded header band, then rows of one fixed height (about 68 px) divided by hairlines.
   - The first line is the title, with an ellipsis and the full title in `title`. The DOM keeps the whole text for screen readers.
   - The second line has up to three muted tag links and a small "+N" button (named "2 more tags"), which opens a `Popover` with the remaining tag links. A post without tags has no second line. Its title centres on the row, in line with the other columns, and the row's fixed height keeps every row the same. An empty line kept the title high, out of line with the dates (owner, 2026-12-29).
-  - A row is lightly filled (`muted` at 60%) while the pointer is over it.
+  - A row takes the header band's `muted` fill while the pointer is over it. The first try, `muted` at 60%, was too faint to see.
   - Cells are vertically centred, and the "…" buttons are borderless.
 - **Phone (below 1024 px), designed for the phone rather than squeezed from the laptop.** It follows the owner's Nova Poshta app reference: few elements, big touch targets, details on demand.
   - **Top of the page:** no bar. The large "Posts" heading, then a row with the search field (filled slate, 44 px) and the sort button showing the current sort in short.
