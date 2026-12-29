@@ -55,12 +55,12 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - at default text, 1023 px still has no table and 1024 px has one (the existing `layout.test.ts` checks).
 
   Then make them pass: `PageMain` becomes `@container/main`; the table, the compact rows and the sort button switch on `lg:@min-[47.5rem]/main`; the Title `th` gets `min-w-64`. Mutations: set the threshold to 47rem (the 1 px case shows the table) and to 48rem (the exact case shows rows), and drop the container condition (200% shows the table). The 200% case also needed the toolbar from 4.2 not to overflow at 1024 px: the search and sort row wraps and the search field may shrink (`max-w-full`); removing both makes the page 1,166 px wide (red), and either one alone is enough.
-- [ ] 4.2 Phone tabs scroll and the toolbar wraps (design.md §5). Start red in `e2e/text-size.test.ts` at 375 px with 200% text:
+- [x] 4.2 Phone tabs scroll and the toolbar wraps (design.md §5). Start red in `e2e/text-size.test.ts` at 375 px with 200% text:
   - the page's `scrollWidth` is at most its `clientWidth`;
   - the status tab row's `scrollWidth` is greater than its `clientWidth`, and scrolling it shows Published;
   - the search field is at least as wide as its placeholder text, and the sort button sits below it.
 
-  Add the 1280 px case at 200% text: the toolbar is no wider than the content column. Then make them pass in `status-nav.tsx`, `page.tsx` and `search-field.tsx`. Mutations: drop `overflow-x-auto` and drop `flex-wrap`.
+  Add the 1280 px case at 200% text: the toolbar is no wider than the content column. Then make them pass in `status-nav.tsx`, `page.tsx` and `search-field.tsx`. Mutations: drop the tab row's overflow (`overflow-y-hidden` alone already makes the row scroll, as CSS turns the other axis to `auto`, so both go), and put back the fixed-width search without the wrapping row (the placeholder and 1280 px checks go red). The toolbar part was written in 4.1, whose 200% check needed it.
 
 ## 5. Touch targets and named sizes
 

@@ -114,3 +114,54 @@ test.describe('at default text', () => {
     expect(title?.width ?? 0).toBeGreaterThanOrEqual(256);
   });
 });
+
+test.describe('at 200% text on a 375 px phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('nothing scrolls sideways; the status tabs scroll in their own row to Published', async ({ page }) => {
+    await page.goto('/');
+    await setTextSize(page, 200);
+
+    await expectNoSidewaysScroll(page);
+    const tabs = page.getByRole('navigation', { name: 'Status' }).getByRole('list');
+    const { scroll, client } = await tabs.evaluate((list) => ({ scroll: list.scrollWidth, client: list.clientWidth }));
+    expect(scroll).toBeGreaterThan(client);
+    const published = page.getByRole('navigation', { name: 'Status' }).getByRole('link', { name: /^Published/ });
+    await published.scrollIntoViewIfNeeded();
+    // 0.99: the tab's box ends a fraction of a pixel past the row at 200%.
+    await expect(published).toBeInViewport({ ratio: 0.99 });
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('the search keeps room for its placeholder, and the sort button goes under it', async ({ page }) => {
+    await page.goto('/');
+    await setTextSize(page, 200);
+
+    const field = page.getByRole('searchbox', { name: 'Search posts' });
+    const placeholderWidth = await field.evaluate((input) => {
+      const context = document.createElement('canvas').getContext('2d');
+      if (context === null) return Number.POSITIVE_INFINITY;
+      context.font = getComputedStyle(input).font;
+      return context.measureText((input as HTMLInputElement).placeholder).width;
+    });
+    const fieldBox = await field.boundingBox();
+    expect(fieldBox?.width ?? 0).toBeGreaterThanOrEqual(placeholderWidth);
+    const sortBox = await sortButton(page).boundingBox();
+    expect(sortBox?.y ?? 0).toBeGreaterThanOrEqual((fieldBox?.y ?? 0) + (fieldBox?.height ?? 0));
+  });
+});
+
+test.describe('at 200% text, 1280 px wide', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the toolbar is no wider than the content column', async ({ page }) => {
+    await page.goto('/');
+    await setTextSize(page, 200);
+
+    const search = await page.getByRole('search').boundingBox();
+    const main = page.locator('main');
+    const right = await main.evaluate((element) => element.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(element).paddingRight));
+    expect((search?.x ?? 0) + (search?.width ?? 0)).toBeLessThanOrEqual(right);
+    await expectNoSidewaysScroll(page);
+  });
+});
