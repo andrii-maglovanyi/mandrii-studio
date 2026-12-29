@@ -23,16 +23,28 @@ export interface RowActions {
 
 const toggleLabel = { draft: 'Publish', published: 'Unpublish' } as const;
 
+/**
+ * While the row's action waits its menu button is aria-disabled, not disabled: a
+ * natively disabled button drops focus to the page. The menu and sheet refuse to open.
+ */
+function pendingProps(pending: boolean) {
+  return pending ? { 'aria-disabled': true } : {};
+}
+
 /** The menu beside the "…" button, from 1024 px. */
 export function RowMenu({ row, actions }: Readonly<{ row: RowView; actions: RowActions }>) {
   const ToggleIcon = row.status === 'draft' ? Upload : Undo2;
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open, details) => {
+        if (open && actions.pending) details.cancel();
+      }}
+    >
       <DropdownMenuTrigger
-        className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground"
+        className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground"
         aria-label={row.actionsLabel}
         data-row-menu={row.id}
-        disabled={actions.pending}
+        {...pendingProps(actions.pending)}
       >
         <MoreHorizontal className="size-4" aria-hidden />
       </DropdownMenuTrigger>
@@ -82,18 +94,27 @@ export function RowSheet({ row, actions }: Readonly<{ row: RowView; actions: Row
     action();
   };
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(next) => setOpen(next && actions.pending ? false : next)}>
       <SheetTrigger
-        className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-lg text-muted-foreground disabled:opacity-50"
+        className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-lg text-muted-foreground aria-disabled:cursor-default aria-disabled:opacity-50"
         aria-label={row.actionsLabel}
         data-row-menu={row.id}
-        disabled={actions.pending}
+        {...pendingProps(actions.pending)}
       >
         <MoreVertical className="size-4" aria-hidden />
       </SheetTrigger>
       <SheetContent side="bottom" showCloseButton={false} className="gap-0 rounded-t-[18px] px-4 pt-2 pb-6">
         <div className="mx-auto mt-1 mb-3 h-1.25 w-10 rounded-full bg-muted-foreground/50" aria-hidden />
-        <SheetTitle className="text-[1.0625rem] font-bold text-foreground">{row.title ?? row.untitled?.text}</SheetTitle>
+        <SheetTitle className="text-[1.0625rem] font-bold text-foreground">
+          {row.untitled === null ? (
+            row.title
+          ) : (
+            <>
+              <span className="sr-only">Untitled: </span>
+              {row.untitled.text}
+            </>
+          )}
+        </SheetTitle>
         <div className="mt-1 grid gap-0.5 text-[0.84375rem] text-muted-foreground">
           {row.untitled !== null && <p>{row.slug}</p>}
           <p className={row.status === 'draft' ? 'font-semibold text-draft-text' : 'font-semibold text-published-text'}>

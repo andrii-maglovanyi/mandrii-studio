@@ -10,7 +10,7 @@ Owner decisions:
 - **JavaScript:** use plain HTML and CSS where they do the job as well, and JavaScript freely where it makes the page better. Navigation stays in the address.
 - **Statuses and actions:** counts follow the search; Delete is confirmed in a dialog; row actions are optimistic.
 - **Sorting:** title sort is in this change, status sort isn't.
-- **Left out:** "New post", the title link and the icon rail wait for the editor.
+- **Left out:** "New post" and the title link wait for the editor. The icon rail ships now, with Posts as its only section.
 - **Components:** shadcn/ui on Base UI, with Lucide icons; the owner approved the five packages in §1 on 2026-12-29.
 - **Look:** light and spacious (§7, direction E), with a section rail, rows of one height and slate with a bright orange accent, in both themes.
 
@@ -98,11 +98,11 @@ So:
 - `decodeCursor` takes the limit per call, 2,048 for studio and 400 for public;
 - `GET /posts` and `GET /tags/{slug}/posts` keep 400, so `web/src/format/cursor.ts` stays right.
 
-Tests cover both worst cases end to end, a crafted valid cursor of exactly 2,048 characters (accepted by `decodeCursor`), 2,049 characters (400) and a public cursor of 401 (400).
+Tests cover both worst cases end to end, a crafted valid cursor of exactly 2,048 characters (accepted by `decodeCursor`), 2,049 characters (400) and a public cursor of 401 (400). The 2,049 and 401 cursors are a valid one at the limit plus one base64url character, which decodes to the same JSON, so only the length rule can reject them.
 
 Alternative: a cursor holding only the post's id, with the API looking up its title. It stays short, but it breaks when that post is deleted (spec "Titled post deleted between pages").
 
-**No index.** At today's size the sort is cheap. The backlog item on studio list indexes gains `(title COLLATE "uk-x-icu", id)`. Rejecting control characters in titles is a separate rule, added to the backlog.
+**No index.** At today's size the sort is cheap. The backlog item on studio list indexes gains the title sort. Untitled posts come last in both orders, so the descending order is `(title IS NULL)` ascending, then title and id descending. One index scanned both ways can't serve that. The options are an index per direction, or a titled and an untitled query, each with its own index. Rejecting control characters in titles is a separate rule, added to the backlog.
 
 ### 3. Page data
 
@@ -154,7 +154,7 @@ An action:
 
 When the transition ends, React drops the optimistic state. After success or `gone` the props are already the refreshed list. After a failure they are the old list, so the row comes back without rollback code.
 
-A pending row has `aria-busy="true"`, reduced opacity and a disabled menu button, so it can't start a second action while the first is queued. Next runs Server Actions one at a time, so another row's action can queue behind a slow one. The other rows stay usable, and a thin progress bar under the toolbar shows while anything is pending. **Feedback** is one message bar under the toolbar, sticky so it stays in view while the list scrolls.
+A pending row has `aria-busy="true"`, reduced opacity and a disabled menu button, so it can't start a second action while the first is queued. Next runs Server Actions one at a time, so another row's action can queue behind a slow one. The other rows stay usable, and a thin progress bar under the toolbar shows while anything is pending. **Feedback** is one message bar under the toolbar, sticky so it stays in view while the list scrolls. A success or "no longer exists" message never replaces an error. Another row's queued action can finish after one failed, and that failure stays until it is dismissed or a new action starts.
 - **Success:** `Published "Plans".` in a polite `aria-live` region, visible for five seconds. This matters when the row leaves a filtered list (publishing from Drafts).
 - **Failure:** `role="alert"`, with a dismiss button, visible until the next action.
 
@@ -163,7 +163,9 @@ The message bar never takes focus.
 **Focus.**
 - **After a delete:** focus goes to the menu button of the row that took the deleted one's place, or of the new last row when there is none, or to the "Posts" `h1` (`tabIndex={-1}`) when the list is empty. It moves after the refresh renders.
 - **After a failure:** focus returns to the restored row's menu button, or to the "Posts" `h1` when the post is gone (publish got 404).
-- **After publish or unpublish:** focus stays on the row's menu button, where Base UI returns it.
+- **After publish or unpublish:** once the result renders, the list moves focus to the row's menu button. When the row has left the shown list (a status tab), focus goes to the "Posts" `h1` instead.
+- **While an action waits:** the row's menu button is `aria-disabled`, not `disabled`, so it keeps focus. The menu and the sheet refuse to open.
+- **Closing the delete dialog:** Cancel and Escape return focus to the row's menu button. After a confirmed delete, `finalFocus` returns `false`, so Base UI moves nothing, and the list moves focus as above. Base UI treats `null` as "use the default", which could focus another row's earlier trigger.
 
 Alternatives:
 - **`router.refresh()` from the client:** an extra round trip.

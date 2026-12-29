@@ -59,6 +59,22 @@ async function expectReadable(target: Locator, name: string) {
   expect(contrast(colour, background), `${name}: ${colour} on ${background}`).toBeGreaterThanOrEqual(4.5);
 }
 
+/**
+ * A focus indicator that is solid, at least 2 px, and 3:1 against both colours it
+ * touches: the focused element's own background and the surface around it (WCAG 1.4.11).
+ */
+async function expectFocusIndicator(target: Locator, surface: Locator, name: string) {
+  const outline = await target.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth), colour: style.outlineColor };
+  });
+  expect(outline.style, `${name}: outline style`).toBe('solid');
+  expect(outline.width, `${name}: outline width`).toBeGreaterThanOrEqual(2);
+  for (const background of [await backgroundOf(target), await backgroundOf(surface)]) {
+    expect(contrast(outline.colour, background), `${name}: ${outline.colour} on ${background}`).toBeGreaterThanOrEqual(3);
+  }
+}
+
 async function openMenu(page: Page, name: string) {
   await page.getByRole('button', { name: `Actions for ${name}` }).filter({ visible: true }).click();
   return page.getByRole('menu');
@@ -95,6 +111,32 @@ for (const scheme of ['light', 'dark'] as const) {
       const remove = dialog.getByRole('button', { name: 'Delete' });
       await expect(remove).toHaveCSS('color', palette[scheme].destructive);
       await expectReadable(remove, 'Delete');
+    });
+
+    test('a menu item focused from the keyboard has a solid 2 px outline at 3:1', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Actions for Hello' }).filter({ visible: true }).focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowDown');
+
+      const focused = page.locator('[role="menuitem"]:focus');
+      await expect(focused).toHaveCount(1);
+      await expectFocusIndicator(focused, page.getByRole('menu'), await focused.innerText());
+    });
+
+    test('the delete dialog’s buttons, focused from the keyboard, have a solid 2 px outline at 3:1', async ({ page }) => {
+      await page.goto('/');
+      await openMenu(page, 'Hello');
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name: 'Delete' })).toBeFocused();
+      await expectFocusIndicator(dialog.getByRole('button', { name: 'Delete' }), dialog, 'Delete');
+      await page.keyboard.press('Shift+Tab');
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await expectFocusIndicator(dialog.getByRole('button', { name: 'Cancel' }), dialog, 'Cancel');
     });
 
     test('the status badges and phone status words are AA', async ({ page }) => {

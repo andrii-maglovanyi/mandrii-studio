@@ -88,9 +88,16 @@ test.describe('on a phone', () => {
     await page.goto('/');
 
     await menuButton(page, 'the post from 27 December 2026').click();
-    const sheet = page.getByRole('dialog', { name: '27 December 2026' });
+    // Announced as untitled, like the row; "Untitled:" is visually hidden.
+    const sheet = page.getByRole('dialog', { name: 'Untitled: 27 December 2026', exact: true });
 
     await expect(sheet).toContainText(posts.untitledDraft.slug);
+    expect(
+      await sheet.getByText('Untitled:').evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { position: style.position, width: style.width, height: style.height, overflow: style.overflow };
+      }),
+    ).toEqual({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' });
   });
 
   test('the sheet’s tag links and actions, and the menu button, have a 44 by 44 px area', async ({ page }) => {

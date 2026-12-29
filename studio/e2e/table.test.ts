@@ -71,6 +71,8 @@ test.describe('the table', () => {
     ).toEqual({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' });
     const slug = rows.nth(0).getByText(posts.untitledDraft.slug, { exact: true });
     await expect(slug).toBeVisible();
+    // A long slug is cut with an ellipsis; hovering shows all of it.
+    await expect(slug).toHaveAttribute('title', posts.untitledDraft.slug);
     await expect(rows.nth(1)).toContainText('5 January 2027');
     const hello = rows.nth(2).getByText('Hello', { exact: true });
     await expect(hello).toHaveCSS('font-style', 'normal');
@@ -104,7 +106,10 @@ test.describe('the table', () => {
     const row = table(page).locator('tbody tr').first();
 
     await expect(row.getByRole('link')).toHaveText(['Code', 'Next.js', 'Tailwind']);
-    await row.getByRole('button', { name: '2 more tags' }).click();
+    // At least 24 px tall, the WCAG 2.2 minimum target size.
+    const plus = row.getByRole('button', { name: '2 more tags' });
+    expect((await plus.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24);
+    await plus.click();
     const more = page.getByRole('dialog');
     await expect(more.getByRole('link')).toHaveText(['CSS', 'Studio']);
     await more.getByRole('link', { name: 'Studio' }).click();

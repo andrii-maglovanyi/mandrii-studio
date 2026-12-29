@@ -119,6 +119,14 @@ function menuButtonOf(id: string): HTMLElement | undefined {
   return [...buttons].find((button) => button.offsetParent !== null);
 }
 
+/**
+ * A status message that never replaces an error: actions on other rows can finish
+ * after one failed, and the failure must stay shown until dismissed or a new action starts.
+ */
+function unlessError(next: Notice) {
+  return (current: Notice | null): Notice => (current?.kind === 'error' ? current : next);
+}
+
 /** Focus a row's menu button, or the page's heading when that row isn't shown (any more). */
 function moveFocus(target: Exclude<FocusTarget, null>) {
   const button = target === 'heading' ? undefined : menuButtonOf(target.row);
@@ -188,10 +196,10 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
           return next;
         });
         if (result.ok) {
-          setNotice({ kind: 'status', text: `${done} ${row.name}.` });
+          setNotice(unlessError({ kind: 'status', text: `${done} ${row.name}.` }));
           focusTarget.current = focusOnSuccess;
         } else if (result.reason === 'gone') {
-          setNotice({ kind: 'status', text: `${capitalised(row.name)} no longer exists.` });
+          setNotice(unlessError({ kind: 'status', text: `${capitalised(row.name)} no longer exists.` }));
           focusTarget.current = 'heading';
         } else {
           setNotice({ kind: 'error', text: `Couldn't ${verb} ${row.name}. Try again.` });
@@ -222,15 +230,17 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
         {/* Cancel and Escape send focus back to the row's menu. A confirmed delete moves focus
             itself once the list has re-rendered. */}
         <AlertDialogContent
-          finalFocus={() => (confirmed.current || confirming === null ? null : (menuButtonOf(confirming.id) ?? null))}
+          // false, not null: null makes Base UI focus an element of its own choosing.
+          finalFocus={() => (confirmed.current || confirming === null ? false : (menuButtonOf(confirming.id) ?? null))}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {confirming?.name}?</AlertDialogTitle>
             <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button variant="destructive" onClick={confirmDelete}>
+            {/* 44 by 44 px to tap, below 1024 px. */}
+            <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
+            <Button className="max-lg:h-11 max-lg:px-4" variant="destructive" onClick={confirmDelete}>
               Delete
             </Button>
           </AlertDialogFooter>
@@ -278,10 +288,14 @@ export function PostList({ rows, headers, empty }: Readonly<PostListProps>) {
                 <TableCell className="px-3">
                   <div className="flex min-w-0 items-baseline gap-1.5">
                     <TitleText row={row} className="truncate" />
-                    {row.untitled !== null && <span className="truncate text-[0.8125rem] text-muted-foreground">{row.slug}</span>}
+                    {row.untitled !== null && (
+                      <span className="truncate text-[0.8125rem] text-muted-foreground" title={row.slug}>
+                        {row.slug}
+                      </span>
+                    )}
                   </div>
                   {/* Kept when empty, so every row has the same two lines. */}
-                  <div className="mt-1 h-5">
+                  <div className="mt-1 h-6">
                     <TagLinks tags={row.tags} />
                   </div>
                 </TableCell>

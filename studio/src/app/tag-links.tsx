@@ -23,7 +23,7 @@ export function TagLinks({ tags }: Readonly<{ tags: TagView[] }>) {
       {rest.length > 0 && (
         <Popover>
           <PopoverTrigger
-            className="h-5 cursor-pointer rounded-md border border-border px-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+            className="h-6 cursor-pointer rounded-md border border-border px-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
             aria-label={`${String(rest.length)} more tags`}
           >
             +{rest.length}

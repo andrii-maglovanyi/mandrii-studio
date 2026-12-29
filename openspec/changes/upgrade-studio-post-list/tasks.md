@@ -9,7 +9,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 
 ## 1. API: sort by title
 
-- [x] 1.1 Order by title. Start with "Titles A to Z", "Titles Z to A" and "Untitled posts last" (one page, `limit=20`) in `api/src/posts/posts.test.ts`. They are red because `sort=title` gets 400. Then:
+- [x] 1.1 Order by title. Start with "Titles A to Z", "Titles Z to A" and "Untitled posts last" (one page, `limit=20`) in `api/src/posts/studio-title-sort.test.ts`. They are red because `sort=title` gets 400. Then:
   - add `title` to the studio sort enum in the route schema and `api/openapi.yaml`;
   - in `postgres-store.ts`, branch the title sort's ordering (`(title IS NULL), title COLLATE "uk-x-icu", id`) and its cursor value (the title, not `sortValueText`);
   - regenerate `api/openapi.yaml` and `packages/api-client`;

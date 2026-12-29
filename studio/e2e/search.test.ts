@@ -61,13 +61,28 @@ test('emptying the field, or leaving only spaces, removes the search', async ({ 
 });
 
 test('Enter searches at once', async ({ page, request }) => {
+  // The page's clock stands still, so the typing pause never ends: only Enter can search.
+  await page.clock.install();
   await page.goto('/');
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
   const before = (await recordedRequests(request)).length;
 
   await field(page).fill('sea');
   await field(page).press('Enter');
 
   await expect.poll(() => listQueriesSince(request, before)).toEqual(['?q=sea']);
+});
+
+test('a search with spaces around it in the address shows in the field without them', async ({ page }) => {
+  await page.goto('/?q=%20sea%20');
+
+  await expect(field(page)).toHaveValue('sea');
+});
+
+test('the field takes at most 100 characters', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(field(page)).toHaveAttribute('maxlength', '100');
 });
 
 test('the field follows Back and Forward', async ({ page }) => {

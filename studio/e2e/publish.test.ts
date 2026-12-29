@@ -141,6 +141,66 @@ test('the error can be dismissed', async ({ page, request }) => {
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
 
+for (const [outcome, mode] of [
+  ['succeeds', undefined],
+  ['finds its post gone', '404'],
+] as const) {
+  test(`a failure stays shown when another row’s action ${outcome} after it`, async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__delay?ms=500`);
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
+    if (mode !== undefined) await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=${mode}`);
+    await page.goto('/');
+
+    // Hello's menu stays usable while Plans waits; its action runs after Plans' fails.
+    await choose(page, 'Plans', 'Publish');
+    await choose(page, 'Hello', 'Unpublish');
+    await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(2);
+    await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0);
+
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't publish "Plans". Try again.`);
+  });
+}
+
+// One attempt per test: a second would close a menu the first had opened.
+for (const attempt of ['Enter', 'a click'] as const) {
+  test(`while it waits, the row’s menu button keeps focus and ${attempt} does not open it`, async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+    await page.goto('/');
+
+    await choose(page, 'Plans', 'Publish');
+
+    // Short timeouts: all of this happens well inside the 2 s the action waits.
+    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 1000 });
+    await expect(menuButton(page, 'Plans')).toBeFocused({ timeout: 1000 });
+    if (attempt === 'Enter') await page.keyboard.press('Enter');
+    else await menuButton(page, 'Plans').click({ force: true });
+    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 100 });
+
+    // A menu opened while waiting would still be open once the action has finished.
+    await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  });
+}
+
+test('the failure message stays in view while the page scrolls', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 150 });
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500`);
+  await page.goto('/');
+  await choose(page, 'Hello', 'Unpublish');
+  const alert = page.getByRole('main').getByRole('alert');
+  await expect(alert).toBeVisible();
+
+  await page.mouse.move(800, 100);
+  await page.mouse.wheel(0, 2000);
+
+  // The first row, which comes after the message, has scrolled above the window:
+  // a message that didn't stick would be above it too.
+  await expect.poll(async () => (await page.locator('main tbody tr').first().boundingBox())?.y ?? 0).toBeLessThan(0);
+  const box = await alert.boundingBox();
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(150);
+});
+
 test.describe('when the action empties or changes the shown list', () => {
   test('unpublishing the only published post keeps the message and moves focus to the heading', async ({ page }) => {
     await page.goto('/?status=published');
@@ -206,6 +266,23 @@ test.describe('on a phone', () => {
 
     await expect(message(page)).toHaveText('Unpublished "Hello".');
     await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeFocused();
+  });
+
+  test('while it waits, the row’s sheet button keeps focus and does not open', async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+    await page.goto('/');
+
+    await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
+
+    // Short timeouts: all of this happens well inside the 2 s the action waits.
+    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 1000 });
+    await expect(menuButton(page, 'Plans')).toBeFocused({ timeout: 1000 });
+    await menuButton(page, 'Plans').click({ force: true });
+    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 100 });
+
+    // A sheet opened while waiting would still be open once the action has finished.
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('the error’s Dismiss button has a 44 by 44 px area', async ({ page, request }) => {

@@ -137,6 +137,22 @@ test('a failed delete shows nothing from the API’s error', async ({ page, requ
   await expect(page.getByRole('main')).not.toContainText(secretDetail);
 });
 
+test('after another row’s menu was opened and closed, a delete still moves focus to the next row', async ({ page }) => {
+  await page.goto('/');
+  await menuButton(page, 'the post from 27 December 2026').click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  const dialog = await askToDelete(page, 'Plans');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Plans".');
+  // The dialog hands focus back when it has finished closing; nothing may move it then.
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(menuButton(page, 'Hello')).toBeFocused();
+});
+
 test('deleting the last row moves focus to the new last row', async ({ page }) => {
   await page.goto('/');
 
@@ -188,6 +204,22 @@ test.describe('on a phone', () => {
 
     await expect(page.getByRole('main').getByRole('status')).toHaveText('Deleted "Plans".');
     await expect(menuButton(page, 'Hello')).toBeFocused();
+  });
+
+  test('the dialog’s Cancel and Delete have a 44 by 44 px area', async ({ page }) => {
+    await page.goto('/');
+
+    await menuButton(page, 'Plans').click();
+    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Delete' }).click();
+    const dialog = page.getByRole('alertdialog');
+    // Measured once the opening zoom (from 95%) has finished.
+    await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+
+    for (const name of ['Cancel', 'Delete']) {
+      const box = await dialog.getByRole('button', { name }).boundingBox();
+      expect(box?.width ?? 0, name).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+    }
   });
 
   test('deleting the only row of a filter from the sheet focuses the heading', async ({ page }) => {

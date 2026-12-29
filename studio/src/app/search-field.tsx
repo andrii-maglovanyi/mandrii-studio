@@ -43,7 +43,8 @@ export function SearchField({ query }: Readonly<{ query: ListQuery }>) {
     // Someone else changed the address (Back, a link): drop the pending search and follow it.
     clearTimeout(timer.current);
     ownAddress.current = undefined;
-    const q = new URLSearchParams(address).get('q') ?? undefined;
+    // Trimmed, as the list reads it (readListQuery), so the field shows what was searched.
+    const q = new URLSearchParams(address).get('q')?.trim() || undefined;
     lastQ.current = q;
     setText(q ?? '');
   }, [address]);
