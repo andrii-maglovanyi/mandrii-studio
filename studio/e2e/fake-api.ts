@@ -4,7 +4,8 @@
 // pages from fixtures.ts, and never changes state. Every request except GET /__requests
 // is recorded there.
 import { createServer, type ServerResponse } from 'node:http';
-import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, recentPosts, recentTag, secretDetail, staleCursor } from './fixtures.ts';
+import type { StudioPostSummary } from '@mandrii/api-client';
+import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, posts, recentPosts, recentTag, secretDetail, staleCursor } from './fixtures.ts';
 
 export interface RecordedRequest {
   method: string;
@@ -66,6 +67,70 @@ function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean)
   json(res, 200, Object.hasOwn(counts, key) ? counts[key as keyof typeof counts] : defaultCounts);
 }
 
+// The `/actions/...` API keeps a small list that row actions change, for the action
+// tests (upgrade-studio-post-list design.md §10). POST /__reset restores it. A post's
+// failure mode, set with POST /__fail?id=…&mode=500|404|hang, applies to its next
+// actions; POST /__delay?ms=… delays every action's answer.
+const initial = (): StudioPostSummary[] => [
+  { ...posts.plans, title: 'Plans' },
+  { ...posts.hello },
+  { ...posts.untitledDraft },
+];
+let store = initial();
+const failures = new Map<string, string>();
+let delayMs = 0;
+
+function actionCounts() {
+  return {
+    draft: store.filter((post) => post.status === 'draft').length,
+    published: store.filter((post) => post.status === 'published').length,
+  };
+}
+
+async function action(res: ServerResponse, method: string, path: string) {
+  const match = /^\/studio\/posts\/([^/]+)(\/publication)?$/.exec(path);
+  if (match === null) return problem(res, 404, 'Not Found');
+  const [, id, publication] = match;
+  await new Promise((resolve) => setTimeout(resolve, delayMs));
+  const mode = failures.get(id ?? '');
+  if (mode === 'hang') return; // Never answers; the studio's timeout gives up.
+  if (mode === '500') return problem(res, 500, 'Internal Server Error');
+  const post = store.find((candidate) => candidate.id === id);
+  if (mode === '404' || post === undefined) return problem(res, 404, 'Not Found');
+  if (publication !== undefined && method === 'PUT') {
+    post.status = 'published';
+    post.publishedAt ??= new Date().toISOString();
+    return json(res, 200, { ...post, body: '' });
+  }
+  if (publication !== undefined && method === 'DELETE') post.status = 'draft';
+  else if (method === 'DELETE') store = store.filter((candidate) => candidate !== post);
+  else return problem(res, 405, 'Method Not Allowed');
+  res.writeHead(204).end();
+}
+
+function actionsApi(res: ServerResponse, method: string, url: URL, path: string) {
+  if (method === 'POST' && path === '/__reset') {
+    store = initial();
+    failures.clear();
+    delayMs = 0;
+    return json(res, 200, {});
+  }
+  if (method === 'POST' && path === '/__fail') {
+    failures.set(url.searchParams.get('id') ?? '', url.searchParams.get('mode') ?? '500');
+    return json(res, 200, {});
+  }
+  if (method === 'POST' && path === '/__delay') {
+    delayMs = Number(url.searchParams.get('ms') ?? 0);
+    return json(res, 200, {});
+  }
+  if (method === 'GET' && path === '/studio/posts') {
+    const status = url.searchParams.get('status');
+    return json(res, 200, { items: store.filter((post) => status === null || post.status === status), nextCursor: null });
+  }
+  if (method === 'GET' && path === '/studio/posts/counts') return json(res, 200, actionCounts());
+  void action(res, method, path);
+}
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const method = req.method ?? 'GET';
@@ -73,6 +138,8 @@ const server = createServer((req, res) => {
   requests.push({ method, path: url.pathname, query: url.search });
 
   // `/empty/...` is a second API with no posts, so one process serves both scenarios.
+  if (url.pathname.startsWith('/actions/')) return actionsApi(res, method, url, url.pathname.slice('/actions'.length));
+
   const empty = url.pathname.startsWith('/empty/');
   const path = empty ? url.pathname.slice('/empty'.length) : url.pathname;
 

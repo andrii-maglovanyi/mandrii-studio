@@ -11,7 +11,7 @@ Use Node 26 (`.nvmrc`). Run commands from the repo root.
 Start the API (see [api/README.md](../api/README.md)), then:
 
 ```sh
-API_URL=http://127.0.0.1:3000 npm run dev -w studio
+API_URL=http://127.0.0.1:3000 SITE_URL=http://127.0.0.1:3001 npm run dev -w studio
 ```
 
 Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.0.1` only (Next listens on every address by default), on port 3002 unless `PORT` says otherwise. Use `127.0.0.1`, not `localhost`, which can resolve to `::1`, where nothing listens.
@@ -27,7 +27,7 @@ Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.
 ## Tests
 
 - **Unit tests** (Vitest, `src/**/*.test.ts`): reading the list's address and building its links (`src/list/query.ts`), the London date format (`src/format/date.ts`), the API call (`src/api/posts.ts`), and the server scripts' `-H 127.0.0.1`.
-- **Page tests** (Playwright, `e2e/`): the production build in Chromium. `playwright.config.ts` starts a fake API (`e2e/fake-api.ts`, port 4020, answering canned pages from `e2e/fixtures.ts`) and three studio servers through `npm run start`: 3200 (posts), 3201 (no posts) and 3202 (an API that can't be reached). The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. Successful pages are checked with JavaScript turned off.
+- **Page tests** (Playwright, `e2e/`): the production build in Chromium. `playwright.config.ts` starts a fake API (`e2e/fake-api.ts`, port 4020, answering canned pages from `e2e/fixtures.ts`) and four studio servers through `npm run start`: 3200 (posts), 3201 (no posts), 3202 (an API that can't be reached) and 3203 (the fake API's `/actions/` list, which row actions change, with `SITE_URL` set). The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. JavaScript is on; a few tests turn it off to check that links and the search form still work without it.
 
 Install the browser once: `npx playwright install chromium`. To rerun one page test file after a build:
 

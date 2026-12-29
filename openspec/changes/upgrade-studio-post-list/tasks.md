@@ -101,7 +101,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
 
 ## 5. Studio: row actions
 
-- [ ] 5.1 Server Actions. Start with Vitest cases for the action helpers against a fake `fetch`:
+- [x] 5.1 Server Actions. Start with Vitest cases for the action helpers against a fake `fetch`:
   - a non-UUID id is refused with no request
   - publish sends `PUT`, unpublish and delete send `DELETE`
   - 404 is done for unpublish and delete, and `gone` for publish
