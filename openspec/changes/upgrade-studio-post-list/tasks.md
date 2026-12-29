@@ -22,7 +22,7 @@ Run checks under Node 26: `export PATH="$HOME/.nvm/versions/node/v26.15.0/bin:$P
   - a cursor from `sort=title` sent with `sort=createdAt` (400)
 
   They are red because the cursor can't hold a title. Give `decodeCursor` a title mode (1 to 200 code points, no NUL, or null) and add the two-case cursor condition with `uk-x-icu` on both sides. `api/src/posts/cursor.test.ts` covers the new mode's bad values (a number, 201 code points, NUL). Mutations: dropping the collation from the comparison turns "Alphabetical across pages" red, and swapping the null case's comparison turns the untitled walk red.
-- [ ] 1.3 Studio cursor limit. Start with:
+- [x] 1.3 Studio cursor limit. Start with:
   - "Longest title in a cursor", both cases (200 emoji; 200 `U+0001`), with a 100-character tag and q
   - "Studio cursor too long" (2,049)
   - "Public cursor limit unchanged" (401 on `GET /posts`)

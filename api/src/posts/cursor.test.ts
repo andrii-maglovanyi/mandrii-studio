@@ -100,6 +100,24 @@ describe('cursor', () => {
     expect(decodeCursor(cursor, scope)).toBeUndefined();
   });
 
+  /** A well-formed cursor of exactly `length` characters (a multiple of 4): its JSON is padded through the scope. */
+  function cursorOfLength(length: number): { cursor: string; scope: string } {
+    const bytes = (length / 4) * 3;
+    const fixed = JSON.stringify({ s: '', t: 'x', i: id }).length;
+    const scope = 's'.repeat(bytes - fixed);
+    return { cursor: raw({ s: scope, t: 'x', i: id }), scope };
+  }
+
+  it('accepts a 2,048-character cursor with the studio limit, and rejects a longer one', () => {
+    const exact = cursorOfLength(2048);
+    const longer = cursorOfLength(2052);
+    expect([exact.cursor.length, longer.cursor.length]).toEqual([2048, 2052]);
+
+    expect(decodeCursor(exact.cursor, exact.scope, { value: 'title', maxLength: 2048 })).toEqual({ value: 'x', id });
+    expect(decodeCursor(longer.cursor, longer.scope, { value: 'title', maxLength: 2048 })).toBeUndefined();
+    expect(decodeCursor(exact.cursor, exact.scope, { value: 'title' })).toBeUndefined();
+  });
+
   it('rejects a cursor from another list', () => {
     expect(decodeCursor(encodeCursor('posts', position), 'tag:go')).toBeUndefined();
     expect(decodeCursor(encodeCursor('tag:go', position), 'posts')).toBeUndefined();

@@ -142,3 +142,49 @@ describe('GET /studio/posts?sort=title paging', () => {
     expect(res.json<{ errors: { field: string }[] }>().errors.map((e) => e.field)).toEqual(['cursor']);
   });
 });
+
+describe('studio cursor length', () => {
+  const tagSlug = 'a'.repeat(100);
+  const q = 'b'.repeat(100);
+
+  /** A post found by the 100-character tag and q, with this title. */
+  async function insertFindable(title: string | null): Promise<void> {
+    const id = await insertPost(title);
+    const db = testDatabase();
+    await db.updateTable('posts').set({ body: q }).where('id', '=', id).execute();
+    await db.insertInto('tags').values({ slug: tagSlug, name: 'Long tag' }).onConflict((c) => c.doNothing()).execute();
+    const tag = await db.selectFrom('tags').select('id').where('slug', '=', tagSlug).executeTakeFirstOrThrow();
+    await db.insertInto('post_tags').values({ post_id: id, tag_id: tag.id }).execute();
+  }
+
+  it.each([
+    ['200 emoji', '😀'.repeat(200)],
+    ['200 U+0001 characters', '\u0001'.repeat(200)],
+  ])('accepts the cursor of a page that ends with a title of %s', async (_name, title) => {
+    await insertFindable(title);
+    await insertFindable(null);
+    const app = setup();
+    const url = `/studio/posts?status=draft&tag=${tagSlug}&q=${q}&sort=title&order=desc&limit=1`;
+    const first = (await app.inject({ method: 'GET', url })).json<Page>();
+    expect(first.items.map((item) => item.title)).toEqual([title]);
+
+    const next = await app.inject({ method: 'GET', url: `${url}&cursor=${String(first.nextCursor)}` });
+
+    expect(next.statusCode, next.body).toBe(200);
+    expect(next.json<Page>().items.map((item) => item.title)).toEqual([null]);
+  });
+
+  it('rejects a studio cursor of 2,049 characters', async () => {
+    const res = await setup().inject({ method: 'GET', url: `/studio/posts?cursor=${'A'.repeat(2049)}` });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ errors: { field: string }[] }>().errors.map((e) => e.field)).toEqual(['cursor']);
+  });
+
+  it('keeps the public list cursor limit at 400 characters', async () => {
+    const res = await setup().inject({ method: 'GET', url: `/posts?cursor=${'A'.repeat(401)}` });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ errors: { field: string }[] }>().errors.map((e) => e.field)).toEqual(['cursor']);
+  });
+});

@@ -123,6 +123,13 @@ const limitRule = { pattern: '^(?:[1-9][0-9]?|100)$' };
 /** The studio search (design.md §4): a visible character, no NUL, at most 100 characters (Ajv counts code points). */
 const searchRule = { maxLength: 100, pattern: visibleNoNul };
 const cursorRule = { maxLength: 400, pattern: '^[A-Za-z0-9_-]+$' };
+/**
+ * The owner's list: a title sort's cursor carries the title, up to 200
+ * characters that JSON may escape six bytes each, so it needs more room than a
+ * public cursor (upgrade-studio-post-list design.md §2: 1,907 at worst).
+ */
+export const studioCursorMaxLength = 2048;
+const studioCursorRule = { ...cursorRule, maxLength: studioCursorMaxLength };
 
 /**
  * `limit` and `cursor` on a public list (design.md §5). Strings, because query
@@ -157,7 +164,7 @@ export const StudioPostQuery = Type.Object(
   {
     limit: Type.Optional(Type.String({ ...limitRule, description: 'Posts per page, 1 to 100. Default 20.' })),
     cursor: Type.Optional(
-      Type.String({ ...cursorRule, description: 'The `nextCursor` of the previous page, with the same filters and sort.' }),
+      Type.String({ ...studioCursorRule, description: 'The `nextCursor` of the previous page, with the same filters and sort.' }),
     ),
     status: Type.Optional(Type.Enum(['draft', 'published'], { description: 'Only posts with this status. Default: every status.' })),
     tag: StudioTagFilter,

@@ -10,8 +10,11 @@
 
 import type { DatedPosition, Position } from './store.js';
 
-/** Longer input can't be a cursor: the longest scope, a studio search with a 100-character tag, gives 351. */
-const maxLength = 400;
+/**
+ * Longer input can't be a public cursor. Studio cursors pass their own, larger
+ * limit: a title sort carries the title (schemas.ts, studioCursorMaxLength).
+ */
+const defaultMaxLength = 400;
 const base64url = /^[A-Za-z0-9_-]+$/;
 // Years 0001 to 9999: Postgres rejects year 0000, which JavaScript's Date accepts.
 const timestamp = /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
@@ -33,6 +36,8 @@ export interface DecodeOptions {
   nullable?: boolean;
   /** The list sorts by title: `t` is a title (1 to 200 characters, no NUL) or null for an untitled post. */
   value?: 'time' | 'title';
+  /** The longest cursor this list issues. Default 400. */
+  maxLength?: number;
 }
 
 /** A post title as the API stores it: 1 to 200 characters (code points), no NUL. */
@@ -45,7 +50,7 @@ function isTitle(value: string): boolean {
 export function decodeCursor(cursor: string, scope: string, options?: { nullable?: false }): DatedPosition | undefined;
 export function decodeCursor(cursor: string, scope: string, options: DecodeOptions): Position | undefined;
 export function decodeCursor(cursor: string, scope: string, options: DecodeOptions = {}): Position | undefined {
-  if (cursor.length > maxLength || !base64url.test(cursor)) return undefined;
+  if (cursor.length > (options.maxLength ?? defaultMaxLength) || !base64url.test(cursor)) return undefined;
   let value: unknown;
   try {
     value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
