@@ -19,8 +19,8 @@ Skills are in `.agents/skills/`. Each change lives on branch `change/<name>` fro
 3. Finish: `requesting-code-review`, then `openspec-archive-change` (so spec updates merge with the code), then `finishing-a-development-branch`.
 
 UI design (Impeccable, `web/PRODUCT.md`) works inside this lifecycle, never beside it:
-- OpenSpec owns scope, requirements, design and approval. Use `shape` during explore/propose and record the result in the change's `design.md`; use design commands during apply; run the detector on changed pages before `requesting-code-review`.
-- Routine UI behaviour fixes: OpenSpec, TDD and the detector once at the end; no new-work or critique. Full critique only for major pages, redesigns or pre-release.
+- OpenSpec owns scope, requirements, design and approval. Use `shape` during explore/propose and record the result in the change's `design.md`; use design commands during apply. When a UI change's tasks are done, run Impeccable `audit` (it includes the detector) on the changed pages before `requesting-code-review`: fix P0–P1 findings in the change, put P2–P3 in `docs/backlog.md`.
+- Routine UI behaviour fixes: OpenSpec, TDD and `audit` once at the end; no new-work or critique. Full critique only for major pages, redesigns or pre-release.
 - When Impeccable asks for one of its agents, spawn a generic isolated subagent whose prompt is that role's `developer_instructions` from `.agents/skills/impeccable/agents/<role>.toml`, plus the inputs the skill lists.
 
 `superpowers:<name>` means skill `<name>`. Skip references to skills that aren't installed. Skill maintenance: `.agents/superpowers/README.md`.
