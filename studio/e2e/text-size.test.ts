@@ -46,14 +46,17 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(scroll).toBeLessThanOrEqual(client);
 }
 
-test.describe('at 125% text, the table needs 47.5 rem (950 px) of list width', () => {
-  test.use({ viewport: { width: 1164, height: 800 } });
+// 39 rem (Title 16, Status 7.5, Date 12.5, the menu 3) at 150% text is 936 px: the one
+// text size where a window between 1024 and 1280 px puts the content box on either side
+// of it (add-studio-date-column design.md §6).
+test.describe('at 150% text, the table needs 39 rem (936 px) of list width', () => {
+  test.use({ viewport: { width: 1194, height: 800 } });
 
   test('1 px short of it the list is compact rows with the sort button', async ({ page }) => {
     await page.goto('/');
-    await setTextSize(page, 125);
+    await setTextSize(page, 150);
 
-    await sizeContentTo(page, 949);
+    await sizeContentTo(page, 935);
 
     await expect(table(page)).toBeHidden();
     await expect(compactRows(page)).toBeVisible();
@@ -62,15 +65,32 @@ test.describe('at 125% text, the table needs 47.5 rem (950 px) of list width', (
 
   test('at exactly that width it is the table, with a Title column of at least 16 rem', async ({ page }) => {
     await page.goto('/');
-    await setTextSize(page, 125);
+    await setTextSize(page, 150);
 
-    await sizeContentTo(page, 950);
+    await sizeContentTo(page, 936);
+    expect(page.viewportSize()?.width ?? 0).toBeLessThan(1280);
 
     await expect(table(page)).toBeVisible();
     await expect(compactRows(page)).toBeHidden();
     await expect(sortButton(page)).toBeHidden();
     const title = await table(page).getByRole('columnheader', { name: /^Title/ }).boundingBox();
-    expect(title?.width ?? 0).toBeGreaterThanOrEqual(320);
+    expect(title?.width ?? 0).toBeGreaterThanOrEqual(384);
+  });
+
+  test('the longest date, "Updated 59 minutes ago", fits its cell on one line', async ({ page }) => {
+    await page.goto('/?tag=recent');
+    await setTextSize(page, 150);
+    await sizeContentTo(page, 936);
+
+    const cell = table(page).locator('tbody tr').nth(2).locator('td').nth(2);
+    await expect(cell).toHaveText(/^Updated 59 minutes ago,/);
+    const { scroll, client, lines } = await cell.evaluate((td) => {
+      const time = td.querySelector('time');
+      const lineHeight = Number.parseFloat(getComputedStyle(td).lineHeight);
+      return { scroll: td.scrollWidth, client: td.clientWidth, lines: Math.round((time?.getBoundingClientRect().height ?? 0) / lineHeight) };
+    });
+    expect(scroll).toBeLessThanOrEqual(client);
+    expect(lines).toBe(1);
   });
 });
 
@@ -165,3 +185,37 @@ test.describe('at 200% text, 1280 px wide', () => {
     await expectNoSidewaysScroll(page);
   });
 });
+
+// A long tag filter at 200% text: the tag chip wraps before it squeezes the search field
+// or widens the page (add-studio-date-column re-review, Important 1).
+const longTag = 'machine-learning-and-ukrainian-food';
+
+async function placeholderWidth(page: Page) {
+  return page.getByRole('searchbox', { name: 'Search posts' }).evaluate((input) => {
+    const context = document.createElement('canvas').getContext('2d');
+    if (context === null) return Number.POSITIVE_INFINITY;
+    context.font = getComputedStyle(input).font;
+    return context.measureText((input as HTMLInputElement).placeholder).width;
+  });
+}
+
+for (const width of [1024, 1280]) {
+  test.describe(`at 200% text, ${String(width)} px wide, with a long tag`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('the search keeps room for its placeholder, and nothing scrolls sideways', async ({ page }) => {
+      await page.goto(`/?tag=${longTag}`);
+      await setTextSize(page, 200);
+
+      const field = await page.getByRole('searchbox', { name: 'Search posts' }).boundingBox();
+      expect(field?.width ?? 0).toBeGreaterThanOrEqual(await placeholderWidth(page));
+      await expectNoSidewaysScroll(page);
+      const chip = await page.getByRole('group', { name: 'Tag filter' }).boundingBox();
+      const content = await page.locator('main').evaluate((main) => {
+        const rect = main.getBoundingClientRect();
+        return rect.right - Number.parseFloat(getComputedStyle(main).paddingRight);
+      });
+      expect((chip?.x ?? 0) + (chip?.width ?? 0)).toBeLessThanOrEqual(content + 0.5);
+    });
+  });
+}

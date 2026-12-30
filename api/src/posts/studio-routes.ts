@@ -95,13 +95,13 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         ...operation('listStudioPosts', 'studio', 'List posts, drafts included'),
         querystring: StudioPostQuery,
         response: {
-          200: json('A page of posts of every status, without bodies, last updated first.', StudioPostPageResponse),
+          200: json("A page of posts of every status, without bodies, by the studio date (a published post's publication, a draft's last update), newest first.", StudioPostPageResponse),
           ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `q`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
         },
       },
     },
     async (request, reply) => {
-      const query = { ...request.query, sort: request.query.sort ?? 'updatedAt', order: request.query.order ?? 'desc' };
+      const query = { ...request.query, sort: request.query.sort ?? 'date', order: request.query.order ?? 'desc' };
       const scope = studioScope(query);
       const limit = query.limit === undefined ? defaultLimit : Number(query.limit);
       let after;

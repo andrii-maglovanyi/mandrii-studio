@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { listHref, readListQuery, sortLink, type ListQuery } from './query.ts';
 
-const defaults: ListQuery = { sort: 'updatedAt', order: 'desc' };
+const defaults: ListQuery = { sort: 'date', order: 'desc' };
 
 function ok(query: ListQuery) {
   return { kind: 'ok', query };
@@ -16,7 +16,7 @@ describe('readListQuery', () => {
     expect(readListQuery({ status })).toEqual(ok({ ...defaults, status }));
   });
 
-  it.each(['updatedAt', 'createdAt', 'publishedAt', 'title'] as const)('accepts sort=%s', (sort) => {
+  it.each(['date', 'title'] as const)('accepts sort=%s', (sort) => {
     expect(readListQuery({ sort })).toEqual(ok({ ...defaults, sort }));
   });
 
@@ -34,8 +34,8 @@ describe('readListQuery', () => {
   });
 
   it('reads every parameter together', () => {
-    expect(readListQuery({ status: 'draft', tag: 'go', sort: 'createdAt', order: 'asc', cursor: 'c1' })).toEqual(
-      ok({ status: 'draft', tag: 'go', sort: 'createdAt', order: 'asc', cursor: 'c1' }),
+    expect(readListQuery({ status: 'draft', tag: 'go', sort: 'title', order: 'asc', cursor: 'c1' })).toEqual(
+      ok({ status: 'draft', tag: 'go', sort: 'title', order: 'asc', cursor: 'c1' }),
     );
   });
 
@@ -65,11 +65,14 @@ describe('readListQuery', () => {
   });
 
   it.each([
-    ['a repeated parameter', { sort: ['createdAt', 'updatedAt'] }],
+    ['a repeated parameter', { sort: ['date', 'title'] }],
     ['a repeated parameter with an empty value', { status: ['', 'draft'] }],
     ['a repeated cursor', { cursor: ['a', 'b'] }],
     ['an unknown status', { status: 'archived' }],
     ['an unknown sort', { sort: 'status' }],
+    ['the retired sort createdAt', { sort: 'createdAt' }],
+    ['the retired sort updatedAt', { sort: 'updatedAt' }],
+    ['the retired sort publishedAt', { sort: 'publishedAt' }],
     ['an unknown order', { order: 'up' }],
     ['a capital letter in a tag', { tag: 'Go' }],
     ['a tag starting with a hyphen', { tag: '-go' }],
@@ -97,8 +100,8 @@ describe('listHref', () => {
   });
 
   it('writes the other values in a fixed order', () => {
-    expect(listHref({ cursor: 'c1', order: 'asc', sort: 'createdAt', tag: 'go', status: 'published' })).toBe(
-      '/?status=published&tag=go&sort=createdAt&order=asc&cursor=c1',
+    expect(listHref({ cursor: 'c1', order: 'asc', sort: 'title', tag: 'go', status: 'published' })).toBe(
+      '/?status=published&tag=go&sort=title&order=asc&cursor=c1',
     );
   });
 
@@ -113,15 +116,15 @@ describe('listHref', () => {
 
 describe('sortLink', () => {
   it('reverses the order of the column the list is sorted by', () => {
-    expect(sortLink(defaults, 'updatedAt')).toBe('/?order=asc');
-    expect(sortLink({ ...defaults, order: 'asc' }, 'updatedAt')).toBe('/');
+    expect(sortLink(defaults, 'date')).toBe('/?order=asc');
+    expect(sortLink({ ...defaults, order: 'asc' }, 'date')).toBe('/');
     expect(sortLink({ sort: 'title', order: 'asc' }, 'title')).toBe('/?sort=title');
   });
 
   it('starts another column A to Z for the title and newest first for a date', () => {
     expect(sortLink(defaults, 'title')).toBe('/?sort=title&order=asc');
-    expect(sortLink({ sort: 'title', order: 'asc' }, 'createdAt')).toBe('/?sort=createdAt');
-    expect(sortLink({ ...defaults, order: 'asc' }, 'publishedAt')).toBe('/?sort=publishedAt');
+    expect(sortLink({ sort: 'title', order: 'asc' }, 'date')).toBe('/');
+    expect(sortLink({ sort: 'title', order: 'desc' }, 'date')).toBe('/');
   });
 
   it('keeps the status, tag and search, and drops the cursor', () => {

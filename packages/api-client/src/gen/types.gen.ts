@@ -289,9 +289,9 @@ export type ListStudioPostsData = {
          */
         q?: string;
         /**
-         * What to sort by: a time, or the title in Ukrainian alphabetical order (Cyrillic before Latin). Posts never published come last by publishedAt, untitled posts last by title. Default updatedAt.
+         * What to sort by: `date` (the studio date: a published post by publishedAt, a draft by updatedAt, in one order), another time, or the title in Ukrainian alphabetical order (Cyrillic before Latin). Posts never published come last by publishedAt, untitled posts last by title. Default date.
          */
-        sort?: 'updatedAt' | 'createdAt' | 'publishedAt' | 'title';
+        sort?: 'date' | 'updatedAt' | 'createdAt' | 'publishedAt' | 'title';
         /**
          * Newest (desc) or oldest (asc) first. Default desc.
          */
@@ -315,7 +315,7 @@ export type ListStudioPostsError = ListStudioPostsErrors[keyof ListStudioPostsEr
 
 export type ListStudioPostsResponses = {
     /**
-     * A page of posts of every status, without bodies, last updated first.
+     * A page of posts of every status, without bodies, by the studio date (a published post's publication, a draft's last update), newest first.
      */
     200: StudioPostPage;
 };

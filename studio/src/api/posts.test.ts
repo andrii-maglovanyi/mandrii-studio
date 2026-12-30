@@ -4,7 +4,7 @@ import type { ListQuery } from '../list/query.ts';
 import { createStudioApi } from './posts.ts';
 
 const baseUrl = 'http://api.test';
-const defaults: ListQuery = { sort: 'updatedAt', order: 'desc' };
+const defaults: ListQuery = { sort: 'date', order: 'desc' };
 
 const page: StudioPostPage = {
   items: [
@@ -78,11 +78,11 @@ describe('listPosts', () => {
   it('sends only the values that differ from the defaults, and never limit', async () => {
     const { studio, calls } = api(() => Response.json(page));
 
-    await studio.listPosts({ status: 'draft', tag: 'go', sort: 'createdAt', order: 'asc', cursor: 'bmV4dA' });
+    await studio.listPosts({ status: 'draft', tag: 'go', sort: 'title', order: 'asc', cursor: 'bmV4dA' });
     await studio.listPosts({ ...defaults, status: 'published' });
 
     expect(calls.map((call) => call.url)).toEqual([
-      'http://api.test/studio/posts?status=draft&tag=go&sort=createdAt&order=asc&cursor=bmV4dA',
+      'http://api.test/studio/posts?status=draft&tag=go&sort=title&order=asc&cursor=bmV4dA',
       'http://api.test/studio/posts?status=published',
     ]);
   });

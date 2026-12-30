@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import type { DateView, RowView } from '../list/rows.ts';
+import type { RowView } from '../list/rows.ts';
 
 /** What a row's menu can do, wired by the list (design.md §6). */
 export interface RowActions {
@@ -72,14 +72,6 @@ export function RowMenu({ row, actions }: Readonly<{ row: RowView; actions: RowA
   );
 }
 
-function ExactDate({ label, date }: Readonly<{ label: string; date: DateView | null }>) {
-  return (
-    <p>
-      {date === null ? 'Not published' : `${label} ${date.exact}`}
-    </p>
-  );
-}
-
 const sheetAction = 'flex min-h-13 w-full cursor-pointer items-center gap-3 border-t border-border text-left font-semibold';
 
 /**
@@ -120,9 +112,14 @@ export function RowSheet({ row, actions }: Readonly<{ row: RowView; actions: Row
           <p className={row.status === 'draft' ? 'font-semibold text-draft-text' : 'font-semibold text-published-text'}>
             {row.status === 'draft' ? 'Draft' : 'Published'}
           </p>
-          <ExactDate label="Updated" date={row.updated} />
-          <ExactDate label="Created" date={row.created} />
-          <ExactDate label="First published" date={row.published} />
+          {/* Published, or First published for a draft that once was; none for a draft never
+              published. No creation date (add-studio-date-column design.md §5). */}
+          {row.published !== null && (
+            <p>
+              {row.published.label} {row.published.exact}
+            </p>
+          )}
+          <p>Updated {row.updated.exact}</p>
         </div>
         {row.tags.length > 0 && (
           <ul className="my-1 flex flex-wrap" role="list" aria-label="Tags">

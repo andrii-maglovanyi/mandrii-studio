@@ -66,12 +66,23 @@ function DateText({ date }: Readonly<{ date: DateView }>) {
   );
 }
 
+/**
+ * A row's one date (add-studio-date-column design.md §5): "Updated 2 hours ago" for a
+ * draft, "3 days ago" for a published post, whose status already says Published.
+ */
+function ShownDate({ date }: Readonly<{ date: RowView['date'] }>) {
+  return (
+    <>
+      {date.label !== null && `${date.label} `}
+      <DateText date={date} />
+    </>
+  );
+}
+
 const columns: readonly { key: SortableColumn | 'status'; label: string }[] = [
   { key: 'title', label: 'Title' },
   { key: 'status', label: 'Status' },
-  { key: 'updatedAt', label: 'Updated' },
-  { key: 'createdAt', label: 'Created' },
-  { key: 'publishedAt', label: 'Published' },
+  { key: 'date', label: 'Date' },
 ];
 
 const ariaSort = { asc: 'ascending', desc: 'descending' } as const;
@@ -102,11 +113,15 @@ export interface PostListProps {
  * from the same rows; the one not in use is display: none, so it is out of the
  * accessibility tree. A client component for the row actions to come.
  */
-type Change = { type: 'status'; id: string; status: RowView['status'] } | { type: 'remove'; id: string };
+type Change = { type: 'toggle'; id: string } | { type: 'remove'; id: string };
 
+/**
+ * The optimistic list. A publish or unpublish swaps in the row's `toggled` view, so its
+ * status, date and untitled name change together (add-studio-date-column design.md §10).
+ */
 function applyChange(rows: RowView[], change: Change): RowView[] {
   if (change.type === 'remove') return rows.filter((row) => row.id !== change.id);
-  return rows.map((row) => (row.id === change.id ? { ...row, status: change.status } : row));
+  return rows.map((row) => (row.id === change.id ? { ...row, ...row.toggled, toggled: row.toggled } : row));
 }
 
 type FocusTarget = { row: string } | 'heading' | null;
@@ -190,9 +205,9 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
     confirmed.current = true;
     setDialogOpen(false);
     if (action === 'publish') {
-      run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published', { row: row.id });
+      run(row, { type: 'toggle', id: row.id }, publishPost, 'publish', 'Published', { row: row.id });
     } else if (action === 'unpublish') {
-      run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id });
+      run(row, { type: 'toggle', id: row.id }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id });
     } else {
       // Focus goes where the deleted row was: the next row, else the new last one, else the heading.
       const index = shown.findIndex((candidate) => candidate.id === row.id);
@@ -316,10 +331,10 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
       </AlertDialog>
       {shown.length === 0 && empty}
       {/* The table from 1024 px when the list is wide enough for it at the current text size
-          (47.5 rem: Title 16, Status 7.5, three dates of 7, the menu 3); otherwise the compact
+          (39 rem: Title 16, Status 7.5, Date 12.5, the menu 3; add-studio-date-column design.md §6); otherwise the compact
           rows (design.md §4). The threshold is what keeps Title at least 16 rem: a fixed table
           ignores a cell's min-width. The sort button in the toolbar switches the same way. */}
-      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:@min-[47.5rem]/main:block'}>
+      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:@min-[39rem]/main:block'}>
         {/* Separate borders: collapsed cells can't round their corners. */}
         <Table className="table-fixed border-separate border-spacing-0">
           <TableHeader className="[&_tr]:border-0">
@@ -336,7 +351,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 return (
                   <TableHead
                     key={key}
-                    className={`${headCell} ${key === 'title' ? '' : 'w-28'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
+                    className={`${headCell} ${key === 'title' ? '' : 'w-50'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
                     aria-sort={view.sorted === null ? undefined : ariaSort[view.sorted]}
                   >
                     <Link className="inline-flex items-center gap-1 text-inherit no-underline pointer-coarse:min-h-11" href={view.href}>
@@ -379,14 +394,10 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 <TableCell className={`${bodyCell} px-3`}>
                   <StatusBadge status={row.status} />
                 </TableCell>
-                <TableCell className={`${bodyCell} px-3 text-muted-foreground`}>
-                  <DateText date={row.updated} />
-                </TableCell>
-                <TableCell className={`${bodyCell} px-3 text-muted-foreground`}>
-                  <DateText date={row.created} />
-                </TableCell>
-                <TableCell className={`${bodyCell} px-3 text-muted-foreground`}>
-                  {row.published === null ? 'Not published' : <DateText date={row.published} />}
+                {/* 12.5 rem wide (w-50): "Updated 59 minutes ago" is 160 px in macOS's font and
+                    174 px in DejaVu Sans (Linux, CI); the column leaves 176 px. */}
+                <TableCell className={`${bodyCell} px-3 whitespace-nowrap text-muted-foreground`}>
+                  <ShownDate date={row.date} />
                 </TableCell>
                 <TableCell className={`${bodyCell} px-2 text-right`}>
                   <RowMenu row={row} actions={actionsFor(row)} />
@@ -396,7 +407,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
           </TableBody>
         </Table>
       </div>
-      <ul className={shown.length === 0 ? 'hidden' : 'lg:@min-[47.5rem]/main:hidden'} role="list" aria-label="Posts">
+      <ul className={shown.length === 0 ? 'hidden' : 'lg:@min-[39rem]/main:hidden'} role="list" aria-label="Posts">
         {shown.map((row) => (
           <li
             key={row.id}
@@ -409,13 +420,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
             </div>
             <div className="col-start-1 text-sm text-muted-foreground">
               <PhoneStatus status={row.status} /> · <span>
-                {row.sorted.label}
-                {row.sorted.date !== null && (
-                  <>
-                    {' '}
-                    <DateText date={row.sorted.date} />
-                  </>
-                )}
+                <ShownDate date={row.date} />
               </span>
             </div>
           </li>
@@ -430,8 +435,9 @@ function PhoneStatus({ status }: Readonly<{ status: RowView['status'] }>) {
   const colour = status === 'draft' ? 'text-draft-text' : 'text-published-text';
   const dot = status === 'draft' ? 'bg-draft-dot' : 'bg-published-dot';
   return (
-    <span className={`inline-flex items-center gap-1.5 font-semibold ${colour}`}>
-      <span className={`size-1.75 rounded-full ${dot}`} aria-hidden />
+    // On the text baseline, so it lines up with the date after it; the dot stays centred.
+    <span className={`inline-flex items-baseline gap-1.5 font-semibold ${colour}`}>
+      <span className={`size-1.75 self-center rounded-full ${dot}`} aria-hidden />
       {statusWords[status]}
     </span>
   );

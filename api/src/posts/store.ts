@@ -84,7 +84,7 @@ export interface StudioPostQuery {
   tag?: string;
   /** Only posts whose title or body holds every one of these words. */
   words?: string[];
-  sort: 'updatedAt' | 'createdAt' | 'publishedAt' | 'title';
+  sort: 'date' | 'updatedAt' | 'createdAt' | 'publishedAt' | 'title';
   order: 'desc' | 'asc';
 }
 

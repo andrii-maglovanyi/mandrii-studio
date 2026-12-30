@@ -193,7 +193,7 @@ describe('studio cursor length', () => {
 
   it('accepts a well-formed studio cursor of 2,048 characters and rejects 2,049', async () => {
     const app = setup();
-    const atLimit = paddedCursor({ s: 'studio:::updatedAt:desc', ...position }, 2048);
+    const atLimit = paddedCursor({ s: 'studio:::date:desc', ...position }, 2048);
     // One more base64url character decodes to the same JSON, so only the length can reject it.
     const over = `${atLimit}A`;
     expect([atLimit.length, over.length]).toEqual([2048, 2049]);

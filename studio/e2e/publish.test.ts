@@ -114,6 +114,61 @@ test('publishing a draft shows Published at once, then reads the list and counts
   ]);
 });
 
+// While the API waits, the row's date and an untitled post's name follow its new status,
+// as "Each post shows one date" says (add-studio-date-column, review Important 1).
+function dateCell(page: Page, title: string) {
+  return row(page, title).locator('td').nth(2);
+}
+
+/** The row's date as it reads while the action still waits: read once, then checked still busy. */
+async function dateWhileBusy(page: Page, title: string) {
+  await expect(row(page, title)).toHaveAttribute('aria-busy', 'true');
+  const text = await dateCell(page, title).textContent();
+  await expect(row(page, title)).toHaveAttribute('aria-busy', 'true');
+  return text;
+}
+
+test('while a publish waits, the row shows its publication, unlabelled', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await page.goto('/');
+  await expect(dateCell(page, 'Plans')).toHaveText(/^Updated /);
+
+  await choose(page, 'Plans', 'Publish');
+
+  expect(await dateWhileBusy(page, 'Plans')).toMatch(/^just now,/);
+  await expect(row(page, 'Plans')).toContainText('Published');
+});
+
+test('while an unpublish waits, the row shows its update, labelled', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await page.goto('/');
+  await expect(dateCell(page, 'Hello')).not.toHaveText(/^Updated /);
+
+  await choose(page, 'Hello', 'Unpublish');
+
+  expect(await dateWhileBusy(page, 'Hello')).toMatch(/^Updated just now,/);
+  await expect(row(page, 'Hello')).toContainText('Draft');
+});
+
+test('while publishing an untitled draft waits, it is named by today, its publication day', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await page.goto('/');
+  const today = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Europe/London' }).format(new Date());
+  const untitled = page.locator('main tbody tr').filter({ hasText: '27 December 2026' });
+  await menuButton(page, 'the post from 27 December 2026').click();
+  await page.getByRole('menuitem', { name: 'Publish' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
+
+  const busy = page.locator('main tbody tr[aria-busy="true"]');
+  await expect(busy).toHaveCount(1);
+  const name = await busy.locator('td').first().textContent();
+  const label = await busy.getByRole('button').first().getAttribute('aria-label');
+  await expect(busy).toHaveCount(1);
+  expect(name).toContain(`Untitled: ${today}`);
+  expect(label).toBe(`Actions for the post from ${today}`);
+  await expect(untitled).toHaveCount(0);
+});
+
 test('a busy row has its menu disabled while other rows stay usable', async ({ page, request }) => {
   await request.post(`${fakeApi}/actions/__delay?ms=2000`);
   await page.goto('/');

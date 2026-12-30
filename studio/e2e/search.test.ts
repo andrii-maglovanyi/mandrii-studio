@@ -266,3 +266,19 @@ test.describe('searches while a navigation is in flight', () => {
     await expect(field(page)).toHaveValue('sea');
   });
 });
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the search form sends the default sort as nothing, and a title sort as itself', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('searchbox', { name: 'Search posts' }).fill('sea');
+    await page.getByRole('searchbox', { name: 'Search posts' }).press('Enter');
+    await expect(page).toHaveURL(/\/\?q=sea$/);
+
+    await page.goto('/?sort=title');
+    await page.getByRole('searchbox', { name: 'Search posts' }).fill('sea');
+    await page.getByRole('searchbox', { name: 'Search posts' }).press('Enter');
+    await expect(page).toHaveURL(/\/\?sort=title&q=sea$/);
+  });
+});

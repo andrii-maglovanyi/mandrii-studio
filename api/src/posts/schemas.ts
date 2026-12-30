@@ -170,9 +170,9 @@ export const StudioPostQuery = Type.Object(
     tag: StudioTagFilter,
     q: StudioSearch,
     sort: Type.Optional(
-      Type.Enum(['updatedAt', 'createdAt', 'publishedAt', 'title'], {
+      Type.Enum(['date', 'updatedAt', 'createdAt', 'publishedAt', 'title'], {
         description:
-          'What to sort by: a time, or the title in Ukrainian alphabetical order (Cyrillic before Latin). Posts never published come last by publishedAt, untitled posts last by title. Default updatedAt.',
+          'What to sort by: `date` (the studio date: a published post by publishedAt, a draft by updatedAt, in one order), another time, or the title in Ukrainian alphabetical order (Cyrillic before Latin). Posts never published come last by publishedAt, untitled posts last by title. Default date.',
       }),
     ),
     order: Type.Optional(Type.Enum(['desc', 'asc'], { description: 'Newest (desc) or oldest (asc) first. Default desc.' })),

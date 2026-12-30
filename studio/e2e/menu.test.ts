@@ -70,19 +70,25 @@ test.describe('on a phone', () => {
 
     await expect(sheet).toContainText('Draft');
     await expect(sheet).toContainText('Updated 28 Dec 2026, 14:05');
-    await expect(sheet).toContainText('Created 20 Dec 2026, 09:00');
-    await expect(sheet).toContainText('Not published');
+    // A draft never published has no publication line, and no sheet names a creation date.
+    await expect(sheet).not.toContainText(/First published|Published \d/);
+    await expect(sheet).not.toContainText('Created');
+    await expect(sheet).not.toContainText('20 Dec 2026');
     await expect(sheet.getByRole('button')).toHaveText(['Publish', 'Delete']);
     await sheet.getByRole('link', { name: 'Go' }).click();
     await expect(page).toHaveURL(/\?tag=go$/);
   });
 
-  test('a published post’s sheet shows when it was first published', async ({ page }) => {
+  test('a published post’s sheet shows when it was published, then updated', async ({ page }) => {
     await page.goto('/');
 
     await menuButton(page, 'Hello').click();
+    const sheet = page.getByRole('dialog', { name: 'Hello' });
 
-    await expect(page.getByRole('dialog', { name: 'Hello' })).toContainText('First published 1 Dec 2026, 09:00');
+    await expect(sheet).toContainText('Published 1 Dec 2026, 09:00');
+    await expect(sheet).toContainText('Updated 27 Dec 2026, 23:30');
+    await expect(sheet).not.toContainText('First published');
+    await expect(sheet).not.toContainText('Created');
   });
 
   test('an untitled post’s sheet shows its date and slug', async ({ page }) => {

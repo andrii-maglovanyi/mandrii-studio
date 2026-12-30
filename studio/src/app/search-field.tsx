@@ -3,7 +3,7 @@
 import { Search } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { startTransition, useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { listHref, type ListQuery } from '../list/query.ts';
+import { defaultOrder, defaultSort, listHref, type ListQuery } from '../list/query.ts';
 
 /** How long typing must pause before the list follows. */
 const pauseMs = 300;
@@ -70,11 +70,11 @@ export function SearchField({ query }: Readonly<{ query: ListQuery }>) {
   }
 
   return (
-    <form className="max-w-full grow basis-48 lg:grow-0 lg:basis-88" role="search" method="get" action="/" onSubmit={onSubmit}>
+    <form className="max-w-full grow basis-48" role="search" method="get" action="/" onSubmit={onSubmit}>
       {query.status !== undefined && <input type="hidden" name="status" value={query.status} />}
       {query.tag !== undefined && <input type="hidden" name="tag" value={query.tag} />}
-      {query.sort !== 'updatedAt' && <input type="hidden" name="sort" value={query.sort} />}
-      {query.order !== 'desc' && <input type="hidden" name="order" value={query.order} />}
+      {query.sort !== defaultSort && <input type="hidden" name="sort" value={query.sort} />}
+      {query.order !== defaultOrder && <input type="hidden" name="order" value={query.order} />}
       <label className="flex h-11 items-center gap-2 rounded-xl bg-muted px-3 text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring lg:h-9.5 lg:pointer-coarse:h-11 lg:rounded-tile lg:border lg:border-border lg:bg-transparent">
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="sr-only">Search posts</span>
