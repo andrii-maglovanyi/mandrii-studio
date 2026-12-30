@@ -114,7 +114,7 @@ function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPo
 function TagChip({ query, tag }: Readonly<{ query: ListQuery; tag: string }>) {
   return (
     <span
-      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-[0.8125rem] lg:h-8 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5"
+      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-meta lg:h-8 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5"
       role="group"
       aria-label="Tag filter"
     >

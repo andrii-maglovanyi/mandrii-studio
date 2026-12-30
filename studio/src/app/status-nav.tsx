@@ -41,7 +41,7 @@ export function StatusPanel({ query, counts }: Readonly<StatusNavProps>) {
             return (
               <li key={label}>
                 <Link
-                  className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-foreground pointer-coarse:min-h-11 no-underline hover:bg-muted ${current ? 'bg-muted font-semibold' : 'font-medium'}`}
+                  className={`flex items-center gap-2.5 rounded-tile px-2.5 py-2 text-foreground pointer-coarse:min-h-11 no-underline hover:bg-muted ${current ? 'bg-muted font-semibold' : 'font-medium'}`}
                   href={hrefFor(query, status)}
                   aria-current={current ? 'page' : undefined}
                 >

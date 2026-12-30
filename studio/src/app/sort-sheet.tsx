@@ -30,14 +30,14 @@ export function SortSheet({ choices }: Readonly<{ choices: SortChoiceView[] }>) 
         {current.short}
         <Arrow arrow={current.arrow} />
       </SheetTrigger>
-      <SheetContent side="bottom" showCloseButton={false} className="rounded-t-[18px] px-4 pt-2 pb-6">
+      <SheetContent side="bottom" showCloseButton={false} className="rounded-t-sheet px-4 pt-2 pb-6">
         <div className="mx-auto mt-1 mb-2 h-1.25 w-10 rounded-full bg-muted-foreground/50" aria-hidden />
-        <SheetTitle className="text-[1.0625rem] font-bold text-foreground">Sort by</SheetTitle>
+        <SheetTitle className="text-sheet-title font-bold text-foreground">Sort by</SheetTitle>
         <ul role="list">
           {choices.map((choice) => (
             <li key={choice.href} className="border-t border-border">
               <Link
-                className="flex min-h-12.5 items-center justify-between text-[0.9375rem] text-foreground no-underline"
+                className="flex min-h-12.5 items-center justify-between text-control text-foreground no-underline"
                 href={choice.href}
                 aria-current={choice.current ? 'true' : undefined}
                 onClick={() => {

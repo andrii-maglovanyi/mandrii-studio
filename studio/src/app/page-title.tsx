@@ -9,7 +9,7 @@ import { ThemeMenu } from './theme-menu.tsx';
 export function PageTitle({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className="mb-4 flex items-center justify-between gap-3 lg:mb-7">
-      <h1 className="text-[1.75rem]/tight font-bold tracking-tight lg:text-[1.875rem]" tabIndex={-1}>
+      <h1 className="text-page-title/tight font-bold tracking-tight lg:text-3xl/tight" tabIndex={-1}>
         {children}
       </h1>
       {/* -my-2: the 44 px button reaches into the row's margins, so the row stays as tall as the heading and the page doesn't move. */}

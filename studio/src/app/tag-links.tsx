@@ -14,7 +14,7 @@ const tagLink = 'text-muted-foreground decoration-border hover:text-foreground';
 export function TagLinks({ tags }: Readonly<{ tags: TagView[] }>) {
   const rest = tags.slice(shown);
   return (
-    <span className="flex min-w-0 items-center gap-3 overflow-hidden text-[0.8125rem] whitespace-nowrap">
+    <span className="flex min-w-0 items-center gap-3 overflow-hidden text-meta whitespace-nowrap">
       {tags.slice(0, shown).map((tag) => (
         <Link key={tag.href} className={tagLink} href={tag.href}>
           {tag.name}

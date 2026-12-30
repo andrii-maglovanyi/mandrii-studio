@@ -28,7 +28,7 @@ function StatusBadge({ status }: Readonly<{ status: RowView['status'] }>) {
   const tint = status === 'draft' ? 'bg-draft text-draft-foreground' : 'bg-published text-published-foreground';
   const dot = status === 'draft' ? 'bg-draft-dot' : 'bg-published-dot';
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.25 py-0.5 text-[0.8125rem] font-semibold ${tint}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.25 py-0.5 text-meta font-semibold ${tint}`}>
       <span className={`size-1.5 rounded-full ${dot}`} aria-hidden />
       {statusWords[status]}
     </span>
@@ -83,12 +83,12 @@ function SortIcon({ sorted }: Readonly<{ sorted: HeaderView['sorted'] }>) {
 }
 
 /** A header cell: a muted label over the header's one hairline, no band (design.md §3). */
-const headCell = 'h-9 border-b border-border px-3 text-[0.8125rem] font-medium text-muted-foreground';
+const headCell = 'h-9 border-b border-border px-3 text-meta font-medium text-muted-foreground';
 /**
  * A body cell. The hover fill sits on the cells, so the row's ends can round (a row can't
  * have a radius); the row's own fill and divider are off. An open menu keeps the fill.
  */
-const bodyCell = 'group-hover:bg-muted group-has-aria-expanded:bg-muted first:rounded-l-[10px] last:rounded-r-[10px]';
+const bodyCell = 'group-hover:bg-muted group-has-aria-expanded:bg-muted first:rounded-l-tile last:rounded-r-tile';
 
 export interface PostListProps {
   rows: RowView[];
@@ -346,7 +346,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                   <div className="flex min-w-0 items-baseline gap-1.5">
                     <TitleText row={row} className="truncate" />
                     {row.untitled !== null && (
-                      <span className="truncate text-[0.8125rem] text-muted-foreground" title={row.slug}>
+                      <span className="truncate text-meta text-muted-foreground" title={row.slug}>
                         {row.slug}
                       </span>
                     )}

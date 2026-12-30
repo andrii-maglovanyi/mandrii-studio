@@ -75,11 +75,11 @@ export function SearchField({ query }: Readonly<{ query: ListQuery }>) {
       {query.tag !== undefined && <input type="hidden" name="tag" value={query.tag} />}
       {query.sort !== 'updatedAt' && <input type="hidden" name="sort" value={query.sort} />}
       {query.order !== 'desc' && <input type="hidden" name="order" value={query.order} />}
-      <label className="flex h-11 items-center gap-2 rounded-xl bg-muted px-3 text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring lg:h-9.5 lg:pointer-coarse:h-11 lg:rounded-[10px] lg:border lg:border-border lg:bg-transparent">
+      <label className="flex h-11 items-center gap-2 rounded-xl bg-muted px-3 text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring lg:h-9.5 lg:pointer-coarse:h-11 lg:rounded-tile lg:border lg:border-border lg:bg-transparent">
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="sr-only">Search posts</span>
         <input
-          className="h-full w-full min-w-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground lg:text-[0.9375rem]"
+          className="h-full w-full min-w-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground lg:text-control"
           type="search"
           name="q"
           placeholder="Search posts"

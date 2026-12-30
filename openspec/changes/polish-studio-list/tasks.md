@@ -69,7 +69,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - Remove tag and the row menu buttons are at least 44 by 44.
 
   The same block with a mouse checks the compact sizes: menu buttons 32 by 32, search 38 px tall. Then make them pass with `pointer-coarse:` classes. Mutation: drop one `pointer-coarse:` class each from the search and the menu button.
-- [ ] 5.2 Named text sizes and radii (design.md §6). Start red with a new unit test in `src/app/classes.test.ts`: no file under `src/app` uses an arbitrary `text-[…rem]` or `rounded…-[…px]` class, and the named ones (`text-meta`, `text-control`, `text-sheet-title`, `text-page-title`, `rounded-tile`, `rounded-sheet`) exist in `globals.css`'s `@theme`. Then make it pass: add the tokens and replace the classes. The existing style and screenshot checks keep their assertions (refactor). Mutation: put one `text-[0.8125rem]` back.
+- [x] 5.2 Named text sizes and radii (design.md §6). Start red with a new unit test in `src/app/sizes.test.ts` (`classes.test.ts` lives in `src/components/ui`): no file under `src/app` uses an arbitrary `text-[…rem]` or `rounded…-[…px]` class, and the named ones (`text-meta`, `text-control`, `text-sheet-title`, `text-page-title`, `rounded-tile`, `rounded-sheet`) exist in `globals.css`'s `@theme`. Then make it pass: add the tokens and replace the classes. The existing style and screenshot checks keep their assertions (refactor). Mutations: put one `text-[0.8125rem]` back, and give `--text-meta` a line height (a named size would then change line heights the arbitrary sizes left alone). The laptop `h1` is `text-3xl/tight`, the same 1.875rem and line height as before.
 
 ## 6. Test fix
 

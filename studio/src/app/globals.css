@@ -27,6 +27,14 @@
   /* The studio's system font stack from before Tailwind: Tailwind 4.3's default omits
      system-ui, which some Linux desktops need for their UI font. */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* The few sizes off Tailwind's scale the studio uses (polish-studio-list design.md §6).
+     No line heights: like the arbitrary sizes they replace, they keep the one around them. */
+  --text-meta: 0.8125rem; /* tags, header labels, badges, slugs */
+  --text-control: 0.9375rem; /* the laptop search, sort choices */
+  --text-sheet-title: 1.0625rem; /* a bottom sheet's title */
+  --text-page-title: 1.75rem; /* the phone's h1; the laptop's is text-3xl */
+  --radius-tile: 0.625rem; /* rail tiles, status links, the search, hovered rows */
+  --radius-sheet: 1.125rem; /* a bottom sheet's top corners */
   --color-*: initial;
   --color-background: #ffffff;
   --color-foreground: #1e293b;

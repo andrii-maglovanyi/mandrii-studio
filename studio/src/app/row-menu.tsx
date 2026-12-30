@@ -103,9 +103,9 @@ export function RowSheet({ row, actions }: Readonly<{ row: RowView; actions: Row
       >
         <MoreVertical className="size-4" aria-hidden />
       </SheetTrigger>
-      <SheetContent side="bottom" showCloseButton={false} className="gap-0 rounded-t-[18px] px-4 pt-2 pb-6">
+      <SheetContent side="bottom" showCloseButton={false} className="gap-0 rounded-t-sheet px-4 pt-2 pb-6">
         <div className="mx-auto mt-1 mb-3 h-1.25 w-10 rounded-full bg-muted-foreground/50" aria-hidden />
-        <SheetTitle className="text-[1.0625rem] font-bold text-foreground">
+        <SheetTitle className="text-sheet-title font-bold text-foreground">
           {row.untitled === null ? (
             row.title
           ) : (
@@ -115,7 +115,7 @@ export function RowSheet({ row, actions }: Readonly<{ row: RowView; actions: Row
             </>
           )}
         </SheetTitle>
-        <div className="mt-1 grid gap-0.5 text-[0.84375rem] text-muted-foreground">
+        <div className="mt-1 grid gap-0.5 text-meta text-muted-foreground">
           {row.untitled !== null && <p>{row.slug}</p>}
           <p className={row.status === 'draft' ? 'font-semibold text-draft-text' : 'font-semibold text-published-text'}>
             {row.status === 'draft' ? 'Draft' : 'Published'}
