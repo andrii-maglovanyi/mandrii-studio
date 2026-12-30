@@ -46,17 +46,17 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(scroll).toBeLessThanOrEqual(client);
 }
 
-// 38 rem (Title 16, Status 7.5, Date 11.5, the menu 3) at 150% text is 912 px: the one
+// 39 rem (Title 16, Status 7.5, Date 12.5, the menu 3) at 150% text is 936 px: the one
 // text size where a window between 1024 and 1280 px puts the content box on either side
 // of it (add-studio-date-column design.md §6).
-test.describe('at 150% text, the table needs 38 rem (912 px) of list width', () => {
-  test.use({ viewport: { width: 1170, height: 800 } });
+test.describe('at 150% text, the table needs 39 rem (936 px) of list width', () => {
+  test.use({ viewport: { width: 1194, height: 800 } });
 
   test('1 px short of it the list is compact rows with the sort button', async ({ page }) => {
     await page.goto('/');
     await setTextSize(page, 150);
 
-    await sizeContentTo(page, 911);
+    await sizeContentTo(page, 935);
 
     await expect(table(page)).toBeHidden();
     await expect(compactRows(page)).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('at 150% text, the table needs 38 rem (912 px) of list width', () 
     await page.goto('/');
     await setTextSize(page, 150);
 
-    await sizeContentTo(page, 912);
+    await sizeContentTo(page, 936);
     expect(page.viewportSize()?.width ?? 0).toBeLessThan(1280);
 
     await expect(table(page)).toBeVisible();
@@ -80,7 +80,7 @@ test.describe('at 150% text, the table needs 38 rem (912 px) of list width', () 
   test('the longest date, "Updated 59 minutes ago", fits its cell on one line', async ({ page }) => {
     await page.goto('/?tag=recent');
     await setTextSize(page, 150);
-    await sizeContentTo(page, 912);
+    await sizeContentTo(page, 936);
 
     const cell = table(page).locator('tbody tr').nth(2).locator('td').nth(2);
     await expect(cell).toHaveText(/^Updated 59 minutes ago,/);

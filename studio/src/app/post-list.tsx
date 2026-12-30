@@ -331,10 +331,10 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
       </AlertDialog>
       {shown.length === 0 && empty}
       {/* The table from 1024 px when the list is wide enough for it at the current text size
-          (38 rem: Title 16, Status 7.5, Date 11.5, the menu 3; add-studio-date-column design.md §6); otherwise the compact
+          (39 rem: Title 16, Status 7.5, Date 12.5, the menu 3; add-studio-date-column design.md §6); otherwise the compact
           rows (design.md §4). The threshold is what keeps Title at least 16 rem: a fixed table
           ignores a cell's min-width. The sort button in the toolbar switches the same way. */}
-      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:@min-[38rem]/main:block'}>
+      <div className={shown.length === 0 ? 'hidden' : 'hidden lg:@min-[39rem]/main:block'}>
         {/* Separate borders: collapsed cells can't round their corners. */}
         <Table className="table-fixed border-separate border-spacing-0">
           <TableHeader className="[&_tr]:border-0">
@@ -351,7 +351,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 return (
                   <TableHead
                     key={key}
-                    className={`${headCell} ${key === 'title' ? '' : 'w-46'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
+                    className={`${headCell} ${key === 'title' ? '' : 'w-50'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
                     aria-sort={view.sorted === null ? undefined : ariaSort[view.sorted]}
                   >
                     <Link className="inline-flex items-center gap-1 text-inherit no-underline pointer-coarse:min-h-11" href={view.href}>
@@ -394,10 +394,9 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 <TableCell className={`${bodyCell} px-3`}>
                   <StatusBadge status={row.status} />
                 </TableCell>
-                {/* 0.25 rem on the right, not 0.75: "Updated 59 minutes ago" is 10 rem in macOS's
-                    font but 1.3 px wider in Linux's (CI), so it gets 0.5 rem of headroom inside
-                    the 11.5 rem column; the menu cell's own padding keeps the gap before "…". */}
-                <TableCell className={`${bodyCell} pr-1 pl-3 whitespace-nowrap text-muted-foreground`}>
+                {/* 12.5 rem wide (w-50): "Updated 59 minutes ago" is 160 px in macOS's font and
+                    174 px in DejaVu Sans (Linux, CI); the column leaves 176 px. */}
+                <TableCell className={`${bodyCell} px-3 whitespace-nowrap text-muted-foreground`}>
                   <ShownDate date={row.date} />
                 </TableCell>
                 <TableCell className={`${bodyCell} px-2 text-right`}>
@@ -408,7 +407,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
           </TableBody>
         </Table>
       </div>
-      <ul className={shown.length === 0 ? 'hidden' : 'lg:@min-[38rem]/main:hidden'} role="list" aria-label="Posts">
+      <ul className={shown.length === 0 ? 'hidden' : 'lg:@min-[39rem]/main:hidden'} role="list" aria-label="Posts">
         {shown.map((row) => (
           <li
             key={row.id}

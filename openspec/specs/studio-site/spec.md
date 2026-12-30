@@ -554,7 +554,7 @@ Toasts SHALL show at the bottom right from 1024 CSS pixels and along the bottom 
 The table's Title column SHALL be at least 16 rem wide (256 CSS pixels at default text). When the list's content column can't fit the table with that Title column at the current text size, the list SHALL show the compact rows instead.
 
 #### Scenario: Narrowest table
-- **WHEN** with text at 150% and a window between 1024 and 1280 CSS pixels, the list's content column is 1 CSS pixel narrower than the table needs (38 rem, 912 CSS pixels at that size), and then exactly as wide
+- **WHEN** with text at 150% and a window between 1024 and 1280 CSS pixels, the list's content column is 1 CSS pixel narrower than the table needs (39 rem, 936 CSS pixels at that size), and then exactly as wide
 - **THEN** first the list shows the compact rows, and then the table with a Title column of at least 16 rem (384 CSS pixels at that size)
 
 #### Scenario: Longest date fits
