@@ -55,7 +55,7 @@ All, Drafts and Published SHALL be links, the current one marked: in a status pa
 - **THEN** the page shows the drafts, and the API receives `status=draft` and no `utm_source`
 
 ### Requirement: Each post shows one date
-A published post's date SHALL be its publication date, shown with no label, also after later edits. A draft's date SHALL be its last update, labelled "Updated", also when it was once published. The list SHALL show this one date per post whatever the sort, and SHALL NOT show a post's creation date.
+A published post's date SHALL be its publication date, shown with no label, also after later edits. A draft's date SHALL be its last update, labelled "Updated", also when it was once published. The list SHALL show this one date per post whatever the sort. It SHALL NOT show a post's creation date as a date of its own; only an untitled draft's name uses it ("Untitled posts stand out in the list").
 
 #### Scenario: Dates in the table
 - **WHEN** the table shows a draft updated two hours ago, and a post published three days ago and edited an hour ago
@@ -70,10 +70,30 @@ A published post's date SHALL be its publication date, shown with no label, also
 - **THEN** its date reads `3 days ago`
 
 #### Scenario: No creation date
-- **WHEN** the list is shown in the table and as compact rows
-- **THEN** no header, row or label names a creation date
+- **WHEN** the list is shown in the table and as compact rows, with a titled draft created on 1 Dec 2026 and updated on 28 Dec 2026
+- **THEN** no header or label names a creation date, and neither the row nor its sheet shows 1 Dec 2026
 
 ## MODIFIED Requirements
+
+### Requirement: Untitled posts stand out in the list
+A post without a title SHALL show as its title text a date as day, month name and year (`27 December 2026`) in the `Europe/London` time zone: a published post its publication date, a draft its creation date, also when it was once published. The text SHALL be in italics and the muted text colour, so it differs from a title by more than colour, and it SHALL be announced starting with "Untitled:". The post's slug SHALL follow it in muted text in the table, and in the post's sheet on a phone.
+
+#### Scenario: Untitled draft
+- **WHEN** the API lists a draft with `title` null, `publishedAt` null, `createdAt` `2026-12-27T23:30:00.000Z` and slug `sea-walk`, and a post titled "Hello"
+- **THEN** the draft's title reads "27 December 2026" in italics and the muted colour, is announced as "Untitled: 27 December 2026", and in the table is followed by `sea-walk`
+- **AND** "Hello" shows upright in the normal title colour, with no "Untitled:" and no slug
+
+#### Scenario: Untitled post once published
+- **WHEN** the API lists a published post with `title` null, `createdAt` on 1 January 2027 and `publishedAt` on 5 January 2027
+- **THEN** its title reads "5 January 2027"
+
+#### Scenario: Untitled draft once published
+- **WHEN** the API lists a draft with `title` null, `createdAt` on 1 January 2027 and `publishedAt` on 5 January 2027 (published, then unpublished)
+- **THEN** its title reads "1 January 2027", and its menu button is named "Actions for the post from 1 January 2027"
+
+#### Scenario: Untitled post on a phone
+- **WHEN** the owner, 375 CSS pixels wide, opens the sheet of the untitled post with slug `sea-walk`
+- **THEN** the sheet shows "27 December 2026" and `sea-walk`
 
 ### Requirement: Links with bad values
 When `status`, `tag`, `q`, `sort`, `order` or `cursor` in the page's address is given more than once, when `status` or `tag` has a value the API's contract doesn't allow, when `sort` is not `date` or `title` or `order` not `desc` or `asc`, or when `cursor` is longer than the API allows, the page SHALL say the link isn't valid, offer a link to all posts and SHALL NOT call the API. A single empty value SHALL count as not given. The cursor is opaque: its characters are left to the API.
@@ -198,8 +218,8 @@ A waiting row SHALL be marked busy with its menu button disabled; other rows sta
 The table's Title column SHALL be at least 16 rem wide (256 CSS pixels at default text). When the list's content column can't fit the table with that Title column at the current text size, the list SHALL show the compact rows instead.
 
 #### Scenario: Narrowest table
-- **WHEN** with text at 125% and a window over 1024 CSS pixels, the list's content column is 1 CSS pixel narrower than the table needs (38 rem, 760 CSS pixels at that size), and then exactly as wide
-- **THEN** first the list shows the compact rows, and then the table with a Title column of at least 16 rem (320 CSS pixels at that size)
+- **WHEN** with text at 150% and a window between 1024 and 1280 CSS pixels, the list's content column is 1 CSS pixel narrower than the table needs (38 rem, 912 CSS pixels at that size), and then exactly as wide
+- **THEN** first the list shows the compact rows, and then the table with a Title column of at least 16 rem (384 CSS pixels at that size)
 
 #### Scenario: Longest date fits
 - **WHEN** the narrowest table shows a draft updated 59 minutes ago

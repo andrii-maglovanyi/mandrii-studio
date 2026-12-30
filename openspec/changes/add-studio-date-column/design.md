@@ -8,6 +8,7 @@ See proposal.md for why. The rules were agreed on 2026-12-29 and are recorded in
 - `sort=updatedAt`, `sort=createdAt` and `sort=publishedAt` in the studio's address count as invalid links.
 - The phone sheet reads "Published" for a published post and "First published" for a once-published draft, then "Updated"; a never-published draft has no publication line.
 - The focus rule from polish-studio-list goes into the spec in this change.
+- Untitled drafts stay named by their creation date (the 2026-12-29 rule). Today `untitledDate` in `studio/src/format/date.ts` uses `publishedAt ?? createdAt`, which names a once-published draft by its first publication; this change fixes that (§5).
 
 Facts from the code that shape the approach:
 
@@ -72,13 +73,15 @@ The studio lists every post the owner wrote: hundreds, not hundreds of thousands
 
 `postDate(post, sort)` in `studio/src/format/date.ts` becomes `shownDate(post)`: `{ label: null, iso: publishedAt }` for a published post, `{ label: 'Updated', iso: updatedAt }` for a draft. It no longer takes the sort, so a title sort can't change the date. `RowView` loses `created` and `sorted` and gets `date: { label, view }`, plus `published: { label: 'Published' | 'First published', view } | null` for the sheet. As today, every string is computed from one `now` on the server.
 
+`untitledDate(post)` follows the same split: a published post's `publishedAt`, a draft's `createdAt`, whether or not it was ever published. So an untitled draft's name never moves when it is edited or unpublished, and a published post is named by the date the public sees. `postName` and the menu button's name use it, so messages, dialogs and row names agree. One consequence: publishing an untitled draft renames it from its creation date to today's date. The toast names the post as it was when the owner chose the action ("Published the post from 1 December 2026"), which is the name they clicked.
+
 The table and the phone row render the same `row.date`: the table as `Updated 2 hours ago` or `3 days ago`, the phone row as `Draft · Updated 2 hours ago` or `Published · 3 days ago`. The words around the date stay outside `<time>`, whose `dateTime` is the API's value.
 
 ### 6. The Date column is 11.5 rem, and the table threshold is 38 rem
 
 Measured in the studio's font at the table's 14 px text (Chromium, `system-ui`): `Updated 59 minutes ago` is 160 px (10 rem), `Updated 28 Sept 2026` 150 px, and `59 minutes ago` 101 px. With the cell's 0.75 rem padding on each side, the column needs 11.5 rem (`w-46`), and the date never wraps (`whitespace-nowrap`), so the row keeps its one height.
 
-The table then needs Title 16 + Status 7.5 + Date 11.5 + menu 3 = 38 rem. At 125% text that is 760 CSS pixels, so the boundary test in `studio/e2e/text-size.test.ts` moves from 949/950 to 759/760 px. The `lg:` gate stays: below 1024 px the list is compact rows anyway. At default text a 1024 px window now fits the table with room to spare. At 200% text it still shows the compact rows (38 rem is 1,216 px), as the mockup `zoom-laptop-light.png` shows.
+The table then needs Title 16 + Status 7.5 + Date 11.5 + menu 3 = 38 rem. The `lg:` gate stays: below 1024 px the list is compact rows anyway. That makes the boundary hard to reach in a test: at 125% text 38 rem is 760 px, but a 1024 px window already leaves about 809 px of content (rail 95 + padding 120), and from 1280 px the status panel takes its share (about 765 px left), so no window between gives exactly 759 px. At 150% text 38 rem is 912 px, and the content column is the window minus 258 px (rail 114 + padding 144) until the panel appears at 1280 px, so 911 and 912 px are windows of about 1169 and 1170 px. The boundary test in `studio/e2e/text-size.test.ts` moves from 949/950 px at 125% to 911/912 px at 150%. At default text a 1024 px window now fits the table with room to spare. At 200% text it still shows the compact rows (38 rem is 1,216 px), as the mockup `zoom-laptop-light.png` shows.
 
 Alternative: two lines in a narrower column ("Updated" above the date). Rejected: published rows would then have one line and drafts two, and the column would read less evenly than one line per row.
 

@@ -11,6 +11,7 @@ The studio list has three date columns (Updated, Created, Published) and eight s
 - Sorting in the studio is Title and Date only. Date is the default, newest first. A title sort still shows the Date column. The phone's sort sheet has four choices instead of eight.
 - The address uses the API's name, `sort=date`, and leaves it out as the default. `sort=updatedAt`, `sort=createdAt` and `sort=publishedAt` in the address count as invalid, like any other unknown value (the studio isn't deployed, so no saved links exist outside local history).
 - The phone's post sheet shows Published (for a published post) or First published (for a draft that was once published), then Updated. Created leaves the list and the sheet. "Not published" no longer appears anywhere: a never-published draft has no publication line.
+- An untitled draft is named by its creation date, also when it was once published; an untitled published post keeps its publication date. Today a once-published draft is named by its first publication.
 - The table needs less width, so the compact-rows threshold drops from 47.5 rem to 38 rem (Title 16 + Status 7.5 + Date 11.5 + menu 3).
 - Spec only: "Row actions show progress and keep focus" gains the rule the code already follows, that a result leaves focus alone when the owner moved it while the action waited (for example into another row's dialog).
 
@@ -30,7 +31,7 @@ None.
 ### Modified Capabilities
 
 - `posts`: "Studio list sorting" gains the `date` sort and its new default; "Studio list is paged" changes its default-order scenario.
-- `studio-site`: the list's dates, columns, sorting, phone sort sheet and post sheet, the bad-link examples, the Title width threshold, and the focus rule for row actions.
+- `studio-site`: the list's dates, columns, untitled drafts' names, sorting, phone sort sheet and post sheet, the bad-link examples, the Title width threshold, and the focus rule for row actions.
 
 ## Impact
 
