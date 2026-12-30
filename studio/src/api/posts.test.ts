@@ -391,6 +391,11 @@ describe('the editor’s calls (add-studio-post-editor design.md §4)', () => {
     it('reports a taken slug as slug-taken', async () => {
       await expect(api(() => problem(409)).studio.createPost({ title: null, body: '', slug: 'hello' })).resolves.toEqual({ ok: false, reason: 'slug-taken' });
     });
+
+    // Code review: without a sent slug, a 409 means the API found no free slug: a plain failure.
+    it('reports a 409 without a sent slug as a failed save, not a taken slug', async () => {
+      await expect(api(() => problem(409)).studio.createPost({ title: 'Hello', body: '' })).resolves.toEqual({ ok: false, reason: 'failed' });
+    });
   });
 
   describe('updatePost', () => {
@@ -406,6 +411,15 @@ describe('the editor’s calls (add-studio-post-editor design.md §4)', () => {
 
       expect(result).toEqual({ ok: false, reason: 'invalid', fields: ['title', 'slug', 'body'] });
       expect(JSON.stringify(result)).not.toContain(secretDetail);
+    });
+
+    // Code review: a 400 that names no field the editor has can't be shown on a field.
+    it.each([[[]], [['surprise']]])('reports a 400 naming no known field (%j) as a failed save', async (fields) => {
+      await expect(api(() => invalid(fields)).studio.updatePost(id, { body: 'x' })).resolves.toEqual({ ok: false, reason: 'failed' });
+    });
+
+    it('reports a 400 with no errors list as a failed save', async () => {
+      await expect(api(() => problem(400)).studio.updatePost(id, { body: 'x' })).resolves.toEqual({ ok: false, reason: 'failed' });
     });
 
     it.each([

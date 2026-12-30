@@ -183,3 +183,46 @@ test('while publishing, Publish is unavailable', async ({ page, request }) => {
   await expect(headerButton(page, 'Publish')).toBeDisabled();
   await expect(headerButton(page, 'Unpublish')).toBeVisible();
 });
+
+// Second code review of add-studio-post-editor: editing while Publish runs can't leave a
+// published post with an unsaved slug, which every later save would send and the API refuse.
+test('a title typed while publishing leaves the slug alone, and the next save sends only the title', async ({ page, request }) => {
+  await open(page, plans);
+  const slug = details(page).getByRole('textbox', { name: 'Slug' });
+  await expect(slug).toHaveValue('plans');
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(headerButton(page, 'Publish')).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Plans for 2027');
+  await expect(slug).toHaveValue('plans');
+  await expect(slug).not.toBeEditable();
+
+  await expect(headerButton(page, 'Unpublish')).toBeVisible();
+  await request.post(`${fakeApi}/actions/__delay?ms=0`);
+  const since = (await recordedRequests(request)).length;
+  await headerButton(page, 'Save').click();
+
+  await expect(header(page).getByText('Saved', { exact: true }).filter({ visible: true })).toBeVisible();
+  const writes = (await recordedRequests(request)).slice(since).filter((r) => r.method === 'PATCH');
+  expect(writes.map((r) => r.body)).toEqual([{ title: 'Plans for 2027' }]);
+});
+
+// Second code review: Publish on a new post publishes nothing when its tags failed to save.
+test('a new post whose tags fail on Publish is saved but not published', async ({ page, request }) => {
+  await open(page, '/posts/new');
+  await request.post(`${fakeApi}/actions/__fail?id=00000000-0000-4000-8000-000000000101&mode=500&route=tags`);
+  await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
+  const tagInput = details(page).getByRole('textbox', { name: 'Add a tag' });
+  await tagInput.fill('Go');
+  await tagInput.press('Enter');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(page).toHaveURL(/\/posts\/00000000-0000-4000-8000-000000000101$/);
+  await expect(headerButton(page, 'Publish')).toBeVisible();
+  expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
+});

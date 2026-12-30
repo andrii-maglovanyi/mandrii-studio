@@ -131,16 +131,21 @@ function invalidFields(error: unknown): FieldKey[] {
 
 /**
  * Runs one save request. A 409 means something different on each route, so the caller
- * names it: a taken slug for a post, a tag name taken for its tags (design.md §4).
+ * names it: a taken slug for a post, a tag name taken for its tags (design.md §4), and for
+ * a create without a slug no free slug found, which is a plain failure. A 400 that names
+ * no field the editor has can't be shown on a field, so it is a plain failure too.
  */
 async function save(
-  conflict: 'slug-taken' | 'tag-name-taken',
+  conflict: 'slug-taken' | 'tag-name-taken' | 'failed',
   call: () => Promise<{ data?: unknown; error?: unknown; response?: Response }>,
 ): Promise<SaveResult> {
   try {
     const { data, error, response } = await call();
     if (error === undefined && response?.ok === true && isPost(data)) return { ok: true, post: data };
-    if (response?.status === 400) return { ok: false, reason: 'invalid', fields: invalidFields(error) };
+    if (response?.status === 400) {
+      const fields = invalidFields(error);
+      return fields.length > 0 ? { ok: false, reason: 'invalid', fields } : { ok: false, reason: 'failed' };
+    }
     if (response?.status === 409) return { ok: false, reason: conflict };
     if (response?.status === 404) return { ok: false, reason: 'gone' };
     return { ok: false, reason: 'failed' };
@@ -194,7 +199,7 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
 
     /** A new draft. The title is left out when null and the slug when the owner wrote none. */
     createPost: ({ title, body, slug }: CreateInput) =>
-      save('slug-taken', () =>
+      save(slug === undefined ? 'failed' : 'slug-taken', () =>
         createPost({ ...request(), parseAs: 'json', body: { ...(title !== null && { title }), body, ...(slug !== undefined && { slug }) } }),
       ),
 

@@ -46,7 +46,7 @@ function note(page: Page) {
   return page.locator('main header').getByRole('status').filter({ visible: true });
 }
 
-test('Enter and a comma add a tag, × removes one, focus stays in the field', async ({ page }) => {
+test('Enter and a comma add a tag with focus kept in the field, × removes one and focuses the next', async ({ page }) => {
   await open(page);
 
   await add(page, 'Rust');
@@ -57,6 +57,7 @@ test('Enter and a comma add a tag, × removes one, focus stays in the field', as
 
   await details(page).getByRole('button', { name: 'Remove tag Go' }).click();
   await expect(tagList(page)).toHaveText(['Rust', 'Notes']);
+  await expect(details(page).getByRole('button', { name: 'Remove tag Rust' })).toBeFocused();
   await expect(note(page)).toHaveText('Unsaved changes');
 });
 
@@ -189,4 +190,32 @@ test('removing a tag focuses the next remove button, else the previous, else the
   await page.keyboard.press('Enter');
   await expect(tagList(page)).toHaveCount(0);
   await expect(tagInput(page)).toBeFocused();
+});
+
+// Second code review: a 50-character tag without spaces stays inside the details column and the sheet.
+const longTag = 'a'.repeat(50);
+
+test('a 50-character tag stays inside the details column', async ({ page }) => {
+  await open(page);
+  await add(page, longTag);
+
+  const column = await details(page).boundingBox();
+  const tag = await tagList(page).filter({ hasText: longTag }).boundingBox();
+  expect(tag!.x + tag!.width).toBeLessThanOrEqual(column!.x + column!.width);
+});
+
+test.describe('a long tag on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('a 50-character tag in the sheet doesn’t make it scroll sideways', async ({ page }) => {
+    await open(page);
+    await page.locator('main header').getByRole('button', { name: 'Details' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Plans' });
+    await sheet.getByRole('textbox', { name: 'Add a tag' }).fill(longTag);
+    await sheet.getByRole('textbox', { name: 'Add a tag' }).press('Enter');
+
+    await expect(sheet.getByRole('listitem').filter({ hasText: longTag })).toBeVisible();
+    expect(await sheet.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  });
 });

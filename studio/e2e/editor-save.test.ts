@@ -406,3 +406,15 @@ test.describe('focus after a refused save', () => {
     });
   });
 });
+
+// Second code review: a message left by a first save is shown only on the post it is about.
+test('a message left for another post isn’t shown on this one', async ({ page, request }) => {
+  await page.goto('/');
+  await page.evaluate(() => sessionStorage.setItem('studio:pending-toast', JSON.stringify([{ type: 'error', title: 'Meant for another post.' }])));
+
+  await open(page, request);
+
+  // The editor reads the message once on load and removes it, shown or not.
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('studio:pending-toast'))).toBeNull();
+  await expect(toastRegion(page).getByText('Meant for another post.')).toHaveCount(0);
+});

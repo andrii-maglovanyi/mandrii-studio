@@ -186,6 +186,19 @@
     color: var(--color-primary);
   }
 
+  /* Long content stays inside the column: a long word or address wraps, and a code block
+     scrolls on its own (second code review). The site has the same gap (docs/backlog.md). */
+  .post-preview {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .post-preview pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;

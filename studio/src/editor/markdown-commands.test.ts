@@ -63,6 +63,13 @@ describe('lists and Quote', () => {
   it('include a line whose start is inside the selection', () => {
     expect(run('bulletList', 'o[ne\ntw]o')).toBe('- o[ne\n- tw]o');
   });
+
+  // Code review: a selection of whole lines ends after their newline; the next line isn't selected.
+  it('leave the line after a selection that ends with a newline alone', () => {
+    expect(run('bulletList', '[one\ntwo\n]three')).toBe('- [one\n- two\n]three');
+    expect(run('numberedList', '[one\ntwo\n]three')).toBe('1. [one\n2. two\n]three');
+    expect(run('quote', '[one\ntwo\n]three')).toBe('> [one\n> two\n]three');
+  });
 });
 
 describe('Code', () => {

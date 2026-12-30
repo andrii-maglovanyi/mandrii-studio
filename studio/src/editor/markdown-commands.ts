@@ -40,11 +40,13 @@ function lineStart(text: string, offset: number): number {
 function prefixLines(prefix: (index: number) => string): Command {
   return (text, { start, end }) => {
     const from = lineStart(text, start);
-    const lines = text.slice(from, end).split('\n');
+    // Whole lines selected end after their newline: the line after them isn't selected.
+    const last = end > start && text[end - 1] === '\n' ? end - 1 : end;
+    const lines = text.slice(from, last).split('\n');
     const prefixed = lines.map((line, index) => prefix(index) + line);
     const first = prefix(0).length;
-    const added = prefixed.join('\n').length - (end - from);
-    return { from, to: end, insert: prefixed.join('\n'), selection: { start: start + first, end: end + added } };
+    const added = prefixed.join('\n').length - (last - from);
+    return { from, to: last, insert: prefixed.join('\n'), selection: { start: start + first, end: end + added } };
   };
 }
 

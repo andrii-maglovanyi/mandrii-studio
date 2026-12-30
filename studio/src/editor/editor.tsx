@@ -1,6 +1,6 @@
 'use client';
 
-import type { Post } from '@mandrii/api-client';
+import type { Post, PostChanges } from '@mandrii/api-client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { createDraft, publishPost, savePost, unpublishPost } from '../app/actions.ts';
@@ -137,16 +137,21 @@ function readOutcome(outcome: SaveOutcome, sent: Values) {
 /** A toast's kind and text. */
 type ToastMessage = { type: 'success' | 'error' | 'info'; title: string };
 
-/** A message the first save leaves for the new post's editor; anything unreadable is dropped. */
-function readPendingToasts(text: string): ToastMessage[] {
+/**
+ * The messages the first save left for this post's editor. Anything unreadable, or left for
+ * another post (the address change didn't happen), is dropped.
+ */
+function readPendingToasts(text: string, postId: string | undefined): ToastMessage[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     return [];
   }
-  if (!Array.isArray(parsed)) return [];
-  return parsed.filter((item: unknown): item is ToastMessage => {
+  if (typeof parsed !== 'object' || parsed === null) return [];
+  const { postId: leftFor, toasts } = parsed as Record<string, unknown>;
+  if (leftFor !== postId || !Array.isArray(toasts)) return [];
+  return toasts.filter((item: unknown): item is ToastMessage => {
     if (typeof item !== 'object' || item === null) return false;
     const { type, title } = item as Record<string, unknown>;
     return (type === 'success' || type === 'error' || type === 'info') && typeof title === 'string';
@@ -202,6 +207,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const [saved, setSaved] = useState(() => valuesOf(post));
   const [savedPost, setSavedPost] = useState(post);
   const [saving, setSaving] = useState(false);
+  // A publication change in flight: Publish or Unpublish can't be asked for again, and the
+  // slug stays as it is, since a published post's slug can't change (second code review).
+  const [publishing, setPublishing] = useState(false);
   const { title, body, slug, tags } = values;
   // Editing a field clears its problem: it is checked again on the next save.
   function edit(field: 'title' | 'body' | 'slug', next: string) {
@@ -213,7 +221,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const [following, setFollowing] = useState(() => post === null || followsTitle(post));
   function setTitle(next: string) {
     edit('title', next);
-    if (following) setValues((current) => ({ ...current, slug: followedSlug(current.slug, next, post === null) }));
+    if (following && !publishing) setValues((current) => ({ ...current, slug: followedSlug(current.slug, next, post === null) }));
   }
   const setBody = (next: string) => edit('body', next);
   function setSlug(next: string) {
@@ -279,7 +287,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     return target;
   }
 
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating, tags, onTagsChange: setTags, tagsProblem: problems.tags, tagsReadOnly: creating };
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating || publishing, tags, onTagsChange: setTags, tagsProblem: problems.tags, tagsReadOnly: creating };
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
@@ -289,7 +297,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (saving) return false;
     if (!canSave) return !unsaved && savedPost !== null;
     const sent = values;
-    const changes = changesOf(sent, saved);
+    // The API refuses a published post's slug: never send it, whatever the field holds.
+    const changes: PostChanges = changesOf(sent, saved);
+    if (savedPost?.status === 'published') delete changes.slug;
     // A new post's followed slug is only a preview: the API makes the real one.
     const checked = problemsOf(sent, changes.slug !== undefined && !(savedPost === null && following));
     showProblems(checked);
@@ -329,11 +339,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (outcome.post !== null) {
       // The tags failed after the post was created: its editor, which replaces this one, says so.
       const pending: ToastMessage[] = [];
-      if (outcome.tags !== 'unchanged' && !outcome.tags.ok) {
+      const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
+      if (tagsFailed) {
         pending.push({ type: 'error', title: `Saved the post, but not its tags: ${sent.tags.join(', ')}. Add them again.` });
       }
-      if (publishAfter) pending.push(await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post)));
-      sessionStorage.setItem(pendingToastKey, JSON.stringify(pending));
+      // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
+      if (publishAfter && !tagsFailed) pending.push(await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post)));
+      sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: outcome.post.id, toasts: pending }));
       // No history entry: Back goes to wherever the owner was before /posts/new. Saving
       // stays on until the new page replaces this one.
       router.replace(`/posts/${outcome.post.id}`);
@@ -352,13 +364,11 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     const pending = sessionStorage.getItem(pendingToastKey);
     if (pending === null) return;
     sessionStorage.removeItem(pendingToastKey);
-    for (const toast of readPendingToasts(pending)) showToast(toast);
+    for (const toast of readPendingToasts(pending, savedPost?.id)) showToast(toast);
   });
   useEffect(() => showPending(), []);
 
   const [asking, setAsking] = useState<'publish' | 'unpublish' | null>(null);
-  // A publication change in flight: Publish or Unpublish can't be asked for again.
-  const [publishing, setPublishing] = useState(false);
   const askedFrom = useRef<'header' | 'sheet'>('header');
   const publicationButton = useRef<HTMLButtonElement>(null);
   const detailsButton = useRef<HTMLButtonElement>(null);
@@ -400,10 +410,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   // close or another address (design.md §7). Back can't be asked about (§8).
   const setLeaveCheck = useNavigationGuard();
   const [leaving, setLeaving] = useState<{ href: string; from: HTMLElement | null } | null>(null);
+  // The link that asked, for focus after the dialog: `leaving` is cleared before it closes.
+  const leaveFrom = useRef<HTMLElement | null>(null);
   const guarded = unsaved && !creating;
   useEffect(() => {
     if (!guarded) return;
     setLeaveCheck((href, from) => {
+      leaveFrom.current = from;
       setLeaving({ href, from });
       return false;
     });
@@ -462,7 +475,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         open={leaving !== null}
         onClose={() => setLeaving(null)}
         name={nameOf(title, savedPost)}
-        returnFocusTo={() => leaving?.from ?? null}
+        returnFocusTo={() => leaveFrom.current}
         onLeave={() => {
           const href = leaving?.href ?? '/';
           setLeaveCheck(null);

@@ -116,3 +116,17 @@ test('outside the editor the rail’s Posts link just goes', async ({ page }) =>
   await expect(page).toHaveURL(`${servers.actions}/`);
   await expect(leaveDialog(page)).toHaveCount(0);
 });
+
+// Second code review: focus goes back to the link that asked even when the click didn't focus
+// it (Safari doesn't focus links on click).
+test('Cancel returns focus to the link even when its click didn’t focus it', async ({ page }) => {
+  await open(page);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Plans changed');
+
+  await postsLink(page).evaluate((link: HTMLElement) => link.click());
+  await expect(leaveDialog(page)).toBeVisible();
+  await leaveDialog(page).getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(leaveDialog(page)).toBeHidden();
+  await expect(postsLink(page)).toBeFocused();
+});

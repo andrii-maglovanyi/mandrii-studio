@@ -178,3 +178,19 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   });
 });
+
+// Second code review: long content stays within a phone's width.
+test.describe('long content on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('a long code line and a long address don’t make the page scroll sideways', async ({ page }) => {
+    await open(page);
+    const long = 'x'.repeat(300);
+    await body(page).fill(`\`\`\`\nconst line = "${long}";\n\`\`\`\n\nhttps://example.com/${long}`);
+
+    await tab(page, 'Preview').click();
+
+    await expect(preview(page).locator('pre')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  });
+});

@@ -238,11 +238,11 @@ For a published post the slug SHALL be shown read-only with the note "Unpublish 
 - **THEN** the slug field becomes editable
 
 ### Requirement: Tags in the editor
-The details SHALL list the post's tags, each with a remove button named "Remove tag Go". Typing a name and pressing Enter or a comma SHALL add it; a name that gives the same slug as a listed tag SHALL NOT be added twice. At most 5 tags SHALL be allowed. A name the API would reject SHALL show why under the field and not be added.
+The details SHALL list the post's tags, each with a remove button named "Remove tag Go". Typing a name and pressing Enter or a comma SHALL add it; a name that gives the same slug as a listed tag SHALL NOT be added twice. At most 5 tags SHALL be allowed. A name the API would reject SHALL show why under the field and not be added. Removing a tag SHALL move focus to the next remove button, else the previous one, else the tag field.
 
 #### Scenario: Add and remove
 - **WHEN** the owner types "Rust" and presses Enter, then presses "Remove tag Go"
-- **THEN** the tags read "Rust", focus is in the tag field, and the editor reads "Unsaved changes"
+- **THEN** the tags read "Rust", focus is on "Remove tag Rust", and the editor reads "Unsaved changes"
 
 #### Scenario: Same tag twice
 - **WHEN** the post has "Go" and the owner adds "go"

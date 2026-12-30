@@ -41,6 +41,7 @@ export function TagsField({ tags, onChange, problem, touch = false, readOnly = f
   const shown = refusal ?? problem;
 
   function commit() {
+    if (readOnly) return;
     const result = addTag(tags, draft);
     if (result.ok) {
       onChange([...tags, result.name]);
@@ -58,8 +59,9 @@ export function TagsField({ tags, onChange, problem, touch = false, readOnly = f
       {tags.length > 0 && (
         <ul ref={list} className="mb-2 flex flex-wrap gap-1.5" aria-label="Tags">
           {tags.map((name, index) => (
-            <li key={name} className={`inline-flex items-center rounded-full bg-muted pl-2.5 font-medium ${touch ? 'h-9 text-sm' : 'h-7 text-meta'}`}>
-              {name}
+            <li key={name} className={`inline-flex max-w-full items-center rounded-full bg-muted pl-2.5 font-medium ${touch ? 'min-h-9 text-sm' : 'min-h-7 text-meta'}`}>
+              {/* A 50-character name with no space wraps inside the chip (second code review). */}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
               <button
                 type="button"
                 aria-label={`Remove tag ${name}`}
