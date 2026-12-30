@@ -11,6 +11,8 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/
 import { formatDate, untitledDate } from '../format/date.ts';
 import { FieldProblem, problemProps } from './field-problem.tsx';
 import { MarkdownToolbar, runCommand, shortcutCommands } from './markdown-toolbar.tsx';
+import { Tabs } from '@base-ui/react/tabs';
+import dynamic from 'next/dynamic';
 import { PostDetails } from './post-details.tsx';
 import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -58,6 +60,9 @@ function isUnsaved(values: Values, saved: Values): boolean {
   return Object.keys(changesOf(values, saved)).length > 0 || !sameTags(values.tags, saved.tags);
 }
 
+// The site's Markdown renderer, loaded the first time Preview opens (design.md §6).
+const PostPreview = dynamic(() => import('./post-preview.tsx'));
+
 /** Problems shown with their field, in the studio's words (design.md §4). */
 type Problems = Partial<Record<'title' | 'body' | 'slug' | 'tags', string>>;
 
@@ -95,6 +100,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const toasts = useToastManager();
   const titleProblemId = useId();
   const bodyField = useRef<HTMLTextAreaElement>(null);
+  const [tab, setTab] = useState<'write' | 'preview'>('write');
   const bodyProblemId = useId();
   const [problems, setProblems] = useState<Problems>({});
   const [values, setValues] = useState(() => valuesOf(post));
@@ -293,43 +299,67 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         </p>
       </header>
       <div className="flex-1 lg:@min-[52rem]/editor:grid lg:@min-[52rem]/editor:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="mx-auto w-full max-w-208 px-4 pt-3 pb-12 lg:@min-[52rem]/editor:px-12 lg:@min-[52rem]/editor:pt-6">
-          {/* Laptop: the toolbar ends the row above the title, sticky under the header. */}
-          <div className="sticky top-[calc(4rem+1px)] z-[5] mb-5 hidden h-11 items-center justify-end border-b border-border bg-background lg:@min-[52rem]/editor:flex">
-            <MarkdownToolbar body={bodyField} onFallback={setBody} className="gap-0.5" buttonClassName="size-8" />
-          </div>
-          <input
-            aria-label="Title"
-            placeholder="Title (optional)"
-            className="w-full min-w-0 rounded-md bg-transparent py-1 text-2xl/tight font-bold tracking-tight placeholder:font-semibold placeholder:text-muted-foreground lg:@min-[52rem]/editor:text-3xl/tight"
-            value={title}
-            readOnly={creating}
-            {...problemProps(problems.title, titleProblemId)}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-          <FieldProblem problem={problems.title} id={titleProblemId} />
-          {/* Phone: the toolbar has a row of its own, eight equal 44 px buttons, sticky under the header. */}
-          <div className="sticky top-[calc(5rem+1px)] z-[5] -mx-4 mt-2 border-b border-border bg-background px-2 lg:@min-[52rem]/editor:hidden">
-            <MarkdownToolbar body={bodyField} onFallback={setBody} className="grid grid-cols-8" buttonClassName="h-11 w-full" />
-          </div>
-          <textarea
-            ref={bodyField}
-            aria-label="Body"
-            placeholder="Write in Markdown…"
-            className="mt-4 block min-h-96 w-full resize-none rounded-md bg-transparent text-base/7 [field-sizing:content] placeholder:text-muted-foreground"
-            value={body}
-            readOnly={creating}
-            {...problemProps(problems.body, bodyProblemId)}
-            onChange={(event) => setBody(event.target.value)}
-            onKeyDown={(event) => {
-              // Cmd/Ctrl+B, I and K format the body, as their buttons do.
-              const command = shortcutCommands[event.key.toLowerCase()];
-              if (command === undefined || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-              event.preventDefault();
-              runCommand(event.currentTarget, command, setBody);
-            }}
-          />
-          <FieldProblem problem={problems.body} id={bodyProblemId} />
+        <div className="mx-auto w-full max-w-208 px-4 pt-1 pb-12 lg:@min-[52rem]/editor:px-12 lg:@min-[52rem]/editor:pt-6">
+          {/* Write and Preview switch the whole post (design.md §6). On a laptop the row holds the
+              toolbar too and stays under the header; on a phone the toolbar has its own row. */}
+          <Tabs.Root value={tab} onValueChange={(value: unknown) => setTab(value === 'preview' ? 'preview' : 'write')}>
+            <div className="-mx-4 mb-3 flex h-11 items-center border-b border-border bg-background px-2 lg:@min-[52rem]/editor:sticky lg:@min-[52rem]/editor:top-[calc(4rem+1px)] lg:@min-[52rem]/editor:z-[5] lg:@min-[52rem]/editor:mx-0 lg:@min-[52rem]/editor:mb-5 lg:@min-[52rem]/editor:px-0">
+              <Tabs.List activateOnFocus className="flex h-full gap-2 lg:@min-[52rem]/editor:gap-4">
+                {(['write', 'preview'] as const).map((value) => (
+                  <Tabs.Tab
+                    key={value}
+                    value={value}
+                    className="-mb-px inline-flex h-full cursor-pointer items-center border-b-2 border-transparent px-2 font-medium text-muted-foreground aria-selected:border-accent-fill aria-selected:font-semibold aria-selected:text-foreground lg:@min-[52rem]/editor:px-1"
+                  >
+                    {value === 'write' ? 'Write' : 'Preview'}
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+              {tab === 'write' && (
+                <div className="ml-auto hidden lg:@min-[52rem]/editor:block">
+                  <MarkdownToolbar body={bodyField} onFallback={setBody} className="gap-0.5" buttonClassName="size-8" />
+                </div>
+              )}
+            </div>
+            {/* Kept mounted, so the text keeps its cursor and the browser's undo history. */}
+            <Tabs.Panel value="write" keepMounted>
+            <input
+              aria-label="Title"
+              placeholder="Title (optional)"
+              className="w-full min-w-0 rounded-md bg-transparent py-1 text-2xl/tight font-bold tracking-tight placeholder:font-semibold placeholder:text-muted-foreground lg:@min-[52rem]/editor:text-3xl/tight"
+              value={title}
+              readOnly={creating}
+              {...problemProps(problems.title, titleProblemId)}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            <FieldProblem problem={problems.title} id={titleProblemId} />
+            {/* Phone: the toolbar has a row of its own, eight equal 44 px buttons, sticky under the header. */}
+            <div className="sticky top-[calc(5rem+1px)] z-[5] -mx-4 mt-2 border-b border-border bg-background px-2 lg:@min-[52rem]/editor:hidden">
+              <MarkdownToolbar body={bodyField} onFallback={setBody} className="grid grid-cols-8" buttonClassName="h-11 w-full" />
+            </div>
+            <textarea
+              ref={bodyField}
+              aria-label="Body"
+              placeholder="Write in Markdown…"
+              className="mt-4 block min-h-96 w-full resize-none rounded-md bg-transparent text-base/7 [field-sizing:content] placeholder:text-muted-foreground"
+              value={body}
+              readOnly={creating}
+              {...problemProps(problems.body, bodyProblemId)}
+              onChange={(event) => setBody(event.target.value)}
+              onKeyDown={(event) => {
+                // Cmd/Ctrl+B, I and K format the body, as their buttons do.
+                const command = shortcutCommands[event.key.toLowerCase()];
+                if (command === undefined || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+                event.preventDefault();
+                runCommand(event.currentTarget, command, setBody);
+              }}
+            />
+            <FieldProblem problem={problems.body} id={bodyProblemId} />
+            </Tabs.Panel>
+            <Tabs.Panel value="preview">
+              {tab === 'preview' && <PostPreview title={title} body={body} tags={tags} publishedAt={published ? (savedPost.publishedAt ?? null) : null} />}
+            </Tabs.Panel>
+          </Tabs.Root>
         </div>
         <aside aria-label="Post details" className="hidden border-l border-border px-6 py-8 lg:@min-[52rem]/editor:block">
           <PostDetails {...details} />
