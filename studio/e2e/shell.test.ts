@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { failingCountsSearch } from './fixtures.ts';
+import { servers } from '../playwright.config.ts';
+import { failingCountsSearch, posts } from './fixtures.ts';
 import { countQueriesSince, listQueriesSince, recordedRequests } from './requests.ts';
 
 // The studio's shell (upgrade-studio-post-list design.md §7): the section rail from
@@ -115,6 +116,18 @@ test.describe('layout by width', () => {
       await expect(page.getByRole('button', { name: 'Theme: System' })).toBeVisible();
       const theme = await page.getByRole('button', { name: 'Theme: System' }).boundingBox();
       expect((theme?.y ?? 0) + (theme?.height ?? 0)).toBeGreaterThan(viewport.height - 60);
+    }
+  });
+
+  test('in the editor the rail marks Posts as the current section, not the current page', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    for (const path of ['/posts/new', `${servers.actions}/posts/${posts.plans.id}`]) {
+      await page.goto(path);
+
+      const section = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
+      await expect(section, path).toHaveAttribute('aria-current', 'true');
+      // The current section's tile is the bright orange one.
+      await expect(section.locator('span').first(), path).toHaveCSS('background-color', 'rgb(234, 88, 12)');
     }
   });
 
