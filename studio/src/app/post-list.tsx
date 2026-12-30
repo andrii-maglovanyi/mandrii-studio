@@ -110,7 +110,7 @@ function applyChange(rows: RowView[], change: Change): RowView[] {
 }
 
 type FocusTarget = { row: string } | 'heading' | null;
-type ResultToast = { post: string; type: 'success' | 'error'; title: string };
+type ResultToast = { post: string; type: 'success' | 'error' | 'info'; title: string };
 
 type ConfirmedAction = 'publish' | 'unpublish' | 'delete';
 
@@ -130,6 +130,21 @@ function capitalised(text: string): string {
 function menuButtonOf(id: string): HTMLElement | undefined {
   const buttons = document.querySelectorAll<HTMLElement>(`[data-row-menu="${id}"]`);
   return [...buttons].find((button) => button.offsetParent !== null);
+}
+
+/**
+ * Whether an action's result may move focus: only while focus is still where the action
+ * left it (the acting row's menu button, its closing dialog, or nowhere once they have gone) or on
+ * the heading an earlier result moved it to. Anything the owner moved to while the action
+ * waited, such as another row's dialog, keeps focus.
+ */
+function focusIsFree(actingRow: string): boolean {
+  const active = document.activeElement;
+  if (active === null || active === document.body || !active.isConnected) return true;
+  if (active instanceof HTMLElement && active.dataset.rowMenu === actingRow) return true;
+  // The acting row's own dialog or sheet, still closing (Base UI marks it data-closed).
+  if (active.closest('[data-closed]') !== null) return true;
+  return active === document.querySelector('main h1');
 }
 
 /** Focus a row's menu button, or the page's heading when that row isn't shown (any more). */
@@ -185,8 +200,8 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
       run(row, { type: 'remove', id: row.id }, deletePost, 'delete', 'Deleted', neighbour ? { row: neighbour.id } : 'heading');
     }
   }
-  /** Where focus goes once the result has rendered: set with the result, used after the commit. */
-  const focusTarget = useRef<FocusTarget>(null);
+  /** Where focus goes once the result has rendered, and the row whose action set it: used after the commit. */
+  const focusTarget = useRef<{ to: Exclude<FocusTarget, null>; from: string } | null>(null);
   /**
    * The results' toasts, added after the commit that shows them. Adding one inside the
    * transition would render this component at once, outside it, and move focus too early.
@@ -198,7 +213,8 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
 
   useEffect(() => {
     if (focusTarget.current !== null) {
-      moveFocus(focusTarget.current);
+      const { to, from } = focusTarget.current;
+      if (focusIsFree(from)) moveFocus(to);
       focusTarget.current = null;
     }
     for (const { post, type, title } of resultToasts.current.splice(0)) {
@@ -246,13 +262,13 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
         });
         if (result.ok) {
           resultToasts.current.push({ post: row.id, type: 'success', title: `${done} ${row.name}.` });
-          focusTarget.current = focusOnSuccess;
+          focusTarget.current = focusOnSuccess === null ? null : { to: focusOnSuccess, from: row.id };
         } else if (result.reason === 'gone') {
-          resultToasts.current.push({ post: row.id, type: 'success', title: `${capitalised(row.name)} no longer exists.` });
-          focusTarget.current = 'heading';
+          resultToasts.current.push({ post: row.id, type: 'info', title: `${capitalised(row.name)} no longer exists.` });
+          focusTarget.current = { to: 'heading', from: row.id };
         } else {
           resultToasts.current.push({ post: row.id, type: 'error', title: `Couldn't ${verb} ${row.name}. Try again.` });
-          focusTarget.current = { row: row.id };
+          focusTarget.current = { to: { row: row.id }, from: row.id };
         }
       });
     });
@@ -301,7 +317,8 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
       {shown.length === 0 && empty}
       {/* The table from 1024 px when the list is wide enough for it at the current text size
           (47.5 rem: Title 16, Status 7.5, three dates of 7, the menu 3); otherwise the compact
-          rows (design.md §4). The sort button in the toolbar switches the same way. */}
+          rows (design.md §4). The threshold is what keeps Title at least 16 rem: a fixed table
+          ignores a cell's min-width. The sort button in the toolbar switches the same way. */}
       <div className={shown.length === 0 ? 'hidden' : 'hidden lg:@min-[47.5rem]/main:block'}>
         {/* Separate borders: collapsed cells can't round their corners. */}
         <Table className="table-fixed border-separate border-spacing-0">
@@ -319,7 +336,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 return (
                   <TableHead
                     key={key}
-                    className={`${headCell} ${key === 'title' ? 'min-w-64' : 'w-28'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
+                    className={`${headCell} ${key === 'title' ? '' : 'w-28'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
                     aria-sort={view.sorted === null ? undefined : ariaSort[view.sorted]}
                   >
                     <Link className="inline-flex items-center gap-1 text-inherit no-underline pointer-coarse:min-h-11" href={view.href}>

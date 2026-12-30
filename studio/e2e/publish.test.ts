@@ -266,6 +266,22 @@ test('the failure message stays in view while the page scrolls', async ({ page, 
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(150);
 });
 
+test('a result that arrives while another dialog is open leaves focus in that dialog', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__delay?ms=3000`);
+  await page.goto('/');
+  await choose(page, 'Plans', 'Publish');
+  await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
+
+  const dialog = await ask(page, 'Hello', 'Unpublish');
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0, { timeout: 6000 });
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Published "Plans".');
+
+  await expect(dialog).toBeVisible();
+  await expect(cancel).toBeFocused();
+});
+
 test.describe('when the action empties or changes the shown list', () => {
   test('unpublishing the only published post keeps the message and moves focus to the heading', async ({ page }) => {
     await page.goto('/?status=published');
@@ -350,6 +366,42 @@ test.describe('on a phone', () => {
     await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: 'Plans', exact: true })).toHaveCount(0);
   });
+
+  async function askInSheet(page: Page, name: string, action: 'Publish' | 'Unpublish') {
+    await menuButton(page, name).click();
+    await page.getByRole('dialog', { name }).getByRole('button', { name: action }).click();
+    return page.getByRole('alertdialog');
+  }
+
+  test('Publish asks first: Cancel is focused and nothing is sent yet', async ({ page, request }) => {
+    await page.goto('/');
+    const before = (await recordedRequests(request)).length;
+
+    const dialog = await askInSheet(page, 'Plans', 'Publish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Publish "Plans"?');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    // The page behind the dialog is inert, so out of the accessibility tree: found by CSS.
+    await expect(page.locator('main li').filter({ hasText: 'Plans' })).toContainText('Draft');
+    expect(await actionRequestsSince(request, before)).toEqual([]);
+  });
+
+  for (const how of ['Cancel', 'Escape'] as const) {
+    test(`${how} closes the dialog and returns focus to the row’s button`, async ({ page, request }) => {
+      await page.goto('/');
+      const before = (await recordedRequests(request)).length;
+      const dialog = await askInSheet(page, 'Hello', 'Unpublish');
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+      if (how === 'Cancel') await dialog.getByRole('button', { name: 'Cancel' }).click();
+      else await page.keyboard.press('Escape');
+
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(menuButton(page, 'Hello')).toBeFocused();
+      expect(await actionRequestsSince(request, before)).toEqual([]);
+    });
+  }
 
   test('the error’s Dismiss button has a 44 by 44 px area', async ({ page, request }) => {
     await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);

@@ -21,17 +21,30 @@ async function publish(page: Page, name: string) {
 }
 
 /**
- * Publishes Plans, then stops the page clock (after `clock.install()`): from then on only
- * runFor moves it. Base UI starts a toast's timer when it appears, or a moment later while
- * the window settles its focus, so the checks around five seconds leave a second each way.
+ * Publishes Plans and stops the page clock (after `clock.install()`): from then on only
+ * runFor moves it. Returns how long the toast's timer has run, by the page's clock: the
+ * time of the toast's first appearance in the DOM is recorded as it happens, and Base UI
+ * starts the timer just before (design.md §7). The clock stops a safe 1 s ahead of its
+ * reading, as a stop in the past fails.
  */
-async function publishThenStopClock(page: Page) {
+async function publishThenStopClock(page: Page): Promise<number> {
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-slot="toast"]') === null) return;
+      document.documentElement.dataset.toastAt = String(Date.now());
+      observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
   await publish(page, 'Plans');
   await expect(successToast(page, 'Published "Plans".')).toBeVisible();
   // The confirmation's backdrop fades out over the page, toasts included; stopped mid-fade
   // it would stay and take the pointer.
   await expect(page.locator('[data-slot="alert-dialog-overlay"]')).toHaveCount(0);
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1);
+  const stopAt = (await page.evaluate(() => Date.now())) + 1000;
+  await page.clock.pauseAt(stopAt);
+  const shownAt = await page.evaluate(() => Number(document.documentElement.dataset.toastAt));
+  return stopAt - shownAt;
 }
 
 /**
@@ -74,6 +87,8 @@ test('a success shows as a polite toast and leaves focus where the action put it
 
   await expect(successToast(page, 'Published "Plans".')).toBeVisible();
   await expect(toastRegion(page)).toHaveAttribute('aria-live', 'polite');
+  // Not in Base UI's urgent alert region, which only failures go to.
+  await expect(failureAnnouncement(page, 'Published "Plans".')).toHaveCount(0);
   await expect(menuButton(page, 'Plans')).toBeFocused();
 });
 
@@ -81,11 +96,11 @@ test('a success on Drafts goes after five seconds', async ({ page }) => {
   await page.clock.install();
   await page.goto('/?status=draft');
 
-  await publishThenStopClock(page);
+  const ran = await publishThenStopClock(page);
 
-  await page.clock.runFor(4000);
+  await page.clock.runFor(4900 - ran);
   await expect(openPlansToast(page)).toBeVisible();
-  await page.clock.runFor(2000);
+  await page.clock.runFor(100);
   await expect(openPlansToast(page)).toHaveCount(0);
 });
 
@@ -191,22 +206,36 @@ for (const [how, enter, leave] of [
   ['hovered', pointAtToast, (page: Page) => page.mouse.move(10, 10)],
   ['focused', (page: Page) => page.keyboard.press('F6'), (page: Page) => page.keyboard.press('F6')],
 ] as const) {
-  test(`a success pauses while ${how} and then gets its five seconds back`, async ({ page }) => {
+  test(`a success pauses while ${how} and then gets the rest of its five seconds`, async ({ page }) => {
     await page.clock.install();
     await page.goto('/');
-    await publishThenStopClock(page);
+    const ran = await publishThenStopClock(page);
+    // Halfway: a timer that restarted from five seconds would then outlive one that resumed.
+    await page.clock.runFor(2500 - ran);
 
     await enter(page);
     await page.clock.runFor(10_000);
     await expect(openPlansToast(page)).toBeVisible();
     await leave(page);
-    // The pause kept the time that was left, so the toast still gets most of its five seconds.
-    await page.clock.runFor(4000);
+    await page.clock.runFor(2400);
     await expect(openPlansToast(page)).toBeVisible();
-    await page.clock.runFor(2000);
+    await page.clock.runFor(100);
     await expect(openPlansToast(page)).toHaveCount(0);
   });
 }
+
+test('“no longer exists” has a neutral icon, not the success tick', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=404`);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+
+  await publish(page, 'Plans');
+
+  const toast = successToast(page, '"Plans" no longer exists.');
+  await expect(toast).toBeVisible();
+  // The muted text colour (#5d6b7f), where a success has the published green.
+  await expect(toast.locator('svg').first()).toHaveCSS('color', 'rgb(93, 107, 127)');
+});
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
