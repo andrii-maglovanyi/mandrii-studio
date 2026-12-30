@@ -40,8 +40,9 @@ export default defineConfig(
     },
   },
   {
-    // Next's rules (React, hooks, imports, accessibility, Core Web Vitals) for the two Next apps.
-    files: ['web/**/*.{ts,tsx}', 'studio/**/*.{ts,tsx}'],
+    // Next's rules (React, hooks, imports, accessibility, Core Web Vitals) for the two Next apps
+    // and the React package they share.
+    files: ['web/**/*.{ts,tsx}', 'studio/**/*.{ts,tsx}', 'packages/post-markdown/**/*.{ts,tsx}'],
     extends: [nextCoreWebVitals],
     settings: {
       next: { rootDir: ['web/', 'studio/'] },
