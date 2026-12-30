@@ -1,7 +1,7 @@
 "use client"
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast"
-import { CircleAlert, CircleCheck, X } from "lucide-react"
+import { CircleAlert, CircleCheck, Info, X } from "lucide-react"
 import type { ReactNode } from "react"
 
 /**
@@ -16,6 +16,8 @@ function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
 const icon = {
   success: <CircleCheck className="mt-0.5 size-4 shrink-0 text-published-dot" aria-hidden />,
   error: <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />,
+  // Neither a success nor a failure, such as a post deleted elsewhere.
+  info: <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />,
 }
 
 function ToastViewport() {
@@ -24,7 +26,7 @@ function ToastViewport() {
     <ToastPrimitive.Portal>
       <ToastPrimitive.Viewport
         data-slot="toast-viewport"
-        className="fixed inset-x-4 bottom-[calc(1rem+var(--toast-safe-bottom))] z-50 flex flex-col-reverse gap-2 outline-none lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-[min(22rem,calc(100vw-2rem))]"
+        className="fixed inset-x-4 bottom-[calc(1rem+var(--toast-safe-bottom))] z-50 flex flex-col-reverse gap-2 rounded-xl lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-[min(22rem,calc(100vw-2rem))]"
       >
         {toasts.map((toast) => (
           <ToastPrimitive.Root
@@ -33,7 +35,7 @@ function ToastViewport() {
             data-slot="toast"
             className="flex items-start gap-2.5 rounded-xl bg-popover py-3 pr-2 pl-3.5 text-sm text-popover-foreground shadow-lg ring-1 ring-border transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
           >
-            {toast.type === "error" ? icon.error : icon.success}
+            {icon[toast.type === "error" || toast.type === "info" ? toast.type : "success"]}
             <ToastPrimitive.Title className="flex-1" />
             {/* 44 by 44 px to tap below 1024 px, reaching into the toast's padding. */}
             <ToastPrimitive.Close

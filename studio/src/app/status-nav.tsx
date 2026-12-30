@@ -71,14 +71,15 @@ export function StatusTabs({ query, counts }: Readonly<StatusNavProps>) {
     <nav className="mb-4 border-b border-border xl:hidden" aria-label="Status">
       {/* Scrolls sideways in its own row when larger text makes the tabs too wide
           (design.md §5). The list, not each link, sits over the nav's hairline, because a
-          scrolling box clips what hangs out of it. */}
+          scrolling box clips what hangs out of it; for the same reason the focus outline
+          is drawn inside each tab. */}
       <ul className="-mb-px flex gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]" role="list">
         {choices.map(({ label, status, count }) => {
           const current = query.status === status;
           return (
             <li key={label} className="shrink-0">
               <Link
-                className={`inline-flex min-h-11 whitespace-nowrap min-w-11 items-center justify-center gap-1.5 border-b-2 no-underline ${current ? 'border-accent-fill font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'}`}
+                className={`inline-flex min-h-11 whitespace-nowrap min-w-11 focus-visible:-outline-offset-2 items-center justify-center gap-1.5 border-b-2 no-underline ${current ? 'border-accent-fill font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'}`}
                 href={hrefFor(query, status)}
                 aria-current={current ? 'page' : undefined}
               >
