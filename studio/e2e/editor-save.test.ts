@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
-import { posts } from './fixtures.ts';
+import { posts, secretDetail } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
+import { toastRegion } from './toast-locators.ts';
 
 // Saving an existing post (specs/studio-editor "Save sends only what changed", "An empty
 // title means no title", specs/studio-site "The list is always current",
@@ -172,5 +173,112 @@ test.describe('on a phone', () => {
 
     await expect(note(page, 'Saved')).toBeVisible();
     expect((await writesSince(request, since)).map((write) => write.body)).toEqual([{ body: 'From the phone.' }]);
+  });
+});
+
+test.describe('save problems (specs/studio-editor "Save problems are shown in the studio’s words")', () => {
+  /** The message shown with a field: its accessible description is checked in 6.4. */
+  function problem(page: Page, text: string) {
+    return page.getByText(text, { exact: true }).filter({ visible: true });
+  }
+
+  test('a title of 201 characters, or of spaces, is shown under the title and nothing is sent', async ({ page, request }) => {
+    const since = await open(page, request);
+    const title = page.getByRole('textbox', { name: 'Title' });
+
+    await title.fill('a'.repeat(201));
+    await saveButton(page).click();
+    await expect(problem(page, 'Use at most 200 characters.')).toBeVisible();
+
+    await title.fill('   ');
+    await saveButton(page).click();
+    await expect(problem(page, 'Add a visible character, or leave the title empty.')).toBeVisible();
+
+    expect(await writesSince(request, since)).toEqual([]);
+    await expect(title).toHaveValue('   ');
+    await expect(note(page, 'Unsaved changes')).toBeVisible();
+  });
+
+  test('a body of 100 001 characters, or with NUL, is shown under the body and nothing is sent', async ({ page, request }) => {
+    const since = await open(page, request);
+    const body = page.getByRole('textbox', { name: 'Body' });
+
+    await body.fill('a'.repeat(100_001));
+    await saveButton(page).click();
+    await expect(problem(page, 'Use at most 100 000 characters.')).toBeVisible();
+
+    await body.fill('Cold\u0000');
+    await saveButton(page).click();
+    await expect(problem(page, 'Remove the NUL character (U+0000).')).toBeVisible();
+
+    expect(await writesSince(request, since)).toEqual([]);
+  });
+
+  test('a slug of 101 characters, or not a slug, is shown under the slug and nothing is sent', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const since = await open(page, request);
+    const slug = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Slug' });
+
+    await slug.fill('a'.repeat(101));
+    await saveButton(page).click();
+    await expect(problem(page, 'Use at most 100 characters.')).toBeVisible();
+
+    await slug.fill('Hello World');
+    await saveButton(page).click();
+    await expect(problem(page, 'Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
+
+    expect(await writesSince(request, since)).toEqual([]);
+  });
+
+  test('a fixed field loses its message once it is saved', async ({ page, request }) => {
+    await open(page, request);
+    const title = page.getByRole('textbox', { name: 'Title' });
+
+    await title.fill('   ');
+    await saveButton(page).click();
+    await expect(problem(page, 'Add a visible character, or leave the title empty.')).toBeVisible();
+    await title.fill('Plans, fixed');
+    await saveButton(page).click();
+
+    await expect(note(page, 'Saved')).toBeVisible();
+    await expect(problem(page, 'Add a visible character, or leave the title empty.')).toHaveCount(0);
+  });
+
+  test('a taken slug is shown under the slug, with every value kept', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, request);
+    const slug = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Slug' });
+
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+    await slug.fill('hello');
+    await saveButton(page).click();
+
+    await expect(problem(page, 'Another post uses this slug.')).toBeVisible();
+    await expect(slug).toHaveValue('hello');
+    await expect(page.getByRole('textbox', { name: 'Body' })).toHaveValue('Changed.');
+    await expect(note(page, 'Unsaved changes')).toBeVisible();
+  });
+
+  test('a post deleted meanwhile says so, keeping the values to copy', async ({ page, request }) => {
+    await open(page, request);
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=404&route=change`);
+
+    await page.getByRole('textbox', { name: 'Body' }).fill('Keep me.');
+    await saveButton(page).click();
+
+    await expect(toastRegion(page).getByText('This post no longer exists.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Body' })).toHaveValue('Keep me.');
+  });
+
+  test('any other failure is a toast with nothing from the API', async ({ page, request }) => {
+    await open(page, request);
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500&route=change`);
+
+    await page.getByRole('textbox', { name: 'Body' }).fill('Again.');
+    await saveButton(page).click();
+
+    await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(secretDetail);
+    await expect(note(page, 'Unsaved changes')).toBeVisible();
   });
 });

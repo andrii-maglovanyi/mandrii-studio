@@ -10,6 +10,8 @@ export interface DetailsProps {
   now: Date;
   slug: string;
   onSlugChange: (slug: string) => void;
+  /** Why the slug can't be saved, shown under it. */
+  slugProblem?: string;
   tags: readonly string[];
 }
 
@@ -21,7 +23,7 @@ const field =
  * The post's details (add-studio-post-editor design.md §11): status and dates, slug and
  * tags. The laptop's details column and the phone's Details sheet both show it.
  */
-export function PostDetails({ post, now, slug, onSlugChange, tags }: Readonly<DetailsProps>) {
+export function PostDetails({ post, now, slug, onSlugChange, slugProblem, tags }: Readonly<DetailsProps>) {
   const slugId = useId();
   const status = post?.status ?? 'draft';
   return (
@@ -48,6 +50,7 @@ export function PostDetails({ post, now, slug, onSlugChange, tags }: Readonly<De
           <label htmlFor={slugId}>Slug</label>
         </h2>
         <input id={slugId} className={field} value={slug} onChange={(event) => onSlugChange(event.target.value)} spellCheck={false} autoCapitalize="none" />
+        {slugProblem !== undefined && <p className="mt-1.5 text-meta text-destructive">{slugProblem}</p>}
       </section>
       <section>
         <h2 className={sectionLabel}>Tags</h2>

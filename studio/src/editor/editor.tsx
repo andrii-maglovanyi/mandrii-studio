@@ -9,7 +9,9 @@ import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { formatDate, untitledDate } from '../format/date.ts';
 import { PostDetails } from './post-details.tsx';
-import { titleValue } from './rules.ts';
+import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
+import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
+import type { SavePart } from '../app/actions.ts';
 
 interface EditorProps {
   /** The saved post, or null on /posts/new. */
@@ -53,7 +55,42 @@ function isUnsaved(values: Values, saved: Values): boolean {
   return Object.keys(changesOf(values, saved)).length > 0 || !sameTags(values.tags, saved.tags);
 }
 
-export function Editor({ post, now }: Readonly<EditorProps>) {
+/** Problems shown with their field, in the studio's words (design.md §4). */
+type Problems = Partial<Record<'title' | 'body' | 'slug' | 'tags', string>>;
+
+/** The message for a field the API refused, if the browser's checks ever let one through. */
+const refused = "This can't be saved as it is.";
+
+/** What a failed part of a save means for the owner: field problems, or a toast. */
+function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems; toast?: { type: 'error' | 'info'; title: string } } {
+  if (part.ok) return { problems: {} };
+  switch (part.reason) {
+    case 'invalid':
+      return { problems: Object.fromEntries(part.fields.map((field) => [field, refused])) };
+    case 'slug-taken':
+      return { problems: { slug: 'Another post uses this slug.' } };
+    case 'tag-name-taken':
+      return { problems: { tags: 'A tag with this name exists in another form. Use its exact name.' } };
+    case 'gone':
+      return { problems: {}, toast: { type: 'info', title: 'This post no longer exists.' } };
+    case 'failed':
+      return { problems: {}, toast: { type: 'error', title: what === 'post' ? "Couldn't save the post. Try again." : "Couldn't save the tags. Try again." } };
+  }
+}
+
+/** The editor with its own toasts: their manager needs the provider above it. */
+export function Editor(props: Readonly<EditorProps>) {
+  return (
+    <ToastProvider>
+      <EditorView {...props} />
+      <ToastViewport />
+    </ToastProvider>
+  );
+}
+
+function EditorView({ post, now }: Readonly<EditorProps>) {
+  const toasts = useToastManager();
+  const [problems, setProblems] = useState<Problems>({});
   const [values, setValues] = useState(() => valuesOf(post));
   // What the API holds: the typed values are compared with it, so "Unsaved changes" means
   // a real difference, not a key pressed (design.md §1).
@@ -61,9 +98,14 @@ export function Editor({ post, now }: Readonly<EditorProps>) {
   const [savedPost, setSavedPost] = useState(post);
   const [saving, setSaving] = useState(false);
   const { title, body, slug, tags } = values;
-  const setTitle = (next: string) => setValues((current) => ({ ...current, title: next }));
-  const setBody = (next: string) => setValues((current) => ({ ...current, body: next }));
-  const setSlug = (next: string) => setValues((current) => ({ ...current, slug: next }));
+  // Editing a field clears its problem: it is checked again on the next save.
+  function edit(field: 'title' | 'body' | 'slug', next: string) {
+    setValues((current) => ({ ...current, [field]: next }));
+    setProblems(({ [field]: _cleared, ...rest }) => rest);
+  }
+  const setTitle = (next: string) => edit('title', next);
+  const setBody = (next: string) => edit('body', next);
+  const setSlug = (next: string) => edit('slug', next);
   const unsaved = isUnsaved(values, saved);
   const canSave = savedPost !== null && unsaved && !saving;
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -72,7 +114,7 @@ export function Editor({ post, now }: Readonly<EditorProps>) {
   const published = savedPost?.status === 'published';
   const at = new Date(now);
   const name = savedPost === null ? 'New post' : (savedPost.title ?? `Post from ${formatDate(untitledDate(savedPost))}`);
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, tags };
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, tags };
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
@@ -81,10 +123,20 @@ export function Editor({ post, now }: Readonly<EditorProps>) {
   async function save() {
     if (!canSave) return;
     const sent = values;
+    const changes = changesOf(sent, saved);
+    const checked: Problems = Object.fromEntries(
+      Object.entries({
+        title: titleProblem(sent.title),
+        body: bodyProblem(sent.body),
+        slug: changes.slug === undefined ? null : slugProblem(sent.slug),
+      }).filter((entry): entry is [string, string] => entry[1] !== null),
+    );
+    setProblems(checked);
+    if (Object.keys(checked).length > 0) return;
     const tagsChanged = !sameTags(sent.tags, saved.tags);
     setSaving(true);
     try {
-      const outcome = await savePost({ id: savedPost.id, changes: changesOf(sent, saved), ...(tagsChanged && { tags: sent.tags }) });
+      const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }) });
       const changeSaved = outcome.change !== 'unchanged' && outcome.change.ok;
       const tagsSaved = outcome.tags !== 'unchanged' && outcome.tags.ok;
       setSaved((current) => ({
@@ -93,6 +145,18 @@ export function Editor({ post, now }: Readonly<EditorProps>) {
         ...(tagsSaved && { tags: sent.tags }),
       }));
       if (outcome.post !== null) setSavedPost(outcome.post);
+      const failures = [
+        ...(outcome.change === 'unchanged' ? [] : [failureOf(outcome.change, 'post')]),
+        ...(outcome.tags === 'unchanged' ? [] : [failureOf(outcome.tags, 'tags')]),
+      ];
+      setProblems(Object.assign({}, ...failures.map((failure) => failure.problems)) as Problems);
+      // One toast for a post that is gone, not one per part.
+      const shown = new Set<string>();
+      for (const { toast } of failures) {
+        if (toast === undefined || shown.has(toast.title)) continue;
+        shown.add(toast.title);
+        toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
+      }
     } finally {
       setSaving(false);
     }
@@ -202,6 +266,7 @@ export function Editor({ post, now }: Readonly<EditorProps>) {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
+          {problems.title !== undefined && <p className="mt-1 text-meta text-destructive">{problems.title}</p>}
           <textarea
             aria-label="Body"
             placeholder="Write in Markdown…"
@@ -209,6 +274,7 @@ export function Editor({ post, now }: Readonly<EditorProps>) {
             value={body}
             onChange={(event) => setBody(event.target.value)}
           />
+          {problems.body !== undefined && <p className="mt-1 text-meta text-destructive">{problems.body}</p>}
         </div>
         <aside aria-label="Post details" className="hidden border-l border-border px-6 py-8 lg:@min-[52rem]/editor:block">
           <PostDetails {...details} />

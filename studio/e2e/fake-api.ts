@@ -194,7 +194,10 @@ function setTags(res: ServerResponse, post: StoredPost, body: unknown) {
 function editorRoute(res: ServerResponse, method: string, id: string, tags: boolean, body: unknown) {
   let route = method === 'GET' ? 'get' : 'change';
   if (tags) route = 'tags';
-  if (failed(res, failure(route, id))) return;
+  const mode = failure(route, id);
+  if (failed(res, mode)) return;
+  // '404': the post was deleted elsewhere, just before this request.
+  if (mode === '404') store = store.filter((candidate) => candidate.id !== id);
   const post = store.find((candidate) => candidate.id === id);
   if (post === undefined) return problem(res, 404, 'Not Found');
   if (tags && method === 'PUT') return setTags(res, post, body);
