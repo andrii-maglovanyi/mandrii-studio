@@ -322,7 +322,7 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                     className={`${headCell} ${key === 'title' ? 'min-w-64' : 'w-28'} ${view.sorted === null ? '' : 'font-semibold text-foreground'}`}
                     aria-sort={view.sorted === null ? undefined : ariaSort[view.sorted]}
                   >
-                    <Link className="inline-flex items-center gap-1 text-inherit no-underline" href={view.href}>
+                    <Link className="inline-flex items-center gap-1 text-inherit no-underline pointer-coarse:min-h-11" href={view.href}>
                       {label}
                       <SortIcon sorted={view.sorted} />
                     </Link>

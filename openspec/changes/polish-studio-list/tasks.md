@@ -22,7 +22,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - a success hovered as it appears, for 8 s, is still shown; 4.9 s after the pointer leaves it is still shown, and at 5 s it is gone;
   - the same with focus moved into the toasts with F6 and then out.
 
-  Then make them pass: a map from post id to its current toast id; a new result closes the old toast and adds one with a fresh id; failures get timeout 0 and `priority: 'high'`; `unlessError` goes. Mutations, each rebuilt and red: replace a post's toast with a same-id `add()` (the retried success stays hidden), don't close the old toast (two toasts name the post), set the failure timeout to 5,000, set `priority: 'low'`, close the toasts when focus leaves them (the focus test goes red), make the toasts unreachable by the pointer (`pointer-events-none`: the hover test goes red), and give successes timeout 0 (the 5 s check goes red). The clock checks use 4.8 s and 5 s: the timer starts a moment before the test can stop the page clock.
+  Then make them pass: a map from post id to its current toast id; a new result closes the old toast and adds one with a fresh id; failures get timeout 0 and `priority: 'high'`; `unlessError` goes. Mutations, each rebuilt and red: replace a post's toast with a same-id `add()` (the retried success stays hidden), don't close the old toast (two toasts name the post), set the failure timeout to 5,000, set `priority: 'low'`, close the toasts when focus leaves them (the focus test goes red), make the toasts unreachable by the pointer (`pointer-events-none`: the hover test goes red), and give successes timeout 0 (the 5 s check goes red). The clock checks stop the page clock once the toast shows and its confirmation's backdrop has gone, then check it is open at 4 s and closed at 6 s: Base UI can start the timer a moment after the toast appears, and a closed toast never finishes fading on a stopped clock, so only open toasts count. Mutations for the 5 s check: 3.5 s and 7 s timeouts.
 
 ## 2. Publish and Unpublish ask first
 
@@ -64,7 +64,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 5. Touch targets and named sizes
 
-- [ ] 5.1 44 px targets on coarse pointers from 1024 px (design.md §6). Start red in a new `e2e/touch.test.ts` with `hasTouch: true` at 1280 px and a tag filter:
+- [x] 5.1 44 px targets on coarse pointers from 1024 px (design.md §6). Start red in a new `e2e/touch.test.ts` with `hasTouch: true` at 1280 px and a tag filter:
   - the status panel links, search field and sort header links are at least 44 px tall;
   - Remove tag and the row menu buttons are at least 44 by 44.
 

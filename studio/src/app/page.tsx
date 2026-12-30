@@ -119,9 +119,9 @@ function TagChip({ query, tag }: Readonly<{ query: ListQuery; tag: string }>) {
       aria-label="Tag filter"
     >
       Tag: <b>{tag}</b>
-      {/* 44 by 44 px to tap, around a small cross. */}
+      {/* 44 by 44 px to tap, around a small cross; on a laptop too with a touch screen. */}
       <Link
-        className="-my-1 grid size-11 place-items-center text-muted-foreground hover:text-foreground lg:size-8"
+        className="-my-1 grid size-11 place-items-center text-muted-foreground hover:text-foreground lg:size-8 lg:pointer-coarse:size-11"
         href={listHref({ ...query, tag: undefined, cursor: undefined })}
         aria-label="Remove tag"
       >

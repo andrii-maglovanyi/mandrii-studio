@@ -41,7 +41,7 @@ export function RowMenu({ row, actions }: Readonly<{ row: RowView; actions: RowA
       }}
     >
       <DropdownMenuTrigger
-        className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground"
+        className="grid size-8 cursor-pointer place-items-center rounded-lg pointer-coarse:size-11 text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground"
         aria-label={row.actionsLabel}
         data-row-menu={row.id}
         {...pendingProps(actions.pending)}
