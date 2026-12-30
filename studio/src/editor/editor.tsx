@@ -15,6 +15,8 @@ import { Tabs } from '@base-ui/react/tabs';
 import dynamic from 'next/dynamic';
 import { PostDetails } from './post-details.tsx';
 import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
+import { followsTitle } from './slug-follow.ts';
+import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
 import type { SavePart } from '../app/actions.ts';
 
@@ -86,6 +88,28 @@ function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems;
   }
 }
 
+/**
+ * The slug after a title change while it follows (design.md §9): the title's slug. When the
+ * title gives none, an existing draft keeps its slug and a new post's preview clears, so the
+ * field never shows a slug the API won't be asked for.
+ */
+function followedSlug(current: string, title: string, isNew: boolean): string {
+  const followed = slugify(title);
+  return followed !== '' || isNew ? followed : current;
+}
+
+function slugHintFor(following: boolean, isNew: boolean, slug: string): string | undefined {
+  if (!following) return undefined;
+  if (!isNew) return 'Follows the title until you edit it.';
+  return slug === '' ? 'A date slug is chosen when you first save.' : "Set when you first save. A number is added if it's taken.";
+}
+
+/** The fields' problems by the browser's rules (design.md §4); the slug only when it is sent. */
+function problemsOf(values: Values, checkSlug: boolean): Problems {
+  const found = { title: titleProblem(values.title), body: bodyProblem(values.body), slug: checkSlug ? slugProblem(values.slug) : null };
+  return Object.fromEntries(Object.entries(found).filter((entry): entry is [string, string] => entry[1] !== null));
+}
+
 /** The editor with its own toasts: their manager needs the provider above it. */
 export function Editor(props: Readonly<EditorProps>) {
   return (
@@ -115,9 +139,19 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setValues((current) => ({ ...current, [field]: next }));
     setProblems(({ [field]: _cleared, ...rest }) => rest);
   }
-  const setTitle = (next: string) => edit('title', next);
+  // The slug follows the title until the owner edits it (design.md §9): a new post's always
+  // at first, a draft's when it is still the slug its title (or creation day) gave.
+  const [following, setFollowing] = useState(() => post === null || followsTitle(post));
+  function setTitle(next: string) {
+    edit('title', next);
+    if (following) setValues((current) => ({ ...current, slug: followedSlug(current.slug, next, post === null) }));
+  }
   const setBody = (next: string) => edit('body', next);
-  const setSlug = (next: string) => edit('slug', next);
+  function setSlug(next: string) {
+    setFollowing(false);
+    edit('slug', next);
+  }
+  const slugHint = slugHintFor(following, savedPost === null, slug);
   const router = useRouter();
   const unsaved = isUnsaved(values, saved);
   // A new post can be saved once anything is typed; nothing is stored before (design.md §2).
@@ -131,7 +165,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const published = savedPost?.status === 'published';
   const at = new Date(now);
   const name = savedPost === null ? 'New post' : (savedPost.title ?? `Post from ${formatDate(untitledDate(savedPost))}`);
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, tags };
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, tags };
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
@@ -141,13 +175,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (!canSave) return;
     const sent = values;
     const changes = changesOf(sent, saved);
-    const checked: Problems = Object.fromEntries(
-      Object.entries({
-        title: titleProblem(sent.title),
-        body: bodyProblem(sent.body),
-        slug: changes.slug === undefined || (savedPost === null && sent.slug === '') ? null : slugProblem(sent.slug),
-      }).filter((entry): entry is [string, string] => entry[1] !== null),
-    );
+    // A new post's followed slug is only a preview: the API makes the real one.
+    const checked = problemsOf(sent, changes.slug !== undefined && !(savedPost === null && following));
     setProblems(checked);
     if (Object.keys(checked).length > 0) return;
     if (savedPost === null) {
@@ -188,7 +217,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     const outcome = await createDraft({
       title: titleValue(sent.title),
       body: sent.body,
-      ...(sent.slug !== '' && { slug: sent.slug }),
+      ...(!following && sent.slug !== '' && { slug: sent.slug }),
       tags: sent.tags,
     });
     if (outcome.post !== null) {
