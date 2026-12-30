@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-// With JavaScript on, Next prefetches the links in view. /posts/{id} is a 404 until the
-// editor exists, so the title links must not prefetch it. "Next page" is the last link
-// on the page, after every title, so its prefetch shows that prefetching has run.
+// With JavaScript on, Next prefetches the links in view. A post page reads its post from
+// the API on every visit, so prefetching every title in view would ask the API for each
+// post the owner never opens: the title links don't prefetch. "Next page" is the last
+// link on the page, after every title, so its prefetch shows that prefetching has run.
 test('title links don’t prefetch the post pages', async ({ page }) => {
   const postRequests: string[] = [];
   page.on('request', (req) => {

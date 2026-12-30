@@ -84,12 +84,14 @@ test.describe('the table', () => {
     expect(tabsInMain).toBe(true);
   });
 
-  test('titles are text, and nothing links to a post page yet', async ({ page }) => {
+  test('each title links to its editor, an untitled post by its date', async ({ page }) => {
     await page.setViewportSize(laptop);
-    await page.goto('/');
+    await page.goto('/?tag=untitled');
 
-    await expect(table(page).getByRole('link', { name: 'Plans' })).toHaveCount(0);
-    await expect(page.locator('a[href^="/posts/"]')).toHaveCount(0);
+    await expect(table(page).getByRole('link', { name: 'Untitled: 27 December 2026' })).toHaveAttribute('href', `/posts/${posts.untitledDraft.id}`);
+    await page.goto('/');
+    await expect(table(page).getByRole('link', { name: 'Plans', exact: true })).toHaveAttribute('href', `/posts/${posts.plans.id}`);
+    await expect(table(page).getByRole('link', { name: 'Hello', exact: true })).toHaveAttribute('href', `/posts/${posts.hello.id}`);
   });
 
   test('an untitled post reads as its date, italic and muted, announced as untitled, followed by its slug', async ({ page }) => {
@@ -144,7 +146,8 @@ test.describe('the table', () => {
     await page.goto('/?tag=rows');
     const row = table(page).locator('tbody tr').first();
 
-    await expect(row.getByRole('link')).toHaveText(['Code', 'Next.js', 'Tailwind']);
+    // The first link is the title, to the editor; the tag links follow.
+    await expect(row.getByRole('link').filter({ hasNotText: posts.longest.title })).toHaveText(['Code', 'Next.js', 'Tailwind']);
     // At least 24 px tall, the WCAG 2.2 minimum target size.
     const plus = row.getByRole('button', { name: '2 more tags' });
     expect((await plus.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24);

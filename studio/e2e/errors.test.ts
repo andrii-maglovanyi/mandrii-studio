@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
-import { failingTag, posts, secretDetail } from './fixtures.ts';
+import { failingTag, secretDetail } from './fixtures.ts';
 import { expectSecurityHeaders } from './security-headers.ts';
 
 // The 404 and error pages' text arrives in the React payload, so these run with JavaScript.
@@ -9,8 +9,8 @@ async function expectBackLink(page: Page) {
   await expect(page.getByRole('main').getByRole('link', { name: 'Back to posts' })).toHaveAttribute('href', '/');
 }
 
-test('a post page gets the 404 page until the editor exists', async ({ page }) => {
-  const res = await page.goto(`/posts/${posts.plans.id}`);
+test('an address the studio doesn\'t have gets the 404 page', async ({ page }) => {
+  const res = await page.goto('/drafts');
 
   expect(res?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
