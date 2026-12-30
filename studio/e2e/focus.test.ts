@@ -43,6 +43,28 @@ for (const width of [375, 1024]) {
   });
 }
 
+for (const width of [375, 1024]) {
+  test(`at ${width} px each status tab’s label and count keep clear of its inset ring`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const tabs = page.getByRole('main').getByRole('navigation', { name: 'Status' }).getByRole('link');
+    await expect(tabs).toHaveCount(3);
+
+    for (const tab of await tabs.all()) {
+      // The ring is 2 px wide inside the tab's edge: the text needs at least 3 px of room.
+      const gaps = await tab.evaluate((link) => {
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        const text = range.getBoundingClientRect();
+        const box = link.getBoundingClientRect();
+        return { left: text.left - box.left, right: box.right - text.right };
+      });
+      expect(gaps.left, `${await tab.innerText()}: left`).toBeGreaterThanOrEqual(3);
+      expect(gaps.right, `${await tab.innerText()}: right`).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
 test.describe('the toasts', () => {
   test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
   test.beforeEach(async ({ request }) => {
