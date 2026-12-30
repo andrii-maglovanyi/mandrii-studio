@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Studio post editor (mockup)</title>
+<!--
+  add-studio-post-editor mockups. Open with ?view=<name>&scheme=light|dark&zoom=2
+  Views: list (1280), list-phone (375), editor (1280), editor-published (1280), preview (1280),
+  new (1280), leave (1280), editor-phone (375), details (375), zoom (1024, zoom=2).
+  Colours are the studio's tokens from studio/src/app/globals.css; sizes are in rem, so zoom=2
+  (the root font at 200%) shows what larger text does. Static pictures: nothing here is wired up.
+-->
+<style>
+.light {
+  --bg:#ffffff; --fg:#1e293b; --muted:#f1f5f9; --muted-fg:#5d6b7f; --border:#e2e8f0; --primary:#c2410c; --primary-fg:#fff;
+  --fill:#ea580c; --ink:#1e293b; --ink-fg:#fff; --rail:#f8fafc; --popover:#fff; --destructive:#b91c1c;
+  --draft:#fff7e6; --draft-fg:#6b4a00; --draft-dot:#d97706; --pub:#e9f7ee; --pub-fg:#1d5b2c; --pub-dot:#16a34a;
+  --draft-text:#b45309; --pub-text:#15803d; color-scheme:light;
+}
+.dark {
+  --bg:#18181b; --fg:#e4e4e7; --muted:#27272a; --muted-fg:#a1a1aa; --border:#3f3f46; --primary:#fb923c; --primary-fg:#18181b;
+  --fill:#ea580c; --ink:#e4e4e7; --ink-fg:#18181b; --rail:#0f0f11; --popover:#27272a; --destructive:#fca5a5;
+  --draft:#33290f; --draft-fg:#f5d58a; --draft-dot:#f59e0b; --pub:#11301d; --pub-fg:#a8dcb5; --pub-dot:#4ade80;
+  --draft-text:#fbbf24; --pub-text:#4ade80; color-scheme:dark;
+}
+* { box-sizing:border-box; }
+html { font-size:100%; }
+html.zoom { font-size:200%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:1rem/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; }
+svg { width:1rem; height:1rem; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+a { color:var(--primary); }
+.shell { display:flex; min-height:100dvh; }
+.rail { width:4.75rem; flex:none; background:var(--rail); border-right:1px solid var(--border); display:flex; flex-direction:column; align-items:center; gap:.375rem; padding:1.125rem 0; position:sticky; top:0; height:100dvh; }
+.mark { width:2.25rem; height:2.25rem; border-radius:.625rem; background:var(--ink); color:var(--ink-fg); display:grid; place-items:center; font-weight:800; margin-bottom:.875rem; }
+.item { width:3.75rem; display:flex; flex-direction:column; align-items:center; gap:.25rem; padding:.375rem 0; font-size:.75rem; font-weight:600; }
+.item .tile { width:2.5rem; height:2.25rem; border-radius:.625rem; display:grid; place-items:center; background:var(--fill); color:#fff; }
+.item .tile svg { width:1.25rem; height:1.25rem; }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:.375rem; height:2.25rem; padding:0 .875rem; border-radius:.5rem; font-size:.875rem; font-weight:600; white-space:nowrap; border:1px solid transparent; }
+.btn.primary { background:var(--primary); color:var(--primary-fg); }
+.btn.outline { border-color:var(--border); color:var(--fg); }
+.btn.ghost { color:var(--fg); }
+.btn.off { opacity:.5; }
+.badge { display:inline-flex; align-items:center; gap:.375rem; border-radius:999px; padding:.125rem .5625rem; font-size:.8125rem; font-weight:600; }
+.badge::before { content:''; width:.375rem; height:.375rem; border-radius:999px; }
+.badge.d { background:var(--draft); color:var(--draft-fg); } .badge.d::before { background:var(--draft-dot); }
+.badge.p { background:var(--pub); color:var(--pub-fg); } .badge.p::before { background:var(--pub-dot); }
+.note { font-size:.8125rem; color:var(--muted-fg); display:inline-flex; align-items:center; gap:.375rem; white-space:nowrap; }
+.note.unsaved::before { content:''; width:.4375rem; height:.4375rem; border-radius:999px; background:var(--draft-dot); }
+
+/* The list's heading row, with New post. */
+main.list { flex:1; min-width:0; max-width:76rem; padding:2.5rem 3rem; }
+.titlerow { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1.75rem; }
+h1 { margin:0; font-size:1.875rem; line-height:1.25; font-weight:700; letter-spacing:-.025em; }
+.rowsample { border-top:1px solid var(--border); }
+.rowsample div { display:flex; justify-content:space-between; padding:1rem .75rem; color:var(--muted-fg); font-size:.875rem; }
+.rowsample a { color:var(--fg); font-weight:600; text-decoration:none; }
+.rowsample a.hover { text-decoration:underline; text-underline-offset:.2em; }
+.rowsample a.untitled { font-style:italic; color:var(--muted-fg); font-weight:600; }
+.icon44 { display:grid; place-items:center; width:2.75rem; height:2.75rem; border-radius:.75rem; flex:none; }
+.icon44.plus { background:var(--fill); color:#fff; }
+.icon44.plus svg { width:1.375rem; height:1.375rem; }
+.icon44.plain { color:var(--muted-fg); }
+
+/* The editor on a laptop: header, writing column, details column. */
+.editor { flex:1; min-width:0; display:flex; flex-direction:column; }
+.ehead { position:sticky; top:0; z-index:2; background:var(--bg); display:flex; align-items:center; gap:1rem; padding:.875rem 3rem; border-bottom:1px solid var(--border); }
+.back { display:inline-flex; align-items:center; gap:.25rem; color:var(--muted-fg); text-decoration:none; font-size:.875rem; font-weight:500; }
+.ehead h1 { font-size:1.125rem; letter-spacing:0; }
+.ehead .spacer { flex:1; }
+.ebody { display:grid; grid-template-columns:minmax(0,1fr) 18rem; flex:1; }
+.write { padding:2rem 3rem 3rem; max-width:52rem; width:100%; justify-self:center; }
+.titlefield { font-size:2rem; line-height:1.25; font-weight:700; letter-spacing:-.025em; padding:.25rem 0 .75rem; }
+.titlefield.empty { color:var(--muted-fg); font-weight:600; }
+.bar { display:flex; align-items:center; gap:.25rem; border-bottom:1px solid var(--border); margin-bottom:1.25rem; position:sticky; top:4.0625rem; background:var(--bg); z-index:1; }
+.tab { height:2.5rem; display:inline-flex; align-items:center; padding:0 .25rem; margin-right:1rem; border-bottom:2px solid transparent; margin-bottom:-1px; color:var(--muted-fg); font-weight:500; font-size:.9375rem; }
+.tab.cur { border-color:var(--fill); color:var(--fg); font-weight:600; }
+.tools { display:flex; gap:.125rem; margin-left:auto; color:var(--muted-fg); }
+.tools span { display:grid; place-items:center; width:2rem; height:2rem; border-radius:.375rem; }
+.tools span.hover { background:var(--muted); color:var(--fg); }
+.tools i { width:1px; height:1.25rem; background:var(--border); margin:.375rem .25rem; }
+.text { font-size:1rem; line-height:1.75; white-space:pre-wrap; min-height:24rem; }
+.text .sel { background:color-mix(in srgb, var(--primary) 25%, transparent); }
+.text .caret { border-left:2px solid var(--fg); margin-left:-1px; }
+.text.placeholder { color:var(--muted-fg); }
+.details { border-left:1px solid var(--border); padding:2rem 1.5rem; display:flex; flex-direction:column; gap:1.5rem; }
+.details h2 { margin:0 0 .5rem; font-size:.8125rem; font-weight:500; color:var(--muted-fg); }
+.facts { display:grid; gap:.125rem; font-size:.8125rem; color:var(--muted-fg); margin-top:.5rem; }
+.facts p { margin:0; }
+.field { display:flex; align-items:center; gap:.5rem; height:2.375rem; border:1px solid var(--border); border-radius:.625rem; padding:0 .75rem; font-size:.875rem; }
+.field.ro { background:var(--muted); color:var(--muted-fg); }
+.hint { font-size:.8125rem; color:var(--muted-fg); margin:.375rem 0 0; }
+.chips { display:flex; flex-wrap:wrap; gap:.375rem; margin-bottom:.5rem; }
+.chip { display:inline-flex; align-items:center; gap:.25rem; height:1.75rem; padding:0 .25rem 0 .625rem; border-radius:999px; background:var(--muted); font-size:.8125rem; font-weight:500; }
+.chip span { display:grid; place-items:center; width:1.25rem; height:1.25rem; border-radius:999px; color:var(--muted-fg); }
+.chip svg { width:.75rem; height:.75rem; }
+.field .ph { color:var(--muted-fg); }
+
+/* Preview: the site's structure, browser-style headings, no Tailwind reset inside. */
+.prev h1 { font-size:2rem; margin:.25rem 0 .25rem; }
+.prev .meta { font-size:.875rem; color:var(--muted-fg); margin:0 0 1rem; }
+.prev h2 { font-size:1.5rem; margin:1.25rem 0 .5rem; }
+.prev p { line-height:1.625; margin:0 0 1rem; }
+.prev blockquote { margin:0 0 1rem 2.5rem; }
+.prev ul { margin:0 0 1rem; padding-left:2.5rem; line-height:1.625; }
+.prev code { font-family:ui-monospace,Menlo,monospace; font-size:.875em; }
+
+/* Dialog */
+.scrim { position:fixed; inset:0; background:rgb(0 0 0 / .1); backdrop-filter:blur(4px); z-index:6; }
+.dialog { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(26rem, calc(100% - 2rem)); background:var(--popover); border-radius:.875rem; padding:1.5rem; box-shadow:0 1rem 2.5rem rgb(0 0 0 / .18); z-index:7; }
+.dialog h2 { margin:0 0 .5rem; font-size:1.125rem; }
+.dialog p { margin:0 0 1.25rem; color:var(--muted-fg); font-size:.9375rem; }
+.dialog .acts { display:flex; justify-content:flex-end; gap:.5rem; }
+.focus { outline:2px solid var(--primary); outline-offset:2px; }
+
+/* Phone */
+.phone .shell { display:block; }
+.zoomed .shell { display:flex; }
+.phone .ehead { padding:.25rem .5rem .25rem .25rem; gap:.25rem; }
+.phone .back { min-height:2.75rem; padding:0 .5rem; font-size:1rem; color:var(--fg); }
+.phone .back svg { width:1.25rem; height:1.25rem; }
+.phone .ehead .btn { height:2.75rem; padding:0 1rem; font-size:.9375rem; border-radius:.75rem; }
+.phone .status { display:flex; align-items:center; gap:.5rem; padding:.75rem 1rem 0; font-size:.875rem; }
+.phone .status b.d { color:var(--draft-text); } .phone .status b.p { color:var(--pub-text); }
+.phone .status b::before { content:''; display:inline-block; width:.4375rem; height:.4375rem; border-radius:999px; margin-right:.375rem; vertical-align:.1em; background:var(--draft-dot); }
+.phone .write { padding:.5rem 1rem 2rem; }
+.phone .titlefield { font-size:1.5rem; }
+.phone .bar { position:static; margin:0 -1rem .75rem; padding:0 .5rem; }
+.phone .tab { margin-right:.5rem; padding:0 .5rem; height:2.75rem; }
+/* The tools get a row of their own on a phone, sticky under the header: 8 equal 44 px buttons. */
+.phone .toolsrow { position:sticky; top:3.3125rem; z-index:1; background:var(--bg); margin:0 -1rem 1rem; padding:0 .5rem; border-bottom:1px solid var(--border); }
+.phone .toolsrow .tools { margin:0; display:grid; grid-template-columns:repeat(8, minmax(2.75rem, 1fr)); }
+.phone .toolsrow .tools span { width:auto; height:2.75rem; }
+.phone .toolsrow .tools i { display:none; }
+.phone .status .note.unsaved::before { display:none; }
+.phone main.list { padding:1.25rem 1rem; }
+.phone main.list h1 { font-size:1.75rem; }
+.phone .titlerow { margin-bottom:1rem; gap:.25rem; }
+.sheet { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-radius:1.125rem 1.125rem 0 0; padding:.5rem 1rem 1.5rem; box-shadow:0 -0.5rem 1.5rem rgb(0 0 0 / .14); z-index:7; display:flex; flex-direction:column; gap:1.125rem; }
+.dark .sheet { background:var(--popover); }
+.grab { width:2.5rem; height:.3125rem; border-radius:999px; background:color-mix(in srgb, var(--muted-fg) 50%, transparent); margin:.25rem auto 0; }
+.sheet h2 { margin:0 0 .375rem; font-size:.8125rem; font-weight:500; color:var(--muted-fg); }
+.sheet .title { margin:0; font-size:1.0625rem; font-weight:700; color:var(--fg); }
+.sheet .field { height:2.75rem; font-size:1rem; }
+.sheet .chip { height:2.25rem; font-size:.875rem; }
+.sheet .chip span { width:2rem; height:2rem; }
+.sheet .act { display:flex; align-items:center; gap:.75rem; min-height:3.25rem; border-top:1px solid var(--border); font-weight:600; color:var(--fg); }
+.sheet .act svg { color:var(--primary); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const p = new URLSearchParams(location.search);
+// Only known values reach the page's HTML: the allowed string itself, never the address's.
+const pick = (name, allowed) => allowed.find((value) => value === p.get(name)) ?? allowed[0];
+const view = pick('view', ['editor', 'editor-published', 'preview', 'new', 'leave', 'list', 'list-phone', 'editor-phone', 'details', 'zoom']);
+const scheme = pick('scheme', ['light', 'dark']);
+document.documentElement.className = `${scheme}${view === 'zoom' ? ' zoom' : ''}`;
+const phone = ['list-phone', 'editor-phone', 'details', 'zoom'].includes(view);
+document.body.className = phone ? `phone${view === 'zoom' ? ' zoomed' : ''}` : '';
+
+const I = {
+  file:'<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+  left:'<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>',
+  system:'<svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+  x:'<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  panel:'<svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>',
+  upload:'<svg viewBox="0 0 24 24"><path d="M12 3v12m5-7-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>',
+  h:'<svg viewBox="0 0 24 24"><path d="M6 12h12M6 20V4M18 20V4"/></svg>',
+  b:'<svg viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg>',
+  i:'<svg viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg>',
+  link:'<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  ul:'<svg viewBox="0 0 24 24"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg>',
+  ol:'<svg viewBox="0 0 24 24"><path d="M11 5h10M11 12h10M11 19h10M4 4h1v5M4 9h2M6.5 20H3.4c0-1 2.6-1.9 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg>',
+  quote:'<svg viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2zM5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></svg>',
+  code:'<svg viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>',
+};
+
+const published = view === 'editor-published';
+const isNew = view === 'new';
+const title = isNew ? '' : published ? 'Hello' : 'Plans for the new year';
+const bodyText = `A few things I want to try in 2027:
+
+## Writing
+- One post a week, <span class="sel">short</span> is fine
+- Publish the **sea walk** notes
+
+> Small steps, every week.
+
+Links I keep coming back to are in [my notes](https://mandrii.com/notes).<span class="caret"></span>`;
+
+const tools = (hover) => `<span class="tools">
+  <span>${I.h}</span><span class="${hover ? 'hover' : ''}">${I.b}</span><span>${I.i}</span><span>${I.link}</span><i></i>
+  <span>${I.ul}</span><span>${I.ol}</span><span>${I.quote}</span><span>${I.code}</span></span>`;
+const bar = (tab) => `<div class="bar"><span class="tab ${tab === 'write' ? 'cur' : ''}">Write</span><span class="tab ${tab === 'preview' ? 'cur' : ''}">Preview</span>${tab === 'write' && !phone ? tools(true) : ''}</div>`;
+
+const preview = `<div class="prev">
+  <h1>Plans for the new year</h1><p class="meta">Draft · Life, Notes</p>
+  <p>A few things I want to try in 2027:</p>
+  <h2>Writing</h2>
+  <ul><li>One post a week, short is fine</li><li>Publish the <strong>sea walk</strong> notes</li></ul>
+  <blockquote><p>Small steps, every week.</p></blockquote>
+  <p>Links I keep coming back to are in <a>my notes</a>.</p></div>`;
+
+// Write and Preview switch the whole post: Write shows the title field and the body with its
+// toolbar; Preview shows the page as the site will (its own heading), so the title isn't shown twice.
+const titleField = `<div class="titlefield ${isNew ? 'empty' : ''}">${isNew ? 'Title (optional)' : title}</div>`;
+const write = (tab) => `<div class="write">
+  ${bar(tab)}
+  ${tab === 'preview' ? preview : `${titleField}${phone ? `<div class="toolsrow">${tools(true)}</div>` : ''}${isNew ? '<div class="text placeholder">Write in Markdown…</div>' : `<div class="text">${bodyText}</div>`}`}
+</div>`;
+
+const tagsBlock = (big) => `<section><h2>Tags</h2>
+  ${isNew ? '' : `<div class="chips">${(published ? ['Go'] : ['Life', 'Notes']).map((t) => `<span class="chip">${t}<span>${I.x}</span></span>`).join('')}</div>`}
+  <div class="field"><span class="ph">Add a tag</span></div>
+  <p class="hint">Enter or comma adds it. Up to 5.</p></section>`;
+const slugBlock = () => `<section><h2>Slug</h2>
+  <div class="field ${published ? 'ro' : ''}">${isNew ? '<span class="ph">From the title or the date</span>' : published ? 'hello' : 'plans-for-the-new-year'}</div>
+  <p class="hint">${published ? 'Unpublish to change the slug.' : isNew ? 'Set when you first save.' : 'Follows the title until you edit it.'}</p></section>`;
+const statusBlock = () => `<section><h2>Status</h2>
+  <span class="badge ${published ? 'p' : 'd'}">${published ? 'Published' : 'Draft'}</span>
+  <div class="facts">${isNew ? '<p>Not saved yet</p>' : published ? '<p>Published 27 Dec 2026, 09:00</p><p>Updated 1 hour ago</p><p>Created 20 Dec 2026, 18:05</p>' : '<p>Updated 2 hours ago</p><p>Created 28 Dec 2026, 10:12</p>'}</div></section>`;
+
+const rail = `<div class="rail"><div class="mark">M</div><div class="item"><span class="tile">${I.file}</span>Posts</div></div>`;
+
+function laptopEditor(tab) {
+  const dirty = !published && !isNew;
+  const actions = published
+    ? `<span class="note">Saved</span><span class="btn outline">Unpublish</span><span class="btn primary off">Save</span>`
+    : isNew
+      ? `<span class="btn outline off">Save</span><span class="btn primary off">Publish</span>`
+      : `<span class="note unsaved">Unsaved changes</span><span class="btn outline">Save</span><span class="btn primary">Publish</span>`;
+  return `<div class="shell">${rail}<div class="editor">
+    <div class="ehead"><a class="back ${view === 'leave' ? 'focus' : ''}">${I.left} Posts</a><h1>${isNew ? 'New post' : 'Edit post'}</h1><span class="spacer"></span>${actions}</div>
+    <div class="ebody">${write(tab)}<aside class="details">${statusBlock()}${slugBlock()}${tagsBlock()}</aside></div>
+  </div></div>`;
+}
+
+function phoneEditor() {
+  return `<div class="editor">
+    <div class="ehead"><a class="back">${I.left} Posts</a><span class="spacer"></span><span class="btn ghost">Details</span><span class="btn primary">Save</span></div>
+    <div class="status"><b class="d">Draft</b><span class="note unsaved">· Unsaved changes</span></div>
+    ${write('write')}
+  </div>`;
+}
+
+const detailsSheet = `<div class="scrim"></div><div class="sheet"><div class="grab"></div>
+  <div><p class="title">Plans for the new year</p></div>
+  ${statusBlock()}${slugBlock()}${tagsBlock()}
+  <div class="act">${I.upload} Publish</div></div>`;
+
+const leave = `<div class="scrim"></div><div class="dialog"><h2>Leave without saving?</h2><p>Your changes to “Plans for the new year” will be lost.</p>
+  <div class="acts"><span class="btn outline focus">Cancel</span><span class="btn primary">Leave</span></div></div>`;
+
+function listPage() {
+  const rows = `<div class="rowsample">
+    <div><a class="hover">Plans for the new year</a><span>Draft · Updated 2 hours ago</span></div>
+    <div><a class="untitled">27 December 2026</a><span>Published · 2 days ago</span></div>
+    <div><a>Hello</a><span>Published · 3 days ago</span></div></div>`;
+  const controls = phone
+    ? `<span style="display:flex;gap:.25rem;margin-right:-.5rem"><span class="icon44 plus">${I.plus}</span><span class="icon44 plain">${I.system}</span></span>`
+    : `<span class="btn primary">${I.plus} New post</span>`;
+  return `<div class="shell">${phone ? '' : rail}<main class="list"><div class="titlerow"><h1>Posts</h1>${controls}</div>${rows}</main></div>`;
+}
+
+const html = {
+  editor: () => laptopEditor('write'),
+  'editor-published': () => laptopEditor('write'),
+  preview: () => laptopEditor('preview'),
+  new: () => laptopEditor('write'),
+  leave: () => laptopEditor('write') + leave,
+  list: listPage,
+  'list-phone': listPage,
+  'editor-phone': phoneEditor,
+  details: () => phoneEditor() + detailsSheet,
+  zoom: () => `<div class="shell">${rail}${phoneEditor()}</div>`,
+}[view]();
+document.getElementById('app').innerHTML = html;
+</script>
+</body>
+</html>
