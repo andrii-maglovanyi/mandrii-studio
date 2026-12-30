@@ -31,6 +31,12 @@ Every behaviour change starts with a test run red on an assertion (not a missing
 - [x] 5.2 New-user usability review: an isolated subagent with no design rationale and no access to this change's artifacts gets only the evidence screenshots and the running list, and answers whether a new owner can tell what each row's date means (published vs draft), change the order (Date and Title, both directions, on a laptop and a phone) and read a phone row. Fix what it finds unclear in this change if it is P0-P1, else put it in `docs/backlog.md`; record its answers in `evidence/usability.md`.
 - [x] 5.3 Remove the "Studio Date column" item from `docs/backlog.md` (now done). Stale wording must be gone: `grep -RInE --exclude-dir=node_modules --exclude-dir=.next '47\.5|949|950 px|eight (sort )?choices|eight choices|last updated first|Not published' studio api/src api/README.md api/openapi.yaml docs` prints nothing. Expected terms need a look at each match, since some stay on purpose: `grep -RInE --exclude-dir=node_modules --exclude-dir=.next 'createdAt|Created|First published|updatedAt' studio/src studio/e2e` (the API's fields, the sheet's First published line and the untitled draft's name stay; a Created column, label or sort does not). Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate add-studio-date-column --strict`.
 
+## 6. Toolbar and phone row alignment (owner's request, 2026-12-30)
+
+Mockups: `mockups/now-*.png` (before) and `mockups/fix-*.png` (after, with the search at 44 rem; the owner then asked for a different width, so it fills the row).
+
+- [x] 6.1 Start with a new `studio/e2e/alignment.test.ts` for "The toolbar and phone rows line up": search width and end at 1024 and 1280 px with and without a tag; the chip's top, bottom and text size against the search at 1280 px; search and sort on one row with the chip below on a phone; a phone row's status and date on one baseline. Rebuild, run red, then change `page.tsx` (toolbar wrapper and `TagChip`), `search-field.tsx` (the form's laptop width) and `PhoneStatus` in `post-list.tsx` (baseline alignment, dot centred). Mutation: put back `items-center` on the phone status, rebuild, watch the baseline case go red; put back `lg:h-8`, watch the chip case go red.
+
 ## Workflow follow-up
 
 - `requesting-code-review` over the change's commits, specs included.

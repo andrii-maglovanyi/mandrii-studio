@@ -73,6 +73,25 @@ A published post's date SHALL be its publication date, shown with no label, also
 - **WHEN** the list is shown in the table and as compact rows, with a titled draft created on 1 Dec 2026 and updated on 28 Dec 2026
 - **THEN** no header or label names a creation date, and neither the row nor its sheet shows 1 Dec 2026
 
+### Requirement: The toolbar and phone rows line up
+On a laptop the search field SHALL fill the toolbar row, at least 44 rem wide at default text, with the tag chip, when shown, at the row's end at the field's height and text size. On a phone the search field and sort button SHALL share a row, with the tag chip on a row of its own below them. In a phone row the status word and the date SHALL share one text baseline.
+
+#### Scenario: Wide search on a laptop
+- **WHEN** the table is shown 1024 or 1280 CSS pixels wide at default text, with and without a tag filter
+- **THEN** the search field is at least 704 CSS pixels wide and ends where the toolbar row ends, or where the tag chip begins
+
+#### Scenario: Tag chip beside the search on a laptop
+- **WHEN** the list has a tag filter and is shown 1280 CSS pixels wide
+- **THEN** the tag chip has the search field's top, bottom and text size
+
+#### Scenario: Tag chip on its own row on a phone
+- **WHEN** the list has a tag filter and is shown 375 CSS pixels wide
+- **THEN** the search field and sort button have the same top, and the tag chip starts below both, at the search field's left edge
+
+#### Scenario: Status and date on one baseline
+- **WHEN** a phone row reads `Draft · Updated 2 hours ago`
+- **THEN** "Draft" and "Updated 2 hours ago" share a text baseline, within half a CSS pixel
+
 ## MODIFIED Requirements
 
 ### Requirement: Untitled posts stand out in the list

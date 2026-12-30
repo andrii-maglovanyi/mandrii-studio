@@ -10,7 +10,7 @@ An isolated reviewer with no design notes, specs or code saw only the screenshot
 | 4 | P2 | Untitled posts' date titles look like dates | Existing rule ("Untitled posts stand out"); the future date is test data. |
 | 5 | P2 | Status counts ignore the tag | Test-data artefact: the fake API's counts are fixed; the real API's follow the tag. |
 | 6 | P2 | No Edit action | Arrives with the editor (backlog). |
-| 7 | P3 | Phone tag chip floats beside the search field | Predates this change. P3 in `docs/backlog.md`. |
+| 7 | P3 | Phone tag chip floats beside the search field | Fixed in task 6.1 at the owner's request: the chip has its own row. |
 | 8-10 | P3 | Untagged row spacing, short sort button label, sheet tag label | By design: untagged titles centre on the row; the button's accessible name is the full sort; sheet tags are links. |
 
 Answers to the review's questions, in short: the phone sort sheet was "very clear"; "Draft · Updated 2 hours ago" read correctly; drafts' dates were never misread as publications.

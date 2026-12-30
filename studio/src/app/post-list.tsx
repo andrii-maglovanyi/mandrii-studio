@@ -429,8 +429,9 @@ function PhoneStatus({ status }: Readonly<{ status: RowView['status'] }>) {
   const colour = status === 'draft' ? 'text-draft-text' : 'text-published-text';
   const dot = status === 'draft' ? 'bg-draft-dot' : 'bg-published-dot';
   return (
-    <span className={`inline-flex items-center gap-1.5 font-semibold ${colour}`}>
-      <span className={`size-1.75 rounded-full ${dot}`} aria-hidden />
+    // On the text baseline, so it lines up with the date after it; the dot stays centred.
+    <span className={`inline-flex items-baseline gap-1.5 font-semibold ${colour}`}>
+      <span className={`size-1.75 self-center rounded-full ${dot}`} aria-hidden />
       {statusWords[status]}
     </span>
   );

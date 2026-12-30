@@ -52,8 +52,10 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
       <PageTitle>Posts</PageTitle>
       <StatusTabs query={query} counts={counts} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
-        {/* Wraps rather than overflowing at larger text: the sort button goes under the search (design.md §5). */}
-        <div className="flex max-w-full min-w-0 flex-1 flex-wrap gap-2 lg:flex-none">
+        {/* Wraps rather than overflowing at larger text: the sort button goes under the search (design.md §5).
+            A row of its own on a phone, so the tag chip goes below; on a laptop it fills the row up to
+            the chip, at least 44 rem, unless that is wider than the row (add-studio-date-column). */}
+        <div className="flex max-w-full min-w-0 basis-full flex-wrap gap-2 lg:min-w-[min(44rem,100%)] lg:flex-1 lg:basis-0">
           <SearchField query={query} />
           <SortSheet choices={sortChoiceViews(query)} />
         </div>
@@ -114,7 +116,7 @@ function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPo
 function TagChip({ query, tag }: Readonly<{ query: ListQuery; tag: string }>) {
   return (
     <span
-      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-meta lg:h-8 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5"
+      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-meta lg:h-9.5 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5 lg:text-control lg:pointer-coarse:h-11"
       role="group"
       aria-label="Tag filter"
     >
