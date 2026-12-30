@@ -359,7 +359,7 @@ describe('GET /studio/posts', () => {
     ]);
   });
 
-  it('lists posts last updated first', async () => {
+  it('lists drafts by their last update, newest first, by default', async () => {
     const { app } = setup();
     const a = await createPost(app, { slug: 'post-a', title: 'A' });
     const b = await createPost(app, { slug: 'post-b', title: 'B' });

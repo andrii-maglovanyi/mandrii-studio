@@ -14,7 +14,7 @@ function Arrow({ arrow }: Readonly<{ arrow: SortChoiceView['arrow'] }>) {
 
 /**
  * The phone's sort control (design.md §4, §7): a button showing the current sort in
- * short, named in full, that opens the eight choices in a bottom sheet. Each choice
+ * short, named in full, that opens the four choices in a bottom sheet. Each choice
  * is a link, so the address holds the sort; choosing one closes the sheet.
  */
 export function SortSheet({ choices }: Readonly<{ choices: SortChoiceView[] }>) {
