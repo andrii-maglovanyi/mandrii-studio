@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FieldProblem, problemProps } from './field-problem.tsx';
 import { addTag } from './rules.ts';
 
@@ -12,6 +12,8 @@ interface TagsFieldProps {
   problem?: string;
   /** Larger targets in the phone's sheet. */
   touch?: boolean;
+  /** Nothing can be added or removed (while a new post is created). */
+  readOnly?: boolean;
 }
 
 /**
@@ -20,10 +22,21 @@ interface TagsFieldProps {
  * empty field Backspace moves to the last remove button rather than deleting a tag, which
  * one stray key would otherwise do.
  */
-export function TagsField({ tags, onChange, problem, touch = false }: Readonly<TagsFieldProps>) {
+export function TagsField({ tags, onChange, problem, touch = false, readOnly = false }: Readonly<TagsFieldProps>) {
   const [draft, setDraft] = useState('');
   const [refusal, setRefusal] = useState<string | undefined>();
   const list = useRef<HTMLUListElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  // After a remove button is pressed, focus goes to the button now in its place, else the
+  // one before it, else the field, rather than to the page (code review).
+  const removedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const index = removedAt.current;
+    if (index === null) return;
+    removedAt.current = null;
+    const buttons = list.current?.querySelectorAll<HTMLButtonElement>('button') ?? [];
+    (buttons[Math.min(index, buttons.length - 1)] ?? input.current)?.focus();
+  }, [tags]);
   const inputId = useId();
   const shown = refusal ?? problem;
 
@@ -51,7 +64,11 @@ export function TagsField({ tags, onChange, problem, touch = false }: Readonly<T
                 type="button"
                 aria-label={`Remove tag ${name}`}
                 className={`grid cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground ${touch ? 'size-11 -my-1' : 'ml-0.5 size-6'}`}
-                onClick={() => onChange(tags.filter((_, i) => i !== index))}
+                disabled={readOnly}
+                onClick={() => {
+                  removedAt.current = index;
+                  onChange(tags.filter((_, i) => i !== index));
+                }}
               >
                 <X className="size-3" aria-hidden />
               </button>
@@ -61,7 +78,10 @@ export function TagsField({ tags, onChange, problem, touch = false }: Readonly<T
       )}
       {tags.length === 0 && <ul className="sr-only" aria-label="Tags" />}
       <input
+        ref={input}
         id={inputId}
+        data-field="tags"
+        readOnly={readOnly}
         aria-label="Add a tag"
         placeholder="Add a tag"
         className={`w-full min-w-0 rounded-tile border border-border bg-transparent px-3 placeholder:text-muted-foreground ${touch ? 'h-11 text-base' : 'h-9.5 text-sm'}`}

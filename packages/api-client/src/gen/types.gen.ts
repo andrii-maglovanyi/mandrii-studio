@@ -338,7 +338,7 @@ export type CreatePostErrors = {
      */
     400: Problem;
     /**
-     * Another post already uses the slug.
+     * Another post already uses the sent slug, or, without one, no free slug was found after five tries.
      */
     409: Problem;
     /**

@@ -1,6 +1,6 @@
 # Usability report: blog studio (first-time owner)
 
-Tested live at http://127.0.0.1:3203 with Playwright at 1280x800 (light, plus dark once on the post list) and 390x844 (isMobile, hasTouch). I also looked at the supplied screenshots in `shots/`. My own screenshots are in `/Users/mandrii/.kiro/crew/scratch/92cb54e8/usability/` (`my-*.png`, `d-*.png`, `ph-*.png`).
+Tested live at http://127.0.0.1:3203 with Playwright at 1280x800 (light, plus dark once on the post list) and 390x844 (isMobile, hasTouch). I also looked at the supplied screenshots (the `*.png` files in this folder). My own screenshots were scratch files and are not kept.
 
 ## Answers
 
@@ -58,3 +58,5 @@ The reviewer found no P0 or P1 problems, so there is nothing to fix in this chan
 | Publish with an invalid slug leaves a draft with only the slug message | As specified (specs/studio-editor "Publish and unpublish from the editor"): the save runs first and fails, so nothing is published; the slug problem is shown under the field. The reviewer missed it. | Backlog, P2: check the fields before the dialog opens, or say "Not published" in the dialog's outcome. |
 | Laptop header buttons change places after publishing | This matches the P3 already noted in the audit (Unpublish before Save). | That backlog line is raised to P2, with this finding added. |
 | Slug checked only on Save; disabled phone Save looks active; toolbar shows raw Markdown; title has no box; rejected sixth tag text stays; tap highlight on the phone toolbar; focus ring around the body | Polish. The "title and body" ring is the body's own ring (the title is not inside it). | Backlog, P3, one line. |
+
+Correction to answer 8 (found in code review): Back is not guarded. The reviewer opened the editor by its address, so Back left the studio's page entirely and the browser asked through `beforeunload`. From the list, Back after following a title is a client navigation that the App Router can't stop, and unsaved changes are lost (add-studio-post-editor design.md §8; the backlog keeps the idea of saving unsaved text in the browser).

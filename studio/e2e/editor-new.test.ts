@@ -136,3 +136,23 @@ test.describe('on a phone', () => {
     expect((await writesSince(request, since)).map((write) => write.body)).toEqual([{ body: 'From the phone.' }]);
   });
 });
+
+// Code review of add-studio-post-editor: while the first save runs, nothing can be edited,
+// because the new post's editor replaces this one with what was sent.
+test('while a new post is created, the slug, the tags and the toolbar change nothing', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  await page.waitForLoadState('networkidle');
+  const details = page.getByRole('complementary', { name: 'Post details' });
+  await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
+  await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
+  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+
+  await button(page, 'Save').click();
+  await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
+
+  await expect(details.getByRole('textbox', { name: 'Slug' })).not.toBeEditable();
+  await expect(details.getByRole('textbox', { name: 'Add a tag' })).not.toBeEditable();
+  await page.getByRole('textbox', { name: 'Body' }).selectText();
+  await page.getByRole('toolbar', { name: 'Formatting' }).filter({ visible: true }).getByRole('button', { name: 'Bold' }).click();
+  await expect(page.getByRole('textbox', { name: 'Body' })).toHaveValue('Cold.');
+});

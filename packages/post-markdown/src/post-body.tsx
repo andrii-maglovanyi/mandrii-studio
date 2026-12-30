@@ -27,8 +27,9 @@ const components: Components = {
 };
 
 /**
- * A post body: CommonMark plus GitHub Flavored Markdown, rendered on the server.
- * Raw HTML is dropped (`skipHtml`; no rehype-raw), neither rendered nor shown as text.
+ * A post body: CommonMark plus GitHub Flavored Markdown, rendered on the site's server and
+ * in the studio's preview. Raw HTML tags are dropped (`skipHtml`; no rehype-raw) and never
+ * rendered; text between inline tags stays, as in `hi <b>loud</b>`.
  */
 export function PostBody({ markdown }: Readonly<{ markdown: string }>) {
   return (

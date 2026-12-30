@@ -79,7 +79,7 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 | Method and path | Result |
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |
-| `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if a sent slug is taken. Without `slug`, the API makes one (see below) |
+| `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if a sent slug is taken. Without `slug`, the API makes one (see below); if other creates take it first on all five tries, 409 "Couldn't choose a free slug for the post. Try again." |
 | `GET /studio/posts` | 200 `{"items": [...], "nextCursor": ...}`: posts of every status, without `body`, newest first by the studio date (a published post's publication, a draft's last update), 20 per page. Filters and sort: see [The studio list](#the-studio-list) |
 | `GET /studio/posts/counts` | 200 `{"draft": n, "published": n}`: how many posts have each status. See [The studio list](#the-studio-list) |
 | `GET /studio/posts/{id}` | 200 post, or 404 |

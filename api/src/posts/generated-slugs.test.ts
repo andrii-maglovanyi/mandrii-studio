@@ -129,3 +129,29 @@ describe('a create that races another for the same generated slug', () => {
     }
   });
 });
+
+describe('a create that finds no free slug (specs/posts "No free slug found")', () => {
+  it('says no free slug was found, not that the slug "" is taken', async () => {
+    // The store gives up after five lost races; that it gives up is the store's, the answer the route's.
+    const store = createPostgresPostStore(testDatabase());
+    const app = buildApp({ store: { ...store, create: () => Promise.resolve({ ok: false, reason: 'slug_taken' } as const) } });
+
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: 'Hello', body: '' } });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ detail: "Couldn't choose a free slug for the post. Try again." });
+  });
+});
+
+describe('two untitled creates on the same London day', () => {
+  it('give the date, then the date with -2', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-30T12:00:00Z'));
+
+    const first = await create({ body: 'One.' });
+    const second = await create({ body: 'Two.' });
+
+    expect(first.json<Post>().slug).toBe('30-december-2026');
+    expect(second.json<Post>().slug).toBe('30-december-2026-2');
+  });
+});

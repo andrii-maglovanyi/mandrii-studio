@@ -17,6 +17,7 @@ import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
 import type { SaveOutcome, SavePart } from '../app/actions.ts';
+import type { ActionResult } from '../api/posts.ts';
 
 interface EditorProps {
   /** The saved post, or null on /posts/new. */
@@ -68,6 +69,8 @@ const PostPreview = dynamic(() => import('./post-preview.tsx'));
 
 /** Problems shown with their field, in the studio's words (design.md §4). */
 type Problems = Partial<Record<'title' | 'body' | 'slug' | 'tags', string>>;
+/** The fields in the order the owner meets them, for focusing the first with a problem. */
+const problemOrder = ['title', 'body', 'slug', 'tags'] as const;
 
 /** The message for a field the API refused, if the browser's checks ever let one through. */
 const refused = "This can't be saved as it is.";
@@ -158,8 +161,11 @@ function nameOf(title: string, post: Post | null): string {
 }
 
 /** Publishes or unpublishes, as the list's row actions do, and says how it went. */
+/** A Server Action call that never answered (the network dropped, the studio restarted): a failed save. */
+const notSent: SaveOutcome = { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
+
 async function publication(kind: 'publish' | 'unpublish', id: string, name: string): Promise<ToastMessage> {
-  const result = await (kind === 'publish' ? publishPost(id) : unpublishPost(id));
+  const result = await (kind === 'publish' ? publishPost(id) : unpublishPost(id)).catch((): ActionResult => ({ ok: false }));
   if (result.ok) return { type: 'success', title: `${kind === 'publish' ? 'Published' : 'Unpublished'} ${name}.` };
   if (result.reason === 'gone') return { type: 'info', title: 'This post no longer exists.' };
   return { type: 'error', title: `Couldn't ${kind} ${name}. Try again.` };
@@ -232,7 +238,48 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setValues((current) => ({ ...current, tags: next }));
     setProblems(({ tags: _cleared, ...rest }) => rest);
   }
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published', tags, onTagsChange: setTags, tagsProblem: problems.tags };
+  // A refused save moves focus to its first field with a problem, so the owner sees it and a
+  // screen reader reads its message (code review). On a phone the slug and tags are in the
+  // Details sheet, which opens at that field.
+  const detailsColumn = useRef<HTMLElement>(null);
+  const titleField = useRef<HTMLInputElement>(null);
+  const pendingFocus = useRef<keyof Problems | null>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  function problemField(field: keyof Problems): HTMLElement | null {
+    if (field === 'title') return titleField.current;
+    if (field === 'body') return bodyField.current;
+    const column = detailsColumn.current;
+    const scope = column !== null && column.getClientRects().length > 0 ? column : document.querySelector('[role="dialog"]');
+    return scope?.querySelector<HTMLElement>(`[data-field="${field}"]`) ?? null;
+  }
+  function showProblems(found: Problems) {
+    setProblems(found);
+    const field = problemOrder.find((name) => found[name] !== undefined);
+    if (field === undefined) return;
+    pendingFocus.current = field;
+    if (field === 'title' || field === 'body') setTab('write');
+    else if (detailsColumn.current?.getClientRects().length === 0) setSheetOpen(true);
+    setFocusRequest((count) => count + 1);
+  }
+  useEffect(() => {
+    const field = pendingFocus.current;
+    if (focusRequest === 0 || field === null) return;
+    // Still null while the sheet opens: its initialFocus below takes it then.
+    const target = problemField(field);
+    if (target === null) return;
+    pendingFocus.current = null;
+    target.focus();
+  }, [focusRequest]);
+  /** The sheet opens at a field with a problem when a save asked for it, else at its title. */
+  function sheetInitialFocus(): HTMLElement | null {
+    const field = pendingFocus.current;
+    const target = field === null ? null : problemField(field);
+    if (target === null) return sheetTitle.current;
+    pendingFocus.current = null;
+    return target;
+  }
+
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating, tags, onTagsChange: setTags, tagsProblem: problems.tags, tagsReadOnly: creating };
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
@@ -245,7 +292,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     const changes = changesOf(sent, saved);
     // A new post's followed slug is only a preview: the API makes the real one.
     const checked = problemsOf(sent, changes.slug !== undefined && !(savedPost === null && following));
-    setProblems(checked);
+    showProblems(checked);
     if (Object.keys(checked).length > 0) return false;
     if (savedPost === null) {
       await create(sent, publishAfter);
@@ -254,13 +301,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     const tagsChanged = !sameTags(sent.tags, saved.tags);
     setSaving(true);
     try {
-      const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }) });
+      const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }) }).catch(() => notSent);
       const result = readOutcome(outcome, sent);
       setSaved((current) => ({ ...current, ...result.saved }));
       const { tags: storedTags } = result.saved;
       if (storedTags !== undefined) setValues((current) => (sameTags(current.tags, sent.tags) ? { ...current, tags: storedTags } : current));
       if (outcome.post !== null) setSavedPost(outcome.post);
-      setProblems(result.problems);
+      showProblems(result.problems);
       for (const toast of result.toasts) showToast(toast);
       return Object.keys(result.problems).length === 0 && result.toasts.length === 0;
     } finally {
@@ -278,7 +325,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       body: sent.body,
       ...(!following && sent.slug !== '' && { slug: sent.slug }),
       tags: sent.tags,
-    });
+    }).catch(() => notSent);
     if (outcome.post !== null) {
       // The tags failed after the post was created: its editor, which replaces this one, says so.
       const pending: ToastMessage[] = [];
@@ -295,8 +342,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setSaving(false);
     if (outcome.change !== 'unchanged') {
       const failure = failureOf(outcome.change, 'post');
-      setProblems(failure.problems);
-      if (failure.toast !== undefined) toasts.add({ type: 'error', title: "Couldn't save the post. Try again.", timeout: 0, priority: 'high' });
+      showProblems(failure.problems);
+      if (failure.toast !== undefined) showToast(failure.toast);
     }
   }
 
@@ -310,6 +357,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   useEffect(() => showPending(), []);
 
   const [asking, setAsking] = useState<'publish' | 'unpublish' | null>(null);
+  // A publication change in flight: Publish or Unpublish can't be asked for again.
+  const [publishing, setPublishing] = useState(false);
   const askedFrom = useRef<'header' | 'sheet'>('header');
   const publicationButton = useRef<HTMLButtonElement>(null);
   const detailsButton = useRef<HTMLButtonElement>(null);
@@ -326,7 +375,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     }
     if (!(await save())) return;
     const name = nameOf(values.title, savedPost);
+    setPublishing(true);
     const result = await publication(kind, savedPost.id, name);
+    setPublishing(false);
     showToast(result);
     if (result.type !== 'success') return;
     setSavedPost((current) => (current === null ? current : publishedAs(current, kind)));
@@ -396,13 +447,14 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         saveLabel={saveLabel}
         canSave={canSave}
         onSave={() => void save()}
-        canAsk={!saving && (savedPost !== null || hasContent)}
+        canAsk={!saving && !publishing && (savedPost !== null || hasContent)}
         onAsk={ask}
         publicationButton={publicationButton}
         detailsButton={detailsButton}
         sheetOpen={sheetOpen}
         onSheetOpenChange={setSheetOpen}
         sheetTitle={sheetTitle}
+        sheetInitialFocus={sheetInitialFocus}
         name={name}
         details={details}
       />
@@ -423,7 +475,12 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         onClose={() => setAsking(null)}
         name={nameOf(title, savedPost)}
         needsSave={savedPost === null || unsaved}
-        returnFocusTo={() => (askedFrom.current === 'sheet' ? detailsButton.current : publicationButton.current)}
+        // A save refused by its own checks has moved focus to the field with the problem: keep it there.
+        returnFocusTo={() => {
+          const active = document.activeElement;
+          if (active instanceof HTMLElement && active.getAttribute('aria-invalid') === 'true') return active;
+          return askedFrom.current === 'sheet' ? detailsButton.current : publicationButton.current;
+        }}
         onConfirm={(kind) => {
           setAsking(null);
           void confirmPublication(kind);
@@ -455,6 +512,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             {/* Kept mounted, so the text keeps its cursor and the browser's undo history. */}
             <Tabs.Panel value="write" keepMounted>
             <input
+              ref={titleField}
               aria-label="Title"
               placeholder="Title (optional)"
               className="w-full min-w-0 rounded-md bg-transparent py-1 text-2xl/tight font-bold tracking-tight placeholder:font-semibold placeholder:text-muted-foreground lg:@min-[52rem]/editor:text-3xl/tight"
@@ -492,7 +550,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             </Tabs.Panel>
           </Tabs.Root>
         </div>
-        <aside aria-label="Post details" className="hidden border-l border-border px-6 py-8 lg:@min-[52rem]/editor:block">
+        <aside ref={detailsColumn} aria-label="Post details" className="hidden border-l border-border px-6 py-8 lg:@min-[52rem]/editor:block">
           <PostDetails {...details} />
         </aside>
       </div>

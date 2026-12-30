@@ -172,3 +172,21 @@ test.describe('on a phone', () => {
     expect(remove!.height).toBeGreaterThanOrEqual(44);
   });
 });
+
+// Code review of add-studio-post-editor: removing a tag keeps keyboard focus in the field.
+test('removing a tag focuses the next remove button, else the previous, else the input', async ({ page }) => {
+  await open(page);
+  await add(page, 'Rust');
+  await add(page, 'Notes');
+
+  await details(page).getByRole('button', { name: 'Remove tag Rust' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(details(page).getByRole('button', { name: 'Remove tag Notes' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(details(page).getByRole('button', { name: 'Remove tag Go' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(tagList(page)).toHaveCount(0);
+  await expect(tagInput(page)).toBeFocused();
+});

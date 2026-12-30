@@ -22,7 +22,7 @@ Pass. The editor uses the studio's existing tokens, Base UI parts (Tabs, Toolbar
 ## Executive summary
 
 - Score: 18/20 after the fixes.
-- Issues: P0 0, P1 2 (both fixed in this change), P2 0, P3 2 (in `docs/backlog.md`).
+- Issues: P0 0, P1 2 (both fixed in this change), P2 0, P3 2 (in `docs/backlog.md`). The usability review (10.2) later raised the Unpublish-before-Save P3 to P2 in the backlog.
 - Fixed: at 200% text, the phone header now wraps and keeps Posts, Details and Save on screen. The laptop toolbar's separator no longer forces the phone toolbar onto a second row. The sticky rows now stay under the header at any header height.
 
 ## Detector

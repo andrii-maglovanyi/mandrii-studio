@@ -59,10 +59,6 @@ A create without `slug` SHALL take the slug of the title by the tag slug rules (
 - **WHEN** posts with slugs `hello` and `hello-2` exist and a client creates a post with `title` "Hello" and no `slug`
 - **THEN** the API responds 201 with slug `hello-3`
 
-#### Scenario: Two creates at once
-- **WHEN** two clients create a post with `title` "Hello" and no `slug` at the same time and no post has a slug starting with `hello`
-- **THEN** both get 201, one with `hello` and the other with `hello-2`
-
 #### Scenario: Long title
 - **WHEN** a post has the slug made from a 200-character title, and a client creates another post with the same title and no `slug`
 - **THEN** the new slug is at most 100 characters, ends in `-2`, and has no hyphen before the suffix's hyphen
@@ -70,3 +66,15 @@ A create without `slug` SHALL take the slug of the title by the tag slug rules (
 #### Scenario: Sent slug is taken
 - **WHEN** a post with slug `hello` exists and a client creates a post with `slug` `hello`
 - **THEN** the API responds 409 and no post is created
+
+### Requirement: A generated slug taken by another create
+When another create takes the chosen slug first, the API SHALL choose again, at most five times in all. When every try is taken, it SHALL respond 409 with a problem saying no free slug was found, not that a slug was taken.
+
+#### Scenario: Two creates at once
+- **WHEN** two clients create a post with `title` "Hello" and no `slug` at the same time and no post has a slug starting with `hello`
+- **THEN** both get 201, one with `hello` and the other with `hello-2`
+
+#### Scenario: No free slug found
+- **WHEN** a create with no `slug` finds its chosen slug taken by another create on every one of its five tries
+- **THEN** the API responds 409 with the detail "Couldn't choose a free slug for the post. Try again."
+- **AND** no post is created

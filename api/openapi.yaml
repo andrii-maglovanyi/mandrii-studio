@@ -649,7 +649,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Another post already uses the slug.
+          description: Another post already uses the sent slug, or, without one, no free
+            slug was found after five tries.
           content:
             application/problem+json:
               schema:

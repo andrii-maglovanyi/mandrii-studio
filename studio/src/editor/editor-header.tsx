@@ -26,6 +26,8 @@ interface EditorHeaderProps {
   sheetOpen: boolean;
   onSheetOpenChange: (open: boolean) => void;
   sheetTitle: RefObject<HTMLHeadingElement | null>;
+  /** Where the sheet's focus starts: its title, or a field a refused save points at. */
+  sheetInitialFocus: () => HTMLElement | null;
   /** The post's name, the Details sheet's title. */
   name: string;
   details: DetailsProps;
@@ -50,6 +52,7 @@ export function EditorHeader({
   sheetOpen,
   onSheetOpenChange,
   sheetTitle,
+  sheetInitialFocus,
   name,
   details,
 }: Readonly<EditorHeaderProps>) {
@@ -102,7 +105,7 @@ export function EditorHeader({
             <SheetTrigger ref={detailsButton} className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3 font-semibold text-foreground">
               Details
             </SheetTrigger>
-            <SheetContent side="bottom" showCloseButton={false} initialFocus={sheetTitle} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-sheet px-4 pt-2 pb-6">
+            <SheetContent side="bottom" showCloseButton={false} initialFocus={sheetInitialFocus} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-sheet px-4 pt-2 pb-6">
               <div className="mx-auto mt-1 mb-3 h-1.25 w-10 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
               <SheetTitle ref={sheetTitle} tabIndex={-1} className="mb-4 text-sheet-title font-bold text-foreground outline-none">{name}</SheetTitle>
               <PostDetails {...details} touch />

@@ -1,7 +1,7 @@
 // A stand-in for the API's GET /studio/posts, for the page tests. Run with Node's type
 // stripping: `node e2e/fake-api.ts <port>`. It checks what the studio sends more strictly
 // than the API (it also rejects `limit`, which the studio never sends), answers canned
-// pages from fixtures.ts, and never changes state. Every request except GET /__requests
+// pages from fixtures.ts, and changes state only for its `/actions/` posts. Every request except GET /__requests
 // is recorded there, with its JSON body when it has one.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Post, StudioPostSummary } from '@mandrii/api-client';

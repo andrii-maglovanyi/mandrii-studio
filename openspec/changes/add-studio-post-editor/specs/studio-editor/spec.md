@@ -166,6 +166,7 @@ Above the body the editor SHALL offer Heading, Bold, Italic, Link, Bulleted list
 #### Scenario: Undo
 - **WHEN** the owner presses Bold and then Cmd/Ctrl+Z
 - **THEN** the body is as it was before Bold
+- **AND** in WebKit (Safari) the same undo may also remove what was typed just before Bold, because WebKit merges the two into one undo step
 
 ### Requirement: Preview matches the site
 Preview SHALL show the title as the page heading (untitled: a published post's publication date, else today's London date), then the body as the public post page renders it: the same Markdown rules, raw HTML dropped, headings one level down, images as alt text, unsafe links as text, with the page's browser-default spacing and line height. Preview SHALL NOT change the saved post.

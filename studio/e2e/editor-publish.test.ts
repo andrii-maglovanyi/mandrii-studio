@@ -171,3 +171,15 @@ test.describe('on a phone', () => {
     await expect(headerButton(page, 'Details')).toBeFocused();
   });
 });
+
+// Code review of add-studio-post-editor: Publish can't be asked again while it runs.
+test('while publishing, Publish is unavailable', async ({ page, request }) => {
+  await open(page, plans);
+  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Publish', exact: true }).click();
+
+  await expect(headerButton(page, 'Publish')).toBeDisabled();
+  await expect(headerButton(page, 'Unpublish')).toBeVisible();
+});

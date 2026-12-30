@@ -21,6 +21,8 @@ export interface DetailsProps {
   tags: readonly string[];
   onTagsChange: (tags: string[]) => void;
   tagsProblem?: string;
+  /** While a new post is created: nothing can be added or removed. */
+  tagsReadOnly?: boolean;
   /** Larger targets, in the phone's sheet. */
   touch?: boolean;
 }
@@ -33,7 +35,7 @@ const field =
  * The post's details (add-studio-post-editor design.md §11): status and dates, slug and
  * tags. The laptop's details column and the phone's Details sheet both show it.
  */
-export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHint, slugReadOnly = false, tags, onTagsChange, tagsProblem, touch = false }: Readonly<DetailsProps>) {
+export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHint, slugReadOnly = false, tags, onTagsChange, tagsProblem, tagsReadOnly = false, touch = false }: Readonly<DetailsProps>) {
   const slugId = useId();
   const status = post?.status ?? 'draft';
   return (
@@ -61,6 +63,7 @@ export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHi
         </h2>
         <input
           id={slugId}
+          data-field="slug"
           className={field}
           value={slug}
           onChange={(event) => onSlugChange(event.target.value)}
@@ -74,7 +77,7 @@ export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHi
       </section>
       <section>
         <h2 className={sectionLabel}>Tags</h2>
-        <TagsField tags={tags} onChange={onTagsChange} problem={tagsProblem} touch={touch} />
+        <TagsField tags={tags} onChange={onTagsChange} problem={tagsProblem} touch={touch} readOnly={tagsReadOnly} />
       </section>
     </div>
   );

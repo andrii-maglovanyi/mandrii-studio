@@ -282,3 +282,127 @@ test.describe('save problems (specs/studio-editor "Save problems are shown in th
     await expect(note(page, 'Unsaved changes')).toBeVisible();
   });
 });
+
+// Code review of add-studio-post-editor: a Server Action call that never answers (the
+// network drops, the studio restarts) must leave the editor usable, with the usual toast.
+test.describe('a Server Action call that fails on the way', () => {
+  async function failActions(page: Page) {
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action'] !== undefined ? route.abort('failed') : route.fallback(),
+    );
+  }
+
+  test('saving a post shows the save toast and keeps it unsaved and editable', async ({ page, request }) => {
+    await open(page, request);
+    await failActions(page);
+
+    await page.getByRole('textbox', { name: 'Body' }).fill('Lost on the way?');
+    await saveButton(page).click();
+
+    await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+    await expect(note(page, 'Unsaved changes')).toBeVisible();
+    await expect(saveButton(page)).toBeEnabled();
+  });
+
+  test('creating a post shows the save toast, unlocks its fields and still asks before leaving', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/posts/new');
+    await page.waitForLoadState('networkidle');
+    await failActions(page);
+
+    await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
+    await saveButton(page).click();
+
+    await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeEditable();
+    await expect(saveButton(page)).toBeEnabled();
+    await header(page).getByRole('link', { name: 'Posts' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible();
+  });
+
+  test('publishing shows the publish toast and offers Publish again', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, request);
+    await failActions(page);
+    const publish = header(page).getByRole('button', { name: 'Publish', exact: true });
+
+    await publish.click();
+    await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Publish', exact: true }).click();
+
+    await expect(toastRegion(page).getByText('Couldn\'t publish "Plans". Try again.')).toBeVisible();
+    await expect(publish).toBeEnabled();
+  });
+});
+
+// Code review of add-studio-post-editor: a refused save moves focus to the first field with
+// a problem, so it is seen (on a phone, in the Details sheet) and its message is read out.
+test.describe('focus after a refused save', () => {
+  function sheet(page: Page) {
+    return page.getByRole('dialog', { name: 'Plans' });
+  }
+
+  test('on a laptop, the slug field with the problem gets focus', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, request);
+    const slug = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Slug' });
+
+    await slug.fill('Hello World');
+    await saveButton(page).click();
+
+    await expect(slug).toBeFocused();
+  });
+
+  test('a title problem found from Preview returns to Write with the title focused', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, request);
+
+    await page.getByRole('textbox', { name: 'Title' }).fill('   ');
+    await page.getByRole('tab', { name: 'Preview' }).click();
+    await saveButton(page).click();
+
+    await expect(page.getByRole('tab', { name: 'Write' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  });
+
+  test('Save and publish with a bad slug leaves focus on the slug, not on Publish', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, request);
+    const slug = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Slug' });
+
+    await slug.fill('Hello World');
+    await header(page).getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+    await dialog.getByRole('button', { name: 'Save and publish' }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect(slug).toBeFocused();
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 375, height: 760 } });
+
+    test('a slug problem opens the Details sheet with the slug focused', async ({ page, request }) => {
+      await open(page, request);
+      await header(page).getByRole('button', { name: 'Details' }).click();
+      await sheet(page).getByRole('textbox', { name: 'Slug' }).fill('Hello World');
+      await page.keyboard.press('Escape');
+      await expect(sheet(page)).toBeHidden();
+
+      await saveButton(page).click();
+
+      await expect(sheet(page).getByRole('textbox', { name: 'Slug' })).toBeFocused();
+      await expect(sheet(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
+    });
+
+    test('a taken slug after Save and publish from the sheet reopens it at the slug', async ({ page, request }) => {
+      await open(page, request);
+      await header(page).getByRole('button', { name: 'Details' }).click();
+      await sheet(page).getByRole('textbox', { name: 'Slug' }).fill('hello');
+      await sheet(page).getByRole('button', { name: 'Publish' }).click();
+      await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Save and publish' }).click();
+
+      await expect(sheet(page).getByText('Another post uses this slug.')).toBeVisible();
+      await expect(sheet(page).getByRole('textbox', { name: 'Slug' })).toBeFocused();
+    });
+  });
+});

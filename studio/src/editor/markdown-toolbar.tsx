@@ -28,6 +28,8 @@ export const shortcutCommands: Readonly<Record<string, CommandName>> = { b: 'bol
  * that step, and the new value is passed on by hand.
  */
 export function runCommand(field: HTMLTextAreaElement, command: CommandName, onFallback: (value: string) => void) {
+  // A read-only body (while a new post is created) takes no edit, by the fallback either.
+  if (field.readOnly) return;
   const edit: Edit = markdownCommands[command](field.value, { start: field.selectionStart, end: field.selectionEnd });
   field.focus();
   field.setSelectionRange(edit.from, edit.to);
