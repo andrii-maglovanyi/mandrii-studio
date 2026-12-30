@@ -136,9 +136,11 @@ tr.hover .dots { color:var(--fg); }
 <div id="app"></div>
 <script>
 const p = new URLSearchParams(location.search);
-const view = p.get('view') ?? 'laptop';
-const scheme = p.get('scheme') ?? 'light';
-const rowsStyle = p.get('rows') ?? 'plain';
+// Only known values from the address reach the page's HTML.
+const pick = (name, allowed) => (allowed.includes(p.get(name)) ? p.get(name) : allowed[0]);
+const view = pick('view', ['laptop', 'dialog', 'phone', 'phone-dialog', 'zoom-laptop', 'zoom-phone']);
+const scheme = pick('scheme', ['light', 'dark']);
+const rowsStyle = pick('rows', ['plain', 'dividers']);
 document.documentElement.className = `${scheme}${p.get('zoom') === '2' ? ' zoom' : ''}`;
 const phone = view.includes('phone');
 document.body.className = phone ? 'phone' : '';
