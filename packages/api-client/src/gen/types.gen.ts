@@ -76,7 +76,10 @@ export type Health = {
 
 export type NewPost = {
     title?: string | null;
-    slug: string;
+    /**
+     * Left out, the API makes it from the title, or from the London date of the request (`30-december-2026`) when the title gives none, adding `-2`, `-3`, … when it is taken. A sent slug gets 409 when taken.
+     */
+    slug?: string;
     body: string;
 };
 
@@ -335,7 +338,7 @@ export type CreatePostErrors = {
      */
     400: Problem;
     /**
-     * Another post already uses the slug.
+     * Another post already uses the sent slug, or, without one, no free slug was found after five tries.
      */
     409: Problem;
     /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StudioPostPage } from '@mandrii/api-client';
+import type { Post, StudioPostPage } from '@mandrii/api-client';
 import type { ListQuery } from '../list/query.ts';
 import { createStudioApi } from './posts.ts';
 
@@ -299,5 +299,175 @@ describe('row actions', () => {
       })) as typeof globalThis.fetch;
 
     await expect(createStudioApi({ baseUrl, fetch: hung, timeoutMs: 50 }).deletePost(id)).resolves.toEqual({ ok: false });
+  });
+});
+
+describe('the editor’s calls (add-studio-post-editor design.md §4)', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const post: Post = {
+    id,
+    title: 'Plans',
+    slug: 'plans',
+    status: 'draft',
+    publishedAt: null,
+    tags: [{ slug: 'go', name: 'Go' }],
+    createdAt: '2026-12-20T09:00:00.000Z',
+    updatedAt: '2026-12-28T14:05:00.000Z',
+    body: 'Ideas for 2027',
+  };
+  const ok = (status = 200) => Response.json(post, { status });
+  const invalid = (fields: string[]) =>
+    Response.json(
+      { type: 'about:blank', title: 'Bad Request', status: 400, detail: secretDetail, errors: fields.map((field) => ({ field, message: secretDetail })) },
+      { status: 400, headers: { 'content-type': 'application/problem+json' } },
+    );
+
+  /** Records each request's method, URL and JSON body. */
+  function bodies(respond: () => Response) {
+    const sent: { method: string; url: string; body: unknown }[] = [];
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const text = await request.text();
+      sent.push({ method: request.method, url: request.url, body: text === '' ? undefined : (JSON.parse(text) as unknown) });
+      return respond();
+    }) as typeof globalThis.fetch;
+    return { sent, studio: createStudioApi({ baseUrl, fetch }) };
+  }
+
+  describe('getPost', () => {
+    it('returns the post, fetched with no cache', async () => {
+      const { studio, calls } = api(() => ok());
+
+      await expect(studio.getPost(id)).resolves.toEqual({ kind: 'post', post });
+      expect(calls).toEqual([{ url: `http://api.test/studio/posts/${id}`, cache: 'no-store', next: undefined }]);
+    });
+
+    it('says not found for a 404', async () => {
+      const { studio } = api(() => problem(404));
+
+      await expect(studio.getPost(id)).resolves.toEqual({ kind: 'not-found' });
+    });
+
+    it.each(['not-a-uuid', '../counts', ''])('says not found for the id %j without a request', async (bad) => {
+      const { studio, calls } = api(() => ok());
+
+      await expect(studio.getPost(bad)).resolves.toEqual({ kind: 'not-found' });
+      expect(calls).toEqual([]);
+    });
+
+    it('throws on a 500, naming only the status', async () => {
+      const error = await rejection(api(() => problem(500)).studio.getPost(id));
+
+      expect(error.message).toBe(`GET /studio/posts/{id} failed: 500`);
+      expect(error.message).not.toContain(secretDetail);
+    });
+
+    it('throws when the API never answers', async () => {
+      const hung = ((_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+        })) as typeof globalThis.fetch;
+
+      const error = await rejection(createStudioApi({ baseUrl, fetch: hung, timeoutMs: 50 }).getPost(id));
+      expect(error.message).toContain('no response');
+    });
+  });
+
+  describe('createPost', () => {
+    it('sends the body and title, no slug when none is given, and returns the post', async () => {
+      const { studio, sent } = bodies(() => ok(201));
+
+      await expect(studio.createPost({ title: 'Plans', body: 'Ideas for 2027' })).resolves.toEqual({ ok: true, post });
+      expect(sent).toEqual([{ method: 'POST', url: 'http://api.test/studio/posts', body: { title: 'Plans', body: 'Ideas for 2027' } }]);
+    });
+
+    it('leaves the title out when it is null, and sends a slug when one is given', async () => {
+      const { studio, sent } = bodies(() => ok(201));
+
+      await studio.createPost({ title: null, body: 'Cold.', slug: 'sea' });
+      expect(sent[0]?.body).toEqual({ body: 'Cold.', slug: 'sea' });
+    });
+
+    it('reports a taken slug as slug-taken', async () => {
+      await expect(api(() => problem(409)).studio.createPost({ title: null, body: '', slug: 'hello' })).resolves.toEqual({ ok: false, reason: 'slug-taken' });
+    });
+
+    // Code review: without a sent slug, a 409 means the API found no free slug: a plain failure.
+    it('reports a 409 without a sent slug as a failed save, not a taken slug', async () => {
+      await expect(api(() => problem(409)).studio.createPost({ title: 'Hello', body: '' })).resolves.toEqual({ ok: false, reason: 'failed' });
+    });
+  });
+
+  describe('updatePost', () => {
+    it('sends exactly the changes with PATCH, null title included', async () => {
+      const { studio, sent } = bodies(() => ok());
+
+      await expect(studio.updatePost(id, { title: null })).resolves.toEqual({ ok: true, post });
+      expect(sent).toEqual([{ method: 'PATCH', url: `http://api.test/studio/posts/${id}`, body: { title: null } }]);
+    });
+
+    it('maps each invalid field of a 400 to its key, with nothing the API wrote', async () => {
+      const result = await api(() => invalid(['title', 'slug', 'body', 'surprise'])).studio.updatePost(id, { body: 'x' });
+
+      expect(result).toEqual({ ok: false, reason: 'invalid', fields: ['title', 'slug', 'body'] });
+      expect(JSON.stringify(result)).not.toContain(secretDetail);
+    });
+
+    // Code review: a 400 that names no field the editor has can't be shown on a field.
+    it.each([[[]], [['surprise']]])('reports a 400 naming no known field (%j) as a failed save', async (fields) => {
+      await expect(api(() => invalid(fields)).studio.updatePost(id, { body: 'x' })).resolves.toEqual({ ok: false, reason: 'failed' });
+    });
+
+    it('reports a 400 with no errors list as a failed save', async () => {
+      await expect(api(() => problem(400)).studio.updatePost(id, { body: 'x' })).resolves.toEqual({ ok: false, reason: 'failed' });
+    });
+
+    it.each([
+      [409, { ok: false, reason: 'slug-taken' }],
+      [404, { ok: false, reason: 'gone' }],
+      [500, { ok: false, reason: 'failed' }],
+    ])('maps a %i', async (status, want) => {
+      const result = await api(() => problem(status)).studio.updatePost(id, { slug: 'hello' });
+
+      expect(result).toEqual(want);
+      expect(JSON.stringify(result)).not.toContain(secretDetail);
+    });
+
+    it('refuses a malformed id without a request', async () => {
+      const { studio, calls } = api(() => ok());
+
+      await expect(studio.updatePost('../x', { body: 'x' })).resolves.toEqual({ ok: false, reason: 'failed' });
+      expect(calls).toEqual([]);
+    });
+  });
+
+  describe('setPostTags', () => {
+    it('sends the whole list with PUT', async () => {
+      const { studio, sent } = bodies(() => ok());
+
+      await expect(studio.setPostTags(id, ['Go', 'Rust'])).resolves.toEqual({ ok: true, post });
+      expect(sent).toEqual([{ method: 'PUT', url: `http://api.test/studio/posts/${id}/tags`, body: { tags: ['Go', 'Rust'] } }]);
+    });
+
+    it('reports its 409 as a tag name taken, never as a slug', async () => {
+      await expect(api(() => problem(409)).studio.setPostTags(id, ['foo'])).resolves.toEqual({ ok: false, reason: 'tag-name-taken' });
+    });
+
+    it('maps tags.N and tags in a 400 to tags', async () => {
+      await expect(api(() => invalid(['tags.0', 'tags'])).studio.setPostTags(id, ['x'])).resolves.toEqual({
+        ok: false,
+        reason: 'invalid',
+        fields: ['tags'],
+      });
+    });
+
+    it('fails when the API never answers', async () => {
+      const hung = ((_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+        })) as typeof globalThis.fetch;
+
+      await expect(createStudioApi({ baseUrl, fetch: hung, timeoutMs: 50 }).setPostTags(id, [])).resolves.toEqual({ ok: false, reason: 'failed' });
+    });
   });
 });

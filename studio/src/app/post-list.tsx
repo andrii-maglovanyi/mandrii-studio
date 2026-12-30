@@ -24,7 +24,7 @@ import { TagLinks } from './tag-links.tsx';
 const statusWords = { draft: 'Draft', published: 'Published' } as const;
 
 /** The status in words, on a soft tint with a coloured dot: never colour alone. */
-function StatusBadge({ status }: Readonly<{ status: RowView['status'] }>) {
+export function StatusBadge({ status }: Readonly<{ status: RowView['status'] }>) {
   const tint = status === 'draft' ? 'bg-draft text-draft-foreground' : 'bg-published text-published-foreground';
   const dot = status === 'draft' ? 'bg-draft-dot' : 'bg-published-dot';
   return (
@@ -35,20 +35,26 @@ function StatusBadge({ status }: Readonly<{ status: RowView['status'] }>) {
   );
 }
 
-/** The title, or an untitled post's date in italics and muted, announced as untitled. */
+/**
+ * The title, or an untitled post's date in italics and muted, announced as untitled: a link
+ * to the post's editor, styled as text until hovered (add-studio-post-editor design.md §12).
+ * No prefetch: the editor reads the post on every visit, so prefetching would ask the API
+ * for every post in view.
+ */
 function TitleText({ row, className = '' }: Readonly<{ row: RowView; className?: string }>) {
+  const link = `rounded-sm no-underline decoration-from-font underline-offset-2 hover:underline ${className}`;
   if (row.untitled === null) {
     return (
-      <span className={`font-semibold ${className}`} title={row.title ?? undefined}>
+      <Link href={`/posts/${row.id}`} prefetch={false} className={`font-semibold text-foreground ${link}`} title={row.title ?? undefined}>
         {row.title}
-      </span>
+      </Link>
     );
   }
   return (
-    <span className={`font-semibold text-muted-foreground italic ${className}`}>
+    <Link href={`/posts/${row.id}`} prefetch={false} className={`font-semibold text-muted-foreground italic ${link}`}>
       <span className="sr-only">Untitled: </span>
       <time dateTime={row.untitled.iso}>{row.untitled.text}</time>
-    </span>
+    </Link>
   );
 }
 

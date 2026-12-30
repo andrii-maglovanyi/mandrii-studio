@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { parseTheme, themeCookieName } from '../theme/choice.ts';
 import { ThemeProvider } from '../theme/theme-provider.tsx';
 import './globals.css';
+import { NavigationGuardProvider } from './navigation-guard.tsx';
 import { Rail } from './rail.tsx';
 
 export const metadata: Metadata = {
@@ -20,10 +21,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <ThemeProvider initial={theme}>
           {/* The rail, then the page: each page brings its own <main> (design.md §7). */}
-          <div className="flex min-h-dvh">
-            <Rail />
-            <div className="flex min-w-0 flex-1">{children}</div>
-          </div>
+          <NavigationGuardProvider>
+            <div className="flex min-h-dvh">
+              <Rail />
+              <div className="flex min-w-0 flex-1">{children}</div>
+            </div>
+          </NavigationGuardProvider>
         </ThemeProvider>
       </body>
     </html>

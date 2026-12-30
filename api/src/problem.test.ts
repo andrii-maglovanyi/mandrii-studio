@@ -171,11 +171,25 @@ describe('requestId in problem bodies', () => {
 });
 
 describe('client error log lines', () => {
+  // specs/api-logging "Invalid body": only `body` is required, so {} has one invalid field.
+  it('count one invalid field for an empty object', async () => {
+    const { logger, lines } = captureLogs();
+    const app = buildApp({ logger, store: testStore() });
+
+    await app.inject({ method: 'POST', url: '/studio/posts', payload: {} });
+
+    const rejected = lines.filter((line) => line.msg === 'request rejected');
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toMatchObject({ level: 30, status: 400, path: '/studio/posts', invalidFields: 1 });
+    expect(JSON.stringify(lines)).not.toContain('    at ');
+  });
+
   it('are one short info line with status, path, code and the number of invalid fields', async () => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
 
-    await app.inject({ method: 'POST', url: '/studio/posts?x=1', payload: {} });
+    // A missing body and a bad slug: two invalid fields.
+    await app.inject({ method: 'POST', url: '/studio/posts?x=1', payload: { slug: 'Bad Slug' } });
 
     const rejected = lines.filter((line) => line.msg === 'request rejected');
     expect(rejected).toHaveLength(1);

@@ -40,7 +40,7 @@ A 400 response caused by invalid request input SHALL add an `errors` array to th
 
 #### Scenario: Several missing fields
 - **WHEN** a client sends `POST /studio/posts` with an empty JSON object
-- **THEN** the `errors` array holds one entry each for `slug` and `body`, and none for `title`, which may be left out
+- **THEN** the `errors` array holds one entry for `body`, and none for `title` or `slug`, which may be left out
 
 #### Scenario: Very long field name
 - **WHEN** a client sends `POST /studio/posts` with a valid post plus one unknown field whose name is 900 000 characters

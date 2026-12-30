@@ -26,7 +26,9 @@ test.describe('at 375 CSS pixels wide', () => {
       // A draft shows its update, a published post its publication, unlabelled.
       await expect(row).toContainText(status === 'Draft' ? 'Draft · Updated ' : 'Published · ');
       if (status === 'Published') await expect(row).not.toContainText('Updated');
-      await expect(row.getByRole('link')).toHaveCount(0);
+      // No tag links: the only link is the title, to the post's editor.
+      await expect(row.getByRole('link')).toHaveCount(1);
+      await expect(row.getByRole('link')).toHaveAttribute('href', `/posts/${post.id}`);
       const box = await row.boundingBox();
       expect(box?.width ?? Infinity, post.slug).toBeLessThanOrEqual(375);
     }

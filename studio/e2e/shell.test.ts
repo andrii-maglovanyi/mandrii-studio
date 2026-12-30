@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { failingCountsSearch } from './fixtures.ts';
+import { servers } from '../playwright.config.ts';
+import { failingCountsSearch, posts } from './fixtures.ts';
 import { countQueriesSince, listQueriesSince, recordedRequests } from './requests.ts';
 
 // The studio's shell (upgrade-studio-post-list design.md §7): the section rail from
@@ -118,6 +119,18 @@ test.describe('layout by width', () => {
     }
   });
 
+  test('in the editor the rail marks Posts as the current section, not the current page', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    for (const path of ['/posts/new', `${servers.actions}/posts/${posts.plans.id}`]) {
+      await page.goto(path);
+
+      const section = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
+      await expect(section, path).toHaveAttribute('aria-current', 'true');
+      // The current section's tile is the bright orange one.
+      await expect(section.locator('span').first(), path).toHaveCSS('background-color', 'rgb(234, 88, 12)');
+    }
+  });
+
   test('the 404 page has the rail with no section current', async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto('/nothing-here');
@@ -127,7 +140,7 @@ test.describe('layout by width', () => {
     await expect(rail.getByRole('link', { name: 'Posts' })).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('a phone has no section navigation, the heading at the top, and only the Theme button beside it', async ({ page }) => {
+  test('a phone has no section navigation, the heading at the top, and only New post and the Theme button beside it', async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto('/');
 
@@ -136,6 +149,6 @@ test.describe('layout by width', () => {
     expect((await heading.boundingBox())?.y ?? Infinity).toBeLessThan(40);
     const row = heading.locator('xpath=..');
     await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Theme: System');
-    await expect(row.getByRole('link')).toHaveCount(0);
+    await expect(row.getByRole('link').filter({ visible: true })).toHaveAccessibleName('New post');
   });
 });

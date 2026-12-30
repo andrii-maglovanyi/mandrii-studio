@@ -1,4 +1,5 @@
 import { type Kysely, type RawBuilder, type Selectable, sql, type Transaction } from 'kysely';
+import { dateSlug, slugify } from '@mandrii/slug';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
 import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostQuery, StudioPostSummary, TagRef } from './store.js';
 
@@ -102,6 +103,37 @@ function toSummary(row: Omit<Row, 'body'>): StudioPostSummary {
 function isSlugTaken(error: unknown): boolean {
   const { code, constraint } = error as { code?: unknown; constraint?: unknown };
   return code === '23505' && constraint === 'posts_slug_key';
+}
+
+/** Longest post slug (`posts_slug_format`). */
+const maxSlugLength = 100;
+/** Room kept for a number: "-" and up to four digits (add-studio-post-editor design.md §9). */
+const suffixRoom = 5;
+/** How often a create without a slug chooses again after losing a race for one. */
+const maxSlugAttempts = 5;
+
+/**
+ * The slug of a create without one (specs/posts "Generated slugs"): the title's, or the
+ * London date of the request when the title gives none, then the lowest free number
+ * among the slugs already taken. The base is cut before a number is added, so the
+ * result stays within 100 characters, and a hyphen the cut leaves is dropped.
+ */
+async function freeSlug(db: Kysely<Database>, title: string | null): Promise<string> {
+  const base = slugify(title ?? '') || dateSlug(new Date());
+  // A slug has single hyphens, so a cut leaves at most one at the end.
+  const head = base.slice(0, maxSlugLength - suffixRoom);
+  const cut = head.endsWith('-') ? head.slice(0, -1) : head;
+  // The base holds only a-z, 0-9 and hyphens, so LIKE has nothing to escape.
+  const rows = await db
+    .selectFrom('posts')
+    .select('slug')
+    .where((eb) => eb.or([eb('slug', '=', base), eb('slug', 'like', `${cut}-%`)]))
+    .execute();
+  const taken = new Set(rows.map((row) => row.slug));
+  if (!taken.has(base)) return base;
+  let number = 2;
+  while (taken.has(`${cut}-${String(number)}`)) number++;
+  return `${cut}-${String(number)}`;
 }
 
 type Locked<T> = { found: true; value: T } | { found: false };
@@ -311,16 +343,21 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
     },
 
     async create(input) {
-      try {
-        const row = await db
-          .insertInto('posts')
-          .values({ title: input.title, slug: input.slug, body: input.body })
-          .returning(selection)
-          .executeTakeFirstOrThrow();
-        return { ok: true, post: toPost(row) };
-      } catch (error) {
-        if (isSlugTaken(error)) return { ok: false, reason: 'slug_taken' };
-        throw error;
+      // A generated slug can be taken between choosing it and inserting it (another
+      // create chose it too): choose again. A sent slug is the client's, so it isn't.
+      const attempts = input.slug === undefined ? maxSlugAttempts : 1;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const row = await db
+            .insertInto('posts')
+            .values({ title: input.title, slug: input.slug ?? (await freeSlug(db, input.title)), body: input.body })
+            .returning(selection)
+            .executeTakeFirstOrThrow();
+          return { ok: true, post: toPost(row) };
+        } catch (error) {
+          if (!isSlugTaken(error)) throw error;
+          if (attempt >= attempts) return { ok: false, reason: 'slug_taken' };
+        }
       }
     },
 

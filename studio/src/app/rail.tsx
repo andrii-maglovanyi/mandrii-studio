@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
+import { GuardedLink } from './navigation-guard.tsx';
 import { usePathname } from 'next/navigation';
-import { sections } from './sections.ts';
+import { sectionCurrent, sections } from './sections.ts';
 import { ThemeMenu } from './theme-menu.tsx';
 
 /**
@@ -25,14 +25,16 @@ export function Rail() {
       </div>
       <nav aria-label="Studio">
         <ul className="flex flex-col gap-1.5" role="list">
-          {sections.map(({ href, label, icon: Icon }) => {
-            const current = pathname === href;
+          {sections.map((section) => {
+            const { href, label, icon: Icon } = section;
+            const marked = sectionCurrent(section, pathname);
+            const current = marked !== undefined;
             return (
               <li key={href}>
-                <Link
+                <GuardedLink
                   className={`flex w-15 flex-col items-center gap-1 rounded-tile py-1.5 text-xs font-semibold no-underline ${current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                   href={href}
-                  aria-current={current ? 'page' : undefined}
+                  aria-current={marked}
                 >
                   <span
                     className={`grid h-9 w-10 place-items-center rounded-tile ${current ? 'bg-accent-fill text-accent-fill-foreground' : ''}`}
@@ -40,7 +42,7 @@ export function Rail() {
                     <Icon className="size-5" aria-hidden />
                   </span>
                   {label}
-                </Link>
+                </GuardedLink>
               </li>
             );
           })}

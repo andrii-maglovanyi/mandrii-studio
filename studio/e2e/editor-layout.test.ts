@@ -1,0 +1,192 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
+import { posts } from './fixtures.ts';
+import { paintedRing } from './focus-ring.ts';
+
+// The editor's two layouts (specs/studio-editor "Editor on a laptop", "Editor on a phone",
+// add-studio-post-editor design.md §11): from 1024 px with a content area of at least
+// 52 rem, a header, the writing column and a details column; otherwise one column, with
+// a Details sheet.
+test.use({ baseURL: servers.actions });
+test.beforeEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__reset`);
+});
+
+const plans = `/posts/${posts.plans.id}`;
+
+function details(page: Page) {
+  return page.getByRole('complementary', { name: 'Post details' });
+}
+
+function header(page: Page) {
+  return page.locator('main header');
+}
+
+async function scrollsSideways(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+}
+
+for (const width of [1280, 1024]) {
+  test(`at ${String(width)} px the details column is right of the body, with the actions in the header`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(plans);
+
+    const column = details(page);
+    await expect(column).toBeVisible();
+    const columnBox = await column.boundingBox();
+    const bodyBox = await page.getByRole('textbox', { name: 'Body' }).boundingBox();
+    expect(columnBox!.x).toBeGreaterThanOrEqual(bodyBox!.x + bodyBox!.width);
+    await expect(column.getByText('Draft', { exact: true })).toBeVisible();
+    await expect(column.getByText('Created 20 Dec 2026, 09:00')).toBeVisible();
+    await expect(column.getByText(/^Updated /)).toBeVisible();
+    await expect(column.getByRole('textbox', { name: 'Slug' })).toHaveValue('plans');
+    await expect(column.getByRole('list', { name: 'Tags' })).toHaveText('Go');
+    await expect(header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(header(page).getByRole('button', { name: 'Publish', exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(header(page).getByRole('button', { name: 'Details' }).filter({ visible: true })).toHaveCount(0);
+    expect(await scrollsSideways(page)).toBe(false);
+  });
+}
+
+test('a published post shows its publication date and offers Unpublish', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/posts/${posts.hello.id}`);
+
+  await expect(details(page).getByText('Published', { exact: true })).toBeVisible();
+  await expect(details(page).getByText('Published 1 Dec 2026, 09:00')).toBeVisible();
+  await expect(header(page).getByRole('button', { name: 'Unpublish' }).filter({ visible: true })).toBeVisible();
+});
+
+test('at 1024 px with 200% text the editor is one column and does not scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto(plans);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  await expect(details(page)).toBeHidden();
+  await expect(header(page).getByRole('button', { name: 'Details' })).toBeVisible();
+  expect(await scrollsSideways(page)).toBe(false);
+});
+
+test('the details column\'s hairline runs to the bottom of the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(plans);
+
+  const box = await details(page).boundingBox();
+  expect(Math.round(box!.y + box!.height)).toBe(800);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('one column: the header shows Draft, Details and Save, and nothing scrolls sideways', async ({ page }) => {
+    await page.goto(plans);
+
+    await expect(details(page)).toBeHidden();
+    await expect(header(page).getByText('Draft', { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(header(page).getByRole('button', { name: 'Details' })).toBeVisible();
+    await expect(header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(header(page).getByRole('button', { name: 'Publish', exact: true }).filter({ visible: true })).toHaveCount(0);
+    expect(await scrollsSideways(page)).toBe(false);
+  });
+
+  test('the header controls are at least 44 by 44 px', async ({ page }) => {
+    await page.goto(plans);
+
+    for (const control of [
+      header(page).getByRole('link', { name: 'Posts' }),
+      header(page).getByRole('button', { name: 'Details' }),
+      header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }),
+    ]) {
+      const box = await control.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('Details opens a bottom sheet with the details and Publish, and Escape returns focus to Details', async ({ page }) => {
+    await page.goto(plans);
+    const button = header(page).getByRole('button', { name: 'Details' });
+
+    await button.click();
+    const sheet = page.getByRole('dialog', { name: 'Plans' });
+    await expect(sheet).toBeVisible();
+    // Focus goes to the sheet's title, not into the slug field, which would open the keyboard.
+    await expect(sheet.getByRole('heading', { name: 'Plans' })).toBeFocused();
+    await expect(sheet.getByText('Created 20 Dec 2026, 09:00')).toBeVisible();
+    await expect(sheet.getByRole('textbox', { name: 'Slug' })).toHaveValue('plans');
+    await expect(sheet.getByRole('list', { name: 'Tags' })).toHaveText('Go');
+    const publish = sheet.getByRole('button', { name: 'Publish' });
+    await expect(publish).toBeVisible();
+    expect((await publish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // It slides in from below: its bottom reaches the window's once it has settled.
+    await expect.poll(async () => { const box = await sheet.boundingBox(); return Math.round(box!.y + box!.height); }).toBe(760);
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test('the header stays at the top while a long body scrolls', async ({ page }) => {
+    await page.goto(plans);
+    await page.getByRole('textbox', { name: 'Body' }).fill('line\n'.repeat(200));
+
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+
+    const box = await header(page).boundingBox();
+    expect(box!.y).toBe(0);
+    await expect(header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true })).toBeInViewport();
+  });
+});
+
+test('focus on the Posts link and the title field paints a whole ring', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(plans);
+
+  for (const target of [header(page).getByRole('link', { name: 'Posts' }), page.getByRole('textbox', { name: 'Title' })]) {
+    await target.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(target).toBeFocused();
+    const sides = await paintedRing(page, target);
+    for (const [side, pixels] of Object.entries(sides)) expect(pixels, `${side} edge of the focus ring`).toBeGreaterThan(8);
+  }
+});
+
+test.describe('at 200% text (Impeccable audit, add-studio-post-editor 10.1)', () => {
+  async function large(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(plans);
+    await page.waitForLoadState('networkidle');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  }
+
+  test('at 375 px the header keeps Posts, Details and Save on screen, and nothing scrolls sideways', async ({ page }) => {
+    await large(page, 375);
+
+    for (const control of [
+      header(page).getByRole('link', { name: 'Posts' }),
+      header(page).getByRole('button', { name: 'Details' }),
+      header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }),
+    ]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    expect(await scrollsSideways(page)).toBe(false);
+  });
+
+  for (const width of [375, 1024]) {
+    test(`at ${String(width)} px the tool buttons share one row and the row stays under the header`, async ({ page }) => {
+      await large(page, width);
+      const bar = page.getByRole('toolbar', { name: 'Formatting' }).filter({ visible: true });
+
+      const tops = await bar.getByRole('button').evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+      await page.getByRole('textbox', { name: 'Body' }).fill('line\n'.repeat(200));
+      await page.mouse.wheel(0, 3000);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      const barBox = await bar.boundingBox();
+      const headerBox = await header(page).boundingBox();
+      expect(Math.round(barBox!.y)).toBe(Math.round(headerBox!.y + headerBox!.height));
+    });
+  }
+});

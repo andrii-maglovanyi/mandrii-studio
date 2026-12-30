@@ -43,3 +43,12 @@ test('a 200-character title is cut after two lines', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('each title links to its editor, an untitled post by its date', async ({ page }) => {
+  await page.goto('/?tag=untitled');
+  const list = page.getByRole('list', { name: 'Posts' });
+
+  await expect(list.getByRole('link', { name: 'Untitled: 27 December 2026' })).toHaveAttribute('href', `/posts/${posts.untitledDraft.id}`);
+  await page.goto('/');
+  await expect(list.getByRole('link', { name: 'Plans', exact: true })).toHaveAttribute('href', `/posts/${posts.plans.id}`);
+});

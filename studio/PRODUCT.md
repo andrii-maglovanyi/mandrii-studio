@@ -28,8 +28,8 @@ A private working tool, not a product anyone else compares. It is judged by spee
 
 ## Capabilities and Constraints
 
-- Today: the post list, with search, counts per status, filters by status and tag, sorting by title or by date, paging, and publishing, unpublishing and deleting from the list. A Theme menu (System, Light or Dark) at the rail's foot, or beside the page title below 1024 px.
-- Planned: the post editor and "New post", owner login, post statistics, and more sections (contact messages, meetups, videos and shorts, texts, links with QR codes) in the section rail.
+- Today: the post list, with search, counts per status, filters by status and tag, sorting by title or by date, paging, and publishing, unpublishing and deleting from the list. The post editor, opened from "New post" or a post's title: title, Markdown body with a formatting toolbar and a preview as on the site, slug, up to 5 tags, explicit Save, and Publish or Unpublish. A Theme menu (System, Light or Dark) at the rail's foot, or beside the page title below 1024 px.
+- Planned: owner login, post statistics, and more sections (contact messages, meetups, videos and shorts, texts, links with QR codes) in the section rail.
 - Works on phone and laptop widths.
 - English only for the interface.
 - No brand work: system fonts. The look is light and spacious: slate neutrals, hairlines instead of frames, and one orange accent for what is current, in light and dark (upgrade-studio-post-list design.md §7).

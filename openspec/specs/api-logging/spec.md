@@ -107,7 +107,7 @@ A 4xx caused by the request, including an unknown route and a malformed URL, SHA
 
 #### Scenario: Invalid body
 - **WHEN** a client sends `POST /studio/posts` with an empty JSON object
-- **THEN** one info-level line holds status 400, path `/studio/posts` and 3 invalid fields
+- **THEN** one info-level line holds status 400, path `/studio/posts` and 1 invalid field (`body`; `title` and `slug` may be left out)
 - **AND** no log line holds a stack trace
 
 #### Scenario: Missing post and taken slug

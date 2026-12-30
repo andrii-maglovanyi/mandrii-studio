@@ -236,7 +236,6 @@ components:
     NewPost:
       type: object
       required:
-        - slug
         - body
       properties:
         title:
@@ -250,6 +249,10 @@ components:
           minLength: 1
           maxLength: 100
           pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: Left out, the API makes it from the title, or from the London date
+            of the request (`30-december-2026`) when the title gives none,
+            adding `-2`, `-3`, … when it is taken. A sent slug gets 409 when
+            taken.
         body:
           type: string
           maxLength: 100000
@@ -646,7 +649,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Another post already uses the slug.
+          description: Another post already uses the sent slug, or, without one, no free
+            slug was found after five tries.
           content:
             application/problem+json:
               schema:

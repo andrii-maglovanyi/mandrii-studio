@@ -6,6 +6,8 @@ import { studioApi } from '../api/posts.ts';
 import { listHref, readListQuery, type ListQuery, type SearchParams } from '../list/query.ts';
 import { headerViews, rowView, sortChoiceViews } from '../list/rows.ts';
 import { Message } from './message.tsx';
+import { RememberListAddress } from './list-address.tsx';
+import { NewPostButton } from './new-post-button.tsx';
 import { PageMain, PageTitle } from './page-title.tsx';
 import { PostList } from './post-list.tsx';
 import { SearchField } from './search-field.tsx';
@@ -30,7 +32,7 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
   if (read.kind === 'invalid') {
     return (
       <PageMain>
-        <PageTitle>Posts</PageTitle>
+        <PageTitle action={<NewPostButton />}>Posts</PageTitle>
         <Message>
           This link isn&apos;t valid. <Link href="/">Show all posts</Link>
         </Message>
@@ -47,9 +49,10 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
 
   return (
     <>
+      <RememberListAddress />
       <StatusPanel query={query} counts={counts} />
       <PageMain>
-      <PageTitle>Posts</PageTitle>
+      <PageTitle action={<NewPostButton />}>Posts</PageTitle>
       <StatusTabs query={query} counts={counts} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
         {/* Wraps rather than overflowing at larger text: the sort button goes under the search (design.md §5).

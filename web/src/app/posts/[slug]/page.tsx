@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { postsApi } from '../../../api/posts';
 import { formatDate } from '../../../format/date';
-import { PostBody } from '../../../markdown/post-body';
+import { PostBody } from '@mandrii/post-markdown';
 
 interface PostPageProps {
   params: Promise<{ slug: string }>;

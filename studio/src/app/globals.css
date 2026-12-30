@@ -173,6 +173,32 @@
     text-underline-offset: 0.15em;
   }
 
+  /* The editor's preview shows a post as the site does, and the site has no reset: inside
+     it, every element goes back to the browser's own styles. revert-layer in this layer,
+     the one Preflight is in, rolls back past all of it; utilities still apply. Colours
+     come from the theme, so the preview is readable in dark too (add-studio-post-editor
+     design.md §6). Before :focus-visible, so links in it keep the focus ring. */
+  .post-preview * {
+    all: revert-layer;
+  }
+
+  .post-preview a {
+    color: var(--color-primary);
+  }
+
+  /* Long content stays inside the column: a long word or address wraps, and a code block
+     scrolls on its own (second code review). The site has the same gap (docs/backlog.md). */
+  .post-preview {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .post-preview pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;

@@ -19,7 +19,17 @@ const Body = Type.String({ maxLength: 100_000, pattern: noNul });
 
 /** POST /posts body. Unknown fields are rejected, not stripped (design.md §2). */
 export const NewPostBody = Type.Object(
-  { title: Type.Optional(Title), slug: Slug, body: Body },
+  {
+    title: Type.Optional(Title),
+    slug: Type.Optional(
+      Type.String({
+        ...slugRule,
+        description:
+          'Left out, the API makes it from the title, or from the London date of the request (`30-december-2026`) when the title gives none, adding `-2`, `-3`, … when it is taken. A sent slug gets 409 when taken.',
+      }),
+    ),
+    body: Body,
+  },
   { additionalProperties: false },
 );
 
@@ -36,7 +46,7 @@ export const TagsBody = Type.Object(
 );
 
 /** PATCH /posts/{id} body: any non-empty subset of the create fields. */
-export const PostChangesBody = Type.Partial(NewPostBody, {
+export const PostChangesBody = Type.Partial(Type.Object({ title: Title, slug: Slug, body: Body }), {
   // An empty change is almost certainly a client bug.
   minProperties: 1,
   additionalProperties: false,

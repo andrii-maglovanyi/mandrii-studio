@@ -25,7 +25,8 @@ test('drafts and published posts are listed in the API’s order, with status, t
 
   const hello = rows.nth(1);
   await expect(hello).toContainText('Published');
-  await expect(hello.getByRole('link')).toHaveText(['Go', 'Notes']);
+  // The title links to the editor, then the tag links.
+  await expect(hello.getByRole('link')).toHaveText(['Hello', 'Go', 'Notes']);
   // One date per row: a published post's publication.
   await expect(hello.locator('time')).toHaveCount(1);
   await expect(hello.locator('time')).toHaveAttribute('datetime', posts.hello.publishedAt);

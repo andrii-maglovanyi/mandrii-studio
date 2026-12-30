@@ -285,14 +285,18 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
             ...json('The new draft.', PostResponse),
             headers: { Location: { type: 'string', description: 'The path of the new post, `/studio/posts/{id}`.' } },
           },
-          ...errors({ ...bodyErrors, 409: 'Another post already uses the slug.' }),
+          ...errors({ ...bodyErrors, 409: 'Another post already uses the sent slug, or, without one, no free slug was found after five tries.' }),
         },
       },
     },
     async (request, reply) => {
       // Leaving the title out creates an untitled post, the same as null.
       const result = await store.create({ ...request.body, title: request.body.title ?? null });
-      if (!result.ok) return slugTaken(reply, request.body.slug);
+      if (!result.ok) {
+        // Without a sent slug the store chose one and lost every race for it (specs/posts "No free slug found").
+        if (request.body.slug === undefined) return sendRejectedProblem(reply, 409, "Couldn't choose a free slug for the post. Try again.");
+        return slugTaken(reply, request.body.slug);
+      }
       return reply.code(201).header('location', `/studio/posts/${result.post.id}`).send(result.post);
     },
   );
