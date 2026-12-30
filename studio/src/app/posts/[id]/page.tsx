@@ -27,5 +27,5 @@ export async function generateMetadata({ params }: Readonly<EditPostPageProps>):
 export default async function EditPostPage({ params }: Readonly<EditPostPageProps>) {
   const result = await loadPost((await params).id);
   if (result.kind === 'not-found') notFound();
-  return <Editor post={result.post} />;
+  return <Editor post={result.post} now={new Date().toISOString()} />;
 }

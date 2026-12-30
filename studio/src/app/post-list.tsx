@@ -24,7 +24,7 @@ import { TagLinks } from './tag-links.tsx';
 const statusWords = { draft: 'Draft', published: 'Published' } as const;
 
 /** The status in words, on a soft tint with a coloured dot: never colour alone. */
-function StatusBadge({ status }: Readonly<{ status: RowView['status'] }>) {
+export function StatusBadge({ status }: Readonly<{ status: RowView['status'] }>) {
   const tint = status === 'draft' ? 'bg-draft text-draft-foreground' : 'bg-published text-published-foreground';
   const dot = status === 'draft' ? 'bg-draft-dot' : 'bg-published-dot';
   return (

@@ -1,0 +1,64 @@
+import type { Post } from '@mandrii/api-client';
+import { useId } from 'react';
+import { StatusBadge } from '../app/post-list.tsx';
+import { formatDateTime, formatRelative } from '../format/date.ts';
+
+export interface DetailsProps {
+  /** The saved post, or null for a post not saved yet. */
+  post: Post | null;
+  /** The time relative dates are counted from. */
+  now: Date;
+  slug: string;
+  onSlugChange: (slug: string) => void;
+  tags: readonly string[];
+}
+
+const sectionLabel = 'mb-2 text-meta font-medium text-muted-foreground';
+const field =
+  'h-9.5 w-full min-w-0 rounded-tile border border-border bg-transparent px-3 text-sm read-only:bg-muted read-only:text-muted-foreground';
+
+/**
+ * The post's details (add-studio-post-editor design.md §11): status and dates, slug and
+ * tags. The laptop's details column and the phone's Details sheet both show it.
+ */
+export function PostDetails({ post, now, slug, onSlugChange, tags }: Readonly<DetailsProps>) {
+  const slugId = useId();
+  const status = post?.status ?? 'draft';
+  return (
+    <div className="flex flex-col gap-6">
+      <section>
+        <h2 className={sectionLabel}>Status</h2>
+        <StatusBadge status={status} />
+        <div className="mt-2 grid gap-0.5 text-meta text-muted-foreground">
+          {post === null ? (
+            <p>Not saved yet</p>
+          ) : (
+            <>
+              {post.status === 'published' && post.publishedAt !== null && <p>Published {formatDateTime(post.publishedAt)}</p>}
+              <p>
+                Updated <time dateTime={post.updatedAt} title={formatDateTime(post.updatedAt)}>{formatRelative(post.updatedAt, now)}</time>
+              </p>
+              <p>Created {formatDateTime(post.createdAt)}</p>
+            </>
+          )}
+        </div>
+      </section>
+      <section>
+        <h2 className={sectionLabel}>
+          <label htmlFor={slugId}>Slug</label>
+        </h2>
+        <input id={slugId} className={field} value={slug} onChange={(event) => onSlugChange(event.target.value)} spellCheck={false} autoCapitalize="none" />
+      </section>
+      <section>
+        <h2 className={sectionLabel}>Tags</h2>
+        <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+          {tags.map((name) => (
+            <li key={name} className="inline-flex h-7 items-center rounded-full bg-muted px-2.5 text-meta font-medium">
+              {name}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
