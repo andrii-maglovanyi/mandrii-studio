@@ -53,9 +53,9 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
       <StatusTabs query={query} counts={counts} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
         {/* Wraps rather than overflowing at larger text: the sort button goes under the search (design.md §5).
-            A row of its own on a phone, so the tag chip goes below; on a laptop it fills the row up to
-            the chip, at least 44 rem, unless that is wider than the row (add-studio-date-column). */}
-        <div className="flex max-w-full min-w-0 basis-full flex-wrap gap-2 lg:min-w-[min(44rem,100%)] lg:flex-1 lg:basis-0">
+            A row of its own on a phone, so the tag chip goes below; on a laptop it fills the row and
+            gives way to the chip (add-studio-date-column design.md §9). */}
+        <div className="flex max-w-full min-w-0 basis-full flex-wrap gap-2 lg:flex-1 lg:basis-0">
           <SearchField query={query} />
           <SortSheet choices={sortChoiceViews(query)} />
         </div>
@@ -116,11 +116,15 @@ function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPo
 function TagChip({ query, tag }: Readonly<{ query: ListQuery; tag: string }>) {
   return (
     <span
-      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-meta lg:h-9.5 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5 lg:text-control lg:pointer-coarse:h-11"
+      className="inline-flex h-9 max-w-full min-w-0 shrink-0 items-center gap-1 rounded-full bg-muted pl-3 text-meta lg:h-9.5 lg:max-w-64 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5 lg:text-control lg:pointer-coarse:h-11"
       role="group"
       aria-label="Tag filter"
     >
-      Tag: <b>{tag}</b>
+      {/* A long slug is cut with an ellipsis; its text and title keep all of it. */}
+      <span className="shrink-0">Tag:</span>
+      <b className="min-w-0 truncate" title={tag}>
+        {tag}
+      </b>
       {/* 44 by 44 px to tap, around a small cross; on a laptop too with a touch screen. */}
       <Link
         className="-my-1 grid size-11 place-items-center text-muted-foreground hover:text-foreground lg:size-8 lg:pointer-coarse:size-11"

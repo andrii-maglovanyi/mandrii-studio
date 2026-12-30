@@ -48,10 +48,33 @@ for (const width of [1024, 1280]) {
       const chip = await box(tagChip(page));
       const row = await box(toolbar(page));
 
-      expect(field.right - field.left).toBeGreaterThanOrEqual(704);
       expect(chip.left - field.right).toBeGreaterThanOrEqual(0);
       expect(chip.left - field.right).toBeLessThanOrEqual(16);
       expect(Math.abs(row.right - chip.right)).toBeLessThanOrEqual(1);
+    });
+  });
+}
+
+// 35 characters: wider than the room a 44 rem field would leave (code review, Important 3).
+const longTag = 'machine-learning-and-ukrainian-food';
+
+for (const width of [1024, 1280]) {
+  test.describe(`${String(width)} px wide with a long tag`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('the chip stays on the search row, at most 16 rem, its slug cut and whole on hover', async ({ page }) => {
+      await page.goto(`/?tag=${longTag}`);
+      const field = await box(searchField(page));
+      const chip = await box(tagChip(page));
+      const row = await box(toolbar(page));
+
+      expect(Math.abs(chip.top - field.top)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(row.right - chip.right)).toBeLessThanOrEqual(1);
+      expect(chip.right - chip.left).toBeLessThanOrEqual(256);
+      const slug = tagChip(page).getByText(longTag, { exact: true });
+      await expect(slug).toHaveAttribute('title', longTag);
+      await expect(slug).toHaveCSS('text-overflow', 'ellipsis');
+      expect(await slug.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     });
   });
 }

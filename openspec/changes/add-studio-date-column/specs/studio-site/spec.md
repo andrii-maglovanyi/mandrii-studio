@@ -74,15 +74,19 @@ A published post's date SHALL be its publication date, shown with no label, also
 - **THEN** no header or label names a creation date, and neither the row nor its sheet shows 1 Dec 2026
 
 ### Requirement: The toolbar and phone rows line up
-On a laptop the search field SHALL fill the toolbar row, at least 44 rem wide at default text, with the tag chip, when shown, at the row's end at the field's height and text size. On a phone the search field and sort button SHALL share a row, with the tag chip on a row of its own below them. In a phone row the status word and the date SHALL share one text baseline.
+On a laptop the search field SHALL fill the toolbar row: without a tag filter it SHALL be at least 44 rem wide at default text; with one, it SHALL give way to the tag chip, which sits at the row's end at the field's height and text size, at most 16 rem wide, cutting a long slug with an ellipsis. On a phone the search field and sort button SHALL share a row, with the tag chip on a row of its own below them. In a phone row the status word and the date SHALL share one text baseline.
 
 #### Scenario: Wide search on a laptop
-- **WHEN** the table is shown 1024 or 1280 CSS pixels wide at default text, with and without a tag filter
-- **THEN** the search field is at least 704 CSS pixels wide and ends where the toolbar row ends, or where the tag chip begins
+- **WHEN** the table is shown 1024 or 1280 CSS pixels wide at default text, without a tag filter
+- **THEN** the search field is at least 704 CSS pixels wide and ends where the toolbar row ends
 
 #### Scenario: Tag chip beside the search on a laptop
-- **WHEN** the list has a tag filter and is shown 1280 CSS pixels wide
-- **THEN** the tag chip has the search field's top, bottom and text size
+- **WHEN** the list has a tag filter and is shown 1024 or 1280 CSS pixels wide
+- **THEN** the search field runs up to the tag chip, which ends where the row ends and has the field's top, bottom and text size
+
+#### Scenario: Long tag on a laptop
+- **WHEN** the list is filtered by a 35-character tag slug and is shown 1024 or 1280 CSS pixels wide
+- **THEN** the tag chip stays on the search field's row, is at most 256 CSS pixels wide, shows the slug cut with an ellipsis, and has the whole slug in its accessible text and on hover
 
 #### Scenario: Tag chip on its own row on a phone
 - **WHEN** the list has a tag filter and is shown 375 CSS pixels wide

@@ -93,6 +93,15 @@ Alternative: two lines in a narrower column ("Updated" above the date). Rejected
 
 `focusIsFree` in `post-list.tsx` already leaves focus where the owner moved it while an action waited, and `publish.test.ts` ("a result that arrives while another dialog is open leaves focus in that dialog") already tests it. The spec gains one sentence and the scenario that test checks; no code changes. Under TDD this needs no red run, because no production code changes; the plan proves the existing test can fail by removing the `focusIsFree` check, rebuilding and watching it go red.
 
+### 9. The toolbar lines up (added at the owner's request during apply)
+
+After seeing the evidence screenshots, the owner asked for three fixes and a wider search ("at least twice wider on desktop"). Mockups: `mockups/now-*.png` before, `mockups/fix-*.png` after.
+
+- **The laptop search fills the toolbar row** instead of a fixed 22 rem: at least 44 rem without a tag filter (730 px at 1280, 714 at 1024). With a tag the field gives way to the chip rather than the chip wrapping, the owner's choice after the code review found a 704 px minimum pushed any slug longer than about 10 characters onto its own row. The chip doesn't shrink, is at most 16 rem wide, and cuts a long slug with an ellipsis, keeping the whole slug in its text and `title`.
+- **The laptop chip takes the search field's 38 px height and 15 px text** (`text-control`), so the two read on one line; it was 32 px at 13 px, about 3 px off.
+- **On a phone the chip has a row of its own.** Search and sort share the first row; before, the chip sat beside the search and pushed the sort button down.
+- **A phone row's status sits on the text baseline.** The status was an `items-center` flex box whose first item is the dot, so its text sat 1.5 px below the date. It is now `items-baseline`, with the dot `self-center`.
+
 ## Risks / Trade-offs
 
 - [A font wider than the measured one cuts `Updated 59 minutes ago`] → The owner uses one Mac; an e2e test checks the longest date is not cut at the narrowest table ("Longest date fits"), so a change in font or size shows up.

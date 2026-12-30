@@ -37,6 +37,8 @@ Mockups: `mockups/now-*.png` (before) and `mockups/fix-*.png` (after, with the s
 
 - [x] 6.1 Start with a new `studio/e2e/alignment.test.ts` for "The toolbar and phone rows line up": search width and end at 1024 and 1280 px with and without a tag; the chip's top, bottom and text size against the search at 1280 px; search and sort on one row with the chip below on a phone; a phone row's status and date on one baseline. Rebuild, run red, then change `page.tsx` (toolbar wrapper and `TagChip`), `search-field.tsx` (the form's laptop width) and `PhoneStatus` in `post-list.tsx` (baseline alignment, dot centred). Mutation: put back `items-center` on the phone status, rebuild, watch the baseline case go red; put back `lg:h-8`, watch the chip case go red.
 
+- [x] 6.2 Long tags on a laptop (code review, Important 3). Start with `alignment.test.ts` cases at 1024 and 1280 px for a 35-character tag: the chip stays on the search field's row, ends at the row's end, is at most 256 px wide, its slug is cut with an ellipsis and its `title` is the whole slug; and the short-tag case no longer asks for 704 px. Rebuild, run red, then drop the 44 rem minimum from the toolbar wrapper in `page.tsx` and give `TagChip` `shrink-0`, a 16 rem maximum and a truncated slug. Mutation: remove the chip's maximum width, rebuild, watch the long-tag case go red. Also extend the task 5.3 stale-wording grep to `openspec/specs/` and run it again.
+
 ## Workflow follow-up
 
 - `requesting-code-review` over the change's commits, specs included.
