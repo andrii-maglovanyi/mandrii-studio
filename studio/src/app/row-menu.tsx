@@ -72,7 +72,6 @@ export function RowMenu({ row, actions }: Readonly<{ row: RowView; actions: RowA
   );
 }
 
-
 const sheetAction = 'flex min-h-13 w-full cursor-pointer items-center gap-3 border-t border-border text-left font-semibold';
 
 /**

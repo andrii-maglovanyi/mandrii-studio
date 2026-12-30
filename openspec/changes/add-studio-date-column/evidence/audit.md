@@ -11,4 +11,4 @@ Scope: `/` after the change, at 1280, 1024 and 375 px, light and dark, and 200% 
 | 5 | Implementation integrity | 4 | Detector: 0 findings on the changed UI files (`post-list.tsx`, `row-menu.tsx`, `sort-sheet.tsx`, `search-field.tsx`) and on 9 rendered scans (1280x800, 1024x768, 390x844; `?tag=recent`, `?tag=untitled`, `?tag=rows`). |
 | | **Total** | **20/20** | Excellent |
 
-P0 0, P1 0, P2 0, P3 0 from the audit itself. The usability review's findings are triaged in `usability.md`; two P3s went to `docs/backlog.md`.
+P0 0, P1 0, P2 0, P3 0 from the audit itself. The usability review's findings are triaged in `usability.md`; one P3 went to `docs/backlog.md` (the chip one was fixed in task 6.1). After task 6.1 the screenshots were retaken and the detector run on the changed files again: 0 findings.

@@ -132,7 +132,7 @@ curl -s 'http://127.0.0.1:3000/posts?limit=2&cursor=eyJzIjoicG9zdHMiLC...'
 - A studio cursor can be up to 2,048 characters, because a title sort's cursor carries the title. Public list cursors stay within 400.
 - A cursor works only with the same `status`, `tag`, `q`, `sort` and `order` it came from (leaving a parameter out and sending its default are the same; `q` must be the exact same text, so `q=Sea` and `q=sea` don't share cursors). Anything else gets 400 naming `cursor`.
 - A bad value, a parameter sent twice or an unknown parameter gets 400 naming it.
-- A post that exists for the whole walk and isn't changed (tags included), deleted, published or unpublished shows up exactly once. Editing a draft, or unpublishing a post, moves it to the top of the default order; editing a published post doesn't, since it goes by its publication.
+- A post that exists for the whole walk and isn't changed (tags included), deleted, published or unpublished shows up exactly once. Editing a draft, or unpublishing a post, moves it to the top of the default order; editing a published post doesn't, since it goes by its publication, and publishing a draft again keeps its first publication date, so it goes back to that place.
 
 Search with `q`:
 

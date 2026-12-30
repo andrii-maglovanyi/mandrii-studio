@@ -257,8 +257,9 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
       if (words !== undefined) select = select.where(matchesWords(words));
-      // Only published_at can be null. Its posts never published come after the
-      // dated ones in both orders, so the cursor condition has two cases.
+      // Only publishedAt and title sorts can meet null (a post never published, an
+      // untitled one); those come after the others in both orders, so the cursor
+      // condition has two cases. The date sort's value is never null.
       const ref = sortExpression(sort);
       // Untitled posts, like posts never published, come last in both orders.
       const nullable = sort === 'publishedAt' || sort === 'title';
