@@ -83,10 +83,20 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - The table, header hairline and hovered row (`1280-*.png`, `1024-*.png`), the phone rows (`375-*.png`) and the 200% text layouts (`1024-light-200.png`, `375-light-200.png`) match `mockups/`.
   - The real list has only two drafts, so published badges and dates show only in the recording.
   - `1280-light-dialog.png`: Cancel is focused but shows no ring when the dialog was opened with the pointer (the ring is `:focus-visible`, so it shows from the keyboard); the mockup drew it. Expected browser behaviour, no change.
-  - `publish-toast.webm` (frames in `publish-toast-frames.png`): menu, confirmation, toast, pointer on the toast for 7 s, toast still there, pointer away, toast gone. Recorded against the e2e fake API (the actions server on port 3203), not the real API: publishing a real post would set its first publication date for good.
+  - `publish-toast.webm` (frames, one a second, in `publish-toast-frames.png`), re-recorded after the code review with a drawn pointer and a seconds counter, as video shows no pointer: menu, confirmation, the toast for 1.5 s, the pointer on it for 7 s with the toast still there, then the pointer away and the toast gone about 3.5 s later, the time it had left. Recorded against the e2e fake API (the actions server on port 3203), not the real API: publishing a real post would set its first publication date for good.
 - [x] 7.3 Impeccable `audit` (with the detector, `impeccable detect --json --changed` from `studio/`) on the list page. Fix P0 and P1 findings in this change, test first, and add P2 and P3 to `docs/backlog.md`. Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate polish-studio-list --strict`, and record the output.
 
   Done on 2026-12-30: 18/20 (15/20 before), P0 0, P1 0, P2 0, P3 2 (both in `docs/backlog.md`). The detector found 0 issues on the changed source files and on 9 rendered scans (1280, 1024 and 375 px; `/`, `?tag=rows`, `?tag=long`). Report: `studio/.impeccable/audit/2026-12-30T08-12-41Z__studio.md` (git-ignored). Checks: `npm run lint` clean, `npm run typecheck` clean, `openspec validate polish-studio-list --strict` valid, `openspec validate --specs --strict` 19 passed, `npm test` exit 0 (API 39 files with 886 tests; web 43 unit and 48 e2e; studio 126 unit and 265 e2e).
+
+## Code review fixes (2026-12-30)
+
+Each started red and has a rebuilt mutation that turns it red again (commits 006ca7b, bd43981).
+
+- The status tabs' scrolling row clipped the focus outline; it is now drawn inside each tab. F6 focused the toasts with no outline; the viewport now shows the ring. `e2e/focus.test.ts` reads the ring's pixels on all four sides (`e2e/focus-ring.ts`), with the rail's Posts link as the check that sees an unclipped ring.
+- A result no longer takes focus from a control the owner moved to while the action waited, such as another row's dialog: it moves focus only while focus is still on the acting row's button, its closing dialog, nowhere, or the heading.
+- The timing tests stop the page clock 1 s ahead of its reading (a stop in the past fails) and count from the toast's appearance, recorded in the page, so they check 4.9 s and 5 s exactly, as the spec says; 15 repeats pass. The pause tests pause halfway, so a timer that restarts from zero fails them (mutation in Base UI's `store.js` and `store.mjs`). Mutations: 4.85 s and 5.15 s timeouts.
+- Phone confirmation tests: Cancel focused and nothing sent, and Cancel or Escape return focus to the compact row's button.
+- The success test also checks the success is not in Base UI's urgent alert region. "No longer exists" has a neutral icon. `min-w-64` was dropped: a fixed table ignores it, and the 47.5 rem threshold is what keeps Title wide (said in a comment).
 
 ## Workflow follow-up
 
