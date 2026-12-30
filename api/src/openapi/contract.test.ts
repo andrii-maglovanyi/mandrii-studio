@@ -167,7 +167,7 @@ describe('named components', () => {
     expect(described.status).toContain('Default: every status');
     expect(described.tag).toContain('Default: any tags');
     expect(described.q).toContain('Default: no search');
-    expect(described.sort).toContain('Default updatedAt');
+    expect(described.sort).toContain('Default date');
     expect(described.order).toContain('Default desc');
   });
 

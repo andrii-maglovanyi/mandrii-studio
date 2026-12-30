@@ -18,7 +18,8 @@ const requests: RecordedRequest[] = [];
 
 const allowed: Record<string, (value: string) => boolean> = {
   status: (value) => value === 'draft' || value === 'published',
-  sort: (value) => value === 'updatedAt' || value === 'createdAt' || value === 'publishedAt' || value === 'title',
+  // The contract also allows updatedAt, createdAt and publishedAt; the studio never sends them.
+  sort: (value) => value === 'date' || value === 'title',
   order: (value) => value === 'desc' || value === 'asc',
   tag: (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 100,
   // The contract's pattern: not blank, no NUL, at most 100 characters.

@@ -1,6 +1,6 @@
 import { type Kysely, type RawBuilder, type Selectable, sql, type Transaction } from 'kysely';
 import type { Database, PostStatus, PostsTable } from '../db/types.js';
-import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostSummary, TagRef } from './store.js';
+import type { Page, PageRequest, Post, PostStore, PublishedPost, PublishedPostSummary, StudioPostQuery, StudioPostSummary, TagRef } from './store.js';
 
 // Ids are UUIDs, and the API only hands out the lowercase form. Anything else
 // can't be a post, so it's "not found" without a query: Postgres would reject
@@ -27,8 +27,26 @@ const summaryColumns = columns.filter((column): column is Exclude<typeof column,
  * The studio list's sort columns and directions (design.md §3). Only these
  * fixed keys reach the SQL: the request's text never does.
  */
-const studioSortColumns = { updatedAt: 'updated_at', createdAt: 'created_at', publishedAt: 'published_at', title: 'title' } as const;
+const studioSortColumns: Record<Exclude<StudioPostQuery['sort'], 'date'>, string> = {
+  updatedAt: 'updated_at',
+  createdAt: 'created_at',
+  publishedAt: 'published_at',
+  title: 'title',
+};
 const studioOrders = { desc: { direction: 'desc', after: '<' }, asc: { direction: 'asc', after: '>' } } as const;
+
+/**
+ * The date the studio shows for a post (add-studio-date-column design.md §2): a
+ * published post's publication, a draft's last update. It tests the status, not
+ * whether published_at is set: an unpublished draft keeps its published_at. Never
+ * null, as a published post always has a published_at (posts_published_has_date).
+ */
+const studioDate = sql<Date>`CASE WHEN posts.status = 'published' THEN posts.published_at ELSE posts.updated_at END`;
+
+/** The SQL a sort orders by: a column, or for `date` the studio date. */
+function sortExpression(sort: StudioPostQuery['sort']) {
+  return sort === 'date' ? studioDate : sql.ref(`posts.${studioSortColumns[sort]}`);
+}
 
 /**
  * Titles sort in Ukrainian alphabetical order (design.md §2): Cyrillic before
@@ -41,9 +59,9 @@ const titleCollation = sql.raw('"uk-x-icu"');
  * The sort value for the cursor: the title itself, or a time as text with all
  * six fractional digits.
  */
-function sortValueText(column: string) {
-  const ref = sql.ref(`posts.${column}`);
-  if (column === 'title') return sql<string | null>`${ref}`.as('sort_value');
+function sortValueText(sort: StudioPostQuery['sort']) {
+  const ref = sortExpression(sort);
+  if (sort === 'title') return sql<string | null>`${ref}`.as('sort_value');
   // Null for a post never published, when sorting by published_at.
   return sql<string | null>`to_char(${ref} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('sort_value');
 }
@@ -232,26 +250,25 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
       // No body: up to 100 000 characters per post that the list doesn't show.
       // id breaks ties, so every post has one place in the order. One row more
       // than the page says whether a next page exists (design.md §3).
-      const column = studioSortColumns[query.sort];
-      const columnPath = `posts.${column}`;
+      const { sort } = query;
       const { direction, after: comparison } = studioOrders[query.order];
-      let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText(column)]);
+      let select = db.selectFrom('posts').select([...summaryColumns, tagsColumn, sortValueText(sort)]);
       const { after, status, tag, words } = query;
       if (status !== undefined) select = select.where('posts.status', '=', status);
       if (tag !== undefined) select = select.where('posts.id', 'in', postIdsWithTag(db, tag));
       if (words !== undefined) select = select.where(matchesWords(words));
       // Only published_at can be null. Its posts never published come after the
       // dated ones in both orders, so the cursor condition has two cases.
-      const ref = sql.ref(columnPath);
+      const ref = sortExpression(sort);
       // Untitled posts, like posts never published, come last in both orders.
-      const nullable = column === 'published_at' || column === 'title';
-      const orderValue = column === 'title' ? sql`${ref} COLLATE ${titleCollation}` : ref;
+      const nullable = sort === 'publishedAt' || sort === 'title';
+      const orderValue = sort === 'title' ? sql`${ref} COLLATE ${titleCollation}` : ref;
       const cmp = sql.raw(comparison);
       if (after?.value != null) {
         // A title compares in the same collation it sorts in, on both sides, or the
         // cursor would skip or repeat posts where the orders differ (design.md §2).
         const afterValue =
-          column === 'title' ? sql`${after.value}::text COLLATE ${titleCollation}` : sql`${after.value}::timestamptz`;
+          sort === 'title' ? sql`${after.value}::text COLLATE ${titleCollation}` : sql`${after.value}::timestamptz`;
         const afterDated = sql<boolean>`(${orderValue}, posts.id) ${cmp} (${afterValue}, ${after.id}::uuid)`;
         select = select.where(nullable ? sql<boolean>`(${ref} IS NULL OR ${afterDated})` : afterDated);
       } else if (after) {

@@ -31,7 +31,7 @@ test.describe('on a touch screen 1280 px wide', () => {
     await expect(statusLinks).toHaveCount(3);
     for (const link of await statusLinks.all()) expect((await box(link)).height).toBeGreaterThanOrEqual(44);
     expect((await box(search)).height).toBeGreaterThanOrEqual(44);
-    await expect(sortLinks).toHaveCount(4);
+    await expect(sortLinks).toHaveCount(2);
     for (const link of await sortLinks.all()) expect((await box(link)).height).toBeGreaterThanOrEqual(44);
   });
 

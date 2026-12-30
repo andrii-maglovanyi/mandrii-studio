@@ -2,10 +2,17 @@ import type { ListStudioPostsData } from '@mandrii/api-client';
 
 type ApiQuery = NonNullable<ListStudioPostsData['query']>;
 export type Status = NonNullable<ApiQuery['status']>;
-export type Sort = NonNullable<ApiQuery['sort']>;
+/**
+ * The sorts the studio offers: the date it shows for each post, and the title
+ * (add-studio-date-column design.md §4). The API also sorts by updatedAt,
+ * createdAt and publishedAt, which the studio leaves out, so such a link is invalid.
+ * `Extract` keeps this tied to the contract: a value it drops leaves this type short,
+ * and `sorts` below fails `npm run typecheck`.
+ */
+export type Sort = Extract<NonNullable<ApiQuery['sort']>, 'date' | 'title'>;
 export type Order = NonNullable<ApiQuery['order']>;
 
-/** The list's choices, with the API's defaults filled in for sort and order. */
+/** The list's choices, with the defaults (the API's too) filled in for sort and order. */
 export interface ListQuery {
   status?: Status;
   tag?: string;
@@ -20,13 +27,13 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 
 export type ReadQuery = { kind: 'ok'; query: ListQuery } | { kind: 'invalid' };
 
-export const defaultSort: Sort = 'updatedAt';
+export const defaultSort: Sort = 'date';
 export const defaultOrder: Order = 'desc';
 
 // The contract's values (api/openapi.yaml, GET /studio/posts). `satisfies Record<…, true>`
 // makes these exhaustive: a value the contract adds or drops fails `npm run typecheck`.
 const statuses = { draft: true, published: true } satisfies Record<Status, true>;
-const sorts = { updatedAt: true, createdAt: true, publishedAt: true, title: true } satisfies Record<Sort, true>;
+const sorts = { date: true, title: true } satisfies Record<Sort, true>;
 const orders = { desc: true, asc: true } satisfies Record<Order, true>;
 
 /** The API's `tag` and `q` maxLength, and the studio list's `cursor` maxLength (api/openapi.yaml). */

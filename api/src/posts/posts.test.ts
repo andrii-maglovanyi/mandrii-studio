@@ -472,7 +472,7 @@ describe('GET /studio/posts paging', () => {
     const a = await insertPostUpdatedAt('a', '2026-01-05T10:00:00.123456Z');
     const b = await insertPostUpdatedAt('b', '2026-01-05T10:00:00.123456Z');
 
-    const pages = await walkStudioList('/studio/posts?limit=1');
+    const pages = await walkStudioList('/studio/posts?sort=updatedAt&limit=1');
 
     const byId = (x: string, y: string) => x.localeCompare(y);
     expect(pages.flat().toSorted(byId)).toEqual([a, b].toSorted(byId));
@@ -483,7 +483,7 @@ describe('GET /studio/posts paging', () => {
     const earlier = await insertPostUpdatedAt('earlier', '2026-01-05T10:00:00.123456Z');
     const later = await insertPostUpdatedAt('later', '2026-01-05T10:00:00.123457Z');
 
-    const pages = await walkStudioList('/studio/posts?limit=1');
+    const pages = await walkStudioList('/studio/posts?sort=updatedAt&limit=1');
 
     expect(pages.flat()).toEqual([later, earlier]);
   });
@@ -763,7 +763,7 @@ describe('GET /studio/posts sorting', () => {
   });
 
   it.each([
-    ['sort', 'status', 'must be one of: updatedAt, createdAt, publishedAt, title'],
+    ['sort', 'status', 'must be one of: date, updatedAt, createdAt, publishedAt, title'],
     ['order', 'up', 'must be one of: desc, asc'],
   ])('rejects %s=%s with 400 naming it', async (name, value, message) => {
     const res = await setup().app.inject({ method: 'GET', url: `/studio/posts?${name}=${value}` });
@@ -790,7 +790,7 @@ describe('GET /studio/posts cursor scope', () => {
     const { app } = setup();
     const cursor = (await app.inject({ method: 'GET', url: '/studio/posts?limit=2' })).json<StudioPage>().nextCursor;
 
-    const res = await app.inject({ method: 'GET', url: `/studio/posts?sort=updatedAt&order=desc&limit=2&cursor=${String(cursor)}` });
+    const res = await app.inject({ method: 'GET', url: `/studio/posts?sort=date&order=desc&limit=2&cursor=${String(cursor)}` });
 
     expect(res.statusCode).toBe(200);
     expect(res.json<StudioPage>().items.map((item) => item.id)).toEqual([ids[0]]);

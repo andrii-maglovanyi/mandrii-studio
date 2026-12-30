@@ -8,7 +8,11 @@ const items = 'main tbody tr';
 
 for (const [name, address] of [
   ['an unknown status', '/?status=archived'],
-  ['a repeated parameter', '/?sort=createdAt&sort=updatedAt'],
+  ['a repeated parameter', '/?sort=date&sort=title'],
+  // Sorts the API still has but the studio no longer offers (add-studio-date-column).
+  ['the retired sort createdAt', '/?sort=createdAt'],
+  ['the retired sort updatedAt', '/?sort=updatedAt'],
+  ['the retired sort publishedAt', '/?sort=publishedAt'],
   ['a repeated parameter with an empty value', '/?status=&status=draft'],
 ] as const) {
   test(`${name}: the link isn't valid, and the API isn't called`, async ({ page, request }) => {

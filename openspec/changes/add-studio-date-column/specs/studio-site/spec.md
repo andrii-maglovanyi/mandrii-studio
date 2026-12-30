@@ -36,7 +36,7 @@ All, Drafts and Published SHALL be links, the current one marked: in a status pa
 
 #### Scenario: Sort select on a phone
 - **WHEN** the owner, 375 CSS pixels wide, presses the sort button and chooses "Title, Z to A"
-- **THEN** the API receives `sort=title` and `order=desc`, the button reads "Title Z–A" and is named "Sort: Title, Z to A", and the sheet lists "Date, newest first", "Date, oldest first", "Title, A to Z" and "Title, Z to A", with "Title, Z to A" marked
+- **THEN** the API receives `sort=title` and no `order` (`desc` is its default), the button reads "Title Z–A" and is named "Sort: Title, Z to A", and the sheet lists "Date, newest first", "Date, oldest first", "Title, A to Z" and "Title, Z to A", with "Title, Z to A" marked
 
 #### Scenario: Default sort on a phone
 - **WHEN** the list with no sort is shown 375 CSS pixels wide

@@ -23,7 +23,9 @@ test.describe('at 375 CSS pixels wide', () => {
       await row.scrollIntoViewIfNeeded();
       await expect(row.getByText(name, { exact: true })).toBeInViewport();
       await expect(row.getByText(status, { exact: true })).toBeVisible();
-      await expect(row).toContainText(`${status} · Updated `);
+      // A draft shows its update, a published post its publication, unlabelled.
+      await expect(row).toContainText(status === 'Draft' ? 'Draft · Updated ' : 'Published · ');
+      if (status === 'Published') await expect(row).not.toContainText('Updated');
       await expect(row.getByRole('link')).toHaveCount(0);
       const box = await row.boundingBox();
       expect(box?.width ?? Infinity, post.slug).toBeLessThanOrEqual(375);

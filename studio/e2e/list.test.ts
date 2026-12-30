@@ -26,7 +26,9 @@ test('drafts and published posts are listed in the API’s order, with status, t
   const hello = rows.nth(1);
   await expect(hello).toContainText('Published');
   await expect(hello.getByRole('link')).toHaveText(['Go', 'Notes']);
-  await expect(hello.locator('time')).toHaveCount(3);
+  // One date per row: a published post's publication.
+  await expect(hello.locator('time')).toHaveCount(1);
+  await expect(hello.locator('time')).toHaveAttribute('datetime', posts.hello.publishedAt);
 });
 
 // WebKit (Safari, VoiceOver) drops the list role from a list styled with list-style: none
@@ -35,13 +37,4 @@ test('the phone list keeps its list role', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.locator('main ul[aria-label="Posts"]')).toHaveAttribute('role', 'list');
-});
-
-test('sorted by first publication, a never-published draft says so', async ({ page }) => {
-  await page.goto('/?sort=publishedAt');
-  const rows = page.locator('main tbody tr');
-
-  await expect(rows.nth(0).locator('td').nth(4).locator('time')).toHaveAttribute('datetime', posts.hello.publishedAt);
-  await expect(rows.nth(1).locator('td').nth(4)).toHaveText('Not published');
-  await expect(rows.nth(1).locator('td').nth(4).locator('time')).toHaveCount(0);
 });

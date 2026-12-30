@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { posts } from './fixtures.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 
@@ -17,17 +17,22 @@ function phoneRows(page: Page) {
   return page.getByRole('main').getByRole('list', { name: 'Posts' }).locator('> li');
 }
 
+/** A table row's Date cell: the third column. */
+function dateCell(row: Locator) {
+  return row.locator('td').nth(2);
+}
+
 function header(page: Page, name: string) {
   return table(page).getByRole('columnheader', { name: new RegExp(`^${name}`) });
 }
 
 test.describe('the table', () => {
   for (const viewport of [smallLaptop, laptop]) {
-    test(`${String(viewport.width)} px: columns Title, Status, Updated, Created, Published, one row per post`, async ({ page }) => {
+    test(`${String(viewport.width)} px: columns Title, Status, Date, one row per post`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto('/');
 
-      await expect(table(page).getByRole('columnheader')).toHaveText(['Title', 'Status', 'Updated', 'Created', 'Published', 'Actions']);
+      await expect(table(page).getByRole('columnheader')).toHaveText(['Title', 'Status', 'Date', 'Actions']);
       await expect(table(page).locator('tbody tr')).toHaveCount(3);
       await expect(table(page).locator('tbody tr').first()).toContainText('Plans');
       await expect(table(page).locator('tbody tr').first()).toContainText('Draft');
@@ -35,6 +40,40 @@ test.describe('the table', () => {
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }
+
+  test('a draft shows its update, labelled; a published post its publication, unlabelled, after a later edit', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    await page.goto('/?tag=recent');
+    const rows = table(page).locator('tbody tr');
+
+    await expect(dateCell(rows.nth(0))).toHaveText(/^Updated 2 hours ago,/);
+    await expect(dateCell(rows.nth(1))).toHaveText(/^3 days ago,/);
+  });
+
+  test('a draft that was once published shows its update', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    await page.goto('/?tag=unpublished');
+
+    await expect(dateCell(table(page).locator('tbody tr').first())).toHaveText(/^Updated 21 Dec 2026,/);
+  });
+
+  test('no column, row or label names a creation date', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    // Plans was created 2 days ago and updated 2 hours ago.
+    await page.goto('/?tag=recent');
+
+    await expect(table(page)).not.toContainText('Created');
+    await expect(table(page).locator('tbody tr').first()).not.toContainText('2 days ago');
+  });
+
+  test('an untitled draft that was once published is named by its creation day', async ({ page }) => {
+    await page.setViewportSize(laptop);
+    await page.goto('/?tag=untitled');
+    const row = table(page).locator('tbody tr').nth(3);
+
+    await expect(row.locator('td').first()).toContainText('Untitled: 1 January 2027');
+    await expect(row.getByRole('button', { name: 'Actions for the post from 1 January 2027' })).toBeVisible();
+  });
 
   test('1100 px: status tabs and the table, no status panel', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 800 });
@@ -171,7 +210,7 @@ test.describe('the table', () => {
 test.describe('sorting from the headers', () => {
   test.use({ viewport: laptop });
 
-  test('Title sorts A to Z and is marked ascending; no other header is marked', async ({ page, request }) => {
+  test('Title sorts A to Z and is marked ascending; no other header is marked, and Date is still shown', async ({ page, request }) => {
     await page.goto('/');
     const before = (await recordedRequests(request)).length;
 
@@ -179,20 +218,30 @@ test.describe('sorting from the headers', () => {
 
     await expect.poll(() => listQueriesSince(request, before)).toEqual(['?sort=title&order=asc']);
     await expect(header(page, 'Title')).toHaveAttribute('aria-sort', 'ascending');
-    for (const name of ['Status', 'Updated', 'Created', 'Published']) {
+    for (const name of ['Status', 'Date']) {
       await expect(header(page, name)).not.toHaveAttribute('aria-sort');
     }
+    await expect(dateCell(table(page).locator('tbody tr').first())).toHaveText(/^1 Dec 2026,/);
   });
 
-  test('the sorted Updated header reverses the order', async ({ page, request }) => {
+  test('the sorted Date header reverses the order', async ({ page, request }) => {
     await page.goto('/');
-    await expect(header(page, 'Updated')).toHaveAttribute('aria-sort', 'descending');
+    await expect(header(page, 'Date')).toHaveAttribute('aria-sort', 'descending');
     const before = (await recordedRequests(request)).length;
 
-    await header(page, 'Updated').getByRole('link').click();
+    await header(page, 'Date').getByRole('link').click();
 
     await expect.poll(() => listQueriesSince(request, before)).toEqual(['?order=asc']);
-    await expect(header(page, 'Updated')).toHaveAttribute('aria-sort', 'ascending');
+    await expect(header(page, 'Date')).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  test('Date, from a title sort, goes back to the default, newest first', async ({ page }) => {
+    await page.goto('/?sort=title&order=asc');
+
+    await header(page, 'Date').getByRole('link').click();
+
+    await expect(page).toHaveURL(/\/$/);
+    await expect(header(page, 'Date')).toHaveAttribute('aria-sort', 'descending');
   });
 
   test('Status does not sort', async ({ page }) => {
@@ -202,18 +251,16 @@ test.describe('sorting from the headers', () => {
     await expect(header(page, 'Status')).not.toHaveAttribute('aria-sort');
   });
 
-  test('Drafts, then Created twice, from a page opened with a cursor', async ({ page, request }) => {
+  test('Drafts, then Date, from a page opened with a cursor', async ({ page, request }) => {
     await page.goto('/?cursor=c1');
     const before = (await recordedRequests(request)).length;
 
     await page.getByRole('navigation', { name: 'Status' }).getByRole('link', { name: /^Drafts/ }).click();
     await expect(page).toHaveURL(/\?status=draft$/);
-    await header(page, 'Created').getByRole('link').click();
-    await expect(page).toHaveURL(/sort=createdAt$/);
-    await header(page, 'Created').getByRole('link').click();
+    await header(page, 'Date').getByRole('link').click();
 
-    await expect.poll(async () => (await listQueriesSince(request, before)).at(-1)).toBe('?status=draft&sort=createdAt&order=asc');
-    await expect(header(page, 'Created')).toHaveAttribute('aria-sort', 'ascending');
+    await expect.poll(async () => (await listQueriesSince(request, before)).at(-1)).toBe('?status=draft&order=asc');
+    await expect(header(page, 'Date')).toHaveAttribute('aria-sort', 'ascending');
     await expect(page.getByRole('navigation', { name: 'Status' }).getByRole('link', { name: /^Drafts/ })).toHaveAttribute(
       'aria-current',
       'page',
@@ -224,42 +271,45 @@ test.describe('sorting from the headers', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: phone });
 
-  test('sorted by creation date, a row shows its title, status and labelled date, no tags or slug, and there is no table', async ({
-    page,
-  }) => {
-    await page.goto('/?tag=recent&sort=createdAt');
+  test('a row shows its title, status and date, no tags or slug, and there is no table', async ({ page }) => {
+    await page.goto('/?tag=recent');
 
     await expect(table(page)).toBeHidden();
     const draft = phoneRows(page).nth(0);
     await expect(draft).toContainText('Plans');
-    await expect(draft).toContainText('Draft · Created 2 days ago');
+    await expect(draft).toContainText('Draft · Updated 2 hours ago');
+    await expect(draft).not.toContainText('2 days ago');
     await expect(draft.getByRole('link', { name: 'Go' })).toHaveCount(0);
+    await expect(phoneRows(page).nth(1)).toContainText('Published · 3 days ago');
   });
 
-  test('sorted by title, a row shows its update date', async ({ page }) => {
+  test('sorted by title, a published row still shows its publication', async ({ page }) => {
     await page.goto('/?tag=recent&sort=title');
 
-    await expect(phoneRows(page).nth(1)).toContainText('Published · Updated 3 hours ago');
+    await expect(phoneRows(page).nth(1)).toContainText('Published · 3 days ago');
+    await expect(phoneRows(page).nth(1)).not.toContainText('Updated');
   });
 
-  test('the sort button shows the current sort and opens all eight choices', async ({ page, request }) => {
+  test('the sheet of a draft that was once published shows when it was first published, then updated', async ({ page }) => {
+    await page.goto('/?tag=unpublished');
+
+    await page.getByRole('button', { name: 'Actions for Week notes 51' }).filter({ visible: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Week notes 51' });
+
+    await expect(sheet).toContainText('First published 14 Dec 2026, 08:30');
+    await expect(sheet).toContainText('Updated 21 Dec 2026, 10:12');
+  });
+
+  test('the sort button shows the current sort and opens the four choices', async ({ page, request }) => {
     await page.goto('/');
     const before = (await recordedRequests(request)).length;
-    const sort = page.getByRole('button', { name: 'Sort: Last updated, newest first' });
-    await expect(sort).toHaveText(/Updated/);
+    const sort = page.getByRole('button', { name: 'Sort: Date, newest first' });
+    await expect(sort).toHaveText('Date');
+    await expect(sort.locator('svg.lucide-arrow-down')).toHaveCount(1);
 
     await sort.click();
     const choices = page.getByRole('dialog', { name: 'Sort by' }).getByRole('link');
-    await expect(choices).toHaveText([
-      'Last updated, newest first',
-      'Last updated, oldest first',
-      'Created, newest first',
-      'Created, oldest first',
-      'Published, newest first',
-      'Published, oldest first',
-      'Title, A to Z',
-      'Title, Z to A',
-    ]);
+    await expect(choices).toHaveText(['Date, newest first', 'Date, oldest first', 'Title, A to Z', 'Title, Z to A']);
     await expect(choices.first()).toHaveAttribute('aria-current', 'true');
     await page.getByRole('link', { name: 'Title, Z to A' }).click();
 

@@ -80,7 +80,7 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |
 | `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if the slug is taken |
-| `GET /studio/posts` | 200 `{"items": [...], "nextCursor": ...}`: posts of every status, without `body`, last updated first, 20 per page. Filters and sort: see [The studio list](#the-studio-list) |
+| `GET /studio/posts` | 200 `{"items": [...], "nextCursor": ...}`: posts of every status, without `body`, newest first by the studio date (a published post's publication, a draft's last update), 20 per page. Filters and sort: see [The studio list](#the-studio-list) |
 | `GET /studio/posts/counts` | 200 `{"draft": n, "published": n}`: how many posts have each status. See [The studio list](#the-studio-list) |
 | `GET /studio/posts/{id}` | 200 post, or 404 |
 | `PATCH /studio/posts/{id}` | 200 post with only the sent fields changed; 404, 409 |
@@ -123,15 +123,16 @@ curl -s 'http://127.0.0.1:3000/posts?limit=2&cursor=eyJzIjoicG9zdHMiLC...'
 | `status` | `draft` or `published` (an unpublished post is a draft) | every status |
 | `tag` | a tag slug, such as `go`; a tag no post carries gives an empty list | any tags |
 | `q` | words to find in the title or body, 1 to 100 characters (see below) | no search |
-| `sort` | `updatedAt`, `createdAt`, `publishedAt` or `title` | `updatedAt` |
+| `sort` | `date`, `updatedAt`, `createdAt`, `publishedAt` or `title` | `date` |
 | `order` | `desc` (newest first, or Z to A for `title`) or `asc` | `desc` |
 
+- Sorted by `date`, each post goes by the date the studio shows for it: a published post by `publishedAt`, a draft by `updatedAt` (also a draft that was once published). Drafts and published posts share one order.
 - Sorted by `publishedAt`, posts never published come last in both orders. An unpublished post keeps its date.
 - Sorted by `title`, titles follow Ukrainian alphabetical order (Postgres collation `uk-x-icu`): Cyrillic before Latin, `г` before `ґ`, `и` before `і` before `ї`, case only breaking ties. Untitled posts come last in both orders.
 - A studio cursor can be up to 2,048 characters, because a title sort's cursor carries the title. Public list cursors stay within 400.
 - A cursor works only with the same `status`, `tag`, `q`, `sort` and `order` it came from (leaving a parameter out and sending its default are the same; `q` must be the exact same text, so `q=Sea` and `q=sea` don't share cursors). Anything else gets 400 naming `cursor`.
 - A bad value, a parameter sent twice or an unknown parameter gets 400 naming it.
-- A post that exists for the whole walk and isn't changed (tags included), deleted, published or unpublished shows up exactly once. Editing a post moves it to the top of the default order.
+- A post that exists for the whole walk and isn't changed (tags included), deleted, published or unpublished shows up exactly once. Editing a draft, or unpublishing a post, moves it to the top of the default order; editing a published post doesn't, since it goes by its publication.
 
 Search with `q`:
 

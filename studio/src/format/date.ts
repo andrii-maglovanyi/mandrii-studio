@@ -1,5 +1,4 @@
 import type { StudioPostSummary } from '@mandrii/api-client';
-import type { Sort } from '../list/query.ts';
 
 // The owner's clock, whatever time zone the server runs in.
 const londonDateTime = new Intl.DateTimeFormat('en-GB', {
@@ -25,30 +24,26 @@ export function formatDate(iso: string): string {
 }
 
 /**
- * The date a post without a title is named by: when it was first published, or created
- * if it never was. An unpublished post keeps its first publication date.
+ * The date a post without a title is named by: a published post's publication, a
+ * draft's creation, also when it was once published, so a draft's name never moves
+ * when it is edited or unpublished (add-studio-date-column design.md §5).
  */
-export function untitledDate(post: Pick<StudioPostSummary, 'createdAt' | 'publishedAt'>): string {
-  return post.publishedAt ?? post.createdAt;
+export function untitledDate(post: Pick<StudioPostSummary, 'status' | 'createdAt' | 'publishedAt'>): string {
+  return post.status === 'published' && post.publishedAt !== null ? post.publishedAt : post.createdAt;
 }
 
-export type PostDate = { label: 'Updated' | 'Created' | 'First published'; iso: string } | { label: 'Not published' };
+export type ShownDate = { label: null | 'Updated'; iso: string };
 
 /**
- * The date the list is sorted by (the update time when sorted by title), with its label. An unpublished post keeps its first
- * publication date, hence "First published"; a post never published has none.
+ * The one date the list shows for a post, whatever the sort (design.md §5): a
+ * published post's publication, with no label as its status says Published; a
+ * draft's last update, labelled. It goes by the status: a draft that was once
+ * published keeps its publishedAt, but shows its update.
  */
-export function postDate(post: Pick<StudioPostSummary, 'updatedAt' | 'createdAt' | 'publishedAt'>, sort: Sort): PostDate {
-  switch (sort) {
-    // Sorted by title, a row still shows a date: the last update.
-    case 'updatedAt':
-    case 'title':
-      return { label: 'Updated', iso: post.updatedAt };
-    case 'createdAt':
-      return { label: 'Created', iso: post.createdAt };
-    case 'publishedAt':
-      return post.publishedAt === null ? { label: 'Not published' } : { label: 'First published', iso: post.publishedAt };
-  }
+export function shownDate(post: Pick<StudioPostSummary, 'status' | 'updatedAt' | 'publishedAt'>): ShownDate {
+  return post.status === 'published' && post.publishedAt !== null
+    ? { label: null, iso: post.publishedAt }
+    : { label: 'Updated', iso: post.updatedAt };
 }
 
 const relative = new Intl.RelativeTimeFormat('en-GB', { numeric: 'always' });
@@ -82,6 +77,6 @@ export function formatShortDate(iso: string): string {
  * How messages, the dialog and menu buttons name a post: its title in quotes,
  * or "the post from {date}" for an untitled post, with the date it is listed by.
  */
-export function postName(post: Pick<StudioPostSummary, 'title' | 'createdAt' | 'publishedAt'>): string {
+export function postName(post: Pick<StudioPostSummary, 'title' | 'status' | 'createdAt' | 'publishedAt'>): string {
   return post.title === null ? `the post from ${formatDate(untitledDate(post))}` : `"${post.title}"`;
 }

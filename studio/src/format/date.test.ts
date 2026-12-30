@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatRelative, formatShortDate, postDate, postName, untitledDate } from './date.ts';
+import { formatDate, formatDateTime, formatRelative, formatShortDate, postName, shownDate, untitledDate } from './date.ts';
 
 describe('formatDateTime', () => {
   it('shows London time in winter (GMT)', () => {
@@ -26,42 +26,40 @@ describe('formatDate', () => {
 });
 
 describe('untitledDate', () => {
-  it('is the creation time of a post never published', () => {
-    expect(untitledDate({ createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('2026-12-27T23:30:00.000Z');
+  it('is the creation time of a draft never published', () => {
+    expect(untitledDate({ status: 'draft', createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('2026-12-27T23:30:00.000Z');
   });
 
-  it('is the first publication time once a post has one', () => {
-    expect(untitledDate({ createdAt: '2027-01-01T09:00:00.000Z', publishedAt: '2027-01-05T09:00:00.000Z' })).toBe(
+  it('is the publication time of a published post', () => {
+    expect(untitledDate({ status: 'published', createdAt: '2027-01-01T09:00:00.000Z', publishedAt: '2027-01-05T09:00:00.000Z' })).toBe(
       '2027-01-05T09:00:00.000Z',
+    );
+  });
+
+  it('is the creation time of a draft that was once published', () => {
+    expect(untitledDate({ status: 'draft', createdAt: '2027-01-01T09:00:00.000Z', publishedAt: '2027-01-05T09:00:00.000Z' })).toBe(
+      '2027-01-01T09:00:00.000Z',
     );
   });
 });
 
-describe('postDate', () => {
-  const post = {
+describe('shownDate', () => {
+  const dates = {
     createdAt: '2026-11-30T09:00:00.000Z',
     updatedAt: '2026-12-27T23:30:00.000Z',
     publishedAt: '2026-12-01T09:00:00.000Z',
   };
 
-  it('gives the update time when sorted by updatedAt', () => {
-    expect(postDate(post, 'updatedAt')).toEqual({ label: 'Updated', iso: '2026-12-27T23:30:00.000Z' });
+  it('is a published post\'s publication time, with no label, also after a later edit', () => {
+    expect(shownDate({ ...dates, status: 'published' })).toEqual({ label: null, iso: '2026-12-01T09:00:00.000Z' });
   });
 
-  it('gives the creation time when sorted by createdAt', () => {
-    expect(postDate(post, 'createdAt')).toEqual({ label: 'Created', iso: '2026-11-30T09:00:00.000Z' });
+  it('is a draft\'s update time, labelled Updated', () => {
+    expect(shownDate({ ...dates, status: 'draft', publishedAt: null })).toEqual({ label: 'Updated', iso: '2026-12-27T23:30:00.000Z' });
   });
 
-  it('gives the first publication time when sorted by publishedAt', () => {
-    expect(postDate(post, 'publishedAt')).toEqual({ label: 'First published', iso: '2026-12-01T09:00:00.000Z' });
-  });
-
-  it('gives the update time when sorted by title', () => {
-    expect(postDate(post, 'title')).toEqual({ label: 'Updated', iso: '2026-12-27T23:30:00.000Z' });
-  });
-
-  it('says a never-published post is not published, sorted by publishedAt', () => {
-    expect(postDate({ ...post, publishedAt: null }, 'publishedAt')).toEqual({ label: 'Not published' });
+  it('is the update time of a draft that was once published, not its old publication', () => {
+    expect(shownDate({ ...dates, status: 'draft' })).toEqual({ label: 'Updated', iso: '2026-12-27T23:30:00.000Z' });
   });
 });
 
@@ -99,10 +97,10 @@ describe('formatShortDate', () => {
 
 describe('postName', () => {
   it('quotes the title', () => {
-    expect(postName({ title: 'Hello', createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('"Hello"');
+    expect(postName({ title: 'Hello', status: 'draft', createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('"Hello"');
   });
 
   it('names an untitled post by its date', () => {
-    expect(postName({ title: null, createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('the post from 27 December 2026');
+    expect(postName({ title: null, status: 'draft', createdAt: '2026-12-27T23:30:00.000Z', publishedAt: null })).toBe('the post from 27 December 2026');
   });
 });

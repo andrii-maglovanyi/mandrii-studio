@@ -26,10 +26,10 @@ test('removing the tag keeps the other choices', async ({ page, request }) => {
 });
 
 test('a tag no post carries is named, with the link that removes it', async ({ page }) => {
-  await page.goto('/?tag=unused&sort=createdAt');
+  await page.goto('/?tag=unused&sort=title');
 
   await expect(activeTag(page)).toHaveText('unused');
-  await expect(page.getByRole('link', { name: 'Remove tag' })).toHaveAttribute('href', '/?sort=createdAt');
+  await expect(page.getByRole('link', { name: 'Remove tag' })).toHaveAttribute('href', '/?sort=title');
 });
 
 test('a tag link drops the cursor', async ({ page }) => {

@@ -96,6 +96,28 @@ export const posts = {
     createdAt: '2026-12-01T09:00:00.000Z',
     updatedAt: '2026-12-03T09:00:00.000Z',
   },
+  // Published on 14 Dec and unpublished on 21 Dec: a draft that keeps its publishedAt.
+  weekNotes: {
+    id: '00000000-0000-4000-8000-000000000009',
+    title: 'Week notes 51',
+    slug: 'week-notes-51',
+    status: 'draft',
+    publishedAt: '2026-12-14T08:30:00.000Z',
+    tags: [notes],
+    createdAt: '2026-12-10T09:00:00.000Z',
+    updatedAt: '2026-12-21T10:12:00.000Z',
+  },
+  // An untitled draft that was published and unpublished: named by its creation day.
+  untitledUnpublished: {
+    id: '00000000-0000-4000-8000-000000000010',
+    title: null,
+    slug: 'first-snow',
+    status: 'draft',
+    publishedAt: '2027-01-05T09:00:00.000Z',
+    tags: [],
+    createdAt: '2027-01-01T09:00:00.000Z',
+    updatedAt: '2027-01-06T09:00:00.000Z',
+  },
   // The longest slug a post can have, for phone widths.
   untitledLong: {
     id: '00000000-0000-4000-8000-000000000007',
@@ -119,7 +141,7 @@ export const pages = {
   // The header sort scenarios.
   'order=asc': { items: [posts.hello, posts.plans, posts.zebra], nextCursor: null },
   'order=asc&sort=title': { items: [posts.hello, posts.plans, posts.zebra], nextCursor: null },
-  'order=asc&sort=createdAt&status=draft': { items: [posts.plans], nextCursor: null },
+  'order=asc&status=draft': { items: [posts.plans], nextCursor: null },
   // The form scenarios.
   'status=draft': { items: [posts.plans], nextCursor: null },
   // The tag scenarios.
@@ -127,19 +149,20 @@ export const pages = {
   'cursor=walk-2&status=draft&tag=go': { items: [posts.long], nextCursor: null },
   'cursor=tag-start&status=draft': { items: [posts.plans], nextCursor: null },
   // The paging scenarios. Keys are URL-encoded, as URLSearchParams writes them.
-  'sort=createdAt&status=draft': { items: [posts.plans], nextCursor: 'drafts-2' },
-  'cursor=drafts-2&sort=createdAt&status=draft': { items: [posts.hello], nextCursor: null },
+  'sort=title&status=draft': { items: [posts.plans], nextCursor: 'drafts-2' },
+  'cursor=drafts-2&sort=title&status=draft': { items: [posts.hello], nextCursor: null },
   // Outside the contract's cursor pattern, to check the studio encodes the link.
   'tag=notes': { items: [posts.hello], nextCursor: 'a+b/c=' },
   'cursor=a%2Bb%2Fc%3D&tag=notes': { items: [posts.zebra], nextCursor: null },
-  // Sorted by first publication: a never-published draft says so.
-  'sort=publishedAt': { items: [posts.hello, posts.plans], nextCursor: null },
   // The phone-width scenario.
   'tag=long': { items: [posts.long, posts.untitledLong, posts.hello], nextCursor: 'long-2' },
   // The table-row scenarios: a 200-character title with five tags, no tags, untitled.
   'tag=rows': { items: [posts.longest, posts.zebra, posts.untitledDraft], nextCursor: null },
-  // A summer date, to check British Summer Time.
-  'tag=summer': { items: [{ ...posts.zebra, updatedAt: '2026-06-30T23:30:00.000Z' }], nextCursor: null },
+  // A draft updated late on a winter and a summer evening, to check British Summer Time.
+  'tag=winter': { items: [{ ...posts.plans, updatedAt: '2026-12-27T23:30:00.000Z' }], nextCursor: null },
+  'tag=summer': { items: [{ ...posts.plans, updatedAt: '2026-06-30T23:30:00.000Z' }], nextCursor: null },
+  // A draft that was once published.
+  'tag=unpublished': { items: [posts.weekNotes], nextCursor: null },
   // The search scenarios: a first page of drafts searched for "sea", sorted by title.
   'q=sea&sort=title&status=draft': { items: [posts.plans], nextCursor: 'sea-2' },
   'cursor=sea-2&q=sea&sort=title&status=draft': { items: [posts.long], nextCursor: null },
@@ -147,7 +170,7 @@ export const pages = {
   'q=sea': { items: [posts.plans, posts.hello], nextCursor: null },
   'q=sea&status=draft&tag=go': { items: [posts.plans], nextCursor: null },
   // The untitled-post scenarios.
-  'tag=untitled': { items: [posts.untitledDraft, posts.untitledPublished, posts.hello], nextCursor: null },
+  'tag=untitled': { items: [posts.untitledDraft, posts.untitledPublished, posts.hello, posts.untitledUnpublished], nextCursor: null },
 } satisfies Record<string, StudioPostPage>;
 
 export const emptyPage = { items: [], nextCursor: null } satisfies StudioPostPage;
@@ -166,12 +189,17 @@ export const recentTag = 'recent';
 
 const hourMs = 3_600_000;
 
-/** The `recent` posts at `now`: a draft created 2 days and updated 1 day ago, a post published 4 days and updated 3 hours ago. */
+/**
+ * The `recent` posts at `now`: a draft created 2 days and updated 2 hours ago, a post
+ * published 3 days and updated 1 hour ago, and a draft updated 59½ minutes ago, whose
+ * "Updated 59 minutes ago" is the longest date the list shows.
+ */
 export function recentPosts(now: number): StudioPostSummary[] {
   const ago = (ms: number) => new Date(now - ms).toISOString();
   return [
-    { ...posts.plans, createdAt: ago(48 * hourMs), updatedAt: ago(24 * hourMs) },
-    { ...posts.hello, publishedAt: ago(96 * hourMs), createdAt: ago(240 * hourMs), updatedAt: ago(3 * hourMs) },
+    { ...posts.plans, createdAt: ago(48 * hourMs), updatedAt: ago(2 * hourMs) },
+    { ...posts.hello, publishedAt: ago(72 * hourMs), createdAt: ago(240 * hourMs), updatedAt: ago(hourMs) },
+    { ...posts.long, createdAt: ago(5 * hourMs), updatedAt: ago(59.5 * 60_000) },
   ];
 }
 

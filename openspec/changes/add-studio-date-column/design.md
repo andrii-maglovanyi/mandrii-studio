@@ -65,9 +65,9 @@ Testing `published_at IS NOT NULL` would sort a once-published draft by its firs
 
 The studio lists every post the owner wrote: hundreds, not hundreds of thousands. Postgres sorts that few rows in memory, and the existing `updatedAt` and `createdAt` sorts have no index either. An expression index on `(CASE … END DESC, id DESC)` can be added later without changing the API if the list ever grows; Postgres would only use it if the query's expression matches it exactly, which is one more reason to build the expression in one place.
 
-### 4. The studio's own `StudioSort` type
+### 4. The studio's own `Sort` type
 
-`query.ts` gets `type StudioSort = Extract<Sort, 'date' | 'title'>` and lists `{ date: true, title: true } satisfies Record<StudioSort, true>`. If the contract drops `date` or `title`, the `Extract` yields fewer members and `npm run typecheck` fails, as it does today. Because `readListQuery` accepts only `StudioSort`, the retired sorts become invalid links without any special case, which is what the owner chose.
+`query.ts`'s `Sort` becomes `Extract<…the contract's sort…, 'date' | 'title'>` (the name stays, so its users don't change), and it lists `{ date: true, title: true } satisfies Record<Sort, true>`. If the contract drops `date` or `title`, the `Extract` yields fewer members and `npm run typecheck` fails, as it does today. Because `readListQuery` accepts only that `Sort`, the retired sorts become invalid links without any special case, which is what the owner chose.
 
 ### 5. One date per row, computed on the server
 
@@ -97,7 +97,7 @@ Alternative: two lines in a narrower column ("Updated" above the date). Rejected
 
 - [A font wider than the measured one cuts `Updated 59 minutes ago`] → The owner uses one Mac; an e2e test checks the longest date is not cut at the narrowest table ("Longest date fits"), so a change in font or size shows up.
 - [Old default cursors break once] → They only exist in an open tab across the deploy, and the studio already offers First page for them.
-- [`StudioSort` hides an API sort the owner later wants back] → Adding it back is one entry in `query.ts` and one sort choice; the API keeps every sort.
+- [The studio's `Sort` hides an API sort the owner later wants back] → Adding it back is one entry in `query.ts` and one sort choice; the API keeps every sort.
 
 ## Migration Plan
 

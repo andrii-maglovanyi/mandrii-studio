@@ -46,14 +46,17 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(scroll).toBeLessThanOrEqual(client);
 }
 
-test.describe('at 125% text, the table needs 47.5 rem (950 px) of list width', () => {
-  test.use({ viewport: { width: 1164, height: 800 } });
+// 38 rem (Title 16, Status 7.5, Date 11.5, the menu 3) at 150% text is 912 px: the one
+// text size where a window between 1024 and 1280 px puts the content box on either side
+// of it (add-studio-date-column design.md §6).
+test.describe('at 150% text, the table needs 38 rem (912 px) of list width', () => {
+  test.use({ viewport: { width: 1170, height: 800 } });
 
   test('1 px short of it the list is compact rows with the sort button', async ({ page }) => {
     await page.goto('/');
-    await setTextSize(page, 125);
+    await setTextSize(page, 150);
 
-    await sizeContentTo(page, 949);
+    await sizeContentTo(page, 911);
 
     await expect(table(page)).toBeHidden();
     await expect(compactRows(page)).toBeVisible();
@@ -62,15 +65,32 @@ test.describe('at 125% text, the table needs 47.5 rem (950 px) of list width', (
 
   test('at exactly that width it is the table, with a Title column of at least 16 rem', async ({ page }) => {
     await page.goto('/');
-    await setTextSize(page, 125);
+    await setTextSize(page, 150);
 
-    await sizeContentTo(page, 950);
+    await sizeContentTo(page, 912);
+    expect(page.viewportSize()?.width ?? 0).toBeLessThan(1280);
 
     await expect(table(page)).toBeVisible();
     await expect(compactRows(page)).toBeHidden();
     await expect(sortButton(page)).toBeHidden();
     const title = await table(page).getByRole('columnheader', { name: /^Title/ }).boundingBox();
-    expect(title?.width ?? 0).toBeGreaterThanOrEqual(320);
+    expect(title?.width ?? 0).toBeGreaterThanOrEqual(384);
+  });
+
+  test('the longest date, "Updated 59 minutes ago", fits its cell on one line', async ({ page }) => {
+    await page.goto('/?tag=recent');
+    await setTextSize(page, 150);
+    await sizeContentTo(page, 912);
+
+    const cell = table(page).locator('tbody tr').nth(2).locator('td').nth(2);
+    await expect(cell).toHaveText(/^Updated 59 minutes ago,/);
+    const { scroll, client, lines } = await cell.evaluate((td) => {
+      const time = td.querySelector('time');
+      const lineHeight = Number.parseFloat(getComputedStyle(td).lineHeight);
+      return { scroll: td.scrollWidth, client: td.clientWidth, lines: Math.round((time?.getBoundingClientRect().height ?? 0) / lineHeight) };
+    });
+    expect(scroll).toBeLessThanOrEqual(client);
+    expect(lines).toBe(1);
   });
 });
 
