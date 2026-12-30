@@ -77,7 +77,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 7. Docs and checks
 
-- [ ] 7.1 Update `studio/README.md` (toasts, confirming Publish and Unpublish, the container switch, `pointer-coarse:` sizes, named sizes) and `docs/backlog.md`: remove the done "Studio list polish" bullets and the `menu.test.ts` item, and keep the Date column item for `add-studio-date-column`. Verify each README statement against the code.
+- [x] 7.1 Update `studio/README.md` (toasts, confirming Publish and Unpublish, the container switch, `pointer-coarse:` sizes, named sizes) and `docs/backlog.md`: remove the done "Studio list polish" bullets and the `menu.test.ts` item, and keep the Date column item for `add-studio-date-column`. Verify each README statement against the code.
 - [ ] 7.2 Screenshots against the real API with a studio build on a free port: 1280, 1024 and 375 px, light and dark, plus 1024 and 375 px at 200% text. Compare them with `mockups/*.png` and record differences in this file. Record one short video (the `browser-recording` workflow) of menu, confirmation, action and toast, with the toast paused under the pointer, and add its path here.
 - [ ] 7.3 Impeccable `audit` (with the detector, `impeccable detect --json --changed` from `studio/`) on the list page. Fix P0 and P1 findings in this change, test first, and add P2 and P3 to `docs/backlog.md`. Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate polish-studio-list --strict`, and record the output.
 
