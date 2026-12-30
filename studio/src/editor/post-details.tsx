@@ -2,6 +2,7 @@ import type { Post } from '@mandrii/api-client';
 import { useId } from 'react';
 import { StatusBadge } from '../app/post-list.tsx';
 import { formatDateTime, formatRelative } from '../format/date.ts';
+import { FieldProblem, problemProps } from './field-problem.tsx';
 
 export interface DetailsProps {
   /** The saved post, or null for a post not saved yet. */
@@ -49,8 +50,16 @@ export function PostDetails({ post, now, slug, onSlugChange, slugProblem, tags }
         <h2 className={sectionLabel}>
           <label htmlFor={slugId}>Slug</label>
         </h2>
-        <input id={slugId} className={field} value={slug} onChange={(event) => onSlugChange(event.target.value)} spellCheck={false} autoCapitalize="none" />
-        {slugProblem !== undefined && <p className="mt-1.5 text-meta text-destructive">{slugProblem}</p>}
+        <input
+          id={slugId}
+          className={field}
+          value={slug}
+          onChange={(event) => onSlugChange(event.target.value)}
+          spellCheck={false}
+          autoCapitalize="none"
+          {...problemProps(slugProblem, `${slugId}-problem`)}
+        />
+        <FieldProblem problem={slugProblem} id={`${slugId}-problem`} />
       </section>
       <section>
         <h2 className={sectionLabel}>Tags</h2>

@@ -4,11 +4,12 @@ import type { Post } from '@mandrii/api-client';
 import { ChevronLeft, Upload, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { createDraft, savePost } from '../app/actions.ts';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { formatDate, untitledDate } from '../format/date.ts';
+import { FieldProblem, problemProps } from './field-problem.tsx';
 import { PostDetails } from './post-details.tsx';
 import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -91,6 +92,8 @@ export function Editor(props: Readonly<EditorProps>) {
 
 function EditorView({ post, now }: Readonly<EditorProps>) {
   const toasts = useToastManager();
+  const titleProblemId = useId();
+  const bodyProblemId = useId();
   const [problems, setProblems] = useState<Problems>({});
   const [values, setValues] = useState(() => valuesOf(post));
   // What the API holds: the typed values are compared with it, so "Unsaved changes" means
@@ -232,12 +235,11 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
           <span className="flex-1" />
           {/* Laptop: the save note, Save and the publication action. A published post's main action is Save. */}
           <div className="hidden items-center gap-2 lg:@min-[52rem]/editor:flex">
-            {note !== null && (
-              <span className="mr-2 inline-flex items-center gap-1.5 text-meta whitespace-nowrap text-muted-foreground">
-                {note === 'Unsaved changes' && <span className="size-1.75 rounded-full bg-draft-dot" aria-hidden />}
-                {note}
-              </span>
-            )}
+            {/* A polite status, always present so each change of the note is announced. */}
+            <span role="status" className="mr-2 inline-flex items-center gap-1.5 text-meta whitespace-nowrap text-muted-foreground">
+              {note === 'Unsaved changes' && <span className="size-1.75 rounded-full bg-draft-dot" aria-hidden />}
+              {note}
+            </span>
             {published ? (
               <>
                 <Button variant="outline" size="lg" className="px-3.5 font-semibold">
@@ -282,12 +284,10 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         {/* Phone: the status in words under the bar. */}
         <p className="flex h-7 items-center gap-2 px-4 text-sm lg:@min-[52rem]/editor:hidden">
           <span className={`font-semibold ${published ? 'text-published-text' : 'text-draft-text'}`}>{published ? 'Published' : 'Draft'}</span>
-          {note !== null && (
-            <span className="flex gap-2 text-meta text-muted-foreground">
-              <span aria-hidden>·</span>
-              <span>{note}</span>
-            </span>
-          )}
+          <span className="flex gap-2 text-meta text-muted-foreground">
+            {note !== null && <span aria-hidden>·</span>}
+            <span role="status">{note}</span>
+          </span>
         </p>
       </header>
       <div className="flex-1 lg:@min-[52rem]/editor:grid lg:@min-[52rem]/editor:grid-cols-[minmax(0,1fr)_18rem]">
@@ -298,18 +298,20 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             className="w-full min-w-0 rounded-md bg-transparent py-1 text-2xl/tight font-bold tracking-tight placeholder:font-semibold placeholder:text-muted-foreground lg:@min-[52rem]/editor:text-3xl/tight"
             value={title}
             readOnly={creating}
+            {...problemProps(problems.title, titleProblemId)}
             onChange={(event) => setTitle(event.target.value)}
           />
-          {problems.title !== undefined && <p className="mt-1 text-meta text-destructive">{problems.title}</p>}
+          <FieldProblem problem={problems.title} id={titleProblemId} />
           <textarea
             aria-label="Body"
             placeholder="Write in Markdown…"
             className="mt-4 block min-h-96 w-full resize-none rounded-md bg-transparent text-base/7 [field-sizing:content] placeholder:text-muted-foreground"
             value={body}
             readOnly={creating}
+            {...problemProps(problems.body, bodyProblemId)}
             onChange={(event) => setBody(event.target.value)}
           />
-          {problems.body !== undefined && <p className="mt-1 text-meta text-destructive">{problems.body}</p>}
+          <FieldProblem problem={problems.body} id={bodyProblemId} />
         </div>
         <aside aria-label="Post details" className="hidden border-l border-border px-6 py-8 lg:@min-[52rem]/editor:block">
           <PostDetails {...details} />
