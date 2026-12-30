@@ -84,7 +84,9 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
   - The real list has only two drafts, so published badges and dates show only in the recording.
   - `1280-light-dialog.png`: Cancel is focused but shows no ring when the dialog was opened with the pointer (the ring is `:focus-visible`, so it shows from the keyboard); the mockup drew it. Expected browser behaviour, no change.
   - `publish-toast.webm` (frames in `publish-toast-frames.png`): menu, confirmation, toast, pointer on the toast for 7 s, toast still there, pointer away, toast gone. Recorded against the e2e fake API (the actions server on port 3203), not the real API: publishing a real post would set its first publication date for good.
-- [ ] 7.3 Impeccable `audit` (with the detector, `impeccable detect --json --changed` from `studio/`) on the list page. Fix P0 and P1 findings in this change, test first, and add P2 and P3 to `docs/backlog.md`. Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate polish-studio-list --strict`, and record the output.
+- [x] 7.3 Impeccable `audit` (with the detector, `impeccable detect --json --changed` from `studio/`) on the list page. Fix P0 and P1 findings in this change, test first, and add P2 and P3 to `docs/backlog.md`. Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate polish-studio-list --strict`, and record the output.
+
+  Done on 2026-12-30: 18/20 (15/20 before), P0 0, P1 0, P2 0, P3 2 (both in `docs/backlog.md`). The detector found 0 issues on the changed source files and on 9 rendered scans (1280, 1024 and 375 px; `/`, `?tag=rows`, `?tag=long`). Report: `studio/.impeccable/audit/2026-12-30T08-12-41Z__studio.md` (git-ignored). Checks: `npm run lint` clean, `npm run typecheck` clean, `openspec validate polish-studio-list --strict` valid, `openspec validate --specs --strict` 19 passed, `npm test` exit 0 (API 39 files with 886 tests; web 43 unit and 48 e2e; studio 126 unit and 265 e2e).
 
 ## Workflow follow-up
 
