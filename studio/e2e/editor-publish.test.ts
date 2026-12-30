@@ -1,0 +1,173 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
+import { posts } from './fixtures.ts';
+import { recordedRequests } from './requests.ts';
+import { toastRegion } from './toast-locators.ts';
+
+// Publish and Unpublish in the editor, and a published post's frozen slug (specs/studio-editor
+// "Publish and unpublish from the editor", "A published post's slug is read-only"). Plans is a
+// draft, Hello is published.
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+test.beforeEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__reset`);
+});
+
+const plans = `/posts/${posts.plans.id}`;
+const hello = `/posts/${posts.hello.id}`;
+
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+}
+
+function header(page: Page) {
+  return page.locator('main header');
+}
+
+function headerButton(page: Page, name: string) {
+  return header(page).getByRole('button', { name, exact: true }).filter({ visible: true });
+}
+
+function details(page: Page) {
+  return page.getByRole('complementary', { name: 'Post details' });
+}
+
+async function writesSince(request: APIRequestContext, since: number) {
+  return (await recordedRequests(request))
+    .slice(since)
+    .filter((recorded) => recorded.method !== 'GET' && recorded.path.startsWith('/actions/studio/'))
+    .map(({ method, path }) => `${method} ${path.slice('/actions'.length)}`);
+}
+
+test('Publish asks first with Cancel focused, then publishes the draft', async ({ page, request }) => {
+  await open(page, plans);
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+  await expect(dialog).toContainText('It will appear on the public site.');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  expect(await writesSince(request, since)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+
+  await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+  await expect(details(page).getByText('Published', { exact: true })).toBeVisible();
+  await expect(headerButton(page, 'Unpublish')).toBeVisible();
+  expect(await writesSince(request, since)).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
+});
+
+test('with unsaved changes the button reads Save and publish, and saves first', async ({ page, request }) => {
+  await open(page, plans);
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+  await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Saved');
+  expect(await writesSince(request, since)).toEqual([`PATCH /studio/posts/${posts.plans.id}`, `PUT /studio/posts/${posts.plans.id}/publication`]);
+});
+
+test('a save that fails before publishing publishes nothing', async ({ page, request }) => {
+  await open(page, plans);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500&route=change`);
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+  await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+  expect(await writesSince(request, since)).toEqual([`PATCH /studio/posts/${posts.plans.id}`]);
+});
+
+test('Unpublish asks first; Cancel sends nothing and returns focus to Unpublish', async ({ page, request }) => {
+  await open(page, hello);
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Unpublish').click();
+  const dialog = page.getByRole('alertdialog', { name: 'Unpublish "Hello"?' });
+  await expect(dialog).toContainText('It will leave the public site. You can publish it again later.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(headerButton(page, 'Unpublish')).toBeFocused();
+  expect(await writesSince(request, since)).toEqual([]);
+});
+
+test('a published post’s slug is read-only and never sent; unpublished, it is editable again', async ({ page, request }) => {
+  await open(page, hello);
+  const since = (await recordedRequests(request)).length;
+  const slug = details(page).getByRole('textbox', { name: 'Slug' });
+
+  await expect(slug).toHaveAttribute('readonly', '');
+  await expect(slug).toHaveValue('hello');
+  await expect(details(page).getByText('Unpublish to change the slug.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Hello again');
+  await headerButton(page, 'Save').click();
+  await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Saved');
+  const bodies = (await recordedRequests(request)).slice(since).filter((recorded) => recorded.method === 'PATCH').map((recorded) => recorded.body);
+  expect(bodies).toEqual([{ title: 'Hello again' }]);
+
+  await headerButton(page, 'Unpublish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect(toastRegion(page).getByText('Unpublished "Hello again".')).toBeVisible();
+  await expect(slug).not.toHaveAttribute('readonly');
+  expect(await writesSince(request, since)).toContain(`DELETE /studio/posts/${posts.hello.id}/publication`);
+});
+
+test('a new post is created by Publish first', async ({ page, request }) => {
+  await open(page, '/posts/new');
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(page).toHaveURL(/\/posts\/00000000-0000-4000-8000-000000000101$/);
+  await expect(details(page).getByText('Published', { exact: true })).toBeVisible();
+  expect(await writesSince(request, since)).toEqual(['POST /studio/posts', 'PUT /studio/posts/00000000-0000-4000-8000-000000000101/publication']);
+});
+
+test('going Back after publishing in the editor shows the Drafts list without the post', async ({ page }) => {
+  await page.goto('/?status=draft');
+  await page.getByRole('link', { name: 'Plans', exact: true }).click();
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+
+  await page.goBack();
+
+  await expect(page.getByRole('main').getByRole('table').getByRole('link', { name: 'Plans', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Status' }).getByRole('link', { name: /^Drafts/ })).toContainText('1');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('Publish in the Details sheet asks first and publishes', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+
+    await headerButton(page, 'Details').click();
+    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Publish' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+
+    await expect(header(page).getByText('Published', { exact: true }).filter({ visible: true })).toBeVisible();
+    expect(await writesSince(request, since)).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
+  });
+
+  test('Cancel in the sheet’s dialog returns focus to Details', async ({ page }) => {
+    await open(page, plans);
+
+    await headerButton(page, 'Details').click();
+    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('alertdialog').press('Escape');
+
+    await expect(headerButton(page, 'Details')).toBeFocused();
+  });
+});

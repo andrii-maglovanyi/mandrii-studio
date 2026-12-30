@@ -1,18 +1,15 @@
 'use client';
 
 import type { Post } from '@mandrii/api-client';
-import { ChevronLeft, Upload, Undo2 } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import { createDraft, savePost } from '../app/actions.ts';
-import { Button } from '../components/ui/button.tsx';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
+import { createDraft, publishPost, savePost, unpublishPost } from '../app/actions.ts';
 import { formatDate, untitledDate } from '../format/date.ts';
 import { FieldProblem, problemProps } from './field-problem.tsx';
 import { MarkdownToolbar, runCommand, shortcutCommands } from './markdown-toolbar.tsx';
 import { Tabs } from '@base-ui/react/tabs';
 import dynamic from 'next/dynamic';
+import { EditorHeader, PublicationDialog } from './editor-header.tsx';
 import { PostDetails } from './post-details.tsx';
 import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
 import { followsTitle } from './slug-follow.ts';
@@ -101,7 +98,8 @@ function followedSlug(current: string, title: string, isNew: boolean): string {
   return followed !== '' || isNew ? followed : current;
 }
 
-function slugHintFor(following: boolean, isNew: boolean, slug: string): string | undefined {
+function slugHintFor(following: boolean, isNew: boolean, slug: string, published: boolean): string | undefined {
+  if (published) return 'Unpublish to change the slug.';
   if (!following) return undefined;
   if (!isNew) return 'Follows the title until you edit it.';
   return slug === '' ? 'A date slug is chosen when you first save.' : "Set when you first save. A number is added if it's taken.";
@@ -130,6 +128,48 @@ function readOutcome(outcome: SaveOutcome, sent: Values) {
   const toastList = failures.flatMap((failure) => (failure.toast === undefined ? [] : [failure.toast]));
   const toasts = toastList.filter((toast, index) => toastList.findIndex((other) => other.title === toast.title) === index);
   return { saved, problems, toasts };
+}
+
+/** A toast's kind and text. */
+type ToastMessage = { type: 'success' | 'error' | 'info'; title: string };
+
+/** A message the first save leaves for the new post's editor; anything unreadable is dropped. */
+function readPendingToasts(text: string): ToastMessage[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((item: unknown): item is ToastMessage => {
+    if (typeof item !== 'object' || item === null) return false;
+    const { type, title } = item as Record<string, unknown>;
+    return (type === 'success' || type === 'error' || type === 'info') && typeof title === 'string';
+  });
+}
+
+/** The post in sentences: `"Plans"`, or for an untitled one `the post from 27 December 2026`. */
+function nameOf(title: string, post: Post | null): string {
+  if (title !== '') return `"${title}"`;
+  const date = post === null ? new Date().toISOString() : untitledDate(post);
+  return `the post from ${formatDate(date)}`;
+}
+
+/** Publishes or unpublishes, as the list's row actions do, and says how it went. */
+async function publication(kind: 'publish' | 'unpublish', id: string, name: string): Promise<ToastMessage> {
+  const result = await (kind === 'publish' ? publishPost(id) : unpublishPost(id));
+  if (result.ok) return { type: 'success', title: `${kind === 'publish' ? 'Published' : 'Unpublished'} ${name}.` };
+  if (result.reason === 'gone') return { type: 'info', title: 'This post no longer exists.' };
+  return { type: 'error', title: `Couldn't ${kind} ${name}. Try again.` };
+}
+
+/** The post after a publication change, as the API makes it: a first publication sets its date. */
+
+function publishedAs(post: Post, kind: 'publish' | 'unpublish'): Post {
+  const at = new Date().toISOString();
+  if (kind === 'unpublish') return { ...post, status: 'draft', updatedAt: at };
+  return { ...post, status: 'published', publishedAt: post.publishedAt ?? at, updatedAt: at };
 }
 
 /** The editor with its own toasts: their manager needs the provider above it. */
@@ -173,7 +213,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setFollowing(false);
     edit('slug', next);
   }
-  const slugHint = slugHintFor(following, savedPost === null, slug);
+  const slugHint = slugHintFor(following, savedPost === null, slug, savedPost?.status === 'published');
   const router = useRouter();
   const unsaved = isUnsaved(values, saved);
   // A new post can be saved once anything is typed; nothing is stored before (design.md §2).
@@ -191,23 +231,24 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setValues((current) => ({ ...current, tags: next }));
     setProblems(({ tags: _cleared, ...rest }) => rest);
   }
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, tags, onTagsChange: setTags, tagsProblem: problems.tags };
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published', tags, onTagsChange: setTags, tagsProblem: problems.tags };
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
    * saved ones for each part that succeeded, so typing during the save stays unsaved.
    */
-  async function save() {
-    if (!canSave) return;
+  async function save(publishAfter = false): Promise<boolean> {
+    if (saving) return false;
+    if (!canSave) return !unsaved && savedPost !== null;
     const sent = values;
     const changes = changesOf(sent, saved);
     // A new post's followed slug is only a preview: the API makes the real one.
     const checked = problemsOf(sent, changes.slug !== undefined && !(savedPost === null && following));
     setProblems(checked);
-    if (Object.keys(checked).length > 0) return;
+    if (Object.keys(checked).length > 0) return false;
     if (savedPost === null) {
-      await create(sent);
-      return;
+      await create(sent, publishAfter);
+      return false;
     }
     const tagsChanged = !sameTags(sent.tags, saved.tags);
     setSaving(true);
@@ -219,15 +260,17 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       if (storedTags !== undefined) setValues((current) => (sameTags(current.tags, sent.tags) ? { ...current, tags: storedTags } : current));
       if (outcome.post !== null) setSavedPost(outcome.post);
       setProblems(result.problems);
-      for (const toast of result.toasts) {
-        toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
-      }
+      for (const toast of result.toasts) showToast(toast);
+      return Object.keys(result.problems).length === 0 && result.toasts.length === 0;
     } finally {
       setSaving(false);
     }
   }
+  function showToast(toast: ToastMessage) {
+    toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
+  }
   /** The first save: create the draft, then open its editor in place of /posts/new. */
-  async function create(sent: Values) {
+  async function create(sent: Values, publishAfter: boolean) {
     setSaving(true);
     const outcome = await createDraft({
       title: titleValue(sent.title),
@@ -237,9 +280,12 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     });
     if (outcome.post !== null) {
       // The tags failed after the post was created: its editor, which replaces this one, says so.
+      const pending: ToastMessage[] = [];
       if (outcome.tags !== 'unchanged' && !outcome.tags.ok) {
-        sessionStorage.setItem(pendingToastKey, `Saved the post, but not its tags: ${sent.tags.join(', ')}. Add them again.`);
+        pending.push({ type: 'error', title: `Saved the post, but not its tags: ${sent.tags.join(', ')}. Add them again.` });
       }
+      if (publishAfter) pending.push(await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post)));
+      sessionStorage.setItem(pendingToastKey, JSON.stringify(pending));
       // No history entry: Back goes to wherever the owner was before /posts/new. Saving
       // stays on until the new page replaces this one.
       router.replace(`/posts/${outcome.post.id}`);
@@ -254,12 +300,37 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   }
 
   // A message left by the first save of this post (above), shown once.
-  useEffect(() => {
+  const showPending = useEffectEvent(() => {
     const pending = sessionStorage.getItem(pendingToastKey);
     if (pending === null) return;
     sessionStorage.removeItem(pendingToastKey);
-    toasts.add({ type: 'error', title: pending, timeout: 0, priority: 'high' });
-  }, [toasts]);
+    for (const toast of readPendingToasts(pending)) showToast(toast);
+  });
+  useEffect(() => showPending(), []);
+
+  const [asking, setAsking] = useState<'publish' | 'unpublish' | null>(null);
+  const askedFrom = useRef<'header' | 'sheet'>('header');
+  const publicationButton = useRef<HTMLButtonElement>(null);
+  const detailsButton = useRef<HTMLButtonElement>(null);
+  function ask(kind: 'publish' | 'unpublish', from: 'header' | 'sheet') {
+    askedFrom.current = from;
+    setAsking(kind);
+  }
+
+  /** Confirmed in the dialog: save first when anything is unsaved, then publish or unpublish. */
+  async function confirmPublication(kind: 'publish' | 'unpublish') {
+    if (savedPost === null) {
+      await save(true);
+      return;
+    }
+    if (!(await save())) return;
+    const name = nameOf(values.title, savedPost);
+    const result = await publication(kind, savedPost.id, name);
+    showToast(result);
+    if (result.type !== 'success') return;
+    setSavedPost((current) => (current === null ? current : publishedAs(current, kind)));
+    if (kind === 'publish') setFollowing(false);
+  }
 
   // The latest save, for the keyboard shortcut registered once below.
   const saveFromKeyboard = useEffectEvent(() => void save());
@@ -284,76 +355,34 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   // `wide:` below is the laptop layout: both conditions at once (design.md §11).
   return (
     <main className="@container/editor flex min-h-dvh w-full min-w-0 flex-col">
-      <header className="sticky top-0 z-10 border-b border-border bg-background">
-        <div className="flex h-13 items-center gap-1 px-1 lg:@min-[52rem]/editor:h-16 lg:@min-[52rem]/editor:gap-4 lg:@min-[52rem]/editor:px-12">
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-medium text-foreground no-underline lg:@min-[52rem]/editor:min-h-0 lg:@min-[52rem]/editor:px-0 lg:@min-[52rem]/editor:text-sm lg:@min-[52rem]/editor:text-muted-foreground"
-          >
-            <ChevronLeft className="size-5 lg:@min-[52rem]/editor:size-4" aria-hidden />
-            Posts
-          </Link>
-          <h1 className="sr-only lg:@min-[52rem]/editor:not-sr-only lg:@min-[52rem]/editor:text-lg lg:@min-[52rem]/editor:font-bold">
-            {post === null ? 'New post' : 'Edit post'}
-          </h1>
-          <span className="flex-1" />
-          {/* Laptop: the save note, Save and the publication action. A published post's main action is Save. */}
-          <div className="hidden items-center gap-2 lg:@min-[52rem]/editor:flex">
-            {/* A polite status, always present so each change of the note is announced. */}
-            <span role="status" className="mr-2 inline-flex items-center gap-1.5 text-meta whitespace-nowrap text-muted-foreground">
-              {note === 'Unsaved changes' && <span className="size-1.75 rounded-full bg-draft-dot" aria-hidden />}
-              {note}
-            </span>
-            {published ? (
-              <>
-                <Button variant="outline" size="lg" className="px-3.5 font-semibold">
-                  Unpublish
-                </Button>
-                <Button size="lg" className="min-w-18 px-3.5 font-semibold" disabled={!canSave} onClick={() => void save()}>
-                  {saveLabel}
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button variant="outline" size="lg" className="min-w-18 px-3.5 font-semibold" disabled={!canSave} onClick={() => void save()}>
-                  {saveLabel}
-                </Button>
-                <Button size="lg" className="px-3.5 font-semibold" disabled={savedPost === null && !hasContent}>
-                  Publish
-                </Button>
-              </>
-            )}
-          </div>
-          {/* Phone: the details sheet and Save, the action that matters most here. */}
-          <div className="flex items-center gap-1 lg:@min-[52rem]/editor:hidden">
-            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-              <SheetTrigger className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3 font-semibold text-foreground">
-                Details
-              </SheetTrigger>
-              <SheetContent side="bottom" showCloseButton={false} initialFocus={sheetTitle} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-sheet px-4 pt-2 pb-6">
-                <div className="mx-auto mt-1 mb-3 h-1.25 w-10 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
-                <SheetTitle ref={sheetTitle} tabIndex={-1} className="mb-4 text-sheet-title font-bold text-foreground outline-none">{name}</SheetTitle>
-                <PostDetails {...details} touch />
-                <button className="mt-6 flex min-h-13 w-full cursor-pointer items-center gap-3 border-t border-border text-left font-semibold text-foreground" type="button">
-                  {published ? <Undo2 className="size-4 text-primary" aria-hidden /> : <Upload className="size-4 text-primary" aria-hidden />}
-                  {published ? 'Unpublish' : 'Publish'}
-                </button>
-              </SheetContent>
-            </Sheet>
-            <Button className="h-11 min-w-18 rounded-xl px-4 text-base font-semibold" disabled={!canSave} onClick={() => void save()}>
-              {saveLabel}
-            </Button>
-          </div>
-        </div>
-        {/* Phone: the status in words under the bar. */}
-        <p className="flex h-7 items-center gap-2 px-4 text-sm lg:@min-[52rem]/editor:hidden">
-          <span className={`font-semibold ${published ? 'text-published-text' : 'text-draft-text'}`}>{published ? 'Published' : 'Draft'}</span>
-          <span className="flex gap-2 text-meta text-muted-foreground">
-            {note !== null && <span aria-hidden>·</span>}
-            <span role="status">{note}</span>
-          </span>
-        </p>
-      </header>
+      <EditorHeader
+        isNew={post === null}
+        published={published}
+        note={note}
+        saveLabel={saveLabel}
+        canSave={canSave}
+        onSave={() => void save()}
+        canAsk={!saving && (savedPost !== null || hasContent)}
+        onAsk={ask}
+        publicationButton={publicationButton}
+        detailsButton={detailsButton}
+        sheetOpen={sheetOpen}
+        onSheetOpenChange={setSheetOpen}
+        sheetTitle={sheetTitle}
+        name={name}
+        details={details}
+      />
+      <PublicationDialog
+        asking={asking}
+        onClose={() => setAsking(null)}
+        name={nameOf(title, savedPost)}
+        needsSave={savedPost === null || unsaved}
+        returnFocusTo={() => (askedFrom.current === 'sheet' ? detailsButton.current : publicationButton.current)}
+        onConfirm={(kind) => {
+          setAsking(null);
+          void confirmPublication(kind);
+        }}
+      />
       <div className="flex-1 lg:@min-[52rem]/editor:grid lg:@min-[52rem]/editor:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="mx-auto w-full max-w-208 px-4 pt-1 pb-12 lg:@min-[52rem]/editor:px-12 lg:@min-[52rem]/editor:pt-6">
           {/* Write and Preview switch the whole post (design.md §6). On a laptop the row holds the

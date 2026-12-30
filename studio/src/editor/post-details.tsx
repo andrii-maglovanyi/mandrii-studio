@@ -14,6 +14,8 @@ export interface DetailsProps {
   onSlugChange: (slug: string) => void;
   /** Why the slug can't be saved, shown under it. */
   slugProblem?: string;
+  /** A published post's slug can't change. */
+  slugReadOnly?: boolean;
   /** What happens to the slug: it follows the title, or the API sets it. */
   slugHint?: string;
   tags: readonly string[];
@@ -31,7 +33,7 @@ const field =
  * The post's details (add-studio-post-editor design.md §11): status and dates, slug and
  * tags. The laptop's details column and the phone's Details sheet both show it.
  */
-export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHint, tags, onTagsChange, tagsProblem, touch = false }: Readonly<DetailsProps>) {
+export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHint, slugReadOnly = false, tags, onTagsChange, tagsProblem, touch = false }: Readonly<DetailsProps>) {
   const slugId = useId();
   const status = post?.status ?? 'draft';
   return (
@@ -62,6 +64,7 @@ export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHi
           className={field}
           value={slug}
           onChange={(event) => onSlugChange(event.target.value)}
+          readOnly={slugReadOnly}
           spellCheck={false}
           autoCapitalize="none"
           {...problemProps(slugProblem, `${slugId}-problem`)}

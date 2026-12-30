@@ -1,0 +1,184 @@
+'use client';
+
+import { ChevronLeft, Undo2, Upload } from 'lucide-react';
+import Link from 'next/link';
+import type { RefObject } from 'react';
+import { Button } from '../components/ui/button.tsx';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { PostDetails, type DetailsProps } from './post-details.tsx';
+
+type Publication = 'publish' | 'unpublish';
+
+interface EditorHeaderProps {
+  isNew: boolean;
+  published: boolean;
+  /** The save note: Saved, Saving… or Unsaved changes; none for a new post with nothing typed. */
+  note: string | null;
+  saveLabel: string;
+  canSave: boolean;
+  onSave: () => void;
+  canAsk: boolean;
+  onAsk: (kind: Publication, from: 'header' | 'sheet') => void;
+  publicationButton: RefObject<HTMLButtonElement | null>;
+  detailsButton: RefObject<HTMLButtonElement | null>;
+  sheetOpen: boolean;
+  onSheetOpenChange: (open: boolean) => void;
+  sheetTitle: RefObject<HTMLHeadingElement | null>;
+  /** The post's name, the Details sheet's title. */
+  name: string;
+  details: DetailsProps;
+}
+
+/**
+ * The editor's header (add-studio-post-editor design.md §11): on a laptop Posts, the h1, the
+ * save note, Save and Publish or Unpublish; on a phone Posts, Details and Save, then the
+ * status and the note. Details opens the bottom sheet with the post's details.
+ */
+export function EditorHeader({
+  isNew,
+  published,
+  note,
+  saveLabel,
+  canSave,
+  onSave,
+  canAsk,
+  onAsk,
+  publicationButton,
+  detailsButton,
+  sheetOpen,
+  onSheetOpenChange,
+  sheetTitle,
+  name,
+  details,
+}: Readonly<EditorHeaderProps>) {
+  return (
+    <header className="sticky top-0 z-10 border-b border-border bg-background">
+      <div className="flex h-13 items-center gap-1 px-1 lg:@min-[52rem]/editor:h-16 lg:@min-[52rem]/editor:gap-4 lg:@min-[52rem]/editor:px-12">
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-medium text-foreground no-underline lg:@min-[52rem]/editor:min-h-0 lg:@min-[52rem]/editor:px-0 lg:@min-[52rem]/editor:text-sm lg:@min-[52rem]/editor:text-muted-foreground"
+        >
+          <ChevronLeft className="size-5 lg:@min-[52rem]/editor:size-4" aria-hidden />
+          Posts
+        </Link>
+        <h1 className="sr-only lg:@min-[52rem]/editor:not-sr-only lg:@min-[52rem]/editor:text-lg lg:@min-[52rem]/editor:font-bold">
+          {isNew ? 'New post' : 'Edit post'}
+        </h1>
+        <span className="flex-1" />
+        {/* Laptop: the save note, Save and the publication action. A published post's main action is Save. */}
+        <div className="hidden items-center gap-2 lg:@min-[52rem]/editor:flex">
+          {/* A polite status, always present so each change of the note is announced. */}
+          <span role="status" className="mr-2 inline-flex items-center gap-1.5 text-meta whitespace-nowrap text-muted-foreground">
+            {note === 'Unsaved changes' && <span className="size-1.75 rounded-full bg-draft-dot" aria-hidden />}
+            {note}
+          </span>
+          {/* One element each, reordered: a published post's main action is Save, a draft's Publish. */}
+          <Button
+            variant={published ? 'default' : 'outline'}
+            size="lg"
+            className={`min-w-18 px-3.5 font-semibold ${published ? 'order-2' : 'order-1'}`}
+            disabled={!canSave}
+            onClick={onSave}
+          >
+            {saveLabel}
+          </Button>
+          <Button
+            ref={publicationButton}
+            variant={published ? 'outline' : 'default'}
+            size="lg"
+            className={`px-3.5 font-semibold ${published ? 'order-1' : 'order-2'}`}
+            disabled={!canAsk}
+            onClick={() => onAsk(published ? 'unpublish' : 'publish', 'header')}
+          >
+            {published ? 'Unpublish' : 'Publish'}
+          </Button>
+        </div>
+        {/* Phone: the details sheet and Save, the action that matters most here. */}
+        <div className="flex items-center gap-1 lg:@min-[52rem]/editor:hidden">
+          <Sheet open={sheetOpen} onOpenChange={onSheetOpenChange}>
+            <SheetTrigger ref={detailsButton} className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3 font-semibold text-foreground">
+              Details
+            </SheetTrigger>
+            <SheetContent side="bottom" showCloseButton={false} initialFocus={sheetTitle} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-sheet px-4 pt-2 pb-6">
+              <div className="mx-auto mt-1 mb-3 h-1.25 w-10 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
+              <SheetTitle ref={sheetTitle} tabIndex={-1} className="mb-4 text-sheet-title font-bold text-foreground outline-none">{name}</SheetTitle>
+              <PostDetails {...details} touch />
+              <button
+                className="mt-6 flex min-h-13 w-full cursor-pointer items-center gap-3 border-t border-border text-left font-semibold text-foreground disabled:opacity-50"
+                type="button"
+                disabled={!canAsk}
+                onClick={() => {
+                  onSheetOpenChange(false);
+                  onAsk(published ? 'unpublish' : 'publish', 'sheet');
+                }}
+              >
+                {published ? <Undo2 className="size-4 text-primary" aria-hidden /> : <Upload className="size-4 text-primary" aria-hidden />}
+                {published ? 'Unpublish' : 'Publish'}
+              </button>
+            </SheetContent>
+          </Sheet>
+          <Button className="h-11 min-w-18 rounded-xl px-4 text-base font-semibold" disabled={!canSave} onClick={onSave}>
+            {saveLabel}
+          </Button>
+        </div>
+      </div>
+      {/* Phone: the status in words under the bar. */}
+      <p className="flex h-7 items-center gap-2 px-4 text-sm lg:@min-[52rem]/editor:hidden">
+        <span className={`font-semibold ${published ? 'text-published-text' : 'text-draft-text'}`}>{published ? 'Published' : 'Draft'}</span>
+        <span className="flex gap-2 text-meta text-muted-foreground">
+          {note !== null && <span aria-hidden>·</span>}
+          <span role="status">{note}</span>
+        </span>
+      </p>
+    </header>
+  );
+}
+
+/** The dialog's button: the action, or Save and the action when something is unsaved. */
+function confirmLabel(kind: 'publish' | 'unpublish', needsSave: boolean): string {
+  if (needsSave) return `Save and ${kind}`;
+  return kind === 'publish' ? 'Publish' : 'Unpublish';
+}
+
+interface PublicationDialogProps {
+  asking: Publication | null;
+  onClose: () => void;
+  /** The post in a sentence: `"Plans"` or `the post from 27 December 2026`. */
+  name: string;
+  /** Something is unsaved, or the post is new: the action saves first. */
+  needsSave: boolean;
+  /** Where focus goes after Cancel or Escape. */
+  returnFocusTo: () => HTMLElement | null;
+  onConfirm: (kind: Publication) => void;
+}
+
+/** The confirmation of Publish and Unpublish, worded as the list's (polish-studio-list design.md §2). */
+export function PublicationDialog({ asking, onClose, name, needsSave, returnFocusTo, onConfirm }: Readonly<PublicationDialogProps>) {
+  return (
+    <AlertDialog open={asking !== null} onOpenChange={(open) => !open && onClose()}>
+      {/* Cancel and Escape return focus to what opened the dialog: the header's button, or
+          Details on a phone, since the sheet closed. */}
+      <AlertDialogContent finalFocus={() => returnFocusTo() ?? true}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {asking === 'unpublish' ? 'Unpublish' : 'Publish'} {name}?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {asking === 'unpublish' ? 'It will leave the public site. You can publish it again later.' : 'It will appear on the public site.'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          {/* Cancel is focused first, so Enter never confirms by habit, as in the list. */}
+          <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
+          <Button
+            className="max-lg:h-11 max-lg:px-4"
+            onClick={() => onConfirm(asking ?? 'publish')}
+          >
+            {confirmLabel(asking ?? 'publish', needsSave)}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
