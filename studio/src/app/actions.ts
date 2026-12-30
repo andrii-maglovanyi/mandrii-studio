@@ -1,7 +1,9 @@
 'use server';
 
 import { refresh } from 'next/cache';
-import { studioApi, type ActionResult } from '../api/posts.ts';
+import type { Post } from '@mandrii/api-client';
+import { studioApi, type ActionResult, type SaveResult } from '../api/posts.ts';
+import { parseSaveInput } from '../editor/action-input.ts';
 
 /**
  * The row actions (design.md §6). Each calls the API through the tested helpers, then,
@@ -25,4 +27,45 @@ export async function unpublishPost(id: string): Promise<ActionResult> {
 
 export async function deletePost(id: string): Promise<ActionResult> {
   return run(studioApi().deletePost(id));
+}
+
+/** One part of a save: done, not sent because nothing changed, or why it failed. */
+export type SavePart = { ok: true } | Exclude<SaveResult, { ok: true }>;
+
+/** A save's outcome: the latest saved post, and how the change and the tags went. */
+export interface SaveOutcome {
+  post: Post | null;
+  change: SavePart | 'unchanged';
+  tags: SavePart | 'unchanged';
+}
+
+function part(result: SaveResult): SavePart {
+  return result.ok ? { ok: true } : result;
+}
+
+/**
+ * Saves an existing post (add-studio-post-editor design.md §3): the changed fields with one
+ * PATCH, then the tags with one PUT when they changed. Input that isn't a save is refused
+ * before any request (design.md §4). After a success, refresh(): the list and counts are
+ * read again, so Back never shows the list from before the save.
+ */
+export async function savePost(input: unknown): Promise<SaveOutcome> {
+  const save = parseSaveInput(input);
+  if (save === null) return { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
+  const api = studioApi();
+  let post: Post | null = null;
+  let change: SaveOutcome['change'] = 'unchanged';
+  let tags: SaveOutcome['tags'] = 'unchanged';
+  if (Object.keys(save.changes).length > 0) {
+    const result = await api.updatePost(save.id, save.changes);
+    change = part(result);
+    if (result.ok) post = result.post;
+  }
+  if (save.tags !== undefined) {
+    const result = await api.setPostTags(save.id, save.tags);
+    tags = part(result);
+    if (result.ok) post = result.post;
+  }
+  if (post !== null) refresh();
+  return { post, change, tags };
 }
