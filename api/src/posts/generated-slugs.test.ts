@@ -1,6 +1,8 @@
+import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
-import { resetDatabase, testDatabase } from '../testing/database.js';
+import { resetDatabase, separateTestDatabase, testDatabase } from '../testing/database.js';
+import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post } from './store.js';
 
@@ -102,5 +104,28 @@ describe('a create without a slug (specs/posts "Generated slugs")', () => {
     const res = await create({ title: 'Hello', slug: 'hello', body: '' });
 
     expect(res.statusCode).toBe(409);
+  });
+});
+
+describe('a create that races another for the same generated slug', () => {
+  it('takes the next number when the slug it chose is committed by someone else first', async () => {
+    const app = setup();
+    const holder = separateTestDatabase({});
+    try {
+      // The holder has inserted "hello" but not committed: the create can't see it,
+      // chooses "hello", and waits on the unique index until the holder commits.
+      let pending: Promise<LightMyRequestResponse> | undefined;
+      await holder.transaction().execute(async (trx) => {
+        await trx.insertInto('posts').values({ slug: 'hello', title: 'Hello' }).execute();
+        pending = app.inject({ method: 'POST', url: '/studio/posts', payload: { title: 'Hello', body: '' } });
+        await waitUntilBlocked(testDatabase(), await backendPid(trx));
+      });
+      const res = await pending!;
+
+      expect(res.statusCode).toBe(201);
+      expect(res.json<Post>().slug).toBe('hello-2');
+    } finally {
+      await holder.destroy();
+    }
   });
 });

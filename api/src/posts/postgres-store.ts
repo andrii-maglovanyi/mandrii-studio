@@ -109,6 +109,8 @@ function isSlugTaken(error: unknown): boolean {
 const maxSlugLength = 100;
 /** Room kept for a number: "-" and up to four digits (add-studio-post-editor design.md §9). */
 const suffixRoom = 5;
+/** How often a create without a slug chooses again after losing a race for one. */
+const maxSlugAttempts = 5;
 
 /**
  * The slug of a create without one (specs/posts "Generated slugs"): the title's, or the
@@ -341,16 +343,21 @@ export function createPostgresPostStore(db: Kysely<Database>): PostStore {
     },
 
     async create(input) {
-      try {
-        const row = await db
-          .insertInto('posts')
-          .values({ title: input.title, slug: input.slug ?? (await freeSlug(db, input.title)), body: input.body })
-          .returning(selection)
-          .executeTakeFirstOrThrow();
-        return { ok: true, post: toPost(row) };
-      } catch (error) {
-        if (isSlugTaken(error)) return { ok: false, reason: 'slug_taken' };
-        throw error;
+      // A generated slug can be taken between choosing it and inserting it (another
+      // create chose it too): choose again. A sent slug is the client's, so it isn't.
+      const attempts = input.slug === undefined ? maxSlugAttempts : 1;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const row = await db
+            .insertInto('posts')
+            .values({ title: input.title, slug: input.slug ?? (await freeSlug(db, input.title)), body: input.body })
+            .returning(selection)
+            .executeTakeFirstOrThrow();
+          return { ok: true, post: toPost(row) };
+        } catch (error) {
+          if (!isSlugTaken(error)) throw error;
+          if (attempt >= attempts) return { ok: false, reason: 'slug_taken' };
+        }
       }
     },
 
