@@ -9,7 +9,8 @@ import { FieldProblem, problemProps } from './field-problem.tsx';
 import { MarkdownToolbar, runCommand, shortcutCommands } from './markdown-toolbar.tsx';
 import { Tabs } from '@base-ui/react/tabs';
 import dynamic from 'next/dynamic';
-import { EditorHeader, PublicationDialog } from './editor-header.tsx';
+import { EditorHeader, LeaveDialog, PublicationDialog } from './editor-header.tsx';
+import { useNavigationGuard } from '../app/navigation-guard.tsx';
 import { PostDetails } from './post-details.tsx';
 import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
 import { followsTitle } from './slug-follow.ts';
@@ -332,6 +333,27 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (kind === 'publish') setFollowing(false);
   }
 
+  // Unsaved changes: the studio's links ask first, and the browser asks before a reload,
+  // close or another address (design.md §7). Back can't be asked about (§8).
+  const setLeaveCheck = useNavigationGuard();
+  const [leaving, setLeaving] = useState<{ href: string; from: HTMLElement | null } | null>(null);
+  const guarded = unsaved && !creating;
+  useEffect(() => {
+    if (!guarded) return;
+    setLeaveCheck((href, from) => {
+      setLeaving({ href, from });
+      return false;
+    });
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      setLeaveCheck(null);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [guarded, setLeaveCheck]);
+
   // The latest save, for the keyboard shortcut registered once below.
   const saveFromKeyboard = useEffectEvent(() => void save());
 
@@ -371,6 +393,18 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         sheetTitle={sheetTitle}
         name={name}
         details={details}
+      />
+      <LeaveDialog
+        open={leaving !== null}
+        onClose={() => setLeaving(null)}
+        name={nameOf(title, savedPost)}
+        returnFocusTo={() => leaving?.from ?? null}
+        onLeave={() => {
+          const href = leaving?.href ?? '/';
+          setLeaveCheck(null);
+          setLeaving(null);
+          router.push(href);
+        }}
       />
       <PublicationDialog
         asking={asking}

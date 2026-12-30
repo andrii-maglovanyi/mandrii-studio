@@ -1,11 +1,11 @@
 'use client';
 
 import { ChevronLeft, Undo2, Upload } from 'lucide-react';
-import Link from 'next/link';
 import type { RefObject } from 'react';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { GuardedLink } from '../app/navigation-guard.tsx';
 import { PostDetails, type DetailsProps } from './post-details.tsx';
 
 type Publication = 'publish' | 'unpublish';
@@ -55,13 +55,13 @@ export function EditorHeader({
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
       <div className="flex h-13 items-center gap-1 px-1 lg:@min-[52rem]/editor:h-16 lg:@min-[52rem]/editor:gap-4 lg:@min-[52rem]/editor:px-12">
-        <Link
+        <GuardedLink
           href="/"
           className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-medium text-foreground no-underline lg:@min-[52rem]/editor:min-h-0 lg:@min-[52rem]/editor:px-0 lg:@min-[52rem]/editor:text-sm lg:@min-[52rem]/editor:text-muted-foreground"
         >
           <ChevronLeft className="size-5 lg:@min-[52rem]/editor:size-4" aria-hidden />
           Posts
-        </Link>
+        </GuardedLink>
         <h1 className="sr-only lg:@min-[52rem]/editor:not-sr-only lg:@min-[52rem]/editor:text-lg lg:@min-[52rem]/editor:font-bold">
           {isNew ? 'New post' : 'Edit post'}
         </h1>
@@ -176,6 +176,36 @@ export function PublicationDialog({ asking, onClose, name, needsSave, returnFocu
             onClick={() => onConfirm(asking ?? 'publish')}
           >
             {confirmLabel(asking ?? 'publish', needsSave)}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+interface LeaveDialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** The post in a sentence: `"Plans"` or `the post from 27 December 2026`. */
+  name: string;
+  onLeave: () => void;
+  returnFocusTo: () => HTMLElement | null;
+}
+
+/** Asked before a studio link leaves unsaved changes (add-studio-post-editor design.md §7). */
+export function LeaveDialog({ open, onClose, name, onLeave, returnFocusTo }: Readonly<LeaveDialogProps>) {
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <AlertDialogContent finalFocus={() => returnFocusTo() ?? true}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+          <AlertDialogDescription>Your changes to {name} will be lost.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          {/* Cancel is focused first: staying is the safe answer. */}
+          <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
+          <Button className="max-lg:h-11 max-lg:px-4" onClick={onLeave}>
+            Leave
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
+import { posts } from './fixtures.ts';
+
+// The unsaved-changes guard (specs/studio-editor "Unsaved changes are announced and guarded",
+// add-studio-post-editor design.md §7): the studio's own links ask first, and the browser asks
+// before a reload or close. The browser's Back button can't be guarded (design.md §8).
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+test.beforeEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__reset`);
+});
+
+const plans = `/posts/${posts.plans.id}`;
+
+async function open(page: Page) {
+  await page.goto(plans);
+  await page.waitForLoadState('networkidle');
+}
+
+function postsLink(page: Page) {
+  return page.locator('main header').getByRole('link', { name: 'Posts' });
+}
+
+function railLink(page: Page) {
+  return page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
+}
+
+function leaveDialog(page: Page) {
+  return page.getByRole('alertdialog', { name: 'Leave without saving?' });
+}
+
+for (const [name, link] of [
+  ['the editor’s Posts link', postsLink],
+  ['the rail’s Posts link', railLink],
+] as const) {
+  test(`with unsaved changes ${name} asks first, Cancel focused, and Leave goes`, async ({ page }) => {
+    await open(page);
+    await page.getByRole('textbox', { name: 'Title' }).fill('Plans changed');
+
+    await link(page).click();
+
+    await expect(leaveDialog(page)).toBeVisible();
+    await expect(leaveDialog(page)).toContainText('Your changes to "Plans changed" will be lost.');
+    await expect(leaveDialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`${plans}$`));
+    await leaveDialog(page).getByRole('button', { name: 'Leave' }).click();
+
+    await expect(page).toHaveURL(`${servers.actions}/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posts');
+  });
+}
+
+test('Escape keeps the owner in the editor with every value, focus back on the link', async ({ page }) => {
+  await open(page);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Plans changed');
+
+  await postsLink(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(leaveDialog(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await expect(leaveDialog(page)).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Plans changed');
+  await expect(postsLink(page)).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`${plans}$`));
+});
+
+test('a reload with unsaved changes gets the browser’s leave prompt', async ({ page }) => {
+  await open(page);
+  await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+  const prompts: string[] = [];
+  page.on('dialog', async (dialog) => {
+    prompts.push(dialog.type());
+    await dialog.dismiss();
+  });
+
+  await page.reload({ timeout: 2000 }).catch(() => undefined);
+
+  expect(prompts).toEqual(['beforeunload']);
+});
+
+test('with nothing unsaved, links go at once and the browser doesn’t ask', async ({ page }) => {
+  await open(page);
+  const prompts: string[] = [];
+  page.on('dialog', async (dialog) => {
+    prompts.push(dialog.type());
+    await dialog.accept();
+  });
+  await page.getByRole('textbox', { name: 'Title' }).fill('Plans');
+
+  await page.reload();
+  await postsLink(page).click();
+
+  await expect(page).toHaveURL(`${servers.actions}/`);
+  await expect(leaveDialog(page)).toHaveCount(0);
+  expect(prompts).toEqual([]);
+});
+
+test('a Cmd-click with unsaved changes opens the link elsewhere and asks nothing', async ({ page, context }) => {
+  await open(page);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Plans changed');
+
+  const opened = context.waitForEvent('page');
+  await postsLink(page).click({ modifiers: ['ControlOrMeta'] });
+  await opened;
+
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${plans}$`));
+});
+
+test('outside the editor the rail’s Posts link just goes', async ({ page }) => {
+  await page.goto('/?status=draft');
+
+  await railLink(page).click();
+
+  await expect(page).toHaveURL(`${servers.actions}/`);
+  await expect(leaveDialog(page)).toHaveCount(0);
+});
