@@ -10,6 +10,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { formatDate, untitledDate } from '../format/date.ts';
 import { FieldProblem, problemProps } from './field-problem.tsx';
+import { MarkdownToolbar, runCommand, shortcutCommands } from './markdown-toolbar.tsx';
 import { PostDetails } from './post-details.tsx';
 import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -93,6 +94,7 @@ export function Editor(props: Readonly<EditorProps>) {
 function EditorView({ post, now }: Readonly<EditorProps>) {
   const toasts = useToastManager();
   const titleProblemId = useId();
+  const bodyField = useRef<HTMLTextAreaElement>(null);
   const bodyProblemId = useId();
   const [problems, setProblems] = useState<Problems>({});
   const [values, setValues] = useState(() => valuesOf(post));
@@ -291,7 +293,11 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         </p>
       </header>
       <div className="flex-1 lg:@min-[52rem]/editor:grid lg:@min-[52rem]/editor:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="mx-auto w-full max-w-208 px-4 pt-3 pb-12 lg:@min-[52rem]/editor:px-12 lg:@min-[52rem]/editor:pt-8">
+        <div className="mx-auto w-full max-w-208 px-4 pt-3 pb-12 lg:@min-[52rem]/editor:px-12 lg:@min-[52rem]/editor:pt-6">
+          {/* Laptop: the toolbar ends the row above the title, sticky under the header. */}
+          <div className="sticky top-[calc(4rem+1px)] z-[5] mb-5 hidden h-11 items-center justify-end border-b border-border bg-background lg:@min-[52rem]/editor:flex">
+            <MarkdownToolbar body={bodyField} onFallback={setBody} className="gap-0.5" buttonClassName="size-8" />
+          </div>
           <input
             aria-label="Title"
             placeholder="Title (optional)"
@@ -302,7 +308,12 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             onChange={(event) => setTitle(event.target.value)}
           />
           <FieldProblem problem={problems.title} id={titleProblemId} />
+          {/* Phone: the toolbar has a row of its own, eight equal 44 px buttons, sticky under the header. */}
+          <div className="sticky top-[calc(5rem+1px)] z-[5] -mx-4 mt-2 border-b border-border bg-background px-2 lg:@min-[52rem]/editor:hidden">
+            <MarkdownToolbar body={bodyField} onFallback={setBody} className="grid grid-cols-8" buttonClassName="h-11 w-full" />
+          </div>
           <textarea
+            ref={bodyField}
             aria-label="Body"
             placeholder="Write in Markdown…"
             className="mt-4 block min-h-96 w-full resize-none rounded-md bg-transparent text-base/7 [field-sizing:content] placeholder:text-muted-foreground"
@@ -310,6 +321,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             readOnly={creating}
             {...problemProps(problems.body, bodyProblemId)}
             onChange={(event) => setBody(event.target.value)}
+            onKeyDown={(event) => {
+              // Cmd/Ctrl+B, I and K format the body, as their buttons do.
+              const command = shortcutCommands[event.key.toLowerCase()];
+              if (command === undefined || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+              event.preventDefault();
+              runCommand(event.currentTarget, command, setBody);
+            }}
           />
           <FieldProblem problem={problems.body} id={bodyProblemId} />
         </div>
