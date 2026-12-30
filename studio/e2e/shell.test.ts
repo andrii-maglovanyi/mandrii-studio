@@ -127,7 +127,7 @@ test.describe('layout by width', () => {
     await expect(rail.getByRole('link', { name: 'Posts' })).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('a phone has no section navigation, the heading at the top, and only the Theme button beside it', async ({ page }) => {
+  test('a phone has no section navigation, the heading at the top, and only New post and the Theme button beside it', async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto('/');
 
@@ -136,6 +136,6 @@ test.describe('layout by width', () => {
     expect((await heading.boundingBox())?.y ?? Infinity).toBeLessThan(40);
     const row = heading.locator('xpath=..');
     await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Theme: System');
-    await expect(row.getByRole('link')).toHaveCount(0);
+    await expect(row.getByRole('link').filter({ visible: true })).toHaveAccessibleName('New post');
   });
 });

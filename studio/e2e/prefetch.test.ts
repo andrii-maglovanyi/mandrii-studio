@@ -7,7 +7,9 @@ import { expect, test } from '@playwright/test';
 test('title links don’t prefetch the post pages', async ({ page }) => {
   const postRequests: string[] = [];
   page.on('request', (req) => {
-    if (new URL(req.url()).pathname.startsWith('/posts/')) postRequests.push(req.url());
+    // /posts/new reads nothing from the API, so New post may prefetch it.
+    const path = new URL(req.url()).pathname;
+    if (path.startsWith('/posts/') && path !== '/posts/new') postRequests.push(req.url());
   });
   const nextPagePrefetch = page.waitForRequest((req) => new URL(req.url()).searchParams.get('cursor') === 'long-2');
 
