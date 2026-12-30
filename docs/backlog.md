@@ -87,3 +87,5 @@ Ideas, bugs and improvements noticed outside the current change. One line each (
 - Studio, a "needs update" view: published posts not changed for a long time, so old posts can be checked.
 - Studio, where each post was cross-posted (platform, link, time), once `publisher/` exists. Pairs with the cross-posting item above.
 - Studio editor: keep unsaved text in the browser (per post) and offer to restore it on the next visit, because the browser's Back button can't be guarded in the App Router (add-studio-post-editor design.md §8). Only if losing text that way ever happens.
+- Studio editor (Impeccable audit P3, add-studio-post-editor): the new post's slug hint leaves its last word alone on a line at 1280 and 1024 px. Try `text-pretty` on field hints.
+- Studio editor (Impeccable audit P3, add-studio-post-editor): a published post's laptop header shows the outline Unpublish before the filled Save. Look at the action order in the next critique.

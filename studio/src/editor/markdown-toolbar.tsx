@@ -46,18 +46,20 @@ interface MarkdownToolbarProps {
   className?: string;
   /** Classes for each button: smaller on a laptop, 44 px on a phone. */
   buttonClassName?: string;
+  /** A rule between the inline tools and the block tools (the laptop's row). */
+  separated?: boolean;
 }
 
 /**
  * The formatting toolbar: one tab stop, its buttons reached with the arrow keys (Base UI's
  * Toolbar). A press keeps focus in the body: the pointer never moves it to the button.
  */
-export function MarkdownToolbar({ body, onFallback, className = '', buttonClassName = '' }: Readonly<MarkdownToolbarProps>) {
+export function MarkdownToolbar({ body, onFallback, className = '', buttonClassName = '', separated = false }: Readonly<MarkdownToolbarProps>) {
   return (
     <Toolbar.Root aria-label="Formatting" className={`flex items-center text-muted-foreground ${className}`}>
       {tools.map(({ command, label, icon: Icon }, index) => (
         <span key={command} className="contents">
-          {index === 4 && <Toolbar.Separator className="mx-1 h-5 w-px bg-border max-lg:hidden" />}
+          {separated && index === 4 && <Toolbar.Separator className="mx-1 h-5 w-px bg-border" />}
           <Toolbar.Button
             aria-label={label}
             title={label}

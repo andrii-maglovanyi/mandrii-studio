@@ -333,6 +333,18 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (kind === 'publish') setFollowing(false);
   }
 
+  // The rows that stay under the header need its height, which grows when larger text wraps
+  // it on a phone (WCAG 1.4.4): measured, and kept as --editor-header on <main>.
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const main = mainRef.current;
+    const header = main?.querySelector('header');
+    if (!main || !header) return;
+    const observer = new ResizeObserver(() => main.style.setProperty('--editor-header', `${String(header.getBoundingClientRect().height)}px`));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
   // Unsaved changes: the studio's links ask first, and the browser asks before a reload,
   // close or another address (design.md §7). Back can't be asked about (§8).
   const setLeaveCheck = useNavigationGuard();
@@ -376,7 +388,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
 
   // `wide:` below is the laptop layout: both conditions at once (design.md §11).
   return (
-    <main className="@container/editor flex min-h-dvh w-full min-w-0 flex-col">
+    <main ref={mainRef} className="@container/editor flex min-h-dvh w-full min-w-0 flex-col">
       <EditorHeader
         isNew={post === null}
         published={published}
@@ -422,7 +434,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
           {/* Write and Preview switch the whole post (design.md §6). On a laptop the row holds the
               toolbar too and stays under the header; on a phone the toolbar has its own row. */}
           <Tabs.Root value={tab} onValueChange={(value: unknown) => setTab(value === 'preview' ? 'preview' : 'write')}>
-            <div className="-mx-4 mb-3 flex h-11 items-center border-b border-border bg-background px-2 lg:@min-[52rem]/editor:sticky lg:@min-[52rem]/editor:top-[calc(4rem+1px)] lg:@min-[52rem]/editor:z-[5] lg:@min-[52rem]/editor:mx-0 lg:@min-[52rem]/editor:mb-5 lg:@min-[52rem]/editor:px-0">
+            <div className="-mx-4 mb-3 flex h-11 items-center border-b border-border bg-background px-2 lg:@min-[52rem]/editor:sticky lg:@min-[52rem]/editor:top-[var(--editor-header,calc(4rem+1px))] lg:@min-[52rem]/editor:z-[5] lg:@min-[52rem]/editor:mx-0 lg:@min-[52rem]/editor:mb-5 lg:@min-[52rem]/editor:px-0">
               <Tabs.List activateOnFocus className="flex h-full gap-2 lg:@min-[52rem]/editor:gap-4">
                 {(['write', 'preview'] as const).map((value) => (
                   <Tabs.Tab
@@ -436,7 +448,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
               </Tabs.List>
               {tab === 'write' && (
                 <div className="ml-auto hidden lg:@min-[52rem]/editor:block">
-                  <MarkdownToolbar body={bodyField} onFallback={setBody} className="gap-0.5" buttonClassName="size-8" />
+                  <MarkdownToolbar body={bodyField} onFallback={setBody} className="gap-0.5" buttonClassName="size-8" separated />
                 </div>
               )}
             </div>
@@ -453,7 +465,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             />
             <FieldProblem problem={problems.title} id={titleProblemId} />
             {/* Phone: the toolbar has a row of its own, eight equal 44 px buttons, sticky under the header. */}
-            <div className="sticky top-[calc(5rem+1px)] z-[5] -mx-4 mt-2 border-b border-border bg-background px-2 lg:@min-[52rem]/editor:hidden">
+            <div className="sticky top-[var(--editor-header,calc(5rem+1px))] z-[5] -mx-4 mt-2 border-b border-border bg-background px-2 lg:@min-[52rem]/editor:hidden">
               <MarkdownToolbar body={bodyField} onFallback={setBody} className="grid grid-cols-8" buttonClassName="h-11 w-full" />
             </div>
             <textarea

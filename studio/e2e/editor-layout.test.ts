@@ -152,3 +152,41 @@ test('focus on the Posts link and the title field paints a whole ring', async ({
     for (const [side, pixels] of Object.entries(sides)) expect(pixels, `${side} edge of the focus ring`).toBeGreaterThan(8);
   }
 });
+
+test.describe('at 200% text (Impeccable audit, add-studio-post-editor 10.1)', () => {
+  async function large(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(plans);
+    await page.waitForLoadState('networkidle');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  }
+
+  test('at 375 px the header keeps Posts, Details and Save on screen, and nothing scrolls sideways', async ({ page }) => {
+    await large(page, 375);
+
+    for (const control of [
+      header(page).getByRole('link', { name: 'Posts' }),
+      header(page).getByRole('button', { name: 'Details' }),
+      header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }),
+    ]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    expect(await scrollsSideways(page)).toBe(false);
+  });
+
+  for (const width of [375, 1024]) {
+    test(`at ${String(width)} px the tool buttons share one row and the row stays under the header`, async ({ page }) => {
+      await large(page, width);
+      const bar = page.getByRole('toolbar', { name: 'Formatting' }).filter({ visible: true });
+
+      const tops = await bar.getByRole('button').evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+      await page.getByRole('textbox', { name: 'Body' }).fill('line\n'.repeat(200));
+      await page.mouse.wheel(0, 3000);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      const barBox = await bar.boundingBox();
+      const headerBox = await header(page).boundingBox();
+      expect(Math.round(barBox!.y)).toBe(Math.round(headerBox!.y + headerBox!.height));
+    });
+  }
+});

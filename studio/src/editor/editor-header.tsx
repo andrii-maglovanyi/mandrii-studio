@@ -56,7 +56,7 @@ export function EditorHeader({
   const listHref = useListAddress();
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
-      <div className="flex h-13 items-center gap-1 px-1 lg:@min-[52rem]/editor:h-16 lg:@min-[52rem]/editor:gap-4 lg:@min-[52rem]/editor:px-12">
+      <div className="flex min-h-13 flex-wrap items-center gap-x-1 px-1 lg:@min-[52rem]/editor:h-16 lg:@min-[52rem]/editor:flex-nowrap lg:@min-[52rem]/editor:gap-4 lg:@min-[52rem]/editor:px-12">
         <GuardedLink
           href={listHref}
           className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-medium text-foreground no-underline lg:@min-[52rem]/editor:min-h-0 lg:@min-[52rem]/editor:px-0 lg:@min-[52rem]/editor:text-sm lg:@min-[52rem]/editor:text-muted-foreground"
@@ -97,7 +97,7 @@ export function EditorHeader({
           </Button>
         </div>
         {/* Phone: the details sheet and Save, the action that matters most here. */}
-        <div className="flex items-center gap-1 lg:@min-[52rem]/editor:hidden">
+        <div className="ml-auto flex items-center gap-1 lg:@min-[52rem]/editor:hidden">
           <Sheet open={sheetOpen} onOpenChange={onSheetOpenChange}>
             <SheetTrigger ref={detailsButton} className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3 font-semibold text-foreground">
               Details
@@ -126,7 +126,7 @@ export function EditorHeader({
         </div>
       </div>
       {/* Phone: the status in words under the bar. */}
-      <p className="flex h-7 items-center gap-2 px-4 text-sm lg:@min-[52rem]/editor:hidden">
+      <p className="flex min-h-7 flex-wrap items-center gap-x-2 px-4 text-sm lg:@min-[52rem]/editor:hidden">
         <span className={`font-semibold ${published ? 'text-published-text' : 'text-draft-text'}`}>{published ? 'Published' : 'Draft'}</span>
         <span className="flex gap-2 text-meta text-muted-foreground">
           {note !== null && <span aria-hidden>·</span>}
