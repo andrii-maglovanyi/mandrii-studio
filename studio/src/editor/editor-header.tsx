@@ -105,7 +105,7 @@ export function EditorHeader({
             <SheetTrigger ref={detailsButton} className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3 font-semibold text-foreground">
               Details
             </SheetTrigger>
-            <SheetContent side="bottom" showCloseButton={false} initialFocus={sheetInitialFocus} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-sheet px-4 pt-2 pb-6">
+            <SheetContent side="bottom" showCloseButton={false} initialFocus={sheetInitialFocus} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-sheet px-4 pt-2 pb-6 [overflow-wrap:anywhere]">
               <div className="mx-auto mt-1 mb-3 h-1.25 w-10 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
               <SheetTitle ref={sheetTitle} tabIndex={-1} className="mb-4 text-sheet-title font-bold text-foreground outline-none">{name}</SheetTitle>
               <PostDetails {...details} touch />
@@ -164,7 +164,8 @@ export function PublicationDialog({ asking, onClose, name, needsSave, returnFocu
     <AlertDialog open={asking !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Cancel and Escape return focus to what opened the dialog: the header's button, or
           Details on a phone, since the sheet closed. */}
-      <AlertDialogContent finalFocus={() => returnFocusTo() ?? true}>
+      {/* A 200-character title with no space wraps instead of widening the dialog (third code review). */}
+      <AlertDialogContent finalFocus={() => returnFocusTo() ?? true} className="[overflow-wrap:anywhere]">
         <AlertDialogHeader>
           <AlertDialogTitle>
             {asking === 'unpublish' ? 'Unpublish' : 'Publish'} {name}?
@@ -201,7 +202,7 @@ interface LeaveDialogProps {
 export function LeaveDialog({ open, onClose, name, onLeave, returnFocusTo }: Readonly<LeaveDialogProps>) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <AlertDialogContent finalFocus={() => returnFocusTo() ?? true}>
+      <AlertDialogContent finalFocus={() => returnFocusTo() ?? true} className="[overflow-wrap:anywhere]">
         <AlertDialogHeader>
           <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
           <AlertDialogDescription>Your changes to {name} will be lost.</AlertDialogDescription>

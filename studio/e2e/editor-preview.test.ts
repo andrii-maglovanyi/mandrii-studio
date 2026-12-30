@@ -194,3 +194,19 @@ test.describe('long content on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   });
 });
+
+// Third code review: a renderer that can't load doesn't take the editor down with it.
+test('a Preview that can’t load says so, keeps the text, and loads on Try again', async ({ page }) => {
+  await open(page);
+  await body(page).fill('Kept **text**.');
+  await page.route('**/_next/static/chunks/**', (route) => route.abort('failed'));
+
+  await tab(page, 'Preview').click();
+
+  await expect(page.getByText('Preview couldn’t load.')).toBeVisible();
+  await page.unroute('**/_next/static/chunks/**');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(preview(page).locator('strong')).toHaveText('text');
+  await tab(page, 'Write').click();
+  await expect(body(page)).toHaveValue('Kept **text**.');
+});

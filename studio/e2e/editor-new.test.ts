@@ -173,3 +173,51 @@ test('while a new post is created, Enter in the tag field adds nothing', async (
   await expect(page.getByRole('complementary', { name: 'Post details' }).getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveCount(0);
   await expect(tagInput).toHaveValue('Rust');
 });
+
+// Third code review: the owner can't leave while the first save runs, so its address change
+// can't pull them back, and Back still goes to where they were before /posts/new.
+test('Posts does nothing while a new post is created; Back afterwards goes to the list', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'New post' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/posts\/new$/);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+
+  await button(page, 'Save').click();
+  await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
+  await header(page).getByRole('link', { name: 'Posts' }).click();
+
+  await expect(page).toHaveURL(newPostId);
+  await request.post(`${fakeApi}/actions/__delay?ms=0`);
+  await page.goBack();
+  await expect(page).toHaveURL(`${servers.actions}/`);
+});
+
+// Third code review: the first save keeps the cursor and the scroll position, so typing goes on.
+test('the first save from the middle of a long body keeps the cursor and the scroll position', async ({ page }) => {
+  await page.goto('/posts/new');
+  await page.waitForLoadState('networkidle');
+  const body = page.getByRole('textbox', { name: 'Body' });
+  await body.fill(Array.from({ length: 200 }, (_, i) => `line ${String(i)}`).join('\n'));
+  const offset = await body.evaluate((field: HTMLTextAreaElement) => {
+    const at = field.value.indexOf('line 120');
+    field.focus();
+    field.setSelectionRange(at, at);
+    return at;
+  });
+  const scrolled = await page.evaluate(() => {
+    window.scrollTo(0, 2500);
+    return window.scrollY;
+  });
+  expect(scrolled).toBe(2500);
+
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page).toHaveURL(newPostId);
+  await expect(body).toBeFocused();
+  // Before typing: typing scrolls the caret into view by itself.
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThan(100);
+  await page.keyboard.type('X');
+
+  await expect.poll(() => body.inputValue()).toContain('Xline 120');
+  expect((await body.inputValue()).indexOf('Xline 120')).toBe(offset);
+});

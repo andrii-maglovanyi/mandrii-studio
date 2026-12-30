@@ -16,12 +16,12 @@ function run(command: keyof typeof markdownCommands, marked: string): string {
 describe('Bold and Italic', () => {
   it('wrap the selection and keep it selected', () => {
     expect(run('bold', 'Cold and [bright].')).toBe('Cold and **[bright]**.');
-    expect(run('italic', 'Cold and [bright].')).toBe('Cold and _[bright]_.');
+    expect(run('italic', 'Cold and [bright].')).toBe('Cold and *[bright]*.');
   });
 
   it('insert a selected placeholder at the cursor', () => {
     expect(run('bold', 'Cold |')).toBe('Cold **[bold text]**');
-    expect(run('italic', '|')).toBe('_[italic text]_');
+    expect(run('italic', '|')).toBe('*[italic text]*');
   });
 });
 
@@ -83,5 +83,36 @@ describe('Code', () => {
 
   it('fences a selection over several lines', () => {
     expect(run('code', '[one\ntwo]')).toBe('```\n[one\ntwo]\n```');
+  });
+});
+
+// Third code review of add-studio-post-editor: each command must give Markdown that renders.
+describe('Markdown that renders as meant', () => {
+  it('Heading and lists at the very start of a body that begins with a blank line', () => {
+    expect(run('heading', '|\nabc')).toBe('# |\nabc');
+    expect(run('bulletList', '|\nabc')).toBe('- |\nabc');
+  });
+
+  it('Italic inside a word uses * (CommonMark ignores _ inside words)', () => {
+    expect(run('italic', 'un[believ]able')).toBe('un*[believ]*able');
+  });
+
+  it('Bold and Italic leave spaces at the selection’s edges outside', () => {
+    expect(run('bold', 'Cold and[ bright ]now')).toBe('Cold and **[bright]** now');
+    expect(run('italic', 'a[ b]')).toBe('a *[b]*');
+  });
+
+  it('inline Code around a backtick uses a longer run, padded when it touches one', () => {
+    expect(run('code', 'Use [a`b] here')).toBe('Use ``[a`b]`` here');
+    expect(run('code', '[`x]')).toBe('`` [`x] ``');
+  });
+
+  it('block Code takes whole lines and puts each fence on its own line', () => {
+    expect(run('code', 'say [one\ntwo] end')).toBe('```\n[say one\ntwo end]\n```');
+    expect(run('code', '[one\ntwo\n]three')).toBe('```\n[one\ntwo]\n```\nthree');
+  });
+
+  it('block Code around a fence uses a longer one', () => {
+    expect(run('code', '[a\n```\nb]')).toBe('````\n[a\n```\nb]\n````');
   });
 });

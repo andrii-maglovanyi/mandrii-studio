@@ -103,3 +103,8 @@ Ideas, bugs and improvements noticed outside the current change. One line each (
 - Studio editor (second code review): if the API stores a new post but the Server Action's answer is lost, Save again creates a second draft. An idempotency key on create would stop it; likely more than a local single-owner studio needs.
 - Studio editor (second code review): the save state is several booleans (`saving`, `publishing`, `creating`); one `idle | saving | publishing` value would be easier to follow, with no new dependency.
 - Site: a long code line or address in a post can widen the post page on a phone, as the studio preview did before add-studio-post-editor fixed it (`overflow-x: auto` on `pre`, `overflow-wrap: anywhere`).
+- API generated slugs (third code review, add-studio-post-editor): the London date is worked out again on each retry, so a create whose retries cross midnight could take the next day's date. Take one `Date` before the retry loop.
+- Studio editor (third code review): `slug-follow.ts` doesn't know the API's cut 95-character base plus `-N`, so a long numbered draft stops following its title after a reload.
+- Studio editor (third code review): after Save or a publication finds the post gone, the list isn't invalidated, so Back can show the deleted row until the list is loaded again.
+- Studio editor (third code review): the publish dialog can read "Publish" for a moment while an Unpublish dialog closes (`asking ?? 'publish'` after `asking` clears). Keep the last action until it unmounts.
+- Studio editor (third code review): a previously published untitled draft's preview is headed by today's date, not the first-publication date it gets back when published again.

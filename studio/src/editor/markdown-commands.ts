@@ -19,18 +19,37 @@ export interface Edit {
 
 export type Command = (text: string, selection: Selection) => Edit;
 
-/** Wraps the selection in `before`/`after`, or inserts a selected placeholder at the cursor. */
+/**
+ * Wraps the selection in `before`/`after`, or inserts a selected placeholder at the cursor.
+ * Spaces at the selection's edges stay outside: `** bright**` isn't bold in CommonMark.
+ */
 function wrap(before: string, after: string, placeholder: string): Command {
   return (text, { start, end }) => {
-    const inner = start === end ? placeholder : text.slice(start, end);
-    const at = start + before.length;
-    return { from: start, to: end, insert: before + inner + after, selection: { start: at, end: at + inner.length } };
+    const selected = text.slice(start, end);
+    const blank = selected.trim() === '';
+    const inner = blank ? placeholder : selected.trim();
+    const lead = blank ? selected : selected.slice(0, selected.length - selected.trimStart().length);
+    const trail = blank ? '' : selected.slice(selected.trimEnd().length);
+    const at = start + lead.length + before.length;
+    return { from: start, to: end, insert: lead + before + inner + after + trail, selection: { start: at, end: at + inner.length } };
   };
 }
 
 /** The start of the line `offset` is on. */
 function lineStart(text: string, offset: number): number {
-  return text.lastIndexOf('\n', offset - 1) + 1;
+  // lastIndexOf takes a negative position as 0, which would find a newline at 0 itself.
+  return offset === 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
+}
+
+/** The longest run of `char` in `text`. */
+function longestRun(text: string, char: string): number {
+  let longest = 0;
+  let run = 0;
+  for (const c of text) {
+    run = c === char ? run + 1 : 0;
+    longest = Math.max(longest, run);
+  }
+  return longest;
 }
 
 /**
@@ -58,14 +77,34 @@ function prefixLine(prefix: string): Command {
   };
 }
 
-const inlineCode = wrap('`', '`', 'code');
+/** Inline code: a backtick run longer than any inside, with a space against a backtick at an edge. */
+const inlineCode: Command = (text, { start, end }) => {
+  const inner = start === end ? 'code' : text.slice(start, end);
+  const ticks = '`'.repeat(longestRun(inner, '`') + 1);
+  const pad = inner.startsWith('`') || inner.endsWith('`') ? ' ' : '';
+  const at = start + ticks.length + pad.length;
+  return { from: start, to: end, insert: ticks + pad + inner + pad + ticks, selection: { start: at, end: at + inner.length } };
+};
+
+/**
+ * A fenced block over whole lines: from the start of the selection's first line to the end
+ * of its last (a selection ending after a newline ends on the line before), with each fence
+ * on a line of its own, longer than any backtick run inside.
+ */
+const codeBlock: Command = (text, { start, end }) => {
+  const from = lineStart(text, start);
+  const last = text[end - 1] === '\n' ? end - 1 : end;
+  const lineEnd = text.indexOf('\n', last);
+  const to = lineEnd === -1 ? text.length : lineEnd;
+  const inner = text.slice(from, to);
+  const fence = '`'.repeat(Math.max(3, longestRun(inner, '`') + 1));
+  const at = from + fence.length + 1;
+  return { from, to, insert: `${fence}\n${inner}\n${fence}`, selection: { start: at, end: at + inner.length } };
+};
 
 /** Inline code on one line; a fenced block when the selection covers several. */
-const code: Command = (text, selection) => {
-  const selected = text.slice(selection.start, selection.end);
-  if (!selected.includes('\n')) return inlineCode(text, selection);
-  return wrap('```\n', '\n```', '')(text, selection);
-};
+const code: Command = (text, selection) =>
+  text.slice(selection.start, selection.end).includes('\n') ? codeBlock(text, selection) : inlineCode(text, selection);
 
 /** `[text](https://)`: the selection becomes the text and the address is selected; with none, the text is. */
 const link: Command = (text, { start, end }) => {
@@ -85,7 +124,8 @@ const link: Command = (text, { start, end }) => {
 export const markdownCommands = {
   heading: prefixLine('# '),
   bold: wrap('**', '**', 'bold text'),
-  italic: wrap('_', '_', 'italic text'),
+  // `*`, not `_`: CommonMark ignores `_` inside a word, as in un_believ_able.
+  italic: wrap('*', '*', 'italic text'),
   link,
   bulletList: prefixLines(() => '- '),
   numberedList: prefixLines((index) => `${String(index + 1)}. `),

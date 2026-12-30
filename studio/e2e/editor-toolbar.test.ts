@@ -96,7 +96,7 @@ test('Cmd+B and Cmd+I format, and Cmd+Z undoes Bold', async ({ page }) => {
 
   await select(body(page), 'Cold and bright.', 'Cold');
   await body(page).press('ControlOrMeta+i');
-  await expect(body(page)).toHaveValue('_Cold_ and bright.');
+  await expect(body(page)).toHaveValue('*Cold* and bright.');
 });
 
 test('the keys work only in the body: Cmd+B in the title leaves the body alone', async ({ page }) => {

@@ -295,7 +295,7 @@ The editor's "Posts" link SHALL lead to the list address the owner last opened i
 - **THEN** the address is `/`
 
 ### Requirement: Editor on a laptop
-When the window is at least 1024 CSS pixels wide and the editor's content area at least 52 rem, the editor SHALL show a header with the "Posts" link, the `h1`, the status in words, the saved or unsaved note and the actions; below it the title, toolbar and body; and a details column on the right with the status and dates, slug and tags. The page SHALL NOT scroll sideways.
+When the window is at least 1024 CSS pixels wide and the editor's content area at least 52 rem, the editor SHALL show a header with the "Posts" link, the `h1`, the saved or unsaved note and the actions; below it the title, toolbar and body; and a details column on the right with the status and dates, slug and tags. The page SHALL NOT scroll sideways.
 
 #### Scenario: Laptop
 - **WHEN** the editor of "Plans" is shown 1280 CSS pixels wide

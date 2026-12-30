@@ -219,3 +219,16 @@ test.describe('a long tag on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   });
 });
+
+// Third code review: the API keeps tags as a set, so their order alone isn't a change.
+test('removing and adding back a tag leaves the post saved', async ({ page }) => {
+  await open(page);
+  await add(page, 'Rust');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(note(page)).toHaveText('Saved');
+
+  await details(page).getByRole('button', { name: 'Remove tag Go' }).click();
+  await add(page, 'Go');
+
+  await expect(note(page)).toHaveText('Saved');
+});

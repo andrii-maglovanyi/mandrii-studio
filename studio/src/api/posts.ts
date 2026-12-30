@@ -214,9 +214,12 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
     /** Publish a post. A 404 means it is gone: the list should be read again. */
     publishPost: (id: string) =>
       rowAction(id, 'gone', (options) => publishPost({ ...request(), ...options })),
-    /** Turn a post back into a draft. A 404 means it's not there, which is what was asked. */
-    unpublishPost: (id: string) =>
-      rowAction(id, 'done', (options) => unpublishPost({ ...request(), ...options })),
+    /**
+     * Turn a post back into a draft. For the list a 404 means it's not there, which is what
+     * was asked; the editor passes 'gone', since it shows the post as still there.
+     */
+    unpublishPost: (id: string, onNotFound: 'done' | 'gone' = 'done') =>
+      rowAction(id, onNotFound, (options) => unpublishPost({ ...request(), ...options })),
     /** Delete a post. A 404 means it's already gone, which is what was asked. */
     deletePost: (id: string) =>
       rowAction(id, 'done', (options) => deletePost({ ...request(), ...options })),

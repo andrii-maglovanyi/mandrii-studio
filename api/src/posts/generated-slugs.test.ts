@@ -1,4 +1,5 @@
 import type { LightMyRequestResponse } from 'fastify';
+import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import { resetDatabase, separateTestDatabase, testDatabase } from '../testing/database.js';
@@ -153,5 +154,33 @@ describe('two untitled creates on the same London day', () => {
 
     expect(first.json<Post>().slug).toBe('30-december-2026');
     expect(second.json<Post>().slug).toBe('30-december-2026-2');
+  });
+});
+
+// Third code review: the store itself tries at most five times. A trigger makes every insert
+// of this title clash on the slug, as five lost races would, and counts the tries in a
+// sequence, which a failed insert doesn't roll back.
+describe('a create whose generated slug is taken on every try (specs/posts "No free slug found")', () => {
+  it('tries five times, then gives up', async () => {
+    const db = testDatabase();
+    await sql`DROP SEQUENCE IF EXISTS slug_tries`.execute(db);
+    await sql`CREATE SEQUENCE slug_tries`.execute(db);
+    await sql`CREATE OR REPLACE FUNCTION always_taken() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        PERFORM nextval('slug_tries');
+        RAISE unique_violation USING CONSTRAINT = 'posts_slug_key', MESSAGE = 'taken';
+      END $$`.execute(db);
+    await sql`CREATE TRIGGER always_taken BEFORE INSERT ON posts FOR EACH ROW WHEN (NEW.title = 'Always taken') EXECUTE FUNCTION always_taken()`.execute(db);
+    try {
+      const result = await createPostgresPostStore(db).create({ title: 'Always taken', body: '' });
+
+      expect(result).toEqual({ ok: false, reason: 'slug_taken' });
+      const { rows } = await sql<{ tries: string }>`SELECT last_value AS tries FROM slug_tries`.execute(db);
+      expect(Number(rows[0]?.tries)).toBe(5);
+    } finally {
+      await sql`DROP TRIGGER IF EXISTS always_taken ON posts`.execute(db);
+      await sql`DROP FUNCTION IF EXISTS always_taken()`.execute(db);
+      await sql`DROP SEQUENCE IF EXISTS slug_tries`.execute(db);
+    }
   });
 });

@@ -224,5 +224,92 @@ test('a new post whose tags fail on Publish is saved but not published', async (
 
   await expect(page).toHaveURL(/\/posts\/00000000-0000-4000-8000-000000000101$/);
   await expect(headerButton(page, 'Publish')).toBeVisible();
+  await expect(toastRegion(page).getByText('Saved as a draft, not published: its tags didn’t save (Go). Add them again, then publish.')).toBeVisible();
   expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
+});
+
+// Third code review of add-studio-post-editor: the slug stays put from the moment Save and
+// publish is confirmed, through the save before the publication, not only during it.
+test('a title typed during the save before publishing leaves the slug alone', async ({ page, request }) => {
+  await open(page, plans);
+  const slug = details(page).getByRole('textbox', { name: 'Slug' });
+  await page.getByRole('textbox', { name: 'Body' }).fill('Ideas for 2027, and more.');
+  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Save and publish' }).click();
+  await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Plans for 2027');
+  await expect(slug).toHaveValue('plans');
+
+  await expect(headerButton(page, 'Unpublish')).toBeVisible();
+  await request.post(`${fakeApi}/actions/__delay?ms=0`);
+  await expect(slug).toHaveValue('plans');
+  const since = (await recordedRequests(request)).length;
+  await headerButton(page, 'Save').click();
+  await expect(header(page).getByText('Saved', { exact: true }).filter({ visible: true })).toBeVisible();
+  const patches = (await recordedRequests(request)).slice(since).filter((r) => r.method === 'PATCH');
+  expect(patches.map((r) => r.body)).toEqual([{ title: 'Plans for 2027' }]);
+});
+
+// Third code review: a post deleted meanwhile says so in the editor, which stays open.
+test('Publish and Unpublish of a post deleted meanwhile say so and keep the editor', async ({ page, request }) => {
+  for (const [path, id, action, name] of [
+    [plans, posts.plans.id, 'Publish', 'Plans'],
+    [`/posts/${posts.hello.id}`, posts.hello.id, 'Unpublish', 'Hello'],
+  ] as const) {
+    await open(page, path);
+    await request.post(`${fakeApi}/actions/__fail?id=${id}&mode=404`);
+
+    await headerButton(page, action).click();
+    await page.getByRole('alertdialog', { name: `${action} "${name}"?` }).getByRole('button', { name: action, exact: true }).click();
+
+    await expect(toastRegion(page).getByText('This post no longer exists.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(name);
+  }
+});
+
+// Third code review: Cmd/Ctrl+S does nothing while a dialog is open, so it can't start a save
+// that the dialog's Save and publish then finds running.
+test('Cmd/Ctrl+S in the publish dialog doesn’t stop Save and publish', async ({ page, request }) => {
+  await open(page, plans);
+  await page.getByRole('textbox', { name: 'Body' }).fill('Ideas for 2027, and more.');
+  await request.post(`${fakeApi}/actions/__delay?ms=800`);
+
+  await headerButton(page, 'Publish').click();
+  const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+  await page.keyboard.press('ControlOrMeta+s');
+  await dialog.getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(headerButton(page, 'Unpublish')).toBeVisible();
+});
+
+test.describe('a 200-character title on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('wraps in the Details sheet and in the dialogs, with nothing scrolling sideways', async ({ page }) => {
+    await open(page, plans);
+    const long = 'a'.repeat(200);
+    await page.getByRole('textbox', { name: 'Title' }).fill(long);
+    // The sheet is named by the saved title: save it, then make one more change for the leave dialog.
+    await headerButton(page, 'Save').click();
+    await expect(header(page).getByText('Saved', { exact: true }).filter({ visible: true })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+    const fits = (locator: ReturnType<Page['getByRole']>) => locator.evaluate((element) => element.scrollWidth <= element.clientWidth);
+
+    await headerButton(page, 'Details').click();
+    const sheet = page.getByRole('dialog', { name: long });
+    expect(await fits(sheet)).toBe(true);
+    await sheet.getByRole('button', { name: 'Publish' }).click();
+    const publish = page.getByRole('alertdialog');
+    await expect(publish).toBeVisible();
+    expect(await fits(publish)).toBe(true);
+    await publish.getByRole('button', { name: 'Cancel' }).click();
+
+    await header(page).getByRole('link', { name: 'Posts' }).click();
+    const leave = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    await expect(leave).toBeVisible();
+    expect(await fits(leave)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  });
 });

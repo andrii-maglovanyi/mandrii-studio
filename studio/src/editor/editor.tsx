@@ -3,15 +3,15 @@
 import type { Post, PostChanges } from '@mandrii/api-client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import { createDraft, publishPost, savePost, unpublishPost } from '../app/actions.ts';
+import { createDraft, publishFromEditor, savePost, unpublishFromEditor } from '../app/actions.ts';
 import { formatDate, untitledDate } from '../format/date.ts';
 import { FieldProblem, problemProps } from './field-problem.tsx';
 import { MarkdownToolbar, runCommand, shortcutCommands } from './markdown-toolbar.tsx';
 import { Tabs } from '@base-ui/react/tabs';
-import dynamic from 'next/dynamic';
 import { EditorHeader, LeaveDialog, PublicationDialog } from './editor-header.tsx';
 import { useNavigationGuard } from '../app/navigation-guard.tsx';
 import { PostDetails } from './post-details.tsx';
+import { PreviewLoader } from './preview-loader.tsx';
 import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
@@ -44,28 +44,33 @@ function valuesOf(post: Post | null): Values {
   return { title: post?.title ?? '', body: post?.body ?? '', slug: post?.slug ?? '', tags: post?.tags.map((tag) => tag.name) ?? [] };
 }
 
+/** The same tags in any order: the API keeps them as a set (third code review). */
 function sameTags(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((tag, i) => tag === b[i]);
+  const order = (x: string, y: string) => x.localeCompare(y);
+  const sorted = [...b].sort(order);
+  return a.length === b.length && [...a].sort(order).every((tag, i) => tag === sorted[i]);
 }
 
-/** The fields that differ from the saved post, in the API's terms (design.md §1, §3). */
-function changesOf(values: Values, saved: Values) {
+/**
+ * The fields that differ from the saved post, in the API's terms (design.md §1, §3): what a
+ * save sends, and what "Unsaved changes" means. A published post's slug can't change, so it
+ * is never one of them (third code review).
+ */
+function changesOf(values: Values, saved: Values, slugFrozen: boolean): PostChanges {
   return {
     ...(titleValue(values.title) !== titleValue(saved.title) && { title: titleValue(values.title) }),
-    ...(values.slug !== saved.slug && { slug: values.slug }),
+    ...(!slugFrozen && values.slug !== saved.slug && { slug: values.slug }),
     ...(values.body !== saved.body && { body: values.body }),
   };
 }
 
-function isUnsaved(values: Values, saved: Values): boolean {
-  return Object.keys(changesOf(values, saved)).length > 0 || !sameTags(values.tags, saved.tags);
+function isUnsaved(values: Values, saved: Values, slugFrozen: boolean): boolean {
+  return Object.keys(changesOf(values, saved, slugFrozen)).length > 0 || !sameTags(values.tags, saved.tags);
 }
 
 /** Where the first save leaves a message for the new post's editor, which replaces it. */
 const pendingToastKey = 'studio:pending-toast';
 
-// The site's Markdown renderer, loaded the first time Preview opens (design.md §6).
-const PostPreview = dynamic(() => import('./post-preview.tsx'));
 
 /** Problems shown with their field, in the studio's words (design.md §4). */
 type Problems = Partial<Record<'title' | 'body' | 'slug' | 'tags', string>>;
@@ -120,9 +125,12 @@ function problemsOf(values: Values, checkSlug: boolean): Problems {
  * (tags as the API stores them: "go" joins an existing "Go"), the fields' problems, and
  * the toasts, one for a post that is gone rather than one per part.
  */
-function readOutcome(outcome: SaveOutcome, sent: Values) {
+function readOutcome(outcome: SaveOutcome, sent: Values, changes: PostChanges) {
   const saved: Partial<Values> = {};
-  if (outcome.change !== 'unchanged' && outcome.change.ok) Object.assign(saved, { title: sent.title, body: sent.body, slug: sent.slug });
+  // Only the fields that were sent are saved now: a frozen slug wasn't.
+  if (outcome.change !== 'unchanged' && outcome.change.ok) {
+    for (const field of ['title', 'body', 'slug'] as const) if (field in changes) saved[field] = sent[field];
+  }
   if (outcome.tags !== 'unchanged' && outcome.tags.ok) saved.tags = outcome.post?.tags.map((tag) => tag.name) ?? sent.tags;
   const failures = [
     ...(outcome.change === 'unchanged' ? [] : [failureOf(outcome.change, 'post')]),
@@ -137,20 +145,52 @@ function readOutcome(outcome: SaveOutcome, sent: Values) {
 /** A toast's kind and text. */
 type ToastMessage = { type: 'success' | 'error' | 'info'; title: string };
 
+/** A new post was created but its tags weren't; with Publish, it wasn't published either. */
+function tagsFailedToast(tags: readonly string[], publishAfter: boolean): ToastMessage {
+  const names = tags.join(', ');
+  return {
+    type: 'error',
+    title: publishAfter
+      ? `Saved as a draft, not published: its tags didn’t save (${names}). Add them again, then publish.`
+      : `Saved the post, but not its tags: ${names}. Add them again.`,
+  };
+}
+
+/** Where the cursor was when a new post was first saved. */
+type Caret = { field: 'title' | 'body'; start: number; end: number };
+/** What the first save leaves for the new post's editor. */
+type Pending = { toasts: ToastMessage[]; caret?: Caret; scrollY?: number };
+
+function readCaret(value: unknown): Caret | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { field, start, end } = value as Record<string, unknown>;
+  if ((field !== 'title' && field !== 'body') || !Number.isInteger(start) || !Number.isInteger(end)) return undefined;
+  return { field, start: start as number, end: end as number };
+}
+
 /**
- * The messages the first save left for this post's editor. Anything unreadable, or left for
- * another post (the address change didn't happen), is dropped.
+ * What the first save left for this post's editor. Anything unreadable, or left for another
+ * post (the address change didn't happen), is dropped.
  */
-function readPendingToasts(text: string, postId: string | undefined): ToastMessage[] {
+function readPending(text: string, postId: string | undefined): Pending {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return [];
+    return { toasts: [] };
   }
-  if (typeof parsed !== 'object' || parsed === null) return [];
-  const { postId: leftFor, toasts } = parsed as Record<string, unknown>;
-  if (leftFor !== postId || !Array.isArray(toasts)) return [];
+  if (typeof parsed !== 'object' || parsed === null) return { toasts: [] };
+  const { postId: leftFor, toasts, caret, scrollY } = parsed as Record<string, unknown>;
+  if (leftFor !== postId || !Array.isArray(toasts)) return { toasts: [] };
+  const kept = readCaret(caret);
+  return {
+    toasts: readToasts(toasts),
+    ...(kept !== undefined && { caret: kept }),
+    ...(typeof scrollY === 'number' && Number.isFinite(scrollY) && { scrollY }),
+  };
+}
+
+function readToasts(toasts: unknown[]): ToastMessage[] {
   return toasts.filter((item: unknown): item is ToastMessage => {
     if (typeof item !== 'object' || item === null) return false;
     const { type, title } = item as Record<string, unknown>;
@@ -170,7 +210,7 @@ function nameOf(title: string, post: Post | null): string {
 const notSent: SaveOutcome = { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
 
 async function publication(kind: 'publish' | 'unpublish', id: string, name: string): Promise<ToastMessage> {
-  const result = await (kind === 'publish' ? publishPost(id) : unpublishPost(id)).catch((): ActionResult => ({ ok: false }));
+  const result = await (kind === 'publish' ? publishFromEditor(id) : unpublishFromEditor(id)).catch((): ActionResult => ({ ok: false }));
   if (result.ok) return { type: 'success', title: `${kind === 'publish' ? 'Published' : 'Unpublished'} ${name}.` };
   if (result.reason === 'gone') return { type: 'info', title: 'This post no longer exists.' };
   return { type: 'error', title: `Couldn't ${kind} ${name}. Try again.` };
@@ -230,7 +270,15 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   }
   const slugHint = slugHintFor(following, savedPost === null, slug, savedPost?.status === 'published');
   const router = useRouter();
-  const unsaved = isUnsaved(values, saved);
+  // False once this editor is gone, so a first save that ends afterwards doesn't navigate.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const unsaved = isUnsaved(values, saved, savedPost?.status === 'published');
   // A new post can be saved once anything is typed; nothing is stored before (design.md §2).
   const hasContent = title !== '' || body !== '' || slug !== '' || tags.length > 0;
   const canSave = !saving && (savedPost === null ? hasContent : unsaved);
@@ -297,9 +345,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (saving) return false;
     if (!canSave) return !unsaved && savedPost !== null;
     const sent = values;
-    // The API refuses a published post's slug: never send it, whatever the field holds.
-    const changes: PostChanges = changesOf(sent, saved);
-    if (savedPost?.status === 'published') delete changes.slug;
+    const changes = changesOf(sent, saved, savedPost?.status === 'published');
     // A new post's followed slug is only a preview: the API makes the real one.
     const checked = problemsOf(sent, changes.slug !== undefined && !(savedPost === null && following));
     showProblems(checked);
@@ -312,20 +358,31 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setSaving(true);
     try {
       const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }) }).catch(() => notSent);
-      const result = readOutcome(outcome, sent);
+      const result = readOutcome(outcome, sent, changes);
       setSaved((current) => ({ ...current, ...result.saved }));
       const { tags: storedTags } = result.saved;
       if (storedTags !== undefined) setValues((current) => (sameTags(current.tags, sent.tags) ? { ...current, tags: storedTags } : current));
       if (outcome.post !== null) setSavedPost(outcome.post);
       showProblems(result.problems);
-      for (const toast of result.toasts) showToast(toast);
+      showSaveToasts(result.toasts);
       return Object.keys(result.problems).length === 0 && result.toasts.length === 0;
     } finally {
       setSaving(false);
     }
   }
-  function showToast(toast: ToastMessage) {
-    toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
+  function showToast(toast: ToastMessage): string {
+    return toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
+  }
+  // The latest save's failure, which stays until dismissed: the next save closes it, so
+  // "Saved" never sits beside "Couldn't save" (third code review).
+  const saveFailure = useRef<string | null>(null);
+  function showSaveToasts(list: readonly ToastMessage[]) {
+    if (saveFailure.current !== null) toasts.close(saveFailure.current);
+    saveFailure.current = null;
+    for (const toast of list) {
+      const id = showToast(toast);
+      if (toast.type === 'error') saveFailure.current = id;
+    }
   }
   /** The first save: create the draft, then open its editor in place of /posts/new. */
   async function create(sent: Values, publishAfter: boolean) {
@@ -338,33 +395,49 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     }).catch(() => notSent);
     if (outcome.post !== null) {
       // The tags failed after the post was created: its editor, which replaces this one, says so.
-      const pending: ToastMessage[] = [];
       const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
-      if (tagsFailed) {
-        pending.push({ type: 'error', title: `Saved the post, but not its tags: ${sent.tags.join(', ')}. Add them again.` });
-      }
+      const pending = tagsFailed ? [tagsFailedToast(sent.tags, publishAfter)] : [];
       // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
       if (publishAfter && !tagsFailed) pending.push(await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post)));
-      sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: outcome.post.id, toasts: pending }));
+      // The editor was left meanwhile (browser Back, which can't be stopped): don't pull the owner back.
+      if (!mounted.current) return;
+      sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: outcome.post.id, toasts: pending, caret: caretOf(), scrollY: window.scrollY }));
       // No history entry: Back goes to wherever the owner was before /posts/new. Saving
-      // stays on until the new page replaces this one.
-      router.replace(`/posts/${outcome.post.id}`);
+      // stays on until the new page replaces this one, which takes back the cursor and the scroll.
+      router.replace(`/posts/${outcome.post.id}`, { scroll: false });
       return;
     }
     setSaving(false);
     if (outcome.change !== 'unchanged') {
       const failure = failureOf(outcome.change, 'post');
       showProblems(failure.problems);
-      if (failure.toast !== undefined) showToast(failure.toast);
+      showSaveToasts(failure.toast === undefined ? [] : [failure.toast]);
     }
   }
 
+  /** The field with focus and its selection, for the new post's editor to take back. */
+  function caretOf(): Caret | undefined {
+    const field = document.activeElement;
+    if (field === titleField.current && titleField.current !== null) return { field: 'title', start: titleField.current.selectionStart ?? 0, end: titleField.current.selectionEnd ?? 0 };
+    if (field === bodyField.current && bodyField.current !== null) return { field: 'body', start: bodyField.current.selectionStart, end: bodyField.current.selectionEnd };
+    return undefined;
+  }
+  function restoreCaret({ caret, scrollY }: Pending) {
+    const field = caret?.field === 'title' ? titleField.current : bodyField.current;
+    if (caret !== undefined && field !== null) {
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(caret.start, caret.end);
+    }
+    if (scrollY !== undefined) window.scrollTo(0, scrollY);
+  }
   // A message left by the first save of this post (above), shown once.
   const showPending = useEffectEvent(() => {
     const pending = sessionStorage.getItem(pendingToastKey);
     if (pending === null) return;
     sessionStorage.removeItem(pendingToastKey);
-    for (const toast of readPendingToasts(pending, savedPost?.id)) showToast(toast);
+    const left = readPending(pending, savedPost?.id);
+    for (const toast of left.toasts) showToast(toast);
+    restoreCaret(left);
   });
   useEffect(() => showPending(), []);
 
@@ -379,15 +452,23 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
 
   /** Confirmed in the dialog: save first when anything is unsaved, then publish or unpublish. */
   async function confirmPublication(kind: 'publish' | 'unpublish') {
+    // From here to the end, the save before the publication included, the slug can't change
+    // (third code review): the post may be published with what was sent.
+    setPublishing(true);
+    try {
+      await publishAfterSave(kind);
+    } finally {
+      setPublishing(false);
+    }
+  }
+  async function publishAfterSave(kind: 'publish' | 'unpublish') {
     if (savedPost === null) {
       await save(true);
       return;
     }
     if (!(await save())) return;
     const name = nameOf(values.title, savedPost);
-    setPublishing(true);
     const result = await publication(kind, savedPost.id, name);
-    setPublishing(false);
     showToast(result);
     if (result.type !== 'success') return;
     setSavedPost((current) => (current === null ? current : publishedAs(current, kind)));
@@ -412,12 +493,15 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const [leaving, setLeaving] = useState<{ href: string; from: HTMLElement | null } | null>(null);
   // The link that asked, for focus after the dialog: `leaving` is cleared before it closes.
   const leaveFrom = useRef<HTMLElement | null>(null);
-  const guarded = unsaved && !creating;
+  // While a new post is created, links do nothing until its editor opens (third code review).
+  const guarded = unsaved || creating;
   useEffect(() => {
     if (!guarded) return;
     setLeaveCheck((href, from) => {
-      leaveFrom.current = from;
-      setLeaving({ href, from });
+      if (!creating) {
+        leaveFrom.current = from;
+        setLeaving({ href, from });
+      }
       return false;
     });
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -428,10 +512,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       setLeaveCheck(null);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [guarded, setLeaveCheck]);
+  }, [guarded, creating, setLeaveCheck]);
 
   // The latest save, for the keyboard shortcut registered once below.
-  const saveFromKeyboard = useEffectEvent(() => void save());
+  // Nothing while a dialog is open: it owns the keyboard, and its own button saves (third code review).
+  const saveFromKeyboard = useEffectEvent(() => {
+    if (asking === null && leaving === null) void save();
+  });
 
   // Cmd/Ctrl+S saves from any field, instead of the browser's save dialog.
   useEffect(() => {
@@ -559,7 +646,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             <FieldProblem problem={problems.body} id={bodyProblemId} />
             </Tabs.Panel>
             <Tabs.Panel value="preview">
-              {tab === 'preview' && <PostPreview title={title} body={body} tags={tags} publishedAt={published ? (savedPost.publishedAt ?? null) : null} />}
+              {tab === 'preview' && <PreviewLoader title={title} body={body} tags={tags} publishedAt={published ? (savedPost.publishedAt ?? null) : null} />}
             </Tabs.Panel>
           </Tabs.Root>
         </div>

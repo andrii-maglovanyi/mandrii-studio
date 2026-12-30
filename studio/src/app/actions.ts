@@ -25,6 +25,23 @@ export async function unpublishPost(id: string): Promise<ActionResult> {
   return run(studioApi().unpublishPost(id));
 }
 
+/**
+ * Publish and Unpublish from the editor (third code review): refresh() only after a change,
+ * so a post deleted meanwhile keeps its editor open, with "This post no longer exists.",
+ * rather than the refresh rendering its 404 page. An Unpublish that finds no post is gone.
+ */
+export async function publishFromEditor(id: string): Promise<ActionResult> {
+  const result = await studioApi().publishPost(id);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function unpublishFromEditor(id: string): Promise<ActionResult> {
+  const result = await studioApi().unpublishPost(id, 'gone');
+  if (result.ok) refresh();
+  return result;
+}
+
 export async function deletePost(id: string): Promise<ActionResult> {
   return run(studioApi().deletePost(id));
 }

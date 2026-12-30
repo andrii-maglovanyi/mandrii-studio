@@ -410,11 +410,26 @@ test.describe('focus after a refused save', () => {
 // Second code review: a message left by a first save is shown only on the post it is about.
 test('a message left for another post isn’t shown on this one', async ({ page, request }) => {
   await page.goto('/');
-  await page.evaluate(() => sessionStorage.setItem('studio:pending-toast', JSON.stringify([{ type: 'error', title: 'Meant for another post.' }])));
+  await page.evaluate(() => sessionStorage.setItem('studio:pending-toast', JSON.stringify({ postId: '00000000-0000-4000-8000-000000000999', toasts: [{ type: 'error', title: 'Meant for another post.' }] })));
 
   await open(page, request);
 
   // The editor reads the message once on load and removes it, shown or not.
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('studio:pending-toast'))).toBeNull();
   await expect(toastRegion(page).getByText('Meant for another post.')).toHaveCount(0);
+});
+
+// Third code review: a later successful save closes the earlier save's failure toast.
+test('a save that works after one that failed closes the failure toast', async ({ page, request }) => {
+  await open(page, request);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500&route=change`);
+  await page.getByRole('textbox', { name: 'Body' }).fill('Again.');
+  await saveButton(page).click();
+  await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=none&route=change`);
+  await saveButton(page).click();
+
+  await expect(note(page, 'Saved')).toBeVisible();
+  await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toHaveCount(0);
 });
