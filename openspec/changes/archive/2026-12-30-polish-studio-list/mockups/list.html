@@ -136,8 +136,8 @@ tr.hover .dots { color:var(--fg); }
 <div id="app"></div>
 <script>
 const p = new URLSearchParams(location.search);
-// Only known values from the address reach the page's HTML.
-const pick = (name, allowed) => (allowed.includes(p.get(name)) ? p.get(name) : allowed[0]);
+// Only known values reach the page's HTML: the allowed string itself, never the address's.
+const pick = (name, allowed) => allowed.find((value) => value === p.get(name)) ?? allowed[0];
 const view = pick('view', ['laptop', 'dialog', 'phone', 'phone-dialog', 'zoom-laptop', 'zoom-phone']);
 const scheme = pick('scheme', ['light', 'dark']);
 const rowsStyle = pick('rows', ['plain', 'dividers']);
