@@ -171,8 +171,8 @@ Above the body the editor SHALL offer Heading, Bold, Italic, Link, Bulleted list
 Preview SHALL show the title as the page heading (untitled: a published post's publication date, else today's London date), then the body as the public post page renders it: the same Markdown rules, raw HTML dropped, headings one level down, images as alt text, unsafe links as text, with the page's browser-default spacing and line height. Preview SHALL NOT change the saved post.
 
 #### Scenario: Preview the body
-- **WHEN** the body is "# Day one\n\nA **bold** start.\n\n<b>raw</b>\n\n![The sea](sea.jpg)" and the owner chooses Preview
-- **THEN** the preview shows an `h2` "Day one", a paragraph with "bold" in `strong`, no `b` element and no text "raw" or "<b>", and the text "The sea" with no image request
+- **WHEN** the body is "# Day one\n\nA **bold** start.\n\n<script>alert(1)</script>\n\nhi <b>loud</b> end\n\n![The sea](sea.jpg)" and the owner chooses Preview
+- **THEN** the preview shows an `h2` "Day one", a paragraph with "bold" in `strong`, no `b` or `script` element, the text between the `<b>` tags as plain text ("hi loud end") and nothing from the `<script>` block, and the text "The sea" with no image request
 
 #### Scenario: Unsafe link
 - **WHEN** the body is `[click](javascript:alert(1))` and the owner chooses Preview
