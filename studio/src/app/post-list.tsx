@@ -394,7 +394,10 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
                 <TableCell className={`${bodyCell} px-3`}>
                   <StatusBadge status={row.status} />
                 </TableCell>
-                <TableCell className={`${bodyCell} px-3 whitespace-nowrap text-muted-foreground`}>
+                {/* 0.25 rem on the right, not 0.75: "Updated 59 minutes ago" is 10 rem in macOS's
+                    font but 1.3 px wider in Linux's (CI), so it gets 0.5 rem of headroom inside
+                    the 11.5 rem column; the menu cell's own padding keeps the gap before "…". */}
+                <TableCell className={`${bodyCell} pr-1 pl-3 whitespace-nowrap text-muted-foreground`}>
                   <ShownDate date={row.date} />
                 </TableCell>
                 <TableCell className={`${bodyCell} px-2 text-right`}>
