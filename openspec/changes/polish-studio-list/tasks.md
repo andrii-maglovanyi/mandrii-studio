@@ -73,7 +73,7 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 
 ## 6. Test fix
 
-- [ ] 6.1 `e2e/menu.test.ts` waits before measuring (design.md §7). First show the gap: with the sheet's links and buttons temporarily removed, the current test passes with zero targets. Then wait for the expected link and button counts with `toHaveCount` before `all()`, and add `reducedMotion: 'reduce'` to the describe block. The same mutation now fails. Then restore the sheet and rebuild, and the test passes.
+- [x] 6.1 `e2e/menu.test.ts` waits before measuring (design.md §7). First show the gap: with the sheet's links and buttons temporarily removed, the current test passes with zero targets. Then wait for the expected link and button counts with `toHaveCount` before `all()`, and add `reducedMotion: 'reduce'` to the describe block. The same mutation now fails. Then restore the sheet and rebuild, and the test passes. It waits for the exact targets: the tags Go and Notes, View on site (the actions server sets `SITE_URL`), Unpublish and Delete.
 
 ## 7. Docs and checks
 
