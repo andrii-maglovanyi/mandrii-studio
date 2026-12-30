@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { actionRequestsSince, recordedRequests } from './requests.ts';
+import { dismissButton, failureToast, toastRegion } from './toast-locators.ts';
 
 // Publish and unpublish from the list (upgrade-studio-post-list design.md §6): the row
 // changes at once, is busy until the API answers, and the result is shown and
@@ -22,14 +23,74 @@ function menuButton(page: Page, name: string) {
   return page.getByRole('button', { name: `Actions for ${name}` }).filter({ visible: true });
 }
 
-async function choose(page: Page, name: string, item: string) {
+/** Chooses Publish or Unpublish in the row's menu: the confirmation dialog opens. */
+async function ask(page: Page, name: string, item: 'Publish' | 'Unpublish') {
   await menuButton(page, name).click();
   await page.getByRole('menuitem', { name: item }).click();
+  return page.getByRole('alertdialog');
 }
 
+/** Chooses Publish or Unpublish and confirms it. */
+async function choose(page: Page, name: string, item: 'Publish' | 'Unpublish') {
+  const dialog = await ask(page, name, item);
+  await dialog.getByRole('button', { name: item }).click();
+}
+
+test.describe('the confirmation (polish-studio-list design.md §2)', () => {
+  test('Publish names the post, says it will appear on the site, starts on Cancel and changes nothing yet', async ({ page, request }) => {
+    await page.goto('/');
+    const before = (await recordedRequests(request)).length;
+
+    const dialog = await ask(page, 'Plans', 'Publish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Publish "Plans"?');
+    await expect(dialog).toContainText('It will appear on the public site.');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Publish' })).toBeVisible();
+    await expect(row(page, 'Plans')).toContainText('Draft');
+    expect(await actionRequestsSince(request, before)).toEqual([]);
+  });
+
+  test('Unpublish says the post will leave the site and starts on Cancel', async ({ page }) => {
+    await page.goto('/');
+
+    const dialog = await ask(page, 'Hello', 'Unpublish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Unpublish "Hello"?');
+    await expect(dialog).toContainText('It will leave the public site. You can publish it again later.');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Unpublish' })).toBeVisible();
+  });
+
+  test('an untitled post’s dialog names it by its date', async ({ page }) => {
+    await page.goto('/');
+
+    const dialog = await ask(page, 'the post from 27 December 2026', 'Publish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Publish the post from 27 December 2026?');
+  });
+
+  for (const how of ['Cancel', 'Escape', 'Enter straight away'] as const) {
+    test(`${how} closes the dialog, returns focus to the menu and sends nothing`, async ({ page, request }) => {
+      await page.goto('/');
+      const before = (await recordedRequests(request)).length;
+      const dialog = await ask(page, 'Hello', 'Unpublish');
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+      if (how === 'Cancel') await dialog.getByRole('button', { name: 'Cancel' }).click();
+      else await page.keyboard.press(how === 'Escape' ? 'Escape' : 'Enter');
+
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(menuButton(page, 'Hello')).toBeFocused();
+      await expect(row(page, 'Hello')).toContainText('Published');
+      expect(await actionRequestsSince(request, before)).toEqual([]);
+    });
+  }
+});
+
+/** The toasts' polite region: a success or "no longer exists" shows in it. */
 function message(page: Page) {
-  // A polite live region that is always there, so a message in it is announced.
-  return page.getByRole('main').getByRole('status');
+  return toastRegion(page);
 }
 
 test('publishing a draft shows Published at once, then reads the list and counts again and says so', async ({
@@ -71,10 +132,10 @@ test('a failed publish puts the row back, names the post and keeps focus on its 
 
   await choose(page, 'Plans', 'Publish');
 
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't publish "Plans". Try again.`);
+  await expect(failureToast(page, `Couldn't publish "Plans". Try again.`)).toBeVisible();
   await expect(row(page, 'Plans')).toContainText('Draft');
   await expect(menuButton(page, 'Plans')).toBeFocused();
-  await expect(page.getByRole('main')).not.toContainText(secretDetail);
+  await expect(page.locator('body')).not.toContainText(secretDetail);
 });
 
 test('publishing a post deleted elsewhere reads the list again and says it no longer exists', async ({ page, request }) => {
@@ -104,7 +165,7 @@ test('a failed unpublish puts Published back', async ({ page, request }) => {
 
   await choose(page, 'Hello', 'Unpublish');
 
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't unpublish "Hello". Try again.`);
+  await expect(failureToast(page, `Couldn't unpublish "Hello". Try again.`)).toBeVisible();
   await expect(row(page, 'Hello')).toContainText('Published');
 });
 
@@ -114,7 +175,7 @@ test('an untitled post is named by its date in the error', async ({ page, reques
 
   await choose(page, 'the post from 27 December 2026', 'Publish');
 
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText("Couldn't publish the post from 27 December 2026. Try again.");
+  await expect(failureToast(page, "Couldn't publish the post from 27 December 2026. Try again.")).toBeVisible();
 });
 
 test('a success on a filtered list stays visible for five seconds after the row leaves', async ({ page }) => {
@@ -135,10 +196,13 @@ test('the error can be dismissed', async ({ page, request }) => {
   await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
   await page.goto('/');
   await choose(page, 'Plans', 'Publish');
+  const toast = failureToast(page, `Couldn't publish "Plans". Try again.`);
+  // Base UI shows the close button to assistive tech once the toasts are hovered or focused.
+  await toast.hover();
 
-  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await dismissButton(toast).click();
 
-  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  await expect(toast).toHaveCount(0);
 });
 
 for (const [outcome, mode] of [
@@ -146,7 +210,8 @@ for (const [outcome, mode] of [
   ['finds its post gone', '404'],
 ] as const) {
   test(`a failure stays shown when another row’s action ${outcome} after it`, async ({ page, request }) => {
-    await request.post(`${fakeApi}/actions/__delay?ms=500`);
+    // Long enough for Hello's menu and dialog to be used while Plans waits.
+    await request.post(`${fakeApi}/actions/__delay?ms=1000`);
     await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
     if (mode !== undefined) await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=${mode}`);
     await page.goto('/');
@@ -157,7 +222,7 @@ for (const [outcome, mode] of [
     await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(2);
     await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0);
 
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't publish "Plans". Try again.`);
+    await expect(failureToast(page, `Couldn't publish "Plans". Try again.`)).toBeVisible();
   });
 }
 
@@ -187,7 +252,7 @@ test('the failure message stays in view while the page scrolls', async ({ page, 
   await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500`);
   await page.goto('/');
   await choose(page, 'Hello', 'Unpublish');
-  const alert = page.getByRole('main').getByRole('alert');
+  const alert = failureToast(page, `Couldn't unpublish "Hello". Try again.`);
   await expect(alert).toBeVisible();
 
   await page.mouse.move(800, 100);
@@ -199,6 +264,22 @@ test('the failure message stays in view while the page scrolls', async ({ page, 
   const box = await alert.boundingBox();
   expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(150);
+});
+
+test('a result that arrives while another dialog is open leaves focus in that dialog', async ({ page, request }) => {
+  await request.post(`${fakeApi}/actions/__delay?ms=3000`);
+  await page.goto('/');
+  await choose(page, 'Plans', 'Publish');
+  await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
+
+  const dialog = await ask(page, 'Hello', 'Unpublish');
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0, { timeout: 6000 });
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Published "Plans".');
+
+  await expect(dialog).toBeVisible();
+  await expect(cancel).toBeFocused();
 });
 
 test.describe('when the action empties or changes the shown list', () => {
@@ -234,9 +315,10 @@ test.describe('when the action empties or changes the shown list', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  async function chooseInSheet(page: Page, name: string, title: string, action: string) {
+  async function chooseInSheet(page: Page, name: string, title: string, action: 'Publish' | 'Unpublish') {
     await menuButton(page, name).click();
     await page.getByRole('dialog', { name: title }).getByRole('button', { name: action }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: action }).click();
   }
 
   test('a failed publish puts the row back, shows the error and returns focus to the sheet’s button', async ({ page, request }) => {
@@ -245,7 +327,7 @@ test.describe('on a phone', () => {
 
     await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
 
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText(`Couldn't publish "Plans". Try again.`);
+    await expect(failureToast(page, `Couldn't publish "Plans". Try again.`)).toBeVisible();
     await expect(page.getByRole('list', { name: 'Posts' })).toContainText('Plans');
     await expect(menuButton(page, 'Plans')).toBeFocused();
   });
@@ -282,15 +364,53 @@ test.describe('on a phone', () => {
 
     // A sheet opened while waiting would still be open once the action has finished.
     await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Plans', exact: true })).toHaveCount(0);
   });
+
+  async function askInSheet(page: Page, name: string, action: 'Publish' | 'Unpublish') {
+    await menuButton(page, name).click();
+    await page.getByRole('dialog', { name }).getByRole('button', { name: action }).click();
+    return page.getByRole('alertdialog');
+  }
+
+  test('Publish asks first: Cancel is focused and nothing is sent yet', async ({ page, request }) => {
+    await page.goto('/');
+    const before = (await recordedRequests(request)).length;
+
+    const dialog = await askInSheet(page, 'Plans', 'Publish');
+
+    await expect(dialog.getByRole('heading')).toHaveText('Publish "Plans"?');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    // The page behind the dialog is inert, so out of the accessibility tree: found by CSS.
+    await expect(page.locator('main li').filter({ hasText: 'Plans' })).toContainText('Draft');
+    expect(await actionRequestsSince(request, before)).toEqual([]);
+  });
+
+  for (const how of ['Cancel', 'Escape'] as const) {
+    test(`${how} closes the dialog and returns focus to the row’s button`, async ({ page, request }) => {
+      await page.goto('/');
+      const before = (await recordedRequests(request)).length;
+      const dialog = await askInSheet(page, 'Hello', 'Unpublish');
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+      if (how === 'Cancel') await dialog.getByRole('button', { name: 'Cancel' }).click();
+      else await page.keyboard.press('Escape');
+
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(menuButton(page, 'Hello')).toBeFocused();
+      expect(await actionRequestsSince(request, before)).toEqual([]);
+    });
+  }
 
   test('the error’s Dismiss button has a 44 by 44 px area', async ({ page, request }) => {
     await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
     await page.goto('/');
     await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
+    const toast = failureToast(page, `Couldn't publish "Plans". Try again.`);
+    await toast.hover();
 
-    const box = await page.getByRole('button', { name: 'Dismiss' }).boundingBox();
+    const box = await dismissButton(toast).boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   });

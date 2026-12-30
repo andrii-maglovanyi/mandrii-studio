@@ -41,7 +41,7 @@ export function StatusPanel({ query, counts }: Readonly<StatusNavProps>) {
             return (
               <li key={label}>
                 <Link
-                  className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-foreground no-underline hover:bg-muted ${current ? 'bg-muted font-semibold' : 'font-medium'}`}
+                  className={`flex items-center gap-2.5 rounded-tile px-2.5 py-2 text-foreground pointer-coarse:min-h-11 no-underline hover:bg-muted ${current ? 'bg-muted font-semibold' : 'font-medium'}`}
                   href={hrefFor(query, status)}
                   aria-current={current ? 'page' : undefined}
                 >
@@ -69,13 +69,17 @@ export function StatusPanel({ query, counts }: Readonly<StatusNavProps>) {
 export function StatusTabs({ query, counts }: Readonly<StatusNavProps>) {
   return (
     <nav className="mb-4 border-b border-border xl:hidden" aria-label="Status">
-      <ul className="flex gap-5" role="list">
+      {/* Scrolls sideways in its own row when larger text makes the tabs too wide
+          (design.md §5). The list, not each link, sits over the nav's hairline, because a
+          scrolling box clips what hangs out of it; for the same reason the focus outline
+          is drawn inside each tab, with 4 px of padding so it doesn't cross the text. */}
+      <ul className="-mb-px flex gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]" role="list">
         {choices.map(({ label, status, count }) => {
           const current = query.status === status;
           return (
-            <li key={label}>
+            <li key={label} className="shrink-0">
               <Link
-                className={`-mb-px inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-b-2 no-underline ${current ? 'border-accent-fill font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'}`}
+                className={`inline-flex min-h-11 whitespace-nowrap min-w-11 px-1 focus-visible:-outline-offset-2 items-center justify-center gap-1.5 border-b-2 no-underline ${current ? 'border-accent-fill font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'}`}
                 href={hrefFor(query, status)}
                 aria-current={current ? 'page' : undefined}
               >

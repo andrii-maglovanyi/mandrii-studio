@@ -42,17 +42,17 @@ export function ThemeMenu({ variant }: Readonly<{ variant: 'rail' | 'icon' }>) {
     <DropdownMenu>
       {variant === 'rail' ? (
         <DropdownMenuTrigger
-          className="group flex w-15 cursor-pointer flex-col items-center gap-1 rounded-[10px] py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-popup-open:text-foreground"
+          className="group flex w-15 cursor-pointer flex-col items-center gap-1 rounded-tile py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-popup-open:text-foreground"
           aria-label={`Theme: ${current.label}`}
         >
-          <span className="grid h-9 w-10 place-items-center rounded-[10px] group-hover:bg-muted group-data-popup-open:bg-muted">
+          <span className="grid h-9 w-10 place-items-center rounded-tile group-hover:bg-muted group-data-popup-open:bg-muted">
             <Icon className="size-5" aria-hidden />
           </span>
           Theme
         </DropdownMenuTrigger>
       ) : (
         <DropdownMenuTrigger
-          className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-[10px] text-muted-foreground hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
+          className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-tile text-muted-foreground hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
           aria-label={`Theme: ${current.label}`}
         >
           <Icon className="size-5" aria-hidden />

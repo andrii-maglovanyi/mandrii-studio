@@ -59,7 +59,8 @@ test('without SITE_URL, no menu offers View on site', async ({ page }) => {
 });
 
 test.describe('on a phone', () => {
-  test.use({ viewport: { width: 375, height: 812 } });
+  // The sheet slides in; without motion it is in place at once, so boxes measure where it stays.
+  test.use({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
 
   test('the menu is a bottom sheet with the title, status, exact dates and tag links', async ({ page }) => {
     await page.goto('/');
@@ -109,6 +110,10 @@ test.describe('on a phone', () => {
 
     await button.click();
     const sheet = page.getByRole('dialog', { name: 'Hello' });
+    // all() doesn't wait: first wait for what the sheet must hold, the tags Go and Notes and
+    // View on site, then Unpublish and Delete.
+    await expect(sheet.getByRole('link')).toHaveText(['Go', 'Notes', 'View on site']);
+    await expect(sheet.getByRole('button')).toHaveText(['Unpublish', 'Delete']);
     for (const target of [...(await sheet.getByRole('link').all()), ...(await sheet.getByRole('button').all())]) {
       const area = await target.boundingBox();
       expect(area?.height ?? 0, await target.innerText()).toBeGreaterThanOrEqual(44);

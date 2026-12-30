@@ -52,7 +52,8 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
       <PageTitle>Posts</PageTitle>
       <StatusTabs query={query} counts={counts} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5 lg:mb-5">
-        <div className="flex min-w-0 flex-1 gap-2 lg:flex-none">
+        {/* Wraps rather than overflowing at larger text: the sort button goes under the search (design.md §5). */}
+        <div className="flex max-w-full min-w-0 flex-1 flex-wrap gap-2 lg:flex-none">
           <SearchField query={query} />
           <SortSheet choices={sortChoiceViews(query)} />
         </div>
@@ -113,14 +114,14 @@ function Posts({ query, page, now }: Readonly<{ query: ListQuery; page: StudioPo
 function TagChip({ query, tag }: Readonly<{ query: ListQuery; tag: string }>) {
   return (
     <span
-      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-[0.8125rem] lg:h-8 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5"
+      className="inline-flex h-9 items-center gap-1 rounded-full bg-muted pl-3 text-meta lg:h-8 lg:rounded-lg lg:border lg:border-border lg:bg-transparent lg:pl-2.5"
       role="group"
       aria-label="Tag filter"
     >
       Tag: <b>{tag}</b>
-      {/* 44 by 44 px to tap, around a small cross. */}
+      {/* 44 by 44 px to tap, around a small cross; on a laptop too with a touch screen. */}
       <Link
-        className="-my-1 grid size-11 place-items-center text-muted-foreground hover:text-foreground lg:size-8"
+        className="-my-1 grid size-11 place-items-center text-muted-foreground hover:text-foreground lg:size-8 lg:pointer-coarse:size-11"
         href={listHref({ ...query, tag: undefined, cursor: undefined })}
         aria-label="Remove tag"
       >

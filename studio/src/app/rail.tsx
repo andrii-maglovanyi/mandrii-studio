@@ -17,7 +17,7 @@ export function Rail() {
   return (
     <div className="sticky top-0 hidden h-dvh w-19 shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-4.5 lg:flex">
       <div
-        className="mb-3.5 grid size-9 place-items-center rounded-[10px] bg-ink font-extrabold text-ink-foreground"
+        className="mb-3.5 grid size-9 place-items-center rounded-tile bg-ink font-extrabold text-ink-foreground"
         role="img"
         aria-label="Mandrii Studio"
       >
@@ -30,12 +30,12 @@ export function Rail() {
             return (
               <li key={href}>
                 <Link
-                  className={`flex w-15 flex-col items-center gap-1 rounded-[10px] py-1.5 text-xs font-semibold no-underline ${current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                  className={`flex w-15 flex-col items-center gap-1 rounded-tile py-1.5 text-xs font-semibold no-underline ${current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                   href={href}
                   aria-current={current ? 'page' : undefined}
                 >
                   <span
-                    className={`grid h-9 w-10 place-items-center rounded-[10px] ${current ? 'bg-accent-fill text-accent-fill-foreground' : ''}`}
+                    className={`grid h-9 w-10 place-items-center rounded-tile ${current ? 'bg-accent-fill text-accent-fill-foreground' : ''}`}
                   >
                     <Icon className="size-5" aria-hidden />
                   </span>

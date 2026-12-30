@@ -27,10 +27,18 @@
   /* The studio's system font stack from before Tailwind: Tailwind 4.3's default omits
      system-ui, which some Linux desktops need for their UI font. */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* The few sizes off Tailwind's scale the studio uses (polish-studio-list design.md §6).
+     No line heights: like the arbitrary sizes they replace, they keep the one around them. */
+  --text-meta: 0.8125rem; /* tags, header labels, badges, slugs */
+  --text-control: 0.9375rem; /* the laptop search, sort choices */
+  --text-sheet-title: 1.0625rem; /* a bottom sheet's title */
+  --text-page-title: 1.75rem; /* the phone's h1; the laptop's is text-3xl */
+  --radius-tile: 0.625rem; /* rail tiles, status links, the search, hovered rows */
+  --radius-sheet: 1.125rem; /* a bottom sheet's top corners */
   --color-*: initial;
   --color-background: #ffffff;
   --color-foreground: #1e293b;
-  /* Grey fills: the header band, current items, chips, search. */
+  /* Grey fills: hovered rows, current items, chips, search. */
   --color-muted: #f1f5f9;
   /* 5.42:1 on white and 4.95:1 on muted (AA). */
   --color-muted-foreground: #5d6b7f;
@@ -72,6 +80,9 @@
 @layer base {
   :root {
     color-scheme: light dark;
+    /* The phone's home indicator: toasts stay above it (polish-studio-list design.md §1).
+       A property, so a test can stand in for an inset headless Chromium doesn't have. */
+    --toast-safe-bottom: env(safe-area-inset-bottom, 0px);
     /* Preflight hides the tap highlight, the browser's own feedback for a tap on a link or
        button. Back to the browser's. */
     -webkit-tap-highlight-color: revert;
