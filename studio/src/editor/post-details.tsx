@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { StatusBadge } from '../app/post-list.tsx';
 import { formatDateTime, formatRelative } from '../format/date.ts';
 import { FieldProblem, problemProps } from './field-problem.tsx';
+import { TagsField } from './tags-field.tsx';
 
 export interface DetailsProps {
   /** The saved post, or null for a post not saved yet. */
@@ -16,6 +17,10 @@ export interface DetailsProps {
   /** What happens to the slug: it follows the title, or the API sets it. */
   slugHint?: string;
   tags: readonly string[];
+  onTagsChange: (tags: string[]) => void;
+  tagsProblem?: string;
+  /** Larger targets, in the phone's sheet. */
+  touch?: boolean;
 }
 
 const sectionLabel = 'mb-2 text-meta font-medium text-muted-foreground';
@@ -26,7 +31,7 @@ const field =
  * The post's details (add-studio-post-editor design.md §11): status and dates, slug and
  * tags. The laptop's details column and the phone's Details sheet both show it.
  */
-export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHint, tags }: Readonly<DetailsProps>) {
+export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHint, tags, onTagsChange, tagsProblem, touch = false }: Readonly<DetailsProps>) {
   const slugId = useId();
   const status = post?.status ?? 'draft';
   return (
@@ -66,13 +71,7 @@ export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHi
       </section>
       <section>
         <h2 className={sectionLabel}>Tags</h2>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
-          {tags.map((name) => (
-            <li key={name} className="inline-flex h-7 items-center rounded-full bg-muted px-2.5 text-meta font-medium">
-              {name}
-            </li>
-          ))}
-        </ul>
+        <TagsField tags={tags} onChange={onTagsChange} problem={tagsProblem} touch={touch} />
       </section>
     </div>
   );

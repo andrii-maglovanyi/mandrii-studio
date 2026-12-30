@@ -18,7 +18,7 @@ import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
-import type { SavePart } from '../app/actions.ts';
+import type { SaveOutcome, SavePart } from '../app/actions.ts';
 
 interface EditorProps {
   /** The saved post, or null on /posts/new. */
@@ -61,6 +61,9 @@ function changesOf(values: Values, saved: Values) {
 function isUnsaved(values: Values, saved: Values): boolean {
   return Object.keys(changesOf(values, saved)).length > 0 || !sameTags(values.tags, saved.tags);
 }
+
+/** Where the first save leaves a message for the new post's editor, which replaces it. */
+const pendingToastKey = 'studio:pending-toast';
 
 // The site's Markdown renderer, loaded the first time Preview opens (design.md §6).
 const PostPreview = dynamic(() => import('./post-preview.tsx'));
@@ -108,6 +111,25 @@ function slugHintFor(following: boolean, isNew: boolean, slug: string): string |
 function problemsOf(values: Values, checkSlug: boolean): Problems {
   const found = { title: titleProblem(values.title), body: bodyProblem(values.body), slug: checkSlug ? slugProblem(values.slug) : null };
   return Object.fromEntries(Object.entries(found).filter((entry): entry is [string, string] => entry[1] !== null));
+}
+
+/**
+ * What a save's outcome means for the editor: the values that are saved now, per part
+ * (tags as the API stores them: "go" joins an existing "Go"), the fields' problems, and
+ * the toasts, one for a post that is gone rather than one per part.
+ */
+function readOutcome(outcome: SaveOutcome, sent: Values) {
+  const saved: Partial<Values> = {};
+  if (outcome.change !== 'unchanged' && outcome.change.ok) Object.assign(saved, { title: sent.title, body: sent.body, slug: sent.slug });
+  if (outcome.tags !== 'unchanged' && outcome.tags.ok) saved.tags = outcome.post?.tags.map((tag) => tag.name) ?? sent.tags;
+  const failures = [
+    ...(outcome.change === 'unchanged' ? [] : [failureOf(outcome.change, 'post')]),
+    ...(outcome.tags === 'unchanged' ? [] : [failureOf(outcome.tags, 'tags')]),
+  ];
+  const problems = Object.assign({}, ...failures.map((failure) => failure.problems)) as Problems;
+  const toastList = failures.flatMap((failure) => (failure.toast === undefined ? [] : [failure.toast]));
+  const toasts = toastList.filter((toast, index) => toastList.findIndex((other) => other.title === toast.title) === index);
+  return { saved, problems, toasts };
 }
 
 /** The editor with its own toasts: their manager needs the provider above it. */
@@ -165,7 +187,11 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const published = savedPost?.status === 'published';
   const at = new Date(now);
   const name = savedPost === null ? 'New post' : (savedPost.title ?? `Post from ${formatDate(untitledDate(savedPost))}`);
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, tags };
+  function setTags(next: string[]) {
+    setValues((current) => ({ ...current, tags: next }));
+    setProblems(({ tags: _cleared, ...rest }) => rest);
+  }
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, tags, onTagsChange: setTags, tagsProblem: problems.tags };
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
@@ -187,24 +213,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setSaving(true);
     try {
       const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }) });
-      const changeSaved = outcome.change !== 'unchanged' && outcome.change.ok;
-      const tagsSaved = outcome.tags !== 'unchanged' && outcome.tags.ok;
-      setSaved((current) => ({
-        ...current,
-        ...(changeSaved && { title: sent.title, body: sent.body, slug: sent.slug }),
-        ...(tagsSaved && { tags: sent.tags }),
-      }));
+      const result = readOutcome(outcome, sent);
+      setSaved((current) => ({ ...current, ...result.saved }));
+      const { tags: storedTags } = result.saved;
+      if (storedTags !== undefined) setValues((current) => (sameTags(current.tags, sent.tags) ? { ...current, tags: storedTags } : current));
       if (outcome.post !== null) setSavedPost(outcome.post);
-      const failures = [
-        ...(outcome.change === 'unchanged' ? [] : [failureOf(outcome.change, 'post')]),
-        ...(outcome.tags === 'unchanged' ? [] : [failureOf(outcome.tags, 'tags')]),
-      ];
-      setProblems(Object.assign({}, ...failures.map((failure) => failure.problems)) as Problems);
-      // One toast for a post that is gone, not one per part.
-      const shown = new Set<string>();
-      for (const { toast } of failures) {
-        if (toast === undefined || shown.has(toast.title)) continue;
-        shown.add(toast.title);
+      setProblems(result.problems);
+      for (const toast of result.toasts) {
         toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
       }
     } finally {
@@ -221,6 +236,10 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       tags: sent.tags,
     });
     if (outcome.post !== null) {
+      // The tags failed after the post was created: its editor, which replaces this one, says so.
+      if (outcome.tags !== 'unchanged' && !outcome.tags.ok) {
+        sessionStorage.setItem(pendingToastKey, `Saved the post, but not its tags: ${sent.tags.join(', ')}. Add them again.`);
+      }
       // No history entry: Back goes to wherever the owner was before /posts/new. Saving
       // stays on until the new page replaces this one.
       router.replace(`/posts/${outcome.post.id}`);
@@ -233,6 +252,14 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       if (failure.toast !== undefined) toasts.add({ type: 'error', title: "Couldn't save the post. Try again.", timeout: 0, priority: 'high' });
     }
   }
+
+  // A message left by the first save of this post (above), shown once.
+  useEffect(() => {
+    const pending = sessionStorage.getItem(pendingToastKey);
+    if (pending === null) return;
+    sessionStorage.removeItem(pendingToastKey);
+    toasts.add({ type: 'error', title: pending, timeout: 0, priority: 'high' });
+  }, [toasts]);
 
   // The latest save, for the keyboard shortcut registered once below.
   const saveFromKeyboard = useEffectEvent(() => void save());
@@ -306,7 +333,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
               <SheetContent side="bottom" showCloseButton={false} initialFocus={sheetTitle} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-sheet px-4 pt-2 pb-6">
                 <div className="mx-auto mt-1 mb-3 h-1.25 w-10 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
                 <SheetTitle ref={sheetTitle} tabIndex={-1} className="mb-4 text-sheet-title font-bold text-foreground outline-none">{name}</SheetTitle>
-                <PostDetails {...details} />
+                <PostDetails {...details} touch />
                 <button className="mt-6 flex min-h-13 w-full cursor-pointer items-center gap-3 border-t border-border text-left font-semibold text-foreground" type="button">
                   {published ? <Undo2 className="size-4 text-primary" aria-hidden /> : <Upload className="size-4 text-primary" aria-hidden />}
                   {published ? 'Unpublish' : 'Publish'}
