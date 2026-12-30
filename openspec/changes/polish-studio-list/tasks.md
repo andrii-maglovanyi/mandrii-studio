@@ -78,7 +78,12 @@ Every studio e2e run, mutation checks included, starts with `npm run build -w st
 ## 7. Docs and checks
 
 - [x] 7.1 Update `studio/README.md` (toasts, confirming Publish and Unpublish, the container switch, `pointer-coarse:` sizes, named sizes) and `docs/backlog.md`: remove the done "Studio list polish" bullets and the `menu.test.ts` item, and keep the Date column item for `add-studio-date-column`. Verify each README statement against the code.
-- [ ] 7.2 Screenshots against the real API with a studio build on a free port: 1280, 1024 and 375 px, light and dark, plus 1024 and 375 px at 200% text. Compare them with `mockups/*.png` and record differences in this file. Record one short video (the `browser-recording` workflow) of menu, confirmation, action and toast, with the toast paused under the pointer, and add its path here.
+- [x] 7.2 Screenshots against the real API with a studio build on a free port: 1280, 1024 and 375 px, light and dark, plus 1024 and 375 px at 200% text. Compare them with `mockups/*.png` and record differences in this file. Record one short video (the `browser-recording` workflow) of menu, confirmation, action and toast, with the toast paused under the pointer, and add its path here.
+  Done on 2026-12-30 at 515726c, in `evidence/`: the real API on port 3010 (the owner's database), the studio build on port 3012. Compared with the mockups:
+  - The table, header hairline and hovered row (`1280-*.png`, `1024-*.png`), the phone rows (`375-*.png`) and the 200% text layouts (`1024-light-200.png`, `375-light-200.png`) match `mockups/`.
+  - The real list has only two drafts, so published badges and dates show only in the recording.
+  - `1280-light-dialog.png`: Cancel is focused but shows no ring when the dialog was opened with the pointer (the ring is `:focus-visible`, so it shows from the keyboard); the mockup drew it. Expected browser behaviour, no change.
+  - `publish-toast.webm` (frames in `publish-toast-frames.png`): menu, confirmation, toast, pointer on the toast for 7 s, toast still there, pointer away, toast gone. Recorded against the e2e fake API (the actions server on port 3203), not the real API: publishing a real post would set its first publication date for good.
 - [ ] 7.3 Impeccable `audit` (with the detector, `impeccable detect --json --changed` from `studio/`) on the list page. Fix P0 and P1 findings in this change, test first, and add P2 and P3 to `docs/backlog.md`. Run `npm test`, `npm run lint`, `npm run typecheck` and `openspec validate polish-studio-list --strict`, and record the output.
 
 ## Workflow follow-up
