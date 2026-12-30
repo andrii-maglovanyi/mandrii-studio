@@ -41,15 +41,15 @@
 ## ADDED Requirements
 
 ### Requirement: Generated slugs
-A create without `slug` SHALL take the slug of the title by the tag slug rules ("Tag slugs and matching"), or, when the post has no title or its slug would be empty, the day of creation in `Europe/London` as `30-december-2026`. A base kept short enough for a suffix SHALL get `-2`, `-3`, and so on when taken, so the create succeeds. A slug the client sends SHALL get no suffix.
+A create without `slug` SHALL take the slug of the title by the tag slug rules ("Tag slugs and matching"), or, when the post has no title or its slug would be empty, the `Europe/London` date on which the API received the request, as `30-december-2026`. A base kept short enough for a suffix SHALL get `-2`, `-3`, and so on when taken, so the create succeeds. A slug the client sends SHALL get no suffix.
 
 #### Scenario: Title gives the slug
 - **WHEN** a client creates a post with `title` "Café au lait" and no `slug`
 - **THEN** the post's slug is `cafe-au-lait`
 
 #### Scenario: No title
-- **WHEN** a client creates a post with no `title` and no `slug` at 23:30 UTC on 30 June 2027
-- **THEN** the post's slug is `1-july-2027`, the London day
+- **WHEN** the API receives a create with no `title` and no `slug` at 23:30 UTC on 30 June 2027
+- **THEN** the post's slug is `1-july-2027`, the London date
 
 #### Scenario: Title without ASCII letters
 - **WHEN** a client creates a post with `title` "Київ" and no `slug` on 30 December 2026

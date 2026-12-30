@@ -75,6 +75,21 @@ Saving an existing post SHALL send one change request holding only the title, bo
 - **WHEN** the owner types in the body after pressing Save and before the API answers
 - **THEN** once the save succeeds, the new typing is kept and counts as an unsaved change
 
+### Requirement: An empty title means no title
+An empty title field SHALL mean the post has no title: a create SHALL leave `title` out, and a change that empties the title of a titled post SHALL send `title` null. A title of only whitespace SHALL stay a field problem ("Save problems are shown in the studio's words"), never be sent.
+
+#### Scenario: New post with only a body
+- **WHEN** the owner, on `/posts/new`, types only the body "Cold and bright." and saves
+- **THEN** the create request's body is exactly `{"body":"Cold and bright."}`
+
+#### Scenario: Clear the title
+- **WHEN** the owner empties the title of "Plans" and saves
+- **THEN** the change request's body is exactly `{"title":null}`, and the post is shown as untitled
+
+#### Scenario: Add a title to an untitled post
+- **WHEN** the owner types "Sea walk" as the title of an untitled draft and saves
+- **THEN** the change request's body is exactly `{"title":"Sea walk"}`, together with the new `slug` only if the slug follows the title
+
 ### Requirement: Save problems are shown in the studio's words
 Before sending, the studio SHALL check the API's field rules and show each problem under its field, and SHALL NOT send. A rejected save SHALL keep every value. A taken slug SHALL read "Another post uses this slug.", a post deleted meanwhile "This post no longer exists.", and any other failure a toast "Couldn't save the post. Try again." No message SHALL contain text from the API.
 
@@ -89,6 +104,14 @@ Before sending, the studio SHALL check the API's field rules and show each probl
 #### Scenario: Title of only spaces
 - **WHEN** the owner types three spaces as the title and saves
 - **THEN** the title field shows "Add a visible character, or leave the title empty." and the API receives no request
+
+#### Scenario: Slug too long
+- **WHEN** the owner types a slug of 101 characters and saves
+- **THEN** the slug field shows "Use at most 100 characters." and the API receives no request
+
+#### Scenario: NUL character
+- **WHEN** the title, the body or a tag name holds the character U+0000 and the owner saves or adds the tag
+- **THEN** that field shows "Remove the NUL character (U+0000)." and the API receives no request
 
 #### Scenario: Slug taken
 - **WHEN** the owner changes the slug to `hello`, which another post has, and saves
@@ -136,12 +159,16 @@ Above the body the editor SHALL offer Heading, Bold, Italic, Link, Bulleted list
 - **WHEN** the owner selects two lines and presses Bulleted list
 - **THEN** each line starts with `- `
 
+#### Scenario: Heading under the page title
+- **WHEN** the owner presses Heading on the line "Writing" and chooses Preview
+- **THEN** the body reads "# Writing" and the preview shows it as an `h2`, the level right under the page's `h1`
+
 #### Scenario: Undo
 - **WHEN** the owner presses Bold and then Cmd/Ctrl+Z
 - **THEN** the body is as it was before Bold
 
 ### Requirement: Preview matches the site
-Write and Preview SHALL be tabs above the body. Preview SHALL show the title (or for an untitled post its date) as the page heading, then the body rendered as the public post page renders it: the same Markdown rules, raw HTML dropped, headings one level down, images as their alt text, unsafe links as text. Preview SHALL NOT change the saved post.
+Preview SHALL show the title as the page heading (untitled: a published post's publication date, else today's London date), then the body as the public post page renders it: the same Markdown rules, raw HTML dropped, headings one level down, images as alt text, unsafe links as text, with the page's browser-default spacing and line height. Preview SHALL NOT change the saved post.
 
 #### Scenario: Preview the body
 - **WHEN** the body is "# Day one\n\nA **bold** start.\n\n<b>raw</b>\n\n![The sea](sea.jpg)" and the owner chooses Preview
@@ -155,16 +182,32 @@ Write and Preview SHALL be tabs above the body. Preview SHALL show the title (or
 - **WHEN** the owner chooses Preview and then Write
 - **THEN** the body shows the same text with the cursor where it was, and nothing has been saved
 
+#### Scenario: Spacing as on the site
+- **WHEN** the owner previews a body with a heading, two paragraphs and a list
+- **THEN** each `h2`, `p`, `ul` and `li` has the same computed margin, padding, font size and line height as the same Markdown in a page with only the browser's styles and the site's 1.625 line height
+
+#### Scenario: Untitled new post
+- **WHEN** the owner previews a new post with no title on 30 December 2026
+- **THEN** the preview's heading reads "30 December 2026"
+
 #### Scenario: Preview of an empty body
 - **WHEN** the body is empty and the owner chooses Preview
 - **THEN** the preview reads "Nothing to preview yet."
 
 ### Requirement: Slug follows the title until edited
-The details SHALL show the slug. For a draft whose slug has not been edited by hand, it SHALL change with the title while it is typed, using the API's slug rules, and stay as it is when the title has no ASCII letter or digit. Once the owner edits it, it SHALL stop following. On a new post with no slug yet, the field SHALL be empty with the hint "Set when you first save.".
+For a draft whose slug was not edited by hand, the slug field SHALL show the title's slug as it is typed (the API's rules). An existing draft keeps its slug when the title gives none. On a new post the shown slug is a preview, not sent: the API sets it, maybe with `-2`, and the hint says so; with no title slug the field is empty and the hint says a date slug is chosen. Editing the slug stops it following.
 
 #### Scenario: Follows the title
 - **WHEN** the owner types the title "Café au lait" on a new post
-- **THEN** the slug reads `cafe-au-lait`
+- **THEN** the slug reads `cafe-au-lait` with the hint "Set when you first save. A number is added if it's taken."
+
+#### Scenario: New post's title loses its slug
+- **WHEN** the owner types the title "Hello" on a new post, then replaces it with "Київ"
+- **THEN** the slug field is empty with the hint "A date slug is chosen when you first save.", and saving sends no `slug`
+
+#### Scenario: Final slug after the first save
+- **WHEN** a post with slug `hello` exists and the owner saves a new post titled "Hello"
+- **THEN** the create request has no `slug`, and the slug field then reads `hello-2`
 
 #### Scenario: Edited by hand
 - **WHEN** the owner sets the slug to `coffee` and then changes the title to "Tea"
@@ -212,6 +255,10 @@ The details SHALL list the post's tags, each with a remove button named "Remove 
 - **WHEN** the owner adds "Київ", and then a name of 51 characters
 - **THEN** neither is added, and the field shows "Use at least one letter a-z or digit." and then "Use at most 50 characters."
 
+#### Scenario: Tag name clashes with an existing tag
+- **WHEN** the owner adds "foo" while a tag named "Foo" exists under the slug `foo-old`, saves, and the API answers the tags request with 409
+- **THEN** the tags still count as unsaved, the tag field shows "A tag with this name exists in another form. Use its exact name.", and nothing says the slug is taken
+
 #### Scenario: Tags fail to save
 - **WHEN** the owner changes the body and the tags and saves, and the API accepts the change but answers the tags request with 500
 - **THEN** the body counts as saved, the tags still count as unsaved, and a toast reads "Couldn't save the tags. Try again."
@@ -247,18 +294,18 @@ The editor's "Posts" link SHALL lead to the list address the owner last opened i
 - **THEN** the address is `/`
 
 ### Requirement: Editor on a laptop
-From 1024 CSS pixels wide the editor SHALL show a header with the "Posts" link, the `h1`, the status in words, the saved or unsaved note and the actions; below it the title, toolbar and body; and a details column on the right with the status and dates, slug and tags. The page SHALL NOT scroll sideways.
+When the window is at least 1024 CSS pixels wide and the editor's content area at least 52 rem, the editor SHALL show a header with the "Posts" link, the `h1`, the status in words, the saved or unsaved note and the actions; below it the title, toolbar and body; and a details column on the right with the status and dates, slug and tags. The page SHALL NOT scroll sideways.
 
 #### Scenario: Laptop
 - **WHEN** the editor of "Plans" is shown 1280 CSS pixels wide
 - **THEN** the details column is to the right of the body, holding "Draft", the created and updated dates, the slug and the tags, and Save and Publish are in the header
 
 #### Scenario: Larger text
-- **WHEN** the editor is shown 1024 CSS pixels wide with text at 200%
+- **WHEN** the editor is shown 1024 CSS pixels wide with text at 200%, where the content area is narrower than 52 rem
 - **THEN** it uses the one-column layout and doesn't scroll sideways
 
 ### Requirement: Editor on a phone
-Narrower than the laptop layout, the editor SHALL be one column: a header with a "Posts" link, the status in words, Save and a "Details" button, then the title, toolbar and body. "Details" SHALL open a bottom sheet with the status and dates, slug, tags, and Publish or Unpublish. Controls SHALL be at least 44 by 44 CSS pixels.
+Otherwise, the editor SHALL be one column: a header with a "Posts" link, the status in words, Save and a "Details" button, then the title, toolbar and body. "Details" SHALL open a bottom sheet with the status and dates, slug, tags, and Publish or Unpublish. Controls SHALL be at least 44 by 44 CSS pixels.
 
 #### Scenario: Phone
 - **WHEN** the editor of "Plans" is shown 375 CSS pixels wide
@@ -271,3 +318,22 @@ Narrower than the laptop layout, the editor SHALL be one column: a header with a
 #### Scenario: Toolbar stays reachable
 - **WHEN** the owner, 375 CSS pixels wide, scrolls down a long body
 - **THEN** the toolbar stays at the top of the screen while the body is in view
+
+### Requirement: Editor fields and tabs are accessible
+The title and body fields SHALL be named "Title" and "Body". Write and Preview SHALL be a tab list with Left and Right Arrow moving between them. A field's problem SHALL be its description. The save note SHALL be a polite status, announced when it changes.
+
+#### Scenario: Tabs
+- **WHEN** focus is on the Write tab and the owner presses Right Arrow
+- **THEN** the Preview tab is focused and selected (`aria-selected="true"`), the tab list has role `tablist`, and the preview is in a `tabpanel` named by its tab
+
+#### Scenario: Field names
+- **WHEN** a screen reader lists the editor's form fields
+- **THEN** they include a text field named "Title" and a multi-line text field named "Body", although neither shows a visible frame
+
+#### Scenario: Problem read with its field
+- **WHEN** the title field shows "Use at most 200 characters."
+- **THEN** the title field is marked invalid and its accessible description is that message
+
+#### Scenario: Save state announced
+- **WHEN** the owner saves and the note changes from "Unsaved changes" to "Saving…" to "Saved"
+- **THEN** the note is in a `role="status"` region, so each change is announced politely
