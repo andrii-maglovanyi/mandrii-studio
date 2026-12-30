@@ -20,9 +20,27 @@ async function publish(page: Page, name: string) {
   await choose(page, name, 'Publish');
 }
 
-/** Stops the page clock's own flow (after `clock.install()`): from here only runFor moves it. */
-async function pauseClock(page: Page) {
+/**
+ * Publishes Plans, then stops the page clock (after `clock.install()`): from then on only
+ * runFor moves it. Base UI starts a toast's timer when it appears, or a moment later while
+ * the window settles its focus, so the checks around five seconds leave a second each way.
+ */
+async function publishThenStopClock(page: Page) {
+  await publish(page, 'Plans');
+  await expect(successToast(page, 'Published "Plans".')).toBeVisible();
+  // The confirmation's backdrop fades out over the page, toasts included; stopped mid-fade
+  // it would stay and take the pointer.
+  await expect(page.locator('[data-slot="alert-dialog-overlay"]')).toHaveCount(0);
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1);
+}
+
+/**
+ * Plans' success toast while it is open. A closed toast is marked as ending and leaves on a
+ * later frame, which a stopped page clock never reaches: it would still look visible, so
+ * every check on a stopped clock uses this.
+ */
+function openPlansToast(page: Page) {
+  return successToast(page, 'Published "Plans".').and(page.locator(':not([data-ending-style])'));
 }
 
 const failures = {
@@ -63,16 +81,12 @@ test('a success on Drafts goes after five seconds', async ({ page }) => {
   await page.clock.install();
   await page.goto('/?status=draft');
 
-  await publish(page, 'Plans');
-  await expect(successToast(page, 'Published "Plans".')).toBeVisible();
-  // Stop the clock's own flow: from here only runFor moves it. The toast's timer started a
-  // moment before, so the checks leave it 200 ms either side of five seconds.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1);
+  await publishThenStopClock(page);
 
-  await page.clock.runFor(4800);
-  await expect(successToast(page, 'Published "Plans".')).toBeVisible();
-  await page.clock.runFor(200);
-  await expect(successToast(page, 'Published "Plans".')).toHaveCount(0);
+  await page.clock.runFor(4000);
+  await expect(openPlansToast(page)).toBeVisible();
+  await page.clock.runFor(2000);
+  await expect(openPlansToast(page)).toHaveCount(0);
 });
 
 test('the list doesn’t move when a toast appears or goes', async ({ page }) => {
@@ -180,19 +194,17 @@ for (const [how, enter, leave] of [
   test(`a success pauses while ${how} and then gets its five seconds back`, async ({ page }) => {
     await page.clock.install();
     await page.goto('/');
-    await publish(page, 'Plans');
-    await expect(successToast(page, 'Published "Plans".')).toBeVisible();
-    await pauseClock(page);
+    await publishThenStopClock(page);
 
     await enter(page);
-    await page.clock.runFor(8000);
-    await expect(successToast(page, 'Published "Plans".')).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(openPlansToast(page)).toBeVisible();
     await leave(page);
-    // The timer started a moment before the clock stopped: 200 ms either side of five seconds.
-    await page.clock.runFor(4800);
-    await expect(successToast(page, 'Published "Plans".')).toBeVisible();
-    await page.clock.runFor(200);
-    await expect(successToast(page, 'Published "Plans".')).toHaveCount(0);
+    // The pause kept the time that was left, so the toast still gets most of its five seconds.
+    await page.clock.runFor(4000);
+    await expect(openPlansToast(page)).toBeVisible();
+    await page.clock.runFor(2000);
+    await expect(openPlansToast(page)).toHaveCount(0);
   });
 }
 
