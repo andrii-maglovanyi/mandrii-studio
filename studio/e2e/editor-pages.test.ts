@@ -74,3 +74,43 @@ test('an API failure gets the error page, with nothing from the API', async ({ p
   expect(await res?.text()).not.toContain(secretDetail);
   await expect(page.getByRole('link', { name: 'Back to posts' })).toBeVisible();
 });
+
+test.describe('the editor’s Posts link (specs/studio-editor "Back to the list")', () => {
+  function postsLink(page: import('@playwright/test').Page) {
+    return page.locator('main header').getByRole('link', { name: 'Posts' });
+  }
+
+  test('leads back to the list the owner came from, with its filters', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?status=draft&q=sea');
+    await page.getByRole('link', { name: 'Plans', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit post');
+
+    await expect(postsLink(page)).toHaveAttribute('href', '/?status=draft&q=sea');
+    await postsLink(page).click();
+
+    await expect(page).toHaveURL(`${servers.actions}/?status=draft&q=sea`);
+  });
+
+  test('leads to / when the editor was opened directly', async ({ page }) => {
+    await page.goto(`/posts/${posts.plans.id}`);
+    await page.waitForLoadState('networkidle');
+
+    await expect(postsLink(page)).toHaveAttribute('href', '/');
+  });
+
+  for (const stored of ['//example.com/', '/posts/x', 'https://example.com/?status=draft', 'not a path']) {
+    test(`ignores a stored address that isn’t this studio’s list: ${stored}`, async ({ page }) => {
+      // The list stores its own address once React runs: set the foreign value after that.
+      await page.goto('/');
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem('studio:list-address'))).toBe('/');
+      await page.evaluate((value) => {
+        sessionStorage.setItem('studio:list-address', value);
+      }, stored);
+      await page.goto(`/posts/${posts.plans.id}`);
+      await page.waitForLoadState('networkidle');
+
+      await expect(postsLink(page)).toHaveAttribute('href', '/');
+    });
+  }
+});

@@ -5,6 +5,7 @@ import type { RefObject } from 'react';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { useListAddress } from '../app/list-address.tsx';
 import { GuardedLink } from '../app/navigation-guard.tsx';
 import { PostDetails, type DetailsProps } from './post-details.tsx';
 
@@ -52,11 +53,12 @@ export function EditorHeader({
   name,
   details,
 }: Readonly<EditorHeaderProps>) {
+  const listHref = useListAddress();
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
       <div className="flex h-13 items-center gap-1 px-1 lg:@min-[52rem]/editor:h-16 lg:@min-[52rem]/editor:gap-4 lg:@min-[52rem]/editor:px-12">
         <GuardedLink
-          href="/"
+          href={listHref}
           className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-medium text-foreground no-underline lg:@min-[52rem]/editor:min-h-0 lg:@min-[52rem]/editor:px-0 lg:@min-[52rem]/editor:text-sm lg:@min-[52rem]/editor:text-muted-foreground"
         >
           <ChevronLeft className="size-5 lg:@min-[52rem]/editor:size-4" aria-hidden />

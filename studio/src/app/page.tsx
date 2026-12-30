@@ -6,6 +6,7 @@ import { studioApi } from '../api/posts.ts';
 import { listHref, readListQuery, type ListQuery, type SearchParams } from '../list/query.ts';
 import { headerViews, rowView, sortChoiceViews } from '../list/rows.ts';
 import { Message } from './message.tsx';
+import { RememberListAddress } from './list-address.tsx';
 import { NewPostButton } from './new-post-button.tsx';
 import { PageMain, PageTitle } from './page-title.tsx';
 import { PostList } from './post-list.tsx';
@@ -48,6 +49,7 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
 
   return (
     <>
+      <RememberListAddress />
       <StatusPanel query={query} counts={counts} />
       <PageMain>
       <PageTitle action={<NewPostButton />}>Posts</PageTitle>
