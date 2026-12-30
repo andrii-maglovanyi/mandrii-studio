@@ -102,6 +102,12 @@ After seeing the evidence screenshots, the owner asked for three fixes and a wid
 - **On a phone the chip has a row of its own.** Search and sort share the first row; before, the chip sat beside the search and pushed the sort button down.
 - **A phone row's status sits on the text baseline.** The status was an `items-center` flex box whose first item is the dot, so its text sat 1.5 px below the date. It is now `items-baseline`, with the dot `self-center`.
 
+### 10. The optimistic row changes its date with its status (owner's review, Important 1)
+
+A publish or unpublish changes the row at once (`useOptimistic`). It used to change only the status, so while the API waited a published row read "Published · Updated 2 hours ago" and an unpublished one "Draft · 3 days ago", and an untitled post kept the name of its old status. The server now also builds each row's `toggled` view: everything that depends on the status (the date, the untitled name, the menu button's name, the sheet's lines, View on site), for the post as the API will leave it: publishing keeps a first publication date or sets one, and both actions set the update time (`toggledPost` in `rows.ts`, mirroring `postgres-store.ts`). The optimistic change swaps that view in whole.
+
+Computed on the server, it keeps §8 of upgrade-studio-post-list: the client never formats a date. The trade-off is that "now" is the page's render time, so during the wait the exact time on hover is when the page loaded, not when the owner clicked; the relative text reads "just now" either way, and the list is read again as soon as the API answers. Alternative: format on the client at click time; rejected, as it would bring date formatting and the London time zone into the client bundle for a value shown for about a second.
+
 ## Risks / Trade-offs
 
 - [A font wider than the measured one cuts `Updated 59 minutes ago`] → The owner uses one Mac; an e2e test checks the longest date is not cut at the narrowest table ("Longest date fits"), so a change in font or size shows up.

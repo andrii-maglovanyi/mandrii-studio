@@ -41,6 +41,8 @@ Mockups: `mockups/now-*.png` (before) and `mockups/fix-*.png` (after, with the s
 
 - [x] 6.3 Long tags at 200% text (full re-review, Important 1). Started with `text-size.test.ts` cases at 1024 and 1280 px, 200% text, a 35-character tag: the search keeps room for its placeholder, nothing scrolls sideways, the chip ends inside the content column. Red: the field was 50 px at 1024, the chip ended 56 px past the content at 1280. Then gave the toolbar wrapper a 20 rem floor and capped the chip at `min(16rem,100%)`. Mutations, each rebuilt: no floor -> the 1024 case red; a 16 rem cap only -> the 1280 case red.
 
+- [x] 6.4 The optimistic row's date follows its status (owner's review, Important 1). Started with `publish.test.ts` cases that read the row while the API waits (publish Plans, unpublish Hello, publish the untitled draft) and `rows.test.ts` cases for `toggled`; red: "Updated 1 day ago" under Published, "1 Dec 2026" under Draft, the untitled post still "27 December 2026" (unit: a TypeError first, then a stub returning the current view for an assertion failure). Then added `toggled` to `RowView`, swapped it in whole in `applyChange`, and made the fake API set `updatedAt` on publish and unpublish. Mutation: swap only the status, rebuilt -> all three e2e cases red.
+
 ## Workflow follow-up
 
 - `requesting-code-review` over the change's commits, specs included.

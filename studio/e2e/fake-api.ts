@@ -114,11 +114,14 @@ async function action(res: ServerResponse, method: string, path: string) {
   const post = store.find((candidate) => candidate.id === id);
   if (post === undefined) return problem(res, 404, 'Not Found');
   if (publication !== undefined && method === 'PUT') {
+    // As the API: a first publication date is kept, and both actions set the update time.
+    const at = new Date().toISOString();
     post.status = 'published';
-    post.publishedAt ??= new Date().toISOString();
+    post.publishedAt ??= at;
+    post.updatedAt = at;
     return json(res, 200, { ...post, body: '' });
   }
-  if (publication !== undefined && method === 'DELETE') post.status = 'draft';
+  if (publication !== undefined && method === 'DELETE') Object.assign(post, { status: 'draft', updatedAt: new Date().toISOString() });
   else if (method === 'DELETE') store = store.filter((candidate) => candidate !== post);
   else return problem(res, 405, 'Method Not Allowed');
   res.writeHead(204).end();

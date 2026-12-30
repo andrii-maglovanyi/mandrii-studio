@@ -65,6 +65,10 @@ A published post's date SHALL be its publication date, shown with no label, also
 - **WHEN** the table shows a draft that was published on 14 Dec 2026 and unpublished on 21 Dec 2026, on 30 Dec 2026
 - **THEN** its date reads `Updated 21 Dec 2026`
 
+#### Scenario: While a publish or unpublish waits
+- **WHEN** the owner publishes the draft "Plans", unpublishes "Hello" or publishes an untitled draft, and the API takes a while to answer
+- **THEN** while the row is busy, "Plans" reads Published with `just now` and no label, "Hello" reads Draft with `Updated just now`, and the untitled post is named by today's date, as its menu button's name is
+
 #### Scenario: Title sort keeps the shown date
 - **WHEN** the table, sorted by title, shows a post published three days ago and updated an hour ago
 - **THEN** its date reads `3 days ago`

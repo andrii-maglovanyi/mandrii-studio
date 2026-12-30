@@ -113,11 +113,15 @@ export interface PostListProps {
  * from the same rows; the one not in use is display: none, so it is out of the
  * accessibility tree. A client component for the row actions to come.
  */
-type Change = { type: 'status'; id: string; status: RowView['status'] } | { type: 'remove'; id: string };
+type Change = { type: 'toggle'; id: string } | { type: 'remove'; id: string };
 
+/**
+ * The optimistic list. A publish or unpublish swaps in the row's `toggled` view, so its
+ * status, date and untitled name change together (add-studio-date-column design.md §10).
+ */
 function applyChange(rows: RowView[], change: Change): RowView[] {
   if (change.type === 'remove') return rows.filter((row) => row.id !== change.id);
-  return rows.map((row) => (row.id === change.id ? { ...row, status: change.status } : row));
+  return rows.map((row) => (row.id === change.id ? { ...row, ...row.toggled, toggled: row.toggled } : row));
 }
 
 type FocusTarget = { row: string } | 'heading' | null;
@@ -201,9 +205,9 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
     confirmed.current = true;
     setDialogOpen(false);
     if (action === 'publish') {
-      run(row, { type: 'status', id: row.id, status: 'published' }, publishPost, 'publish', 'Published', { row: row.id });
+      run(row, { type: 'toggle', id: row.id }, publishPost, 'publish', 'Published', { row: row.id });
     } else if (action === 'unpublish') {
-      run(row, { type: 'status', id: row.id, status: 'draft' }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id });
+      run(row, { type: 'toggle', id: row.id }, unpublishPost, 'unpublish', 'Unpublished', { row: row.id });
     } else {
       // Focus goes where the deleted row was: the next row, else the new last one, else the heading.
       const index = shown.findIndex((candidate) => candidate.id === row.id);

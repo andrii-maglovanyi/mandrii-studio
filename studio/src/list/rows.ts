@@ -42,31 +42,59 @@ export interface RowView {
   updated: DateView;
   /** The sheet's publication line: null for a post never published. */
   published: { label: 'Published' | 'First published'; exact: string } | null;
+  /**
+   * What depends on the status, as it reads once a publish or unpublish succeeds, so
+   * the optimistic row's date and untitled name agree with its new status
+   * (add-studio-date-column design.md §10).
+   */
+  toggled: StatusView;
 }
+
+/** The parts of a row that depend on its status. */
+export type StatusView = Pick<RowView, 'status' | 'name' | 'actionsLabel' | 'viewHref' | 'untitled' | 'date' | 'updated' | 'published'>;
 
 function dateView(iso: string, now: Date): DateView {
   return { text: formatRelative(iso, now), exact: formatDateTime(iso), iso };
 }
 
-export function rowView(post: StudioPostSummary, query: ListQuery, now: Date, siteUrl?: string): RowView {
+function statusView(post: StudioPostSummary, now: Date, siteUrl?: string): StatusView {
   const shown = shownDate(post);
   const untitledIso = untitledDate(post);
   return {
-    id: post.id,
-    title: post.title,
-    slug: post.slug,
     status: post.status,
     name: postName(post),
     actionsLabel: `Actions for ${post.title ?? 'the post from ' + formatDate(untitledIso)}`,
     viewHref: post.status === 'published' && siteUrl ? `${siteUrl}/posts/${encodeURIComponent(post.slug)}` : null,
     untitled: post.title === null ? { text: formatDate(untitledIso), iso: untitledIso } : null,
-    tags: post.tags.map((tag) => ({ name: tag.name, href: listHref({ ...query, tag: tag.slug, cursor: undefined }) })),
     date: { label: shown.label, ...dateView(shown.iso, now) },
     updated: dateView(post.updatedAt, now),
     published:
       post.publishedAt === null
         ? null
         : { label: post.status === 'published' ? 'Published' : 'First published', exact: formatDateTime(post.publishedAt) },
+  };
+}
+
+/**
+ * The post as the API leaves it after a publish or unpublish at `now`: publishing keeps
+ * a first publication date (or sets one) and both set the update time, as the API's
+ * store does (api/src/posts/postgres-store.ts).
+ */
+function toggledPost(post: StudioPostSummary, now: Date): StudioPostSummary {
+  const at = now.toISOString();
+  return post.status === 'draft'
+    ? { ...post, status: 'published', publishedAt: post.publishedAt ?? at, updatedAt: at }
+    : { ...post, status: 'draft', updatedAt: at };
+}
+
+export function rowView(post: StudioPostSummary, query: ListQuery, now: Date, siteUrl?: string): RowView {
+  return {
+    id: post.id,
+    title: post.title,
+    slug: post.slug,
+    tags: post.tags.map((tag) => ({ name: tag.name, href: listHref({ ...query, tag: tag.slug, cursor: undefined }) })),
+    ...statusView(post, now, siteUrl),
+    toggled: statusView(toggledPost(post, now), now, siteUrl),
   };
 }
 

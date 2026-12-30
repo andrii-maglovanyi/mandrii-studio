@@ -95,3 +95,32 @@ describe('sortChoiceViews', () => {
     ]);
   });
 });
+
+describe('rowView toggled: the row as it reads once a publish or unpublish succeeds', () => {
+  it('for a draft, is published just now, unlabelled, named by today when untitled', () => {
+    const toggled = rowView(post({ title: null }), defaults, now).toggled;
+
+    expect(toggled.status).toBe('published');
+    expect(toggled.date).toMatchObject({ label: null, text: 'just now', iso: now.toISOString() });
+    expect(toggled.published).toEqual({ label: 'Published', exact: '30 Dec 2026, 09:40' });
+    expect(toggled.untitled?.text).toBe('30 December 2026');
+    expect(toggled.actionsLabel).toBe('Actions for the post from 30 December 2026');
+  });
+
+  it('for a draft published before, keeps its first publication', () => {
+    const toggled = rowView(post({ publishedAt: '2026-12-14T08:30:00.000Z' }), defaults, now).toggled;
+
+    expect(toggled.date).toMatchObject({ label: null, iso: '2026-12-14T08:30:00.000Z' });
+  });
+
+  it('for a published post, is a draft updated just now, named by its creation day when untitled', () => {
+    const published = post({ title: null, status: 'published', publishedAt: '2026-12-27T09:00:00.000Z' });
+    const toggled = rowView(published, defaults, now).toggled;
+
+    expect(toggled.status).toBe('draft');
+    expect(toggled.date).toMatchObject({ label: 'Updated', text: 'just now' });
+    expect(toggled.published).toEqual({ label: 'First published', exact: '27 Dec 2026, 09:00' });
+    expect(toggled.untitled?.text).toBe('1 December 2026');
+    expect(toggled.viewHref).toBeNull();
+  });
+});
