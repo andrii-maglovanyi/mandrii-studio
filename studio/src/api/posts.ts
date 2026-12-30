@@ -1,4 +1,4 @@
-import { countStudioPosts, deletePost, listStudioPosts, publishPost, unpublishPost, type ListStudioPostsData, type StudioPostCounts, type StudioPostPage } from '@mandrii/api-client';
+import { countStudioPosts, createPost, deletePost, getStudioPost, listStudioPosts, publishPost, setPostTags, unpublishPost, updatePost, type ListStudioPostsData, type Post, type PostChanges, type StudioPostCounts, type StudioPostPage } from '@mandrii/api-client';
 import { createClient, createConfig } from '@mandrii/api-client/client';
 import { defaultOrder, defaultSort, type ListQuery } from '../list/query.ts';
 
@@ -15,6 +15,24 @@ export interface StudioApiOptions {
 }
 
 export type ActionResult = { ok: true } | { ok: false; reason?: 'gone' };
+
+/** The editor's fields the API can reject; a 400 names them, never with the API's words. */
+export type FieldKey = 'title' | 'slug' | 'body' | 'tags';
+
+/** A save's outcome (add-studio-post-editor design.md §4): the saved post, or why not. */
+export type SaveResult =
+  | { ok: true; post: Post }
+  | { ok: false; reason: 'invalid'; fields: FieldKey[] }
+  | { ok: false; reason: 'slug-taken' | 'tag-name-taken' | 'gone' | 'failed' };
+
+export type PostResult = { kind: 'post'; post: Post } | { kind: 'not-found' };
+
+/** What a create sends: no slug unless the owner wrote one, no title when it is null. */
+export interface CreateInput {
+  title: string | null;
+  body: string;
+  slug?: string;
+}
 
 export type ListResult = { kind: 'page'; page: StudioPostPage } | { kind: 'rejected-cursor' };
 
@@ -58,6 +76,11 @@ function isCounts(data: unknown): data is StudioPostCounts {
   return Number.isInteger(draft) && Number.isInteger(published);
 }
 
+/** A save that never reached the API. */
+function failed(): Promise<SaveResult> {
+  return Promise.resolve({ ok: false, reason: 'failed' });
+}
+
 /** The API's post ids are UUIDs. A Server Action is a public endpoint, so anything else is refused before it reaches the API. */
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -79,6 +102,50 @@ async function rowAction(
     return { ok: false };
   } catch {
     return { ok: false };
+  }
+}
+
+/** Whether a 200's body is a post, as far as the editor relies on it. */
+function isPost(data: unknown): data is Post {
+  if (typeof data !== 'object' || data === null) return false;
+  const { id, slug, body, tags } = data as Record<string, unknown>;
+  return typeof id === 'string' && typeof slug === 'string' && typeof body === 'string' && Array.isArray(tags);
+}
+
+/**
+ * The editor's fields a 400 names, in the editor's terms: `tags.N` and `tags` are the tag
+ * field. Only the field names are read: the API's messages never reach a page.
+ */
+function invalidFields(error: unknown): FieldKey[] {
+  const errors = (error as { errors?: unknown } | undefined)?.errors;
+  if (!Array.isArray(errors)) return [];
+  const keys = new Set<FieldKey>();
+  for (const entry of errors) {
+    const field = (entry as { field?: unknown } | null)?.field;
+    if (typeof field !== 'string') continue;
+    if (field === 'title' || field === 'slug' || field === 'body') keys.add(field);
+    else if (field === 'tags' || field.startsWith('tags.')) keys.add('tags');
+  }
+  return [...keys];
+}
+
+/**
+ * Runs one save request. A 409 means something different on each route, so the caller
+ * names it: a taken slug for a post, a tag name taken for its tags (design.md §4).
+ */
+async function save(
+  conflict: 'slug-taken' | 'tag-name-taken',
+  call: () => Promise<{ data?: unknown; error?: unknown; response?: Response }>,
+): Promise<SaveResult> {
+  try {
+    const { data, error, response } = await call();
+    if (error === undefined && response?.ok === true && isPost(data)) return { ok: true, post: data };
+    if (response?.status === 400) return { ok: false, reason: 'invalid', fields: invalidFields(error) };
+    if (response?.status === 409) return { ok: false, reason: conflict };
+    if (response?.status === 404) return { ok: false, reason: 'gone' };
+    return { ok: false, reason: 'failed' };
+  } catch {
+    return { ok: false, reason: 'failed' };
   }
 }
 
@@ -113,6 +180,32 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
   }
 
   return {
+    /** One post for the editor. A malformed id is not found without asking the API. */
+    async getPost(id: string): Promise<PostResult> {
+      if (!uuid.test(id)) return { kind: 'not-found' };
+      const result = await getStudioPost({ ...request(), parseAs: 'json', path: { id } });
+      if (result.error === undefined) {
+        if (isPost(result.data)) return { kind: 'post', post: result.data };
+        throw new Error(`GET /studio/posts/{id} failed: 200 with a body that isn't a post`);
+      }
+      if (result.response?.status === 404) return { kind: 'not-found' };
+      throw failure('GET /studio/posts/{id}', result);
+    },
+
+    /** A new draft. The title is left out when null and the slug when the owner wrote none. */
+    createPost: ({ title, body, slug }: CreateInput) =>
+      save('slug-taken', () =>
+        createPost({ ...request(), parseAs: 'json', body: { ...(title !== null && { title }), body, ...(slug !== undefined && { slug }) } }),
+      ),
+
+    /** Changes exactly the fields given. */
+    updatePost: (id: string, changes: PostChanges) =>
+      uuid.test(id) ? save('slug-taken', () => updatePost({ ...request(), parseAs: 'json', path: { id }, body: changes })) : failed(),
+
+    /** Replaces the post's tags with this list. */
+    setPostTags: (id: string, tags: string[]) =>
+      uuid.test(id) ? save('tag-name-taken', () => setPostTags({ ...request(), parseAs: 'json', path: { id }, body: { tags } })) : failed(),
+
     /** Publish a post. A 404 means it is gone: the list should be read again. */
     publishPost: (id: string) =>
       rowAction(id, 'gone', (options) => publishPost({ ...request(), ...options })),
