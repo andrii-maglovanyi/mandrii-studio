@@ -3,8 +3,9 @@
 import type { Post } from '@mandrii/api-client';
 import { ChevronLeft, Upload, Undo2 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { savePost } from '../app/actions.ts';
+import { createDraft, savePost } from '../app/actions.ts';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { formatDate, untitledDate } from '../format/date.ts';
@@ -106,8 +107,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const setTitle = (next: string) => edit('title', next);
   const setBody = (next: string) => edit('body', next);
   const setSlug = (next: string) => edit('slug', next);
+  const router = useRouter();
   const unsaved = isUnsaved(values, saved);
-  const canSave = savedPost !== null && unsaved && !saving;
+  // A new post can be saved once anything is typed; nothing is stored before (design.md §2).
+  const hasContent = title !== '' || body !== '' || slug !== '' || tags.length > 0;
+  const canSave = !saving && (savedPost === null ? hasContent : unsaved);
+  // While a new post is created the fields can't change: the editor of the new post replaces this one.
+  const creating = saving && savedPost === null;
   const [sheetOpen, setSheetOpen] = useState(false);
   // The sheet opens on its title, not in the slug field, which would bring up the keyboard.
   const sheetTitle = useRef<HTMLHeadingElement>(null);
@@ -128,11 +134,15 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       Object.entries({
         title: titleProblem(sent.title),
         body: bodyProblem(sent.body),
-        slug: changes.slug === undefined ? null : slugProblem(sent.slug),
+        slug: changes.slug === undefined || (savedPost === null && sent.slug === '') ? null : slugProblem(sent.slug),
       }).filter((entry): entry is [string, string] => entry[1] !== null),
     );
     setProblems(checked);
     if (Object.keys(checked).length > 0) return;
+    if (savedPost === null) {
+      await create(sent);
+      return;
+    }
     const tagsChanged = !sameTags(sent.tags, saved.tags);
     setSaving(true);
     try {
@@ -161,6 +171,29 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       setSaving(false);
     }
   }
+  /** The first save: create the draft, then open its editor in place of /posts/new. */
+  async function create(sent: Values) {
+    setSaving(true);
+    const outcome = await createDraft({
+      title: titleValue(sent.title),
+      body: sent.body,
+      ...(sent.slug !== '' && { slug: sent.slug }),
+      tags: sent.tags,
+    });
+    if (outcome.post !== null) {
+      // No history entry: Back goes to wherever the owner was before /posts/new. Saving
+      // stays on until the new page replaces this one.
+      router.replace(`/posts/${outcome.post.id}`);
+      return;
+    }
+    setSaving(false);
+    if (outcome.change !== 'unchanged') {
+      const failure = failureOf(outcome.change, 'post');
+      setProblems(failure.problems);
+      if (failure.toast !== undefined) toasts.add({ type: 'error', title: "Couldn't save the post. Try again.", timeout: 0, priority: 'high' });
+    }
+  }
+
   // The latest save, for the keyboard shortcut registered once below.
   const saveFromKeyboard = useEffectEvent(() => void save());
 
@@ -219,7 +252,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
                 <Button variant="outline" size="lg" className="min-w-18 px-3.5 font-semibold" disabled={!canSave} onClick={() => void save()}>
                   {saveLabel}
                 </Button>
-                <Button size="lg" className="px-3.5 font-semibold">
+                <Button size="lg" className="px-3.5 font-semibold" disabled={savedPost === null && !hasContent}>
                   Publish
                 </Button>
               </>
@@ -264,6 +297,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             placeholder="Title (optional)"
             className="w-full min-w-0 rounded-md bg-transparent py-1 text-2xl/tight font-bold tracking-tight placeholder:font-semibold placeholder:text-muted-foreground lg:@min-[52rem]/editor:text-3xl/tight"
             value={title}
+            readOnly={creating}
             onChange={(event) => setTitle(event.target.value)}
           />
           {problems.title !== undefined && <p className="mt-1 text-meta text-destructive">{problems.title}</p>}
@@ -272,6 +306,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             placeholder="Write in Markdown…"
             className="mt-4 block min-h-96 w-full resize-none rounded-md bg-transparent text-base/7 [field-sizing:content] placeholder:text-muted-foreground"
             value={body}
+            readOnly={creating}
             onChange={(event) => setBody(event.target.value)}
           />
           {problems.body !== undefined && <p className="mt-1 text-meta text-destructive">{problems.body}</p>}

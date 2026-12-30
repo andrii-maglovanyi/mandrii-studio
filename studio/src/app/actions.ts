@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache';
 import type { Post } from '@mandrii/api-client';
 import { studioApi, type ActionResult, type SaveResult } from '../api/posts.ts';
-import { parseSaveInput } from '../editor/action-input.ts';
+import { parseCreateInput, parseSaveInput } from '../editor/action-input.ts';
 
 /**
  * The row actions (design.md §6). Each calls the API through the tested helpers, then,
@@ -68,4 +68,26 @@ export async function savePost(input: unknown): Promise<SaveOutcome> {
   }
   if (post !== null) refresh();
   return { post, change, tags };
+}
+
+/**
+ * Creates a new post on its first save (add-studio-post-editor design.md §2): the draft,
+ * then its tags when it has any. The slug is sent only when the owner wrote one; otherwise
+ * the API makes it. Input that isn't a create is refused before any request.
+ */
+export async function createDraft(input: unknown): Promise<SaveOutcome> {
+  const draft = parseCreateInput(input);
+  if (draft === null) return { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
+  const api = studioApi();
+  const created = await api.createPost({ title: draft.title, body: draft.body, ...(draft.slug !== undefined && { slug: draft.slug }) });
+  if (!created.ok) return { post: null, change: created, tags: 'unchanged' };
+  let post = created.post;
+  let tags: SaveOutcome['tags'] = 'unchanged';
+  if (draft.tags.length > 0) {
+    const result = await api.setPostTags(post.id, draft.tags);
+    tags = part(result);
+    if (result.ok) post = result.post;
+  }
+  refresh();
+  return { post, change: { ok: true }, tags };
 }

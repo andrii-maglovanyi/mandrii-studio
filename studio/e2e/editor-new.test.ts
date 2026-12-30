@@ -1,0 +1,138 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
+import { secretDetail } from './fixtures.ts';
+import { recordedRequests } from './requests.ts';
+import { toastRegion } from './toast-locators.ts';
+
+// The first save of a new post (specs/studio-editor "A new post is stored on its first
+// save", "An empty title means no title", add-studio-post-editor design.md §2).
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+test.beforeEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__reset`);
+});
+
+const newPostId = /\/posts\/00000000-0000-4000-8000-0000000001\d\d$/;
+
+async function writesSince(request: APIRequestContext, since: number) {
+  return (await recordedRequests(request))
+    .slice(since)
+    .filter((recorded) => recorded.path.startsWith('/actions/studio/') && recorded.method !== 'GET')
+    .map(({ method, path, body }) => ({ method, path: path.slice('/actions'.length), body }));
+}
+
+function header(page: Page) {
+  return page.locator('main header');
+}
+
+function button(page: Page, name: 'Save' | 'Publish') {
+  return header(page).getByRole('button', { name, exact: true }).filter({ visible: true });
+}
+
+test('the first save creates a draft with title and body, then the address is the post’s', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'New post' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/posts\/new$/);
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
+  await page.getByRole('textbox', { name: 'Body' }).fill('Cold and bright.');
+  await button(page, 'Save').click();
+
+  await expect(page).toHaveURL(newPostId);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit post');
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Sea walk');
+  await expect(page.getByRole('complementary', { name: 'Post details' }).getByText('Draft', { exact: true })).toBeVisible();
+  expect(await writesSince(request, since)).toEqual([{ method: 'POST', path: '/studio/posts', body: { title: 'Sea walk', body: 'Cold and bright.' } }]);
+
+  // /posts/new was replaced, so Back goes to the list, where the new post now shows.
+  await page.goBack();
+  await expect(page).toHaveURL(`${servers.actions}/`);
+  await expect(page.getByRole('main').getByRole('table').getByRole('link', { name: 'Sea walk', exact: true })).toBeVisible();
+});
+
+test('a new post with only a body sends no title', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Body' }).fill('Cold and bright.');
+  await page.getByRole('textbox', { name: 'Body' }).press('ControlOrMeta+s');
+
+  await expect(page).toHaveURL(newPostId);
+  expect((await writesSince(request, since)).map((write) => write.body)).toEqual([{ body: 'Cold and bright.' }]);
+});
+
+test('nothing typed: Save and Publish are off and Cmd+S sends nothing', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  const since = (await recordedRequests(request)).length;
+
+  await expect(button(page, 'Save')).toBeDisabled();
+  await expect(button(page, 'Publish')).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Body' }).press('ControlOrMeta+s');
+
+  await expect(page).toHaveURL(/\/posts\/new$/);
+  expect(await writesSince(request, since)).toEqual([]);
+});
+
+test('leaving an empty new post creates nothing', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  const since = (await recordedRequests(request)).length;
+
+  await header(page).getByRole('link', { name: 'Posts' }).click();
+
+  await expect(page).toHaveURL(`${servers.actions}/`);
+  expect(await writesSince(request, since)).toEqual([]);
+});
+
+test('the fields are read-only while the post is created', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  await request.post(`${fakeApi}/actions/__delay?ms=600`);
+
+  await page.getByRole('textbox', { name: 'Body' }).fill('Slow.');
+  await button(page, 'Save').click();
+
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveAttribute('readonly', '');
+  await expect(page.getByRole('textbox', { name: 'Body' })).toHaveAttribute('readonly', '');
+  await expect(page).toHaveURL(newPostId);
+});
+
+test('a failed first save stays on /posts/new with every value, and says so', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  await request.post(`${fakeApi}/actions/__fail?id=new&mode=500&route=create`);
+
+  await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
+  await page.getByRole('textbox', { name: 'Body' }).fill('Cold and bright.');
+  await button(page, 'Save').click();
+
+  await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+  await expect(page).toHaveURL(/\/posts\/new$/);
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Sea walk');
+  await expect(page.getByRole('textbox', { name: 'Body' })).toHaveValue('Cold and bright.');
+  await expect(page.getByRole('textbox', { name: 'Body' })).not.toHaveAttribute('readonly');
+  await expect(page.locator('body')).not.toContainText(secretDetail);
+});
+
+test('a problem in a new post’s field is shown and nothing is sent', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Title' }).fill('   ');
+  await button(page, 'Save').click();
+
+  await expect(page.getByText('Add a visible character, or leave the title empty.')).toBeVisible();
+  expect(await writesSince(request, since)).toEqual([]);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('Save in the header creates the post', async ({ page, request }) => {
+    await page.goto('/posts/new');
+    const since = (await recordedRequests(request)).length;
+
+    await page.getByRole('textbox', { name: 'Body' }).fill('From the phone.');
+    await button(page, 'Save').click();
+
+    await expect(page).toHaveURL(newPostId);
+    expect((await writesSince(request, since)).map((write) => write.body)).toEqual([{ body: 'From the phone.' }]);
+  });
+});
