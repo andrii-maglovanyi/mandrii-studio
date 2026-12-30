@@ -79,7 +79,7 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 | Method and path | Result |
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |
-| `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if the slug is taken |
+| `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if a sent slug is taken. Without `slug`, the API makes one (see below) |
 | `GET /studio/posts` | 200 `{"items": [...], "nextCursor": ...}`: posts of every status, without `body`, newest first by the studio date (a published post's publication, a draft's last update), 20 per page. Filters and sort: see [The studio list](#the-studio-list) |
 | `GET /studio/posts/counts` | 200 `{"draft": n, "published": n}`: how many posts have each status. See [The studio list](#the-studio-list) |
 | `GET /studio/posts/{id}` | 200 post, or 404 |
@@ -94,7 +94,7 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 | `GET /tags/{slug}/posts` | 200 `{"items": [...], "nextCursor": ...}` of published posts with the tag, newest first, with the same items as `GET /posts` (`title` may be `null`) and paged like it. 404 for an unknown tag or one only drafts carry (on the first page; a later page past the end is 200 with no items) |
 | `POST /contact` | 202 with no body once the message is stored; 400, 413, 429, 503. See [Contact form](#contact-form) |
 
-Post fields: `title` 1–200 characters with at least one visible one, or `null` for a post without a title (leave it out or send `null` on create; send `null` in a `PATCH` to remove it), `slug` 1–100 characters of `a-z`, digits and single hyphens, `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
+Post fields: `title` 1–200 characters with at least one visible one, or `null` for a post without a title (leave it out or send `null` on create; send `null` in a `PATCH` to remove it), `slug` 1–100 characters of `a-z`, digits and single hyphens (optional on create: left out, it is the title's slug, made like a tag's, or the London date of the request such as `30-december-2026` when the title gives none, with `-2`, `-3`, … added when taken), `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
 
 A post also has `publishedAt` (null until it is first published, and kept when it is unpublished) and `tags` (`[{slug, name}]`, sorted by lowercase name). The slug of a published post can't change: `PATCH` with another slug gets 409, until the post is unpublished.
 

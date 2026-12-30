@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../app.js';
+import { resetDatabase, testDatabase } from '../testing/database.js';
+import { createPostgresPostStore } from './postgres-store.js';
+import type { Post } from './store.js';
+
+beforeEach(resetDatabase);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function setup() {
+  return buildApp({ store: createPostgresPostStore(testDatabase()) });
+}
+
+async function create(payload: Record<string, unknown>) {
+  return setup().inject({ method: 'POST', url: '/studio/posts', payload });
+}
+
+async function insertSlug(slug: string): Promise<void> {
+  await testDatabase().insertInto('posts').values({ slug, title: slug }).execute();
+}
+
+describe('a create without a slug (specs/posts "Generated slugs")', () => {
+  it('takes the slug of the title', async () => {
+    const res = await create({ title: 'Café au lait', body: '' });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json<Post>().slug).toBe('cafe-au-lait');
+  });
+
+  it('takes the London date of the request when there is no title', async () => {
+    // Only Date is faked, so the database driver's timers keep running.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-06-30T23:30:00Z'));
+
+    const res = await create({ body: 'Went to the sea.' });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json<Post>().slug).toBe('1-july-2027');
+  });
+
+  it('takes the date when the title gives no slug', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-30T12:00:00Z'));
+
+    const res = await create({ title: 'Київ', body: '' });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json<Post>().slug).toBe('30-december-2026');
+  });
+
+  it('adds the lowest free number when the slug is taken', async () => {
+    await insertSlug('hello');
+    await insertSlug('hello-2');
+
+    const res = await create({ title: 'Hello', body: '' });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json<Post>().slug).toBe('hello-3');
+  });
+
+  it('fills a gap before a higher number', async () => {
+    await insertSlug('hello');
+    await insertSlug('hello-3');
+
+    const res = await create({ title: 'Hello', body: '' });
+
+    expect(res.json<Post>().slug).toBe('hello-2');
+  });
+
+  it("doesn't count a longer slug that only starts the same", async () => {
+    await insertSlug('hello-world');
+
+    const res = await create({ title: 'Hello', body: '' });
+
+    expect(res.json<Post>().slug).toBe('hello');
+  });
+
+  it('cuts a long base so the number fits in 100 characters, with no hyphen before it', async () => {
+    // Twenty "abcd": a 99-character slug. With "-2" it would be 101, so the base is cut
+    // to leave room for "-" and four digits (95 characters), which ends on a hyphen
+    // ("…abcd-"), and that hyphen must go before the number is added.
+    const title = Array.from({ length: 20 }, () => 'abcd').join(' ');
+    const first = await create({ title, body: '' });
+    expect(first.json<Post>().slug).toHaveLength(99);
+
+    const second = await create({ title, body: '' });
+    const slug = second.json<Post>().slug;
+
+    expect(second.statusCode).toBe(201);
+    expect(slug).toBe(`${Array.from({ length: 19 }, () => 'abcd').join('-')}-2`);
+    expect(slug.length).toBeLessThanOrEqual(100);
+    expect(slug).toMatch(/-2$/);
+    expect(slug).not.toContain('--');
+    expect(slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  });
+
+  it('gives a sent slug no number: a taken one is 409', async () => {
+    await insertSlug('hello');
+
+    const res = await create({ title: 'Hello', slug: 'hello', body: '' });
+
+    expect(res.statusCode).toBe(409);
+  });
+});

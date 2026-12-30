@@ -109,6 +109,9 @@ export interface NewPost {
   body: string;
 }
 
+/** A create: without a slug, the store makes one (specs/posts "Generated slugs"). */
+export type NewPostInput = Omit<NewPost, 'slug'> & { slug?: string };
+
 export type CreateResult = { ok: true; post: Post } | { ok: false; reason: 'slug_taken' };
 
 /** The fields a client may change; only the ones present are applied. */
@@ -132,7 +135,7 @@ export interface PostStore {
   get(id: string): Promise<Post | undefined>;
   /** Resolves false when no post has that id. */
   remove(id: string): Promise<boolean>;
-  create(input: NewPost): Promise<CreateResult>;
+  create(input: NewPostInput): Promise<CreateResult>;
   update(id: string, changes: PostChanges): Promise<UpdateResult>;
   /** Publishes a draft; a published post comes back unchanged. Undefined when no post has that id. */
   publish(id: string): Promise<Post | undefined>;

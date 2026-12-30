@@ -126,6 +126,15 @@ describe('POST /studio/posts', () => {
     expect(res.headers.location).toBe(`/studio/posts/${String(post.id)}`);
   });
 
+  it('makes the slug from the title when none is sent', async () => {
+    const { app } = setup();
+
+    const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: 'Hello world', body: '' } });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json<Post>().slug).toBe('hello-world');
+  });
+
   it('accepts an empty body', async () => {
     const { app } = setup();
 
@@ -142,8 +151,12 @@ describe('POST /studio/posts', () => {
       expect(await storedIds(store)).toEqual([]);
     }
 
-    it('lists each missing required field for an empty object, and not the optional title', async () => {
-      await postAndExpectNothingStored({}, ['slug', 'body']);
+    it('lists the missing body for an empty object, and not the optional title or slug', async () => {
+      await postAndExpectNothingStored({}, ['body']);
+    });
+
+    it('rejects a slug of null: left out is allowed, null is not', async () => {
+      await postAndExpectNothingStored({ ...validPost, slug: null }, ['slug']);
     });
 
     it.each(['Hello World', '-hello', 'hello-', 'hello--world', 'héllo', '', 'a'.repeat(101)])(

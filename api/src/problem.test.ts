@@ -175,7 +175,8 @@ describe('client error log lines', () => {
     const { logger, lines } = captureLogs();
     const app = buildApp({ logger, store: testStore() });
 
-    await app.inject({ method: 'POST', url: '/studio/posts?x=1', payload: {} });
+    // A missing body and a bad slug: two invalid fields.
+    await app.inject({ method: 'POST', url: '/studio/posts?x=1', payload: { slug: 'Bad Slug' } });
 
     const rejected = lines.filter((line) => line.msg === 'request rejected');
     expect(rejected).toHaveLength(1);
