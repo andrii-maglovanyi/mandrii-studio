@@ -71,7 +71,7 @@ test.describe('on a phone', () => {
     await expect(sheet).toContainText('Draft');
     await expect(sheet).toContainText('Updated 28 Dec 2026, 14:05');
     // A draft never published has no publication line, and no sheet names a creation date.
-    await expect(sheet).not.toContainText('published');
+    await expect(sheet).not.toContainText(/First published|Published \d/);
     await expect(sheet).not.toContainText('Created');
     await expect(sheet).not.toContainText('20 Dec 2026');
     await expect(sheet.getByRole('button')).toHaveText(['Publish', 'Delete']);

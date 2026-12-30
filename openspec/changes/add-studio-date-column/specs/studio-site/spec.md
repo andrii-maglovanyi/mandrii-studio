@@ -73,8 +73,8 @@ A published post's date SHALL be its publication date, shown with no label, also
 - **WHEN** the list is shown in the table and as compact rows, with a titled draft created on 1 Dec 2026 and updated on 28 Dec 2026
 - **THEN** no header or label names a creation date, and neither the row nor its sheet shows 1 Dec 2026
 
-### Requirement: The toolbar and phone rows line up
-On a laptop the search field SHALL fill the toolbar row: without a tag filter it SHALL be at least 44 rem wide at default text; with one, it SHALL give way to the tag chip, which sits at the row's end at the field's height and text size, at most 16 rem wide, cutting a long slug with an ellipsis. On a phone the search field and sort button SHALL share a row, with the tag chip on a row of its own below them. In a phone row the status word and the date SHALL share one text baseline.
+### Requirement: The laptop toolbar lines up
+On a laptop the search field SHALL fill the toolbar row, at least 44 rem wide at default text without a tag filter. With one, the field SHALL give way to the tag chip down to 20 rem; the chip SHALL sit at the row's end at the field's height and text size, at most 16 rem wide and never wider than the row, cutting a long slug with an ellipsis. When both don't fit, the chip SHALL wrap below the field.
 
 #### Scenario: Wide search on a laptop
 - **WHEN** the table is shown 1024 or 1280 CSS pixels wide at default text, without a tag filter
@@ -87,6 +87,13 @@ On a laptop the search field SHALL fill the toolbar row: without a tag filter it
 #### Scenario: Long tag on a laptop
 - **WHEN** the list is filtered by a 35-character tag slug and is shown 1024 or 1280 CSS pixels wide
 - **THEN** the tag chip stays on the search field's row, is at most 256 CSS pixels wide, shows the slug cut with an ellipsis, and has the whole slug in its accessible text and on hover
+
+#### Scenario: Long tag at 200% text
+- **WHEN** the same list is shown 1024 or 1280 CSS pixels wide with text at 200%
+- **THEN** the search field keeps room for its placeholder, the chip ends inside the content column, and the page doesn't scroll sideways
+
+### Requirement: The phone toolbar and rows line up
+On a phone the search field and sort button SHALL share a row, with the tag chip on a row of its own below them. In a phone row the status word and the date SHALL share one text baseline.
 
 #### Scenario: Tag chip on its own row on a phone
 - **WHEN** the list has a tag filter and is shown 375 CSS pixels wide

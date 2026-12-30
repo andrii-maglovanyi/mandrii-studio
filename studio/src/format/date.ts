@@ -25,8 +25,9 @@ export function formatDate(iso: string): string {
 
 /**
  * The date a post without a title is named by: a published post's publication, a
- * draft's creation, also when it was once published, so a draft's name never moves
- * when it is edited or unpublished (add-studio-date-column design.md §5).
+ * draft's creation, also when it was once published, so once a post is a draft its
+ * name never moves when it is edited. Publishing or unpublishing renames an untitled
+ * post (add-studio-date-column design.md §5).
  */
 export function untitledDate(post: Pick<StudioPostSummary, 'status' | 'createdAt' | 'publishedAt'>): string {
   return post.status === 'published' && post.publishedAt !== null ? post.publishedAt : post.createdAt;

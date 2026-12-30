@@ -185,3 +185,37 @@ test.describe('at 200% text, 1280 px wide', () => {
     await expectNoSidewaysScroll(page);
   });
 });
+
+// A long tag filter at 200% text: the tag chip wraps before it squeezes the search field
+// or widens the page (add-studio-date-column re-review, Important 1).
+const longTag = 'machine-learning-and-ukrainian-food';
+
+async function placeholderWidth(page: Page) {
+  return page.getByRole('searchbox', { name: 'Search posts' }).evaluate((input) => {
+    const context = document.createElement('canvas').getContext('2d');
+    if (context === null) return Number.POSITIVE_INFINITY;
+    context.font = getComputedStyle(input).font;
+    return context.measureText((input as HTMLInputElement).placeholder).width;
+  });
+}
+
+for (const width of [1024, 1280]) {
+  test.describe(`at 200% text, ${String(width)} px wide, with a long tag`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('the search keeps room for its placeholder, and nothing scrolls sideways', async ({ page }) => {
+      await page.goto(`/?tag=${longTag}`);
+      await setTextSize(page, 200);
+
+      const field = await page.getByRole('searchbox', { name: 'Search posts' }).boundingBox();
+      expect(field?.width ?? 0).toBeGreaterThanOrEqual(await placeholderWidth(page));
+      await expectNoSidewaysScroll(page);
+      const chip = await page.getByRole('group', { name: 'Tag filter' }).boundingBox();
+      const content = await page.locator('main').evaluate((main) => {
+        const rect = main.getBoundingClientRect();
+        return rect.right - Number.parseFloat(getComputedStyle(main).paddingRight);
+      });
+      expect((chip?.x ?? 0) + (chip?.width ?? 0)).toBeLessThanOrEqual(content + 0.5);
+    });
+  });
+}

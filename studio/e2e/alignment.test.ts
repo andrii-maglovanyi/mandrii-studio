@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // The toolbar's search field, tag chip and sort button, and a phone row's status and date,
-// line up (add-studio-date-column, "The toolbar and phone rows line up").
+// line up (add-studio-date-column, "The laptop toolbar lines up" and "The phone toolbar and rows line up").
 
 interface Box {
   left: number;
