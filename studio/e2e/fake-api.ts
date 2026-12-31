@@ -98,9 +98,10 @@ function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean)
 
 // The `/actions/...` API keeps a small list that row actions and the editor change, for
 // the action and editor tests (upgrade-studio-post-list design.md §10). POST /__reset
-// restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|404|hang, applies
+// restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|404|hang|bad-body, applies
 // to its next row actions; `&route=get|change|tags|create` sets it for reading, changing,
-// tagging or (with `id=new`) creating instead.
+// tagging or (with `id=new`) creating instead. `bad-body` publishes but answers 200 with `{}`.
+// `&once=1` makes it apply to the next such request only.
 // POST /__add-zebra adds the published post Zebra, for tests that need a fourth post.
 type StoredPost = StudioPostSummary & { body: string };
 const bodies: Record<string, string> = {
@@ -119,6 +120,8 @@ let store = initial();
 const clashingSlug = 'foo';
 let created = 0;
 const failures = new Map<string, string>();
+/** The failure modes that apply to one request only. */
+const onceOnly = new Set<string>();
 
 // POST /__hold keeps every action request back, before it reads or changes the list, until
 // POST /__release handles them one at a time in arrival order (speed-up-test-runs design.md §3).
@@ -151,7 +154,10 @@ function summary({ body: _body, ...post }: StoredPost): StudioPostSummary {
 
 /** The mode set for this route and post, if any. */
 function failure(route: string, id: string): string | undefined {
-  return failures.get(`${route}:${id}`);
+  const key = `${route}:${id}`;
+  const mode = failures.get(key);
+  if (onceOnly.delete(key)) failures.delete(key);
+  return mode;
 }
 
 /** Answers a failure mode: true when it did. */
@@ -251,17 +257,23 @@ function action(res: ServerResponse, method: string, path: string, body: unknown
   if (mode === '404') store = store.filter((candidate) => candidate.id !== id);
   const post = store.find((candidate) => candidate.id === id);
   if (post === undefined) return problem(res, 404, 'Not Found');
-  if (publication !== undefined && method === 'PUT') {
-    // As the API: a first publication date is kept, and both actions set the update time.
-    const at = new Date().toISOString();
+  if (publication !== undefined) return changePublication(res, post, method, mode);
+  if (method !== 'DELETE') return problem(res, 405, 'Method Not Allowed');
+  store = store.filter((candidate) => candidate !== post);
+  res.writeHead(204).end();
+}
+
+/** Publish (PUT) or unpublish (DELETE), as the API: a first publication date is kept, and both set the update time. */
+function changePublication(res: ServerResponse, post: StoredPost, method: string, mode: string | undefined) {
+  const at = new Date().toISOString();
+  if (method === 'PUT') {
     post.status = 'published';
     post.publishedAt ??= at;
     post.updatedAt = at;
-    return json(res, 200, post);
+    return json(res, 200, mode === 'bad-body' ? {} : post);
   }
-  if (publication !== undefined && method === 'DELETE') Object.assign(post, { status: 'draft', updatedAt: new Date().toISOString() });
-  else if (method === 'DELETE') store = store.filter((candidate) => candidate !== post);
-  else return problem(res, 405, 'Method Not Allowed');
+  if (method !== 'DELETE') return problem(res, 405, 'Method Not Allowed');
+  Object.assign(post, { status: 'draft', updatedAt: at });
   res.writeHead(204).end();
 }
 
@@ -275,11 +287,15 @@ const controls: Record<string, (url: URL) => void> = {
     dropHeld();
     store = initial();
     failures.clear();
+    onceOnly.clear();
     created = 0;
   },
   '/__fail': (url) => {
     const route = url.searchParams.get('route') ?? 'post';
-    failures.set(`${route}:${url.searchParams.get('id') ?? ''}`, url.searchParams.get('mode') ?? '500');
+    const key = `${route}:${url.searchParams.get('id') ?? ''}`;
+    failures.set(key, url.searchParams.get('mode') ?? '500');
+    if (url.searchParams.get('once') === '1') onceOnly.add(key);
+    else onceOnly.delete(key);
   },
   // A post deleted elsewhere, at once, even while the studio's own actions are held.
   '/__delete': (url) => {

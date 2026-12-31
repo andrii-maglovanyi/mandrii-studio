@@ -471,3 +471,51 @@ describe('the editor’s calls (add-studio-post-editor design.md §4)', () => {
     });
   });
 });
+
+// The editor's Publish keeps the API's answer, so its dates are the API's
+// (improve-studio-editor-usability design.md §8).
+describe('the editor’s publish', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const published: Post = {
+    id,
+    title: 'Plans',
+    slug: 'plans',
+    status: 'published',
+    publishedAt: '2026-12-31T09:00:00.000Z',
+    tags: [],
+    createdAt: '2026-12-20T09:00:00.000Z',
+    updatedAt: '2026-12-31T09:00:00.000Z',
+    body: 'Ideas for 2027',
+  };
+
+  it('returns the post the API answered with, after a PUT on the publication', async () => {
+    const { studio, calls } = api(() => Response.json(published));
+
+    await expect(studio.publishPostForEditor(id)).resolves.toEqual({ ok: true, post: published });
+    expect(calls.map((call) => [call.method, call.url])).toEqual([['PUT', `http://api.test/studio/posts/${id}/publication`]]);
+  });
+
+  it('counts a 200 whose body isn’t a post as done, with no post', async () => {
+    const { studio } = api(() => Response.json({ id }));
+
+    await expect(studio.publishPostForEditor(id)).resolves.toEqual({ ok: true, post: null });
+  });
+
+  it('counts a 200 with no JSON as done, with no post', async () => {
+    const { studio } = api(() => new Response('ok', { status: 200 }));
+
+    await expect(studio.publishPostForEditor(id)).resolves.toEqual({ ok: true, post: null });
+  });
+
+  it('says gone on a 404 and failed on a 500, with nothing from the API', async () => {
+    await expect(api(() => problem(404)).studio.publishPostForEditor(id)).resolves.toEqual({ ok: false, reason: 'gone' });
+    await expect(api(() => problem(500)).studio.publishPostForEditor(id)).resolves.toEqual({ ok: false });
+  });
+
+  it('refuses a malformed id without a request', async () => {
+    const { studio, calls } = api(() => Response.json(published));
+
+    await expect(studio.publishPostForEditor('../x')).resolves.toEqual({ ok: false });
+    expect(calls).toEqual([]);
+  });
+});

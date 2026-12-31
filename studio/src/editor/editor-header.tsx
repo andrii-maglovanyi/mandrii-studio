@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronLeft, Undo2, Upload } from 'lucide-react';
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -10,6 +10,9 @@ import { GuardedLink } from '../app/navigation-guard.tsx';
 import { PostDetails, type DetailsProps } from './post-details.tsx';
 
 type Publication = 'publish' | 'unpublish';
+
+/** A filled Save that can't be pressed looks inactive, not a faded orange (improve-studio-editor-usability design.md §12). */
+const inactiveWhenDisabled = 'disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100';
 
 interface EditorHeaderProps {
   isNew: boolean;
@@ -20,8 +23,11 @@ interface EditorHeaderProps {
   canSave: boolean;
   onSave: () => void;
   canAsk: boolean;
-  onAsk: (kind: Publication, from: 'header' | 'sheet') => void;
+  onAsk: (kind: Publication, from: 'header' | 'status') => void;
+  /** Publish or Unpublish in the laptop header. */
   publicationButton: RefObject<HTMLButtonElement | null>;
+  /** Publish or Unpublish in the phone's status row. */
+  statusPublicationButton: RefObject<HTMLButtonElement | null>;
   detailsButton: RefObject<HTMLButtonElement | null>;
   sheetOpen: boolean;
   onSheetOpenChange: (open: boolean) => void;
@@ -35,8 +41,9 @@ interface EditorHeaderProps {
 
 /**
  * The editor's header (add-studio-post-editor design.md §11): on a laptop Posts, the h1, the
- * save note, Save and Publish or Unpublish; on a phone Posts, Details and Save, then the
- * status and the note. Details opens the bottom sheet with the post's details.
+ * save note, Publish or Unpublish and Save; on a phone Posts, Details and Save, then a status
+ * row with the status, the note and Publish or Unpublish (improve-studio-editor-usability
+ * design.md §2). Details opens the bottom sheet with the post's details.
  */
 export function EditorHeader({
   isNew,
@@ -48,6 +55,7 @@ export function EditorHeader({
   canAsk,
   onAsk,
   publicationButton,
+  statusPublicationButton,
   detailsButton,
   sheetOpen,
   onSheetOpenChange,
@@ -78,25 +86,26 @@ export function EditorHeader({
             {note === 'Unsaved changes' && <span className="size-1.75 rounded-full bg-draft-dot" aria-hidden />}
             {note}
           </span>
-          {/* One element each, reordered: a published post's main action is Save, a draft's Publish. */}
-          <Button
-            variant={published ? 'default' : 'outline'}
-            size="lg"
-            className={`min-w-18 px-3.5 font-semibold ${published ? 'order-2' : 'order-1'}`}
-            disabled={!canSave}
-            onClick={onSave}
-          >
-            {saveLabel}
-          </Button>
+          {/* Save is always last, so it never changes place (improve-studio-editor-usability
+              design.md §1); the orange fill marks the main action: a draft's Publish, a published post's Save. */}
           <Button
             ref={publicationButton}
             variant={published ? 'outline' : 'default'}
             size="lg"
-            className={`px-3.5 font-semibold ${published ? 'order-1' : 'order-2'}`}
+            className="px-3.5 font-semibold"
             disabled={!canAsk}
             onClick={() => onAsk(published ? 'unpublish' : 'publish', 'header')}
           >
             {published ? 'Unpublish' : 'Publish'}
+          </Button>
+          <Button
+            variant={published ? 'default' : 'outline'}
+            size="lg"
+            className={`min-w-18 px-3.5 font-semibold ${published ? inactiveWhenDisabled : ''}`}
+            disabled={!canSave}
+            onClick={onSave}
+          >
+            {saveLabel}
           </Button>
         </div>
         {/* Phone: the details sheet and Save, the action that matters most here. */}
@@ -109,33 +118,31 @@ export function EditorHeader({
               <div className="mx-auto mt-1 mb-3 h-1.25 w-10 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
               <SheetTitle ref={sheetTitle} tabIndex={-1} className="mb-4 text-sheet-title font-bold text-foreground outline-none">{name}</SheetTitle>
               <PostDetails {...details} touch />
-              <button
-                className="mt-6 flex min-h-13 w-full cursor-pointer items-center gap-3 border-t border-border text-left font-semibold text-foreground disabled:opacity-50"
-                type="button"
-                disabled={!canAsk}
-                onClick={() => {
-                  onSheetOpenChange(false);
-                  onAsk(published ? 'unpublish' : 'publish', 'sheet');
-                }}
-              >
-                {published ? <Undo2 className="size-4 text-primary" aria-hidden /> : <Upload className="size-4 text-primary" aria-hidden />}
-                {published ? 'Unpublish' : 'Publish'}
-              </button>
             </SheetContent>
           </Sheet>
-          <Button className="h-11 min-w-18 rounded-xl px-4 text-base font-semibold" disabled={!canSave} onClick={onSave}>
+          <Button className={`h-11 min-w-18 rounded-xl px-4 text-base font-semibold ${inactiveWhenDisabled}`} disabled={!canSave} onClick={onSave}>
             {saveLabel}
           </Button>
         </div>
       </div>
-      {/* Phone: the status in words under the bar. */}
-      <p className="flex min-h-7 flex-wrap items-center gap-x-2 px-4 text-sm lg:@min-[52rem]/editor:hidden">
+      {/* Phone: the status row under the bar, with the action that changes the status. */}
+      <div className="flex min-h-11 flex-wrap items-center gap-x-2 pr-1 pl-4 text-sm lg:@min-[52rem]/editor:hidden">
         <span className={`font-semibold ${published ? 'text-published-text' : 'text-draft-text'}`}>{published ? 'Published' : 'Draft'}</span>
         <span className="flex gap-2 text-meta text-muted-foreground">
           {note !== null && <span aria-hidden>·</span>}
           <span role="status">{note}</span>
         </span>
-      </p>
+        <button
+          ref={statusPublicationButton}
+          type="button"
+          className={`ml-auto inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 font-semibold disabled:cursor-default disabled:opacity-50 ${published ? 'text-foreground' : 'text-primary'}`}
+          disabled={!canAsk}
+          onClick={() => onAsk(published ? 'unpublish' : 'publish', 'status')}
+        >
+          {published ? <Undo2 className="size-4" aria-hidden /> : <Upload className="size-4" aria-hidden />}
+          {published ? 'Unpublish' : 'Publish'}
+        </button>
+      </div>
     </header>
   );
 }
@@ -160,18 +167,25 @@ interface PublicationDialogProps {
 
 /** The confirmation of Publish and Unpublish, worded as the list's (polish-studio-list design.md §2). */
 export function PublicationDialog({ asking, onClose, name, needsSave, returnFocusTo, onConfirm }: Readonly<PublicationDialogProps>) {
+  // The action the dialog was opened for, kept while it closes, so it never reads "Publish"
+  // for a moment after an Unpublish (improve-studio-editor-usability design.md §12).
+  const [shown, setShown] = useState<{ kind: Publication; needsSave: boolean }>({ kind: 'publish', needsSave: false });
+  if (asking !== null && (asking !== shown.kind || needsSave !== shown.needsSave)) setShown({ kind: asking, needsSave });
+  const kind = asking ?? shown.kind;
+  // Kept too: a save that ends while the dialog closes would otherwise turn "Save and publish" into "Publish" (code review).
+  const saveFirst = asking === null ? shown.needsSave : needsSave;
   return (
     <AlertDialog open={asking !== null} onOpenChange={(open) => !open && onClose()}>
-      {/* Cancel and Escape return focus to what opened the dialog: the header's button, or
-          Details on a phone, since the sheet closed. */}
+      {/* Cancel and Escape return focus to what opened the dialog: the laptop header's button,
+          or the phone's status row button. */}
       {/* A 200-character title with no space wraps instead of widening the dialog (third code review). */}
       <AlertDialogContent finalFocus={() => returnFocusTo() ?? true} className="[overflow-wrap:anywhere]">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {asking === 'unpublish' ? 'Unpublish' : 'Publish'} {name}?
+            {kind === 'unpublish' ? 'Unpublish' : 'Publish'} {name}?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {asking === 'unpublish' ? 'It will leave the public site. You can publish it again later.' : 'It will appear on the public site.'}
+            {kind === 'unpublish' ? 'It will leave the public site. You can publish it again later.' : 'It will appear on the public site.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -179,9 +193,9 @@ export function PublicationDialog({ asking, onClose, name, needsSave, returnFocu
           <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
           <Button
             className="max-lg:h-11 max-lg:px-4"
-            onClick={() => onConfirm(asking ?? 'publish')}
+            onClick={() => onConfirm(kind)}
           >
-            {confirmLabel(asking ?? 'publish', needsSave)}
+            {confirmLabel(kind, saveFirst)}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

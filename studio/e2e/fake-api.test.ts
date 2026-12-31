@@ -138,3 +138,28 @@ test.describe('a test that ends with an action still held', () => {
     expect((await left)?.status()).toBe(204);
   });
 });
+
+// Failure modes the editor's publication tests use (improve-studio-editor-usability tasks 6.1).
+test('mode=bad-body publishes the post but answers 200 with a body that isn’t a post', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=bad-body`);
+
+  const res = await request.put(`${fakeApi}/actions${plans}/publication`);
+
+  expect(res.status()).toBe(200);
+  expect(await res.json()).toEqual({});
+  expect((await statuses(request)).Plans).toBe('published');
+});
+
+test('once=1 fails the next such request only', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=get&once=1`);
+
+  expect((await request.get(`${fakeApi}/actions${hello}`)).status()).toBe(500);
+  expect((await request.get(`${fakeApi}/actions${hello}`)).status()).toBe(200);
+});
+
+test('route=get fails reading the post, and nothing else', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=get`);
+
+  expect((await request.get(`${fakeApi}/actions${hello}`)).status()).toBe(500);
+  expect((await request.delete(`${fakeApi}/actions${hello}/publication`)).status()).toBe(204);
+});

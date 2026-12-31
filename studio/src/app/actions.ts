@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache';
 import type { Post } from '@mandrii/api-client';
-import { studioApi, type ActionResult, type SaveResult } from '../api/posts.ts';
+import { studioApi, type ActionResult, type EditorPublication, type SaveResult } from '../api/posts.ts';
 import { parseCreateInput, parseSaveInput } from '../editor/action-input.ts';
 
 /**
@@ -30,16 +30,27 @@ export async function unpublishPost(id: string): Promise<ActionResult> {
  * so a post deleted meanwhile keeps its editor open, with "This post no longer exists.",
  * rather than the refresh rendering its 404 page. An Unpublish that finds no post is gone.
  */
-export async function publishFromEditor(id: string): Promise<ActionResult> {
-  const result = await studioApi().publishPost(id);
-  if (result.ok) refresh();
+export async function publishFromEditor(id: string): Promise<EditorPublication> {
+  const result = await studioApi().publishPostForEditor(id);
+  // Not when the post couldn't be read: the route's render reads it again and may show the error page (code review).
+  if (result.ok && result.post !== null) refresh();
   return result;
 }
 
-export async function unpublishFromEditor(id: string): Promise<ActionResult> {
-  const result = await studioApi().unpublishPost(id, 'gone');
-  if (result.ok) refresh();
-  return result;
+/**
+ * Unpublish answers 204, so the post is read again for its dates (improve-studio-editor-usability
+ * design.md §8). A read that fails doesn't undo the unpublish: it is done, with no post. Only a
+ * read that worked is followed by refresh(), whose render of the editor reads the post again
+ * and would show the error page while the API can't answer (code review).
+ */
+export async function unpublishFromEditor(id: string): Promise<EditorPublication> {
+  const api = studioApi();
+  const result = await api.unpublishPost(id, 'gone');
+  if (!result.ok) return result;
+  const read = await api.getPost(id).catch(() => null);
+  if (read?.kind !== 'post') return { ok: true, post: null };
+  refresh();
+  return { ok: true, post: read.post };
 }
 
 export async function deletePost(id: string): Promise<ActionResult> {

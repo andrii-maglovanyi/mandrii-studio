@@ -76,7 +76,7 @@ describe('addTag', () => {
 
   it('allows a fifth tag and refuses a sixth', () => {
     expect(addTag(['a', 'b', 'c', 'd'], 'e')).toMatchObject({ ok: true });
-    expect(addTag(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual({ ok: false, message: 'A post can have at most 5 tags.' });
+    expect(addTag(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual({ ok: false, message: 'A post can have at most 5 tags.', full: true });
   });
 
   it('refuses a name with no ASCII letter or digit', () => {

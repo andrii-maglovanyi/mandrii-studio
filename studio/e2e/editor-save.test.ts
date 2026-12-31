@@ -374,18 +374,17 @@ test.describe('focus after a refused save', () => {
     await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
   });
 
-  test('Save and publish with a bad slug leaves focus on the slug, not on Publish', async ({ page, request }) => {
+  // Publish checks the slug before its dialog (improve-studio-editor-usability design.md §3).
+  test('Publish with a bad slug leaves focus on the slug, not on Publish', async ({ page, request }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, request);
     const slug = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Slug' });
 
     await slug.fill('Hello World');
     await header(page).getByRole('button', { name: 'Publish', exact: true }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
-    await dialog.getByRole('button', { name: 'Save and publish' }).click();
-    await expect(dialog).toBeHidden();
 
     await expect(slug).toBeFocused();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
   test.describe('on a phone', () => {
@@ -404,15 +403,22 @@ test.describe('focus after a refused save', () => {
       await expect(sheet(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
     });
 
-    test('a taken slug after Save and publish from the sheet reopens it at the slug', async ({ page, request }) => {
+    test('a taken slug after Save and publish from the status row reopens the sheet at the slug', async ({ page, request }) => {
       await open(page, request);
+      const since = (await recordedRequests(request)).length;
       await header(page).getByRole('button', { name: 'Details' }).click();
       await sheet(page).getByRole('textbox', { name: 'Slug' }).fill('hello');
-      await sheet(page).getByRole('button', { name: 'Publish' }).click();
+      await page.keyboard.press('Escape');
+      await expect(sheet(page)).toBeHidden();
+      await header(page).getByRole('button', { name: 'Publish', exact: true }).filter({ visible: true }).click();
       await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Save and publish' }).click();
 
       await expect(sheet(page).getByText('Another post uses this slug.')).toBeVisible();
       await expect(sheet(page).getByRole('textbox', { name: 'Slug' })).toBeFocused();
+      // Code review: the outcome is said too, and nothing was published.
+      await expect(toastRegion(page).getByText('Not published: fix the slug, then publish.')).toBeVisible();
+      const publications = (await recordedRequests(request)).slice(since).filter((recorded) => recorded.path.endsWith('/publication'));
+      expect(publications).toEqual([]);
     });
   });
 });

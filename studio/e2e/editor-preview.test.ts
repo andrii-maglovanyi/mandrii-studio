@@ -211,3 +211,38 @@ test('a Preview that can’t load says so, keeps the text, and loads on Try agai
   await tab(page, 'Write').click();
   await expect(body(page)).toHaveValue('Kept **text**.');
 });
+
+// An untitled post's preview date is the one the site shows, once (specs/studio-editor
+// "Preview matches the site", improve-studio-editor-usability design.md §10). The untitled draft
+// is published (and unpublished) through the actions API first.
+test.describe('an untitled post’s date', () => {
+  const sea = `/actions/studio/posts/${posts.untitledDraft.id}`;
+
+  test('a published one shows its date once: as the heading, with only its tags under it', async ({ page, request }) => {
+    await request.put(`${fakeApi}${sea}/tags`, { data: { tags: ['Notes'] } });
+    await request.put(`${fakeApi}${sea}/publication`);
+    await open(page, `/posts/${posts.untitledDraft.id}`);
+
+    await tab(page, 'Preview').click();
+
+    const heading = await preview(page).getByRole('heading', { level: 1 }).textContent();
+    expect(heading).toMatch(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+    await expect(preview(page).locator('h1 + p')).toHaveText('Notes');
+    const text = (await preview(page).textContent()) ?? '';
+    expect(text.split(heading!).length - 1).toBe(1);
+  });
+
+  test('a draft published before is headed by its first publication, not today', async ({ page, request }) => {
+    await request.put(`${fakeApi}${sea}/publication`);
+    await request.delete(`${fakeApi}${sea}/publication`);
+    const { publishedAt } = (await (await request.get(`${fakeApi}${sea}`)).json()) as { publishedAt: string };
+    await page.clock.setFixedTime(new Date('2030-06-01T12:00:00Z'));
+    await open(page, `/posts/${posts.untitledDraft.id}`);
+
+    await tab(page, 'Preview').click();
+
+    const heading = preview(page).getByRole('heading', { level: 1 });
+    await expect(heading).toContainText(String(new Date(publishedAt).getUTCFullYear()));
+    await expect(heading).not.toContainText('2030');
+  });
+});

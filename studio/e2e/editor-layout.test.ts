@@ -49,6 +49,95 @@ for (const width of [1280, 1024]) {
   });
 }
 
+/** The visible header buttons' names, left to right. */
+async function headerButtons(page: Page): Promise<string[]> {
+  return header(page)
+    .getByRole('button')
+    .filter({ visible: true })
+    .evaluateAll((buttons) =>
+      buttons
+        .map((button) => ({ name: button.textContent?.trim() ?? '', x: button.getBoundingClientRect().x }))
+        .sort((a, b) => a.x - b.x)
+        .map(({ name }) => name),
+    );
+}
+
+function headerButton(page: Page, name: string) {
+  return header(page).getByRole('button', { name, exact: true }).filter({ visible: true });
+}
+
+async function rightEdge(page: Page): Promise<number> {
+  const box = await headerButton(page, 'Save').boundingBox();
+  return Math.round(box!.x + box!.width);
+}
+
+// The laptop header's buttons keep their places after a publication change (specs/studio-editor
+// "Editor on a laptop", improve-studio-editor-usability design.md §1): Save last, always.
+test('Save stays the last header button, at the same place, through Publish and Unpublish', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(plans);
+  await editorHydrated(page);
+
+  expect(await headerButtons(page)).toEqual(['Publish', 'Save']);
+  const before = await rightEdge(page);
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(headerButton(page, 'Unpublish')).toBeEnabled();
+  expect(await headerButtons(page)).toEqual(['Unpublish', 'Save']);
+  expect(await rightEdge(page)).toBe(before);
+
+  await headerButton(page, 'Unpublish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect(headerButton(page, 'Publish')).toBeEnabled();
+  expect(await headerButtons(page)).toEqual(['Publish', 'Save']);
+  expect(await rightEdge(page)).toBe(before);
+});
+
+const orange = 'rgb(194, 65, 12)'; // --color-primary in light
+const white = 'rgb(255, 255, 255)'; // the outline button's --color-background in light
+
+for (const { name, path, main, other } of [
+  { name: 'Publish for a draft', path: plans, main: 'Publish', other: 'Save' },
+  { name: 'Save for a published post', path: `/posts/${posts.hello.id}`, main: 'Save', other: 'Unpublish' },
+]) {
+  test(`the main action has the orange fill: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const fill = (button: string) => expect.poll(() => headerButton(page, button).evaluate((el) => getComputedStyle(el).backgroundColor));
+    await page.goto(path);
+    await editorHydrated(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+
+    await fill(main).toBe(orange);
+    await fill(other).toBe(white);
+  });
+}
+
+// A disabled filled Save shows the muted fill, not a faded orange that still looks active
+// (specs/studio-editor "Disabled Save looks inactive", "Disabled Save on a phone").
+const mutedColours = {
+  light: { fill: 'rgb(241, 245, 249)', text: 'rgb(93, 107, 127)' },
+  dark: { fill: 'rgb(39, 39, 42)', text: 'rgb(161, 161, 170)' },
+};
+for (const scheme of ['light', 'dark'] as const) {
+  for (const { where, width, path } of [
+    { where: 'a published post at 1280 px', width: 1280, path: `/posts/${posts.hello.id}` },
+    { where: 'a draft at 375 px', width: 375, path: plans },
+  ]) {
+    test(`a disabled Save looks inactive: ${where}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await editorHydrated(page);
+      const save = headerButton(page, 'Save');
+
+      await expect(save).toBeDisabled();
+      const style = () => save.evaluate((el) => { const s = getComputedStyle(el); return { fill: s.backgroundColor, text: s.color, opacity: s.opacity }; });
+      await expect.poll(style).toEqual({ ...mutedColours[scheme], opacity: '1' });
+    });
+  }
+}
+
 test('a published post shows its publication date and offers Unpublish', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/posts/${posts.hello.id}`);
@@ -79,15 +168,91 @@ test('the details column\'s hairline runs to the bottom of the window', async ({
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('one column: the header shows Draft, Details and Save, and nothing scrolls sideways', async ({ page }) => {
+  // The status row under the bar holds the status, the note and Publish or Unpublish
+  // (specs/studio-editor "Editor on a phone", improve-studio-editor-usability design.md §2).
+  test('one column: Details and Save in the bar, then Draft, the note and Publish, and nothing scrolls sideways', async ({ page }) => {
     await page.goto(plans);
+    await editorHydrated(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
 
     await expect(details(page)).toBeHidden();
-    await expect(header(page).getByText('Draft', { exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(header(page).getByRole('button', { name: 'Details' })).toBeVisible();
-    await expect(header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(header(page).getByRole('button', { name: 'Publish', exact: true }).filter({ visible: true })).toHaveCount(0);
+    const bar = await header(page).getByRole('link', { name: 'Posts' }).boundingBox();
+    const row = await header(page).getByText('Draft', { exact: true }).filter({ visible: true }).boundingBox();
+    for (const name of ['Details', 'Save']) {
+      const box = await headerButton(page, name).boundingBox();
+      expect(Math.abs(box!.y + box!.height / 2 - (bar!.y + bar!.height / 2)), `${name} is in the bar`).toBeLessThan(4);
+    }
+    const publish = await headerButton(page, 'Publish').boundingBox();
+    expect(publish!.y, 'Publish is under the bar').toBeGreaterThanOrEqual(bar!.y + bar!.height);
+    expect(Math.abs(publish!.y + publish!.height / 2 - (row!.y + row!.height / 2)), 'Publish is in the status row').toBeLessThan(4);
+    await expect(header(page).getByText('Unsaved changes').filter({ visible: true })).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);
+  });
+
+  test('a published post offers Unpublish in the status row, and Save keeps the orange fill', async ({ page }) => {
+    await page.goto(`/posts/${posts.hello.id}`);
+    await editorHydrated(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+
+    await expect(header(page).getByText('Published', { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(headerButton(page, 'Unpublish')).toBeVisible();
+    await expect.poll(() => headerButton(page, 'Save').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(orange);
+  });
+
+  // specs/studio-editor "Busy while publishing", "Busy, then a failure".
+  test.describe('busy', () => {
+    test.afterEach(async ({ request }) => {
+      await request.post(`${fakeApi}/actions/__release`);
+    });
+
+    test('during Save and publish, Save and Publish are disabled; after success Unpublish is enabled', async ({ page, request }) => {
+      await page.goto(plans);
+      await editorHydrated(page);
+      await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+      await request.post(`${fakeApi}/actions/__hold`);
+
+      await headerButton(page, 'Publish').click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+      await expect(headerButton(page, 'Publish')).toBeDisabled();
+      await expect(header(page).getByRole('button', { name: /^Sav/ }).filter({ visible: true })).toBeDisabled();
+
+      await request.post(`${fakeApi}/actions/__release`);
+      await expect(headerButton(page, 'Unpublish')).toBeEnabled();
+    });
+
+    test('during a publication that fails, Save and Publish are disabled; afterwards Publish is enabled', async ({ page, request }) => {
+      await page.goto(plans);
+      await editorHydrated(page);
+      await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
+      await request.post(`${fakeApi}/actions/__hold`);
+
+      await headerButton(page, 'Publish').click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+      await expect(headerButton(page, 'Publish')).toBeDisabled();
+      await expect(headerButton(page, 'Save')).toBeDisabled();
+
+      await request.post(`${fakeApi}/actions/__release`);
+      await expect(page.getByRole('region', { name: 'Notifications' }).getByText(`Couldn't publish "Plans". Try again.`)).toBeVisible();
+      await expect(headerButton(page, 'Publish')).toBeEnabled();
+      await expect(headerButton(page, 'Unpublish')).toHaveCount(0);
+    });
+  });
+
+  test('Publish in the status row: Cancel and Escape each return focus to it', async ({ page }) => {
+    await page.goto(plans);
+    await editorHydrated(page);
+    const publish = headerButton(page, 'Publish');
+
+    await publish.click();
+    await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(publish).toBeFocused();
+
+    await publish.click();
+    await expect(page.getByRole('alertdialog', { name: 'Publish "Plans"?' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(publish).toBeFocused();
   });
 
   test('the header controls are at least 44 by 44 px', async ({ page }) => {
@@ -97,6 +262,7 @@ test.describe('on a phone', () => {
       header(page).getByRole('link', { name: 'Posts' }),
       header(page).getByRole('button', { name: 'Details' }),
       header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }),
+      headerButton(page, 'Publish'),
     ]) {
       const box = await control.boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -104,7 +270,7 @@ test.describe('on a phone', () => {
     }
   });
 
-  test('Details opens a bottom sheet with the details and Publish, and Escape returns focus to Details', async ({ page }) => {
+  test('Details opens a bottom sheet with the details and no Publish, and Escape returns focus to Details', async ({ page }) => {
     await page.goto(plans);
     const button = header(page).getByRole('button', { name: 'Details' });
 
@@ -116,9 +282,7 @@ test.describe('on a phone', () => {
     await expect(sheet.getByText('Created 20 Dec 2026, 09:00')).toBeVisible();
     await expect(sheet.getByRole('textbox', { name: 'Slug' })).toHaveValue('plans');
     await expect(sheet.getByRole('list', { name: 'Tags' })).toHaveText('Go');
-    const publish = sheet.getByRole('button', { name: 'Publish' });
-    await expect(publish).toBeVisible();
-    expect((await publish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(sheet.getByRole('button', { name: /publish/i })).toHaveCount(0);
     // It slides in from below: its bottom reaches the window's once it has settled.
     await expect.poll(async () => { const box = await sheet.boundingBox(); return Math.round(box!.y + box!.height); }).toBe(760);
 
@@ -155,6 +319,53 @@ test('focus on the Posts link and the title field paints a whole ring', async ({
     for (const [side, pixels] of Object.entries(sides)) expect(pixels, `${side} edge of the focus ring`).toBeGreaterThan(8);
   }
 });
+
+// specs/studio-editor "Larger text on a phone", "Narrow phone", "Toolbar stays reachable":
+// the status row's action wraps rather than widening the page, and the toolbar stays right under
+// the measured header, status row included.
+for (const { name, width, large } of [
+  { name: '375 px at 200% text', width: 375, large: true },
+  { name: '320 px', width: 320, large: false },
+  { name: '375 px', width: 375, large: false },
+]) {
+  test(`phone at ${name}: controls fit, nothing scrolls sideways, the toolbar is under the header`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(plans);
+    await editorHydrated(page);
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    // With a change, the status row holds its longest note, "Unsaved changes".
+    await page.getByRole('textbox', { name: 'Title' }).fill('Plans for 2027');
+    await expect(header(page).getByText('Unsaved changes').filter({ visible: true })).toBeVisible();
+
+    expect(await scrollsSideways(page)).toBe(false);
+    for (const control of [header(page).getByRole('link', { name: 'Posts' }), headerButton(page, 'Details'), headerButton(page, 'Save'), headerButton(page, 'Publish')]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const box = await control.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    const tools = page.getByRole('toolbar', { name: 'Formatting' }).filter({ visible: true }).getByRole('button');
+    await expect(tools).toHaveCount(8);
+    for (const tool of await tools.all()) {
+      await expect(tool).toBeInViewport({ ratio: 1 });
+      const box = await tool.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(38);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const bar = page.getByRole('toolbar', { name: 'Formatting' }).filter({ visible: true });
+    const underHeader = async () => {
+      const barBox = await bar.boundingBox();
+      const headerBox = await header(page).boundingBox();
+      return Math.round(barBox!.y) - Math.round(headerBox!.y + headerBox!.height);
+    };
+    expect(await underHeader()).toBeGreaterThanOrEqual(0);
+    await page.getByRole('textbox', { name: 'Body' }).fill('line\n'.repeat(200));
+    await page.mouse.wheel(0, 3000);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    expect(await underHeader()).toBe(0);
+  });
+}
 
 test.describe('at 200% text (Impeccable audit, add-studio-post-editor 10.1)', () => {
   async function large(page: Page, width: number) {

@@ -83,9 +83,64 @@ test('a save that fails before publishing publishes nothing', async ({ page, req
   await headerButton(page, 'Publish').click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
 
-  await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+  await expect(toastRegion(page).getByText("Not published: couldn't save the post. Try again.")).toBeVisible();
+  await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+  // No field has a problem, so focus goes back to Publish.
+  await expect(headerButton(page, 'Publish')).toBeFocused();
+  expect(await writesSince(request, since)).toEqual([`PATCH /studio/posts/${posts.plans.id}`]);
+});
+
+// A save the API refuses after the dialog says what wasn't done (specs/studio-editor
+// "A failed save before a publication says so", improve-studio-editor-usability design.md §4).
+test('a taken slug after confirming publishes nothing, focuses the slug and says Not published', async ({ page, request }) => {
+  await open(page, plans);
+  const slug = details(page).getByRole('textbox', { name: 'Slug' });
+  await slug.fill('hello');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText('Not published: fix the slug, then publish.')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(slug).toBeFocused();
+  await expect(details(page).getByText('Another post uses this slug.')).toBeVisible();
   await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
   expect(await writesSince(request, since)).toEqual([`PATCH /studio/posts/${posts.plans.id}`]);
+});
+
+test('a tag clash after confirming publishes nothing, focuses the tag field and says Not published', async ({ page, request }) => {
+  await open(page, plans);
+  const tagInput = details(page).getByRole('textbox', { name: 'Add a tag' });
+  await tagInput.fill('Foo');
+  await tagInput.press('Enter');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText('Not published: fix the tags, then publish.')).toBeVisible();
+  await expect(tagInput).toBeFocused();
+  await expect(details(page).getByText('A tag with this name exists in another form. Use its exact name.')).toBeVisible();
+  await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Unsaved changes');
+  await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+  expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
+});
+
+test('tags that fail before unpublishing leave the post published and say Still published', async ({ page, request }) => {
+  await open(page, hello);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=tags`);
+  const tagInput = details(page).getByRole('textbox', { name: 'Add a tag' });
+  await tagInput.fill('Rust');
+  await tagInput.press('Enter');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Unpublish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and unpublish' }).click();
+
+  await expect(toastRegion(page).getByText("Still published: couldn't save the tags. Try again.")).toBeVisible();
+  await expect(details(page).getByText('Published', { exact: true })).toBeVisible();
+  expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
 });
 
 test('Unpublish asks first; Cancel sends nothing and returns focus to Unpublish', async ({ page, request }) => {
@@ -152,12 +207,11 @@ test('going Back after publishing in the editor shows the Drafts list without th
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('Publish in the Details sheet asks first and publishes', async ({ page, request }) => {
+  test('Publish in the status row asks first and publishes', async ({ page, request }) => {
     await open(page, plans);
     const since = (await recordedRequests(request)).length;
 
-    await headerButton(page, 'Details').click();
-    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Publish' }).click();
+    await headerButton(page, 'Publish').click();
     const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -166,14 +220,13 @@ test.describe('on a phone', () => {
     expect(await writesSince(request, since)).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
   });
 
-  test('Cancel in the sheet’s dialog returns focus to Details', async ({ page }) => {
-    await open(page, plans);
+  test('Escape in the dialog returns focus to the status row’s Unpublish', async ({ page }) => {
+    await open(page, hello);
 
-    await headerButton(page, 'Details').click();
-    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Publish' }).click();
+    await headerButton(page, 'Unpublish').click();
     await page.getByRole('alertdialog').press('Escape');
 
-    await expect(headerButton(page, 'Details')).toBeFocused();
+    await expect(headerButton(page, 'Unpublish')).toBeFocused();
   });
 });
 
@@ -307,7 +360,8 @@ test.describe('a 200-character title on a phone', () => {
     await headerButton(page, 'Details').click();
     const sheet = page.getByRole('dialog', { name: long });
     expect(await fits(sheet)).toBe(true);
-    await sheet.getByRole('button', { name: 'Publish' }).click();
+    await page.keyboard.press('Escape');
+    await headerButton(page, 'Publish').click();
     const publish = page.getByRole('alertdialog');
     await expect(publish).toBeVisible();
     expect(await fits(publish)).toBe(true);
@@ -319,4 +373,292 @@ test.describe('a 200-character title on a phone', () => {
     expect(await fits(leave)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   });
+});
+
+// Publish and Unpublish check the fields, a typed tag included, before their dialog opens
+// (specs/studio-editor "Publish checks the fields before its dialog", improve-studio-editor-usability design.md §3).
+test.describe('checked before the dialog', () => {
+  function tagInput(page: Page) {
+    return details(page).getByRole('textbox', { name: 'Add a tag' });
+  }
+
+  test('an invalid slug opens no dialog, takes focus and sends nothing', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+    const slug = details(page).getByRole('textbox', { name: 'Slug' });
+    await slug.fill('My Slug!!');
+
+    await headerButton(page, 'Publish').click();
+
+    await expect(slug).toBeFocused();
+    await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect(await writesSince(request, since)).toEqual([]);
+  });
+
+  test('a typed tag is added before the dialog, which then reads Save and publish and saves it', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+    await tagInput(page).fill('Rust');
+
+    await headerButton(page, 'Publish').click();
+    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+    await expect(dialog.getByRole('button', { name: 'Save and publish' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save and publish' }).click();
+
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+    await expect(details(page).getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['Go', 'Rust']);
+    await expect(tagInput(page)).toHaveValue('');
+    const tagWrites = (await recordedRequests(request)).slice(since).filter((recorded) => recorded.path.endsWith('/tags'));
+    expect(tagWrites.map((recorded) => recorded.body)).toEqual([{ tags: ['Go', 'Rust'] }]);
+  });
+
+  for (const [action, path] of [['Publish', plans], ['Unpublish', hello]] as const) {
+    test(`a refused typed tag opens no ${action} dialog and focuses the tag field`, async ({ page, request }) => {
+      await open(page, path);
+      const since = (await recordedRequests(request)).length;
+      await tagInput(page).fill('Київ');
+      await page.getByRole('textbox', { name: 'Body' }).focus();
+
+      await headerButton(page, action).click();
+
+      await expect(tagInput(page)).toBeFocused();
+      await expect(details(page).getByText('Use at least one letter a-z or digit.')).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      expect(await writesSince(request, since)).toEqual([]);
+    });
+  }
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 375, height: 760 } });
+
+    test('an invalid slug opens the Details sheet at the slug instead of the dialog', async ({ page }) => {
+      await open(page, plans);
+      await headerButton(page, 'Details').click();
+      const sheet = page.getByRole('dialog', { name: 'Plans' });
+      await sheet.getByRole('textbox', { name: 'Slug' }).fill('My Slug!!');
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+
+      await headerButton(page, 'Publish').click();
+
+      await expect(sheet.getByRole('textbox', { name: 'Slug' })).toBeFocused();
+      await expect(sheet.getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    });
+  });
+});
+
+// The dialog keeps reading the action it was opened for until it is gone (specs/studio-editor
+// "Wording while the dialog closes", improve-studio-editor-usability design.md §12).
+test('an Unpublish dialog reads Unpublish until it is gone', async ({ page }) => {
+  await open(page, hello);
+  await headerButton(page, 'Unpublish').click();
+  const dialog = page.getByRole('alertdialog', { name: 'Unpublish "Hello"?' });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    const records: { title: string; confirm: string }[] = [];
+    (window as unknown as { dialogRecords: typeof records }).dialogRecords = records;
+    const record = () => {
+      const open = document.querySelector('[role="alertdialog"]');
+      if (open === null) return;
+      const buttons = [...open.querySelectorAll('button')];
+      records.push({ title: open.querySelector('h2')?.textContent ?? '', confirm: buttons.at(-1)?.textContent ?? '' });
+    };
+    new MutationObserver(record).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+
+  const records = await page.evaluate(() => (window as unknown as { dialogRecords: { title: string; confirm: string }[] }).dialogRecords);
+  expect(records.length).toBeGreaterThan(0);
+  for (const { title, confirm } of records) {
+    expect(title).toBe('Unpublish "Hello"?');
+    expect(confirm).toBe('Unpublish');
+  }
+});
+
+// After a publication change the dates are the API's, not the browser's clock (specs/studio-editor
+// "Dates after a publication change come from the API", improve-studio-editor-usability design.md §8).
+// The browser's clock is set to 2030, far from the fake API's real clock.
+test.describe('dates after a publication change', () => {
+  const browserNow = new Date('2030-06-01T10:00:00Z');
+
+  async function apiPost(request: APIRequestContext, id: string) {
+    return (await (await request.get(`${fakeApi}/actions/studio/posts/${id}`)).json()) as { publishedAt: string | null; updatedAt: string };
+  }
+
+  function updated(page: Page) {
+    return details(page).locator('time');
+  }
+
+  test('Publish shows the API’s publication and update times', async ({ page, request }) => {
+    await page.clock.install({ time: browserNow });
+    await open(page, plans);
+
+    await headerButton(page, 'Publish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+
+    const stored = await apiPost(request, posts.plans.id);
+    await expect(updated(page)).toHaveAttribute('datetime', stored.updatedAt);
+    const line = details(page).getByText(/^Published \d/);
+    await expect(line).toContainText(String(new Date(stored.publishedAt!).getUTCFullYear()));
+    await expect(line).not.toContainText('2030');
+  });
+
+  test('Unpublish shows the API’s update time', async ({ page, request }) => {
+    await page.clock.install({ time: browserNow });
+    await open(page, hello);
+
+    await headerButton(page, 'Unpublish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+    await expect(toastRegion(page).getByText('Unpublished "Hello".')).toBeVisible();
+
+    await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+    await expect(updated(page)).toHaveAttribute('datetime', (await apiPost(request, posts.hello.id)).updatedAt);
+  });
+
+  test('a read that fails after Unpublish still counts it done, keeping the dates', async ({ page, request }) => {
+    await open(page, hello);
+    const before = await updated(page).getAttribute('datetime');
+    // Only the action's read fails: the page's own read when it is refreshed works.
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=get&once=1`);
+
+    await headerButton(page, 'Unpublish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+
+    await expect(toastRegion(page).getByText(`Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`)).toBeVisible();
+    await expect(toastRegion(page).getByText(/Couldn't unpublish/)).toHaveCount(0);
+    await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+    await expect(updated(page)).toHaveAttribute('datetime', before!);
+    await expect(details(page).getByRole('textbox', { name: 'Slug' })).toBeEditable();
+  });
+
+  test('an unreadable answer to Publish still counts it done, keeping the dates', async ({ page, request }) => {
+    await open(page, plans);
+    const before = await updated(page).getAttribute('datetime');
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=bad-body`);
+
+    await headerButton(page, 'Publish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+
+    await expect(toastRegion(page).getByText(`Published "Plans", but its details couldn't be refreshed. Reload to update them.`)).toBeVisible();
+    await expect(details(page).getByText('Published', { exact: true })).toBeVisible();
+    await expect(updated(page)).toHaveAttribute('datetime', before!);
+  });
+});
+
+// Code review of improve-studio-editor-usability.
+test.describe('code review fixes', () => {
+  test('reads that keep failing after Unpublish keep the editor, with the refresh toast', async ({ page, request }) => {
+    await open(page, hello);
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=get`);
+
+    await headerButton(page, 'Unpublish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+
+    await expect(toastRegion(page).getByText(`Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`)).toBeVisible();
+    await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Hello');
+  });
+
+  // A slow close makes the moment the dialog closes long enough to act in.
+  async function slowClose(page: Page) {
+    await page.addStyleTag({ content: '[role="alertdialog"], [role="alertdialog"] * { transition-duration: 1500ms !important; }' });
+  }
+
+  test('Save and publish keeps its label while the dialog closes, though the save ends', async ({ page }) => {
+    await open(page, plans);
+    await slowClose(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+    await headerButton(page, 'Publish').click();
+    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => {
+      const labels: string[] = [];
+      (window as unknown as { confirmLabels: string[] }).confirmLabels = labels;
+      new MutationObserver(() => {
+        const open = document.querySelector('[role="alertdialog"]');
+        if (open !== null) labels.push([...open.querySelectorAll('button')].at(-1)?.textContent ?? '');
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+
+    await dialog.getByRole('button', { name: 'Save and publish' }).click();
+    await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Saved');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+    const labels = await page.evaluate(() => (window as unknown as { confirmLabels: string[] }).confirmLabels);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(new Set(labels)).toEqual(new Set(['Save and publish']));
+  });
+
+  test('a second Confirm while the dialog closes sends one publication', async ({ page, request }) => {
+    await open(page, plans);
+    await slowClose(page);
+    const since = (await recordedRequests(request)).length;
+    await headerButton(page, 'Publish').click();
+    const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true });
+
+    await confirm.click();
+    // The closing dialog no longer takes pointer input from Playwright's actionability checks; a DOM click still reaches the handler.
+    await confirm.dispatchEvent('click');
+
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
+  });
+});
+
+// specs/studio-editor "Post gone before publishing": a post deleted meanwhile keeps its own message.
+test('a post gone before publishing says so, with no Not published toast', async ({ page, request }) => {
+  await open(page, plans);
+  await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=404&route=change`);
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText('This post no longer exists.')).toBeVisible();
+  await expect(toastRegion(page).getByText(/^Not published/)).toHaveCount(0);
+  expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
+});
+
+// specs/studio-editor "A typed tag stays added after Cancel".
+test('a typed tag added by Publish stays added after Cancel, and nothing is sent', async ({ page, request }) => {
+  await open(page, plans);
+  const tagInput = details(page).getByRole('textbox', { name: 'Add a tag' });
+  await tagInput.fill('Rust');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(details(page).getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['Go', 'Rust']);
+  await expect(tagInput).toHaveValue('');
+  await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Unsaved changes');
+  expect(await writesSince(request, since)).toEqual([]);
+});
+
+// Code review: Save and Cmd/Ctrl+S stay unavailable while a publication request runs, even with
+// edits made meanwhile (specs/studio-editor "Busy while publishing").
+test('edits made during a publication can’t be saved until it ends', async ({ page, request }) => {
+  await open(page, plans);
+  await request.post(`${fakeApi}/actions/__hold`);
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect.poll(async () => (await recordedRequests(request)).filter((recorded) => recorded.method === 'PUT' && recorded.path.endsWith('/publication')).length).toBeGreaterThan(0);
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Body' }).fill('Typed while publishing.');
+  await expect(headerButton(page, 'Save')).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Body' }).press('ControlOrMeta+s');
+  await request.post(`${fakeApi}/actions/__release`);
+
+  await expect(headerButton(page, 'Unpublish')).toBeEnabled();
+  expect((await writesSince(request, since)).filter((write) => write.startsWith('PATCH'))).toEqual([]);
+  await expect(headerButton(page, 'Save')).toBeEnabled();
 });
