@@ -1,5 +1,4 @@
-import { expect } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test } from '@playwright/test';
 import { posts } from './fixtures.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
 

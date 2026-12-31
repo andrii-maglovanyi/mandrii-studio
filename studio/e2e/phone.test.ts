@@ -1,5 +1,4 @@
-import { expect, type Locator } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test, type Locator } from '@playwright/test';
 import { posts } from './fixtures.ts';
 
 // At 375 px: a 44 by 44 px area for everything you tap, in the list and in the sort

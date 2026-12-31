@@ -1,12 +1,11 @@
-import { expect, type Locator, type Page } from '@playwright/test';
-import { test } from './test.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 
 // The Markdown toolbar and its shortcuts (specs/studio-editor "Markdown toolbar",
 // add-studio-post-editor design.md §5). The commands themselves are unit-tested in
 // src/editor/markdown-commands.test.ts; this checks the buttons, keys, focus and undo.
-test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

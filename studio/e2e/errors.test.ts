@@ -1,5 +1,4 @@
-import { expect, type Page } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test, type Page } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 import { failingTag, secretDetail } from './fixtures.ts';
 import { expectSecurityHeaders } from './security-headers.ts';

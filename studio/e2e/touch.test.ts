@@ -1,5 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // 44 px targets on touch screens from 1024 px, such as a tablet in landscape
 // (polish-studio-list design.md §6). With a mouse the laptop keeps its compact sizes.

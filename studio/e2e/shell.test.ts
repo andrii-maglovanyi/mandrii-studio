@@ -1,5 +1,4 @@
-import { expect, type Page } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test, type Page } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 import { failingCountsSearch, posts } from './fixtures.ts';
 import { countQueriesSince, listQueriesSince, recordedRequests } from './requests.ts';

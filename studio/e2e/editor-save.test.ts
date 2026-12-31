@@ -1,6 +1,5 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { test } from './test.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 import { toastRegion } from './toast-locators.ts';
@@ -10,7 +9,7 @@ import { toastRegion } from './toast-locators.ts';
 // add-studio-post-editor design.md §1, §3). The actions API starts as Plans (draft, body
 // "Ideas for 2027", tag Go), Hello (published) and the untitled draft from 27 December 2026
 // (slug sea-walk, which doesn't follow a title).
-test.use({ server: 'actions' });
+test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

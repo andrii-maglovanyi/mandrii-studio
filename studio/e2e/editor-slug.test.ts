@@ -1,13 +1,12 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { test } from './test.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 
 // The slug follows the title until it is edited (specs/studio-editor "Slug follows the
 // title until edited", add-studio-post-editor design.md §9). Plans (draft, slug plans)
 // follows its title; the untitled draft's slug sea-walk doesn't.
-test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

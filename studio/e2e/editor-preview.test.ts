@@ -1,12 +1,11 @@
-import { expect, type Page } from '@playwright/test';
-import { test } from './test.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 
 // The preview and the Write/Preview tabs (specs/studio-editor "Preview matches the site",
 // "Editor fields and tabs are accessible", add-studio-post-editor design.md §6).
-test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

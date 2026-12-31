@@ -1,14 +1,13 @@
-import { expect, type Locator, type Page } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { alphaOf, backgroundOf, contrast } from './colours.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { chooseTheme, themeSetups } from './theme-setups.ts';
 
 // The shadcn components as the studio renders them (upgrade-studio-post-list design.md
 // §1, §7): their colours in both themes, followed from the system or chosen
 // (add-studio-theme-toggle), AA contrast for text, and no animation when the system asks
 // for reduced motion.
-test.use({ server: 'actions' });
+test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

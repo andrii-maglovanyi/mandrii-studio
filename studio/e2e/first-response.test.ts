@@ -1,5 +1,4 @@
-import { expect, type APIRequestContext } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 
 // The theme is in the HTML itself (add-studio-theme-toggle design.md §1): these read the raw

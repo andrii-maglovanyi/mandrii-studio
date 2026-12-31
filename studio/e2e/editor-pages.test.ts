@@ -1,5 +1,4 @@
-import { expect } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
@@ -7,7 +6,7 @@ import { recordedRequests } from './requests.ts';
 // The editor's pages (specs/studio-editor "Editor pages", add-studio-post-editor
 // design.md §1). The actions API starts as Plans (draft, body "Ideas for 2027", tag Go),
 // Hello (published) and the untitled draft from 27 December 2026.
-test.use({ server: 'actions' });
+test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

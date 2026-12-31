@@ -1,6 +1,5 @@
-import { expect, type Page } from '@playwright/test';
-import { test } from './test.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { actionRequestsSince, recordedRequests } from './requests.ts';
 import { dismissButton, failureToast, toastRegion } from './toast-locators.ts';
@@ -9,7 +8,7 @@ import { dismissButton, failureToast, toastRegion } from './toast-locators.ts';
 // changes at once, is busy until the API answers, and the result is shown and
 // announced. The actions API starts as Plans (draft), Hello (published) and the
 // untitled draft from 27 December 2026.
-test.use({ server: 'actions' });
+test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

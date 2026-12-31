@@ -1,54 +1,86 @@
 import { defineConfig } from '@playwright/test';
 
 // The page tests run against the production build (`next build` first; `npm test -w studio`
-// does both). One fake API serves every scenario; three servers, started with the
-// studio's own `npm run start`, point at it, at its empty variant, and at a port where
-// nothing listens. The studio caches nothing, so test order doesn't matter, but tests
-// read the fake API's shared request log, so they run one at a time.
-export const fakeApiPort = 4020;
-export const fakeApi = `http://127.0.0.1:${fakeApiPort}`;
-export const servers = {
-  /** Most tests: the fake API's posts. */
-  posts: 'http://127.0.0.1:3200',
-  /** An API with no posts. */
-  empty: 'http://127.0.0.1:3201',
-  /** An API that can't be reached. */
-  unreachable: 'http://127.0.0.1:3202',
-  /** The fake API's stateful list, for row actions, with SITE_URL set. */
-  actions: 'http://127.0.0.1:3203',
-};
+// does both). They run on two workers (speed-up-test-runs design.md §4). Each worker's slot
+// has its own fake API and four studio servers, started with the studio's own `npm run start`:
+// one each pointing at the fake API, at its empty variant, at a port where nothing listens,
+// and at its stateful actions list. Tests read their fake API's request log and change its
+// actions list, so no other worker may share them. Slot n uses fake API 4020 + n and studio
+// servers 3200 + 4n to 3203 + 4n: 4020-4021 and 3200-3207.
+export const workers = 2;
 
-/** The public site's address the actions server links to (View on site). */
+/** One slot's addresses. */
+export function slotServers(slot: number) {
+  const fakeApiPort = 4020 + slot;
+  const first = 3200 + 4 * slot;
+  return {
+    fakeApiPort,
+    fakeApi: `http://127.0.0.1:${String(fakeApiPort)}`,
+    servers: {
+      /** Most tests: the fake API's posts. */
+      posts: `http://127.0.0.1:${String(first)}`,
+      /** An API with no posts. */
+      empty: `http://127.0.0.1:${String(first + 1)}`,
+      /** An API that can't be reached. */
+      unreachable: `http://127.0.0.1:${String(first + 2)}`,
+      /** The fake API's stateful list, for row actions, with SITE_URL set. */
+      actions: `http://127.0.0.1:${String(first + 3)}`,
+    },
+  };
+}
+
+/**
+ * This process's addresses. Playwright 1.66.1 loads this config again in each worker, with
+ * TEST_PARALLEL_INDEX set, so `fakeApi`, `servers` and `use.baseURL` are the worker's own.
+ * The main process has no index and uses slot 0's only to list servers. The isolation
+ * project (e2e/isolation.test.ts) fails if a Playwright upgrade changes this.
+ */
+export const { fakeApi, servers } = slotServers(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
+
+/** The public site's address the actions servers link to (View on site). */
 export const siteUrl = 'http://127.0.0.1:3901';
 
-function studioStart(port: number, apiUrl: string, extraEnv: Record<string, string> = {}) {
+function studioStart(port: string, apiUrl: string, extraEnv: Record<string, string> = {}) {
   return {
     command: 'npm run start',
     // Ready when Next says so: the unreachable server answers 500 everywhere, so a URL check would fail.
     wait: { stdout: /Ready in/ },
-    env: { PORT: String(port), API_URL: apiUrl, NEXT_TELEMETRY_DISABLED: '1', ...extraEnv },
+    env: { PORT: port, API_URL: apiUrl, NEXT_TELEMETRY_DISABLED: '1', ...extraEnv },
     reuseExistingServer: false,
   };
 }
 
+/** A slot's fake API and its four studio servers. */
+function slotWebServers(n: number) {
+  const { fakeApiPort, fakeApi: api, servers: studio } = slotServers(n);
+  const port = (url: string) => new URL(url).port;
+  return [
+    {
+      command: `node e2e/fake-api.ts ${String(fakeApiPort)}`,
+      wait: { stdout: new RegExp(`fake API listening on ${String(fakeApiPort)}`) },
+      reuseExistingServer: false,
+    },
+    studioStart(port(studio.posts), api),
+    studioStart(port(studio.empty), `${api}/empty`),
+    // Nothing listens on 4029.
+    studioStart(port(studio.unreachable), 'http://127.0.0.1:4029'),
+    studioStart(port(studio.actions), `${api}/actions`, { SITE_URL: siteUrl }),
+  ];
+}
+
 export default defineConfig({
   testDir: 'e2e',
+  // A file's tests run in order on one worker; files are shared between the workers.
   fullyParallel: false,
-  workers: 1,
+  workers,
   retries: 0,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'list' : 'line',
   use: { baseURL: servers.posts },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
-  webServer: [
-    {
-      command: `node e2e/fake-api.ts ${fakeApiPort}`,
-      wait: { stdout: new RegExp(`fake API listening on ${fakeApiPort}`) },
-      reuseExistingServer: false,
-    },
-    studioStart(3200, fakeApi),
-    studioStart(3201, `${fakeApi}/empty`),
-    studioStart(3202, 'http://127.0.0.1:4029'),
-    studioStart(3203, `${fakeApi}/actions`, { SITE_URL: siteUrl }),
+  projects: [
+    // Runs first, on both workers at once: proves they can't see each other's requests.
+    { name: 'isolation', testMatch: 'isolation.test.ts', use: { browserName: 'chromium' } },
+    { name: 'chromium', testIgnore: 'isolation.test.ts', dependencies: ['isolation'], use: { browserName: 'chromium' } },
   ],
+  webServer: Array.from({ length: workers }, (_, n) => slotWebServers(n)).flat(),
 });

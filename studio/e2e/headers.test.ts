@@ -1,5 +1,4 @@
-import { expect } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test } from '@playwright/test';
 import { expectSecurityHeaders } from './security-headers.ts';
 
 test('the list page sends the security headers and no X-Powered-By', async ({ request }) => {

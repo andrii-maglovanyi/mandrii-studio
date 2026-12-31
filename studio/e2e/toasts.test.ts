@@ -1,12 +1,11 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { test } from './test.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 import { dismissButton, failureAnnouncement, failureToast, menuButton, successToast, toastRegion } from './toast-locators.ts';
 
 // Row action results as toasts (polish-studio-list design.md §1). The actions API starts
 // as Plans (draft), Hello (published) and the untitled draft from 27 December 2026.
-test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

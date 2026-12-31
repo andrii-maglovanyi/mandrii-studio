@@ -1,6 +1,5 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { test } from './test.ts';
-import { fakeApi } from '../playwright.config.ts';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 import { toastRegion } from './toast-locators.ts';
@@ -8,7 +7,7 @@ import { toastRegion } from './toast-locators.ts';
 // Publish and Unpublish in the editor, and a published post's frozen slug (specs/studio-editor
 // "Publish and unpublish from the editor", "A published post's slug is read-only"). Plans is a
 // draft, Hello is published.
-test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
+test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

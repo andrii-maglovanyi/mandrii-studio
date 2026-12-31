@@ -1,5 +1,4 @@
-import { expect, type Page } from '@playwright/test';
-import { test } from './test.ts';
+import { expect, test, type Page } from '@playwright/test';
 
 // The list at larger text (polish-studio-list design.md §4, §5). The browser's text-size
 // setting is the root font size; media queries don't follow it, so the window's layout
