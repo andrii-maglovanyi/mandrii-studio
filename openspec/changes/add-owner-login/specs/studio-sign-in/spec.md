@@ -22,11 +22,15 @@ A `GET` or `HEAD` request for any studio page except `/sign-in` and `/sign-in/li
 - **THEN** it is not redirected
 
 ### Requirement: An ended session leads to sign-in
-When the API answers 401 to a page's request, the studio SHALL redirect to `/sign-in`, which then says "Your session has ended. Sign in again.", and SHALL NOT show the error page.
+When the API answers 401 to a page's request, the studio SHALL redirect to `/sign-in`, which then says "Your session has ended. Sign in again.", and SHALL NOT show the error page. The sign-in page's notes SHALL depend only on which query parameter is present, never on its value.
 
 #### Scenario: Session ended between visits
 - **WHEN** the owner's cookie names a session the API no longer accepts and the owner opens `/`
 - **THEN** the browser lands on `/sign-in`, which shows that message
+
+#### Scenario: A note with a crafted value
+- **WHEN** a browser opens `/sign-in?ended=https://evil.example`
+- **THEN** the page shows "Your session has ended. Sign in again." and stays on `/sign-in`
 
 #### Scenario: The API fails otherwise
 - **WHEN** the API answers 500 to the list request
@@ -148,7 +152,7 @@ The Account menu SHALL offer "Sign out". Choosing it SHALL end the session in th
 - **THEN** the cookie is gone and the page shows `/sign-in`
 
 ### Requirement: Sign out from the editor
-In the editor at a laptop width, Sign out SHALL do nothing while a new post is first created (on purpose: the creation replaces the page), SHALL wait for a running save or publication, and with unsaved changes SHALL first ask as leaving does, with the confirm button "Sign out". Cancel SHALL return focus to the Account button.
+In the editor at a laptop width, Sign out SHALL wait for a running save, publication or first creation of a new post (after a successful creation the work is saved, so it signs out; after a failed one the unsaved post makes it ask), and with unsaved changes SHALL first ask as leaving does, with the confirm button "Sign out". Cancel SHALL return focus to the Account button.
 
 #### Scenario: Unsaved changes, Cancel
 - **WHEN** the owner has unsaved changes in the editor at 1280 CSS pixels wide, chooses Sign out and presses Cancel
@@ -163,12 +167,12 @@ In the editor at a laptop width, Sign out SHALL do nothing while a new post is f
 - **THEN** the leave dialog opens, because the new word is unsaved, and the API has received no sign-out
 
 #### Scenario: During a first save
-- **WHEN** the owner chooses Sign out while a new post is being created
-- **THEN** nothing happens, and the owner stays signed in on the created post
+- **WHEN** the owner chooses Sign out while a new post is being created, and the creation succeeds with nothing left unsaved
+- **THEN** the studio signs out and shows "Signed out."
 
 #### Scenario: During a first save that fails
 - **WHEN** the owner chooses Sign out while a new post is being created, and the creation fails
-- **THEN** no dialog opens and no sign-out is sent
+- **THEN** the leave dialog opens with "Sign out", and the API has received no sign-out
 
 #### Scenario: Confirm wording
 - **WHEN** the leave dialog opens for Sign out
@@ -203,7 +207,7 @@ When the studio finds the session ended during a save, publish, unpublish, delet
 
 #### Scenario: New post created, tags refused
 - **WHEN** the owner saves a new post with a tag, the create succeeds and the tags request gets 401
-- **THEN** the editor stays on screen without a page load, the address and the page title become the created post's, the editor is headed as that post (not "New post"), its slug, title and body count as saved as the API stored them, the tag still counts as unsaved, and the toast shows
+- **THEN** the editor stays on screen without a page load, the address (built only from the post's UUID) and the page title become the created post's, the editor is headed as that post (not "New post"), its slug, title and body count as saved as the API stored them, the tag still counts as unsaved, and the toast shows
 
 #### Scenario: Created with a slug the API chose
 - **WHEN** the create of an untitled new post succeeds with a slug the API generated, its tags request gets 401, and the owner signs in again and saves

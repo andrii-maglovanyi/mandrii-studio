@@ -40,13 +40,17 @@ The API SHALL read `OWNER_EMAIL` and `STUDIO_URL` with the other variables befor
 - **WHEN** a client requests a link with `Host: evil.example`
 - **THEN** the emailed link still begins with `STUDIO_URL`
 
-### Requirement: Outside production the API answers only local host names
-Outside production the API SHALL answer a request only when its `Host` header (never a forwarded host) names `127.0.0.1`, `localhost` or `[::1]` (any port, ignoring case). Any other `Host` SHALL get 421 with a problem+json body before any route runs, so a web page in the owner's browser can't reach the API by pointing its own domain at 127.0.0.1 (DNS rebinding). Production's host names are set by the deploy change.
+### Requirement: The API answers only local host names
+The running API SHALL answer a request only when its `Host` header (never a forwarded host), with any port removed and lower-cased, is exactly `127.0.0.1`, `localhost` or `[::1]`, in every mode. Any other `Host` SHALL get 421 with a problem+json body before any route runs, so a web page in the owner's browser can't reach the API by pointing its own domain at 127.0.0.1 (DNS rebinding). The deploy change adds its public names to this list.
 
 #### Scenario: Local name
 - **WHEN** the API runs in development and a client sends `GET /health` with `Host: 127.0.0.1:3000`
 - **THEN** it answers 200
 
 #### Scenario: Rebound name
-- **WHEN** the API runs in development and a client connected to 127.0.0.1 sends `POST /auth/sign-in-links` with `Host: evil.example:3000`
+- **WHEN** the API runs in development or production and a client connected to 127.0.0.1 sends `POST /auth/sign-in-links` with `Host: evil.example:3000`
 - **THEN** it answers 421 with a problem+json body, and no email is sent
+
+#### Scenario: Names that only contain a local name
+- **WHEN** a client sends `Host: localhost.evil.example`, `127.0.0.1.evil.example`, `evil-localhost.example` or `[::ffff:127.0.0.1]`
+- **THEN** the API answers 421

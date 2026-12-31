@@ -57,6 +57,10 @@ Outside production, when `OWNER_EMAIL` and `STUDIO_URL` are unset, `POST /auth/s
 ### Requirement: A sign-in link works once, for 15 minutes
 `POST /auth/sessions` with `{"token": "<link token>"}` SHALL, for a link that is unused and less than 15 minutes old, mark the link used and answer 201 with `{"token", "expiresAt"}`, a new session's token and when it ends at the latest, and `Cache-Control: no-store`. A well-formed token that is unknown, used or expired SHALL get one and the same 400 problem, which doesn't say which. A token that isn't 43 base64url characters SHALL get the usual 400 validation problem.
 
+#### Scenario: The new session works
+- **WHEN** a client posts a fresh link token and then sends `GET /studio/posts` with the session token it got
+- **THEN** the second request answers 200
+
 #### Scenario: Just inside the limit
 - **WHEN** a client posts the token of a link made 14 minutes and 59 seconds ago
 - **THEN** the API answers 201 with a session token, an `expiresAt` 30 days from now and `Cache-Control: no-store`
@@ -173,6 +177,10 @@ Making a sign-in link SHALL delete links that have expired or been used. Making 
 #### Scenario: Sixth request for the owner
 - **WHEN** a sixth request for the owner's address arrives within 15 minutes of the first
 - **THEN** the API answers 429 with `Retry-After`, and no sixth email is sent
+
+#### Scenario: The window ends
+- **WHEN** the limit was reached and the window has passed
+- **THEN** the next request for the owner's address answers 202 and sends the email
 
 #### Scenario: Other addresses don't use the quota
 - **WHEN** ten requests for other addresses arrive, then one for the owner's

@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The studio listens only on this machine
-The studio's development and production commands SHALL listen on `127.0.0.1` only, on port 3002 unless `PORT` names another. The separate Wi-Fi command SHALL serve the production build, never the development server, on every address of the machine over HTTPS only, with the certificate and key from the repo's ignored `certs/` folder, and SHALL refuse to start without them.
+The studio's development and production commands SHALL listen on `127.0.0.1` only, on port 3002 unless `PORT` names another. The separate Wi-Fi command SHALL serve the production build, never the development server, on every IPv4 and IPv6 address of the machine over HTTPS only, with the certificate and key from the repo's ignored `certs/` folder, and SHALL refuse to start without them.
 
 #### Scenario: Started from the repo
 - **WHEN** the owner runs the studio's development or production command without `PORT`
@@ -15,14 +15,14 @@ The studio's development and production commands SHALL listen on `127.0.0.1` onl
 
 #### Scenario: Wi-Fi command
 - **WHEN** the owner runs the Wi-Fi command with the certificate files in place and `STUDIO_HOST=MacBook-Pro.local`
-- **THEN** a phone on the same network opens `https://MacBook-Pro.local:3002` and gets the sign-in page, plain `http://` on that port gets no page, and development endpoints such as `/__nextjs_launch-editor` don't exist
+- **THEN** a phone on the same network opens `https://MacBook-Pro.local:3002`, over IPv4 or IPv6, and gets the sign-in page, plain `http://` on that port gets no page, and development endpoints such as `/__nextjs_launch-editor` don't exist
 
 #### Scenario: No certificate
 - **WHEN** the owner runs the Wi-Fi command without the certificate files
 - **THEN** it exits with a message naming the missing files and how to make them, and nothing listens
 
 ### Requirement: Only local host names are served
-The studio SHALL answer a request only when its `Host` names `127.0.0.1`, `localhost` or the name in `STUDIO_HOST` (any port, ignoring case). Any other `Host` SHALL get status 421 with a short plain-text body and SHALL NOT reach a page or the API, so a web page in the owner's browser can't read the studio by pointing its own domain at the studio's address (DNS rebinding).
+The studio SHALL answer a request only when its `Host`, with any port removed and lower-cased, is exactly `127.0.0.1`, `localhost` or the name in `STUDIO_HOST`. Any other `Host` SHALL get status 421 with a short plain-text body and SHALL NOT reach a page or the API, so a web page in the owner's browser can't read the studio by pointing its own domain at the studio's address (DNS rebinding).
 
 #### Scenario: Local host name
 - **WHEN** a client sends `GET /` with `Host: 127.0.0.1:3002` or `Host: localhost:3002`
@@ -35,6 +35,10 @@ The studio SHALL answer a request only when its `Host` names `127.0.0.1`, `local
 #### Scenario: Other host name
 - **WHEN** a client connected to 127.0.0.1 sends `GET /` with `Host: evil.example:3002`
 - **THEN** the studio responds 421, and the API receives no request
+
+#### Scenario: Names that only contain a local name
+- **WHEN** a client sends `Host: localhost.evil.example`, `127.0.0.1.evil.example` or `macbook-pro.local.evil.example`
+- **THEN** the studio responds 421
 
 ### Requirement: Studio navigation
 At 1024 CSS pixels and wider, every studio page except the sign-in pages SHALL show the studio's sections as links in a vertical rail at the left edge, each with an icon and a label, the current one marked; the studio's mark at its top SHALL NOT be a link, and the Account menu's button, labelled "Account", SHALL be at its foot, outside the section navigation. The only section is Posts (`/` and the editor), so narrower screens SHALL show no section navigation.
