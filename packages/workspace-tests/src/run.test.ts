@@ -1,4 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
 import { runSuites, type Suite } from './run.ts';
 
 /** A suite whose command is a small Node script. */
@@ -68,5 +74,93 @@ describe('runSuites', () => {
     expect(code).not.toBe(0);
     expect(block(output, 'missing').join('\n')).toContain('ENOENT');
     expect(output.slice(output.indexOf('Summary'))).toMatch(/failed\s+missing/);
+  });
+});
+
+/** True while a process with this pid exists. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Resolves true if something accepts a connection on the port, false if it's refused. */
+function listening(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host: '127.0.0.1', port });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+  });
+}
+
+describe('runInterruptible', () => {
+  const leftovers: number[] = [];
+  let folder = '';
+
+  afterEach(async () => {
+    // A red run leaves the suite's processes behind; don't let them outlive the test.
+    for (const pid of leftovers.splice(0)) if (alive(pid)) process.kill(pid, 'SIGKILL');
+    if (folder !== '') await rm(folder, { recursive: true, force: true });
+  });
+
+  /** Starts a runner whose one suite starts a server; resolves once that server listens. */
+  async function startRunner(serverSetup = '') {
+    folder = await mkdtemp(join(tmpdir(), 'workspace-tests-'));
+    const ready = join(folder, 'ready');
+    // The suite's command starts a server of its own, as Playwright starts web servers.
+    const server = `${serverSetup} require('node:net').createServer().listen(0, '127.0.0.1', function () {
+      require('node:fs').writeFileSync(${JSON.stringify(ready)}, this.address().port + ' ' + process.pid + ' ' + process.ppid);
+    });`;
+    const suite = node('servers', `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(server)}], { stdio: 'inherit' });`);
+    const runnerScript = `import { runInterruptible } from ${JSON.stringify(new URL('./run.ts', import.meta.url).href)};
+      process.exitCode = await runInterruptible(JSON.parse(process.argv[1]), (text) => process.stdout.write(text));`;
+    const runner = spawn(process.execPath, ['--input-type=module', '-e', runnerScript, JSON.stringify([suite])], { stdio: 'ignore' });
+    const exited = once(runner, 'exit');
+
+    let content = '';
+    await expect.poll(async () => (content = await readFile(ready, 'utf8').catch(() => '')), { timeout: 10_000 }).not.toBe('');
+    const [port, serverPid, suitePid] = content.split(' ').map(Number) as [number, number, number];
+    leftovers.push(serverPid, suitePid);
+    expect(await listening(port)).toBe(true);
+    return { runner, exited, port, serverPid, suitePid };
+  }
+
+  test('SIGTERM stops each suite and the processes it started, closes their ports, and fails the run', async () => {
+    const { runner, exited, port, serverPid, suitePid } = await startRunner();
+
+    runner.kill('SIGTERM');
+    const [code] = (await exited) as [number | null, NodeJS.Signals | null];
+
+    expect(code).toBe(143);
+    await expect.poll(() => listening(port)).toBe(false);
+    await expect.poll(() => alive(serverPid)).toBe(false);
+    await expect.poll(() => alive(suitePid)).toBe(false);
+  });
+
+  test('SIGINT (Ctrl+C) stops them the same way', async () => {
+    const { runner, exited, port, serverPid } = await startRunner();
+
+    runner.kill('SIGINT');
+    const [code] = (await exited) as [number | null, NodeJS.Signals | null];
+
+    expect(code).toBe(130);
+    await expect.poll(() => listening(port)).toBe(false);
+    await expect.poll(() => alive(serverPid)).toBe(false);
+  });
+
+  test('a process that ignores SIGTERM is killed after the grace period', { timeout: 15_000 }, async () => {
+    const { runner, exited, port, serverPid } = await startRunner(`process.on('SIGTERM', () => {});`);
+
+    runner.kill('SIGTERM');
+    await exited;
+
+    await expect.poll(() => listening(port), { timeout: 8_000 }).toBe(false);
+    expect(alive(serverPid)).toBe(false);
   });
 });
