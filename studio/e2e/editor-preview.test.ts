@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 
@@ -14,7 +15,7 @@ const plans = `/posts/${posts.plans.id}`;
 
 async function open(page: Page, path = plans) {
   await page.goto(path);
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
 }
 
 function body(page: Page) {

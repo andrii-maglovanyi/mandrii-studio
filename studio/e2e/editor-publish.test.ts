@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 import { toastRegion } from './toast-locators.ts';
@@ -11,13 +12,17 @@ test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
 
 const plans = `/posts/${posts.plans.id}`;
 const hello = `/posts/${posts.hello.id}`;
 
 async function open(page: Page, path: string) {
   await page.goto(path);
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
 }
 
 function header(page: Page) {
@@ -175,12 +180,13 @@ test.describe('on a phone', () => {
 // Code review of add-studio-post-editor: Publish can't be asked again while it runs.
 test('while publishing, Publish is unavailable', async ({ page, request }) => {
   await open(page, plans);
-  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await headerButton(page, 'Publish').click();
   await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Publish', exact: true }).click();
 
   await expect(headerButton(page, 'Publish')).toBeDisabled();
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(headerButton(page, 'Unpublish')).toBeVisible();
 });
 
@@ -190,7 +196,7 @@ test('a title typed while publishing leaves the slug alone, and the next save se
   await open(page, plans);
   const slug = details(page).getByRole('textbox', { name: 'Slug' });
   await expect(slug).toHaveValue('plans');
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await headerButton(page, 'Publish').click();
   await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Publish', exact: true }).click();
@@ -199,8 +205,8 @@ test('a title typed while publishing leaves the slug alone, and the next save se
   await expect(slug).toHaveValue('plans');
   await expect(slug).not.toBeEditable();
 
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(headerButton(page, 'Unpublish')).toBeVisible();
-  await request.post(`${fakeApi}/actions/__delay?ms=0`);
   const since = (await recordedRequests(request)).length;
   await headerButton(page, 'Save').click();
 
@@ -234,7 +240,7 @@ test('a title typed during the save before publishing leaves the slug alone', as
   await open(page, plans);
   const slug = details(page).getByRole('textbox', { name: 'Slug' });
   await page.getByRole('textbox', { name: 'Body' }).fill('Ideas for 2027, and more.');
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await headerButton(page, 'Publish').click();
   await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Save and publish' }).click();
@@ -242,8 +248,8 @@ test('a title typed during the save before publishing leaves the slug alone', as
   await page.getByRole('textbox', { name: 'Title' }).fill('Plans for 2027');
   await expect(slug).toHaveValue('plans');
 
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(headerButton(page, 'Unpublish')).toBeVisible();
-  await request.post(`${fakeApi}/actions/__delay?ms=0`);
   await expect(slug).toHaveValue('plans');
   const since = (await recordedRequests(request)).length;
   await headerButton(page, 'Save').click();
@@ -274,13 +280,14 @@ test('Publish and Unpublish of a post deleted meanwhile say so and keep the edit
 test('Cmd/Ctrl+S in the publish dialog doesn’t stop Save and publish', async ({ page, request }) => {
   await open(page, plans);
   await page.getByRole('textbox', { name: 'Body' }).fill('Ideas for 2027, and more.');
-  await request.post(`${fakeApi}/actions/__delay?ms=800`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await headerButton(page, 'Publish').click();
   const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
   await page.keyboard.press('ControlOrMeta+s');
   await dialog.getByRole('button', { name: 'Save and publish' }).click();
 
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(headerButton(page, 'Unpublish')).toBeVisible();
 });
 

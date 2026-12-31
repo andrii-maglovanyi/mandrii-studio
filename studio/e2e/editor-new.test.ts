@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { secretDetail } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 import { toastRegion } from './toast-locators.ts';
@@ -9,6 +10,10 @@ import { toastRegion } from './toast-locators.ts';
 test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
+});
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
 });
 
 const newPostId = /\/posts\/00000000-0000-4000-8000-0000000001\d\d$/;
@@ -52,6 +57,7 @@ test('the first save creates a draft with title and body, then the address is th
 
 test('a new post with only a body sends no title', async ({ page, request }) => {
   await page.goto('/posts/new');
+  await editorHydrated(page);
   const since = (await recordedRequests(request)).length;
 
   await page.getByRole('textbox', { name: 'Body' }).fill('Cold and bright.');
@@ -63,6 +69,7 @@ test('a new post with only a body sends no title', async ({ page, request }) => 
 
 test('nothing typed: Save and Publish are off and Cmd+S sends nothing', async ({ page, request }) => {
   await page.goto('/posts/new');
+  await editorHydrated(page);
   const since = (await recordedRequests(request)).length;
 
   await expect(button(page, 'Save')).toBeDisabled();
@@ -85,18 +92,21 @@ test('leaving an empty new post creates nothing', async ({ page, request }) => {
 
 test('the fields are read-only while the post is created', async ({ page, request }) => {
   await page.goto('/posts/new');
-  await request.post(`${fakeApi}/actions/__delay?ms=600`);
+  await editorHydrated(page);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await page.getByRole('textbox', { name: 'Body' }).fill('Slow.');
   await button(page, 'Save').click();
 
   await expect(page.getByRole('textbox', { name: 'Title' })).toHaveAttribute('readonly', '');
   await expect(page.getByRole('textbox', { name: 'Body' })).toHaveAttribute('readonly', '');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(page).toHaveURL(newPostId);
 });
 
 test('a failed first save stays on /posts/new with every value, and says so', async ({ page, request }) => {
   await page.goto('/posts/new');
+  await editorHydrated(page);
   await request.post(`${fakeApi}/actions/__fail?id=new&mode=500&route=create`);
 
   await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
@@ -113,6 +123,7 @@ test('a failed first save stays on /posts/new with every value, and says so', as
 
 test('a problem in a new post’s field is shown and nothing is sent', async ({ page, request }) => {
   await page.goto('/posts/new');
+  await editorHydrated(page);
   const since = (await recordedRequests(request)).length;
 
   await page.getByRole('textbox', { name: 'Title' }).fill('   ');
@@ -127,6 +138,7 @@ test.describe('on a phone', () => {
 
   test('Save in the header creates the post', async ({ page, request }) => {
     await page.goto('/posts/new');
+    await editorHydrated(page);
     const since = (await recordedRequests(request)).length;
 
     await page.getByRole('textbox', { name: 'Body' }).fill('From the phone.');
@@ -141,11 +153,11 @@ test.describe('on a phone', () => {
 // because the new post's editor replaces this one with what was sent.
 test('while a new post is created, the slug, the tags and the toolbar change nothing', async ({ page, request }) => {
   await page.goto('/posts/new');
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
   const details = page.getByRole('complementary', { name: 'Post details' });
   await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
   await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
-  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
@@ -160,11 +172,11 @@ test('while a new post is created, the slug, the tags and the toolbar change not
 // Second code review: a tag name already typed can't be added while the first save runs.
 test('while a new post is created, Enter in the tag field adds nothing', async ({ page, request }) => {
   await page.goto('/posts/new');
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
   const tagInput = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' });
   await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
   await tagInput.fill('Rust');
-  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
@@ -181,14 +193,19 @@ test('Posts does nothing while a new post is created; Back afterwards goes to th
   await page.getByRole('link', { name: 'New post' }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/posts\/new$/);
   await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
   await header(page).getByRole('link', { name: 'Posts' }).click();
+  // A swallowed click sends no event to wait for, so this is the one bounded wait: a link the
+  // guard let through would have left /posts/new by then (code review of speed-up-test-runs).
+  // eslint-disable-next-line sonarjs/no-fixed-wait-in-tests -- proving that nothing happens needs a time window.
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/posts\/new$/);
 
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(page).toHaveURL(newPostId);
-  await request.post(`${fakeApi}/actions/__delay?ms=0`);
   await page.goBack();
   await expect(page).toHaveURL(`${servers.actions}/`);
 });
@@ -196,7 +213,7 @@ test('Posts does nothing while a new post is created; Back afterwards goes to th
 // Third code review: the first save keeps the cursor and the scroll position, so typing goes on.
 test('the first save from the middle of a long body keeps the cursor and the scroll position', async ({ page }) => {
   await page.goto('/posts/new');
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
   const body = page.getByRole('textbox', { name: 'Body' });
   await body.fill(Array.from({ length: 200 }, (_, i) => `line ${String(i)}`).join('\n'));
   const offset = await body.evaluate((field: HTMLTextAreaElement) => {

@@ -1,0 +1,140 @@
+import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { fakeApi } from '../playwright.config.ts';
+import { posts } from './fixtures.ts';
+import { actionRequestsSince, recordedRequests } from './requests.ts';
+
+// The fake API's hold (speed-up-test-runs design.md §3): page tests hold the actions API's
+// answers to check the page while it waits, then release them. No page here, only requests.
+test.beforeEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__reset`);
+});
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
+
+const hello = `/studio/posts/${posts.hello.id}`;
+const plans = `/studio/posts/${posts.plans.id}`;
+
+/** The actions API's list of posts, with their statuses; it's never held. */
+async function statuses(request: APIRequestContext) {
+  const res = await request.get(`${fakeApi}/actions/studio/posts`);
+  const { items } = (await res.json()) as { items: { title: string | null; status: string }[] };
+  return Object.fromEntries(items.map((post) => [post.title ?? '(untitled)', post.status]));
+}
+
+/** Waits until the actions API has recorded these requests after the first `since`. */
+async function arrived(request: APIRequestContext, since: number, expected: string[]) {
+  await expect.poll(() => actionRequestsSince(request, since)).toEqual(expected);
+}
+
+test('a held action is handled only when released', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__hold`);
+  const since = (await recordedRequests(request)).length;
+
+  const unpublish = request.delete(`${fakeApi}/actions${hello}/publication`);
+  await arrived(request, since, [`DELETE ${hello}/publication`]);
+  expect((await statuses(request)).Hello).toBe('published');
+
+  await request.post(`${fakeApi}/actions/__release`);
+  expect((await unpublish).status()).toBe(204);
+  expect((await statuses(request)).Hello).toBe('draft');
+});
+
+test('release handles held actions one at a time in arrival order, and answers after the last', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__hold`);
+  const since = (await recordedRequests(request)).length;
+  const answered: string[] = [];
+  const track = (name: string, response: Promise<APIResponse>) =>
+    response.then((res) => {
+      answered.push(`${name} ${String(res.status())}`);
+    });
+
+  // Publish, then delete: in this order both succeed; the other way, Publish finds no post.
+  const publish = track('publish', request.put(`${fakeApi}/actions${plans}/publication`));
+  await arrived(request, since, [`PUT ${plans}/publication`]);
+  const remove = track('delete', request.delete(`${fakeApi}/actions${plans}`));
+  await arrived(request, since, [`PUT ${plans}/publication`, `DELETE ${plans}`]);
+
+  await request.post(`${fakeApi}/actions/__release`);
+  await Promise.all([publish, remove]);
+
+  expect(answered).toEqual(['publish 200', 'delete 204']);
+  expect(await statuses(request)).not.toHaveProperty('Plans');
+});
+
+test('release with nothing held answers 200, and can be called twice', async ({ request }) => {
+  expect((await request.post(`${fakeApi}/actions/__release`)).status()).toBe(200);
+  expect((await request.post(`${fakeApi}/actions/__release`)).status()).toBe(200);
+});
+
+test('reset closes a held action without handling it, so it never changes the restored posts', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__hold`);
+  const since = (await recordedRequests(request)).length;
+  // Settled at once either way, so its rejection is never unhandled.
+  const remove = request.delete(`${fakeApi}/actions${hello}`).then(
+    (res) => `answered ${String(res.status())}`,
+    () => 'closed',
+  );
+  await arrived(request, since, [`DELETE ${hello}`]);
+
+  await request.post(`${fakeApi}/actions/__reset`);
+
+  expect(await remove).toBe('closed');
+  await request.post(`${fakeApi}/actions/__release`);
+  expect(await statuses(request)).toEqual({ Plans: 'draft', Hello: 'published', '(untitled)': 'draft' });
+});
+
+test.describe('the list hold', () => {
+  test.afterEach(async ({ request }) => {
+    await request.post(`${fakeApi}/__list-release`);
+  });
+
+  /** Releases the held lists; resolves to how many it released. */
+  async function releaseLists(request: APIRequestContext) {
+    const res = await request.post(`${fakeApi}/__list-release`);
+    expect(res.status()).toBe(200);
+    return ((await res.json()) as { released: number }).released;
+  }
+
+  test('a held GET /studio/posts is answered only when released, after any before it', async ({ request }) => {
+    await request.post(`${fakeApi}/__list-hold`);
+    const since = (await recordedRequests(request)).length;
+    const answered: string[] = [];
+    const list = (query: string) =>
+      request.get(`${fakeApi}/studio/posts${query}`).then((res) => {
+        answered.push(`${query} ${String(res.status())}`);
+      });
+
+    const drafts = list('?status=draft');
+    await expect.poll(async () => (await recordedRequests(request)).length).toBe(since + 1);
+    const published = list('?status=published');
+    await expect.poll(async () => (await recordedRequests(request)).length).toBe(since + 2);
+    expect(answered).toEqual([]);
+
+    expect(await releaseLists(request)).toBe(2);
+    await Promise.all([drafts, published]);
+    expect(answered).toEqual(['?status=draft 200', '?status=published 200']);
+  });
+
+  test('release with no list held releases none', async ({ request }) => {
+    expect(await releaseLists(request)).toBe(0);
+  });
+});
+
+test.describe('a test that ends with an action still held', () => {
+  // The held response resolves during the first test's afterEach release, which Playwright runs
+  // before it disposes that test's request context, so the second test can still read it.
+  test.describe.configure({ mode: 'serial' });
+  let left: Promise<APIResponse> | undefined;
+
+  test('leaves it held', async ({ request }) => {
+    await request.post(`${fakeApi}/actions/__hold`);
+    const since = (await recordedRequests(request)).length;
+    left = request.delete(`${fakeApi}/actions${hello}/publication`);
+    await arrived(request, since, [`DELETE ${hello}/publication`]);
+  });
+
+  test('has it answered by the cleanup release', async () => {
+    expect((await left)?.status()).toBe(204);
+  });
+});

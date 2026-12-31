@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 import { toastRegion } from './toast-locators.ts';
@@ -27,7 +28,7 @@ function tagList(page: Page) {
 
 async function open(page: Page, path = plans) {
   await page.goto(path);
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
 }
 
 async function add(page: Page, name: string, key: 'Enter' | ',' = 'Enter') {

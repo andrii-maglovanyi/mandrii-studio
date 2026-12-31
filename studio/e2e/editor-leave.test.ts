@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 
 // The unsaved-changes guard (specs/studio-editor "Unsaved changes are announced and guarded",
@@ -14,7 +15,7 @@ const plans = `/posts/${posts.plans.id}`;
 
 async function open(page: Page) {
   await page.goto(plans);
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
 }
 
 function postsLink(page: Page) {
@@ -74,9 +75,10 @@ test('a reload with unsaved changes gets the browser’s leave prompt', async ({
     await dialog.dismiss();
   });
 
-  await page.reload({ timeout: 2000 }).catch(() => undefined);
+  // The dismissed prompt keeps the page, so this reload never finishes; the test doesn't wait for it.
+  void page.reload().catch(() => undefined);
 
-  expect(prompts).toEqual(['beforeunload']);
+  await expect.poll(() => prompts).toEqual(['beforeunload']);
 });
 
 test('with nothing unsaved, links go at once and the browser doesn’t ask', async ({ page }) => {

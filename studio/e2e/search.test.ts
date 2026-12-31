@@ -228,21 +228,24 @@ test('the list shows the search results', async ({ page }) => {
 
 test.describe('searches while a navigation is in flight', () => {
   test.afterEach(async ({ request }) => {
-    await request.post(`${fakeApi}/__list-delay?ms=0`);
+    await request.post(`${fakeApi}/__list-release`);
   });
 
   test('typing then deleting a letter during a slow search ends on the field’s text', async ({ page, request }) => {
     await page.goto('/?q=sea');
-    await request.post(`${fakeApi}/__list-delay?ms=1500`);
+    await request.post(`${fakeApi}/__list-hold`);
     const before = (await recordedRequests(request)).length;
 
     await field(page).press('End');
     await field(page).press('b');
-    await expect.poll(() => listQueriesSince(request, before)).toContain('?q=seab');
+    await expect.poll(() => listQueriesSince(request, before)).toEqual(['?q=seab']);
     await field(page).press('Backspace');
+    // Both searches are in flight before either is answered; then they're answered in order.
+    await expect.poll(() => listQueriesSince(request, before), { timeout: 10_000 }).toEqual(['?q=seab', '?q=sea']);
+    const released = await request.post(`${fakeApi}/__list-release`);
+    expect(((await released.json()) as { released: number }).released).toBe(2);
 
     await expect(page).toHaveURL(/\?q=sea$/, { timeout: 10_000 });
-    await expect.poll(() => listQueriesSince(request, before), { timeout: 10_000 }).toContain('?q=sea');
     await expect(field(page)).toHaveValue('sea');
     await expect(page).toHaveURL(/\?q=sea$/);
   });

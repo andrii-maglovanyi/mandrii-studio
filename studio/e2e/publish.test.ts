@@ -12,6 +12,10 @@ test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
 
 const plans = `/studio/posts/${posts.plans.id}`;
 
@@ -97,7 +101,7 @@ test('publishing a draft shows Published at once, then reads the list and counts
   page,
   request,
 }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   const before = (await recordedRequests(request)).length;
 
@@ -105,6 +109,7 @@ test('publishing a draft shows Published at once, then reads the list and counts
 
   await expect(row(page, 'Plans')).toContainText('Published');
   expect(await actionRequestsSince(request, before)).not.toContain('GET /studio/posts');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(message(page)).toHaveText('Published "Plans".');
   await expect(message(page)).toBeVisible();
   expect(await actionRequestsSince(request, before)).toEqual([
@@ -129,29 +134,31 @@ async function dateWhileBusy(page: Page, title: string) {
 }
 
 test('while a publish waits, the row shows its publication, unlabelled', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   await expect(dateCell(page, 'Plans')).toHaveText(/^Updated /);
 
   await choose(page, 'Plans', 'Publish');
 
   expect(await dateWhileBusy(page, 'Plans')).toMatch(/^just now,/);
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(row(page, 'Plans')).toContainText('Published');
 });
 
 test('while an unpublish waits, the row shows its update, labelled', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   await expect(dateCell(page, 'Hello')).not.toHaveText(/^Updated /);
 
   await choose(page, 'Hello', 'Unpublish');
 
   expect(await dateWhileBusy(page, 'Hello')).toMatch(/^Updated just now,/);
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(row(page, 'Hello')).toContainText('Draft');
 });
 
 test('while publishing an untitled draft waits, it is named by today, its publication day', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   const today = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Europe/London' }).format(new Date());
   const untitled = page.locator('main tbody tr').filter({ hasText: '27 December 2026' });
@@ -167,10 +174,11 @@ test('while publishing an untitled draft waits, it is named by today, its public
   expect(name).toContain(`Untitled: ${today}`);
   expect(label).toBe(`Actions for the post from ${today}`);
   await expect(untitled).toHaveCount(0);
+  await request.post(`${fakeApi}/actions/__release`);
 });
 
 test('a busy row has its menu disabled while other rows stay usable', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
 
   await choose(page, 'Plans', 'Publish');
@@ -179,6 +187,8 @@ test('a busy row has its menu disabled while other rows stay usable', async ({ p
   await expect(menuButton(page, 'Plans')).toBeDisabled();
   await menuButton(page, 'Hello').click();
   await expect(page.getByRole('menuitem', { name: 'Unpublish' })).toBeVisible();
+  // All of this while Plans still waits.
+  await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
 });
 
 test('a failed publish puts the row back, names the post and keeps focus on its menu', async ({ page, request }) => {
@@ -205,12 +215,13 @@ test('publishing a post deleted elsewhere reads the list again and says it no lo
 });
 
 test('unpublishing shows Draft at once and says so', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=1000`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
 
   await choose(page, 'Hello', 'Unpublish');
 
   await expect(row(page, 'Hello')).toContainText('Draft');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(message(page)).toHaveText('Unpublished "Hello".');
 });
 
@@ -265,16 +276,20 @@ for (const [outcome, mode] of [
   ['finds its post gone', '404'],
 ] as const) {
   test(`a failure stays shown when another row’s action ${outcome} after it`, async ({ page, request }) => {
-    // Long enough for Hello's menu and dialog to be used while Plans waits.
-    await request.post(`${fakeApi}/actions/__delay?ms=1000`);
+    // Plans waits while Hello's menu and dialog are used.
+    await request.post(`${fakeApi}/actions/__hold`);
     await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
     if (mode !== undefined) await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=${mode}`);
     await page.goto('/');
+    const before = (await recordedRequests(request)).length;
 
     // Hello's menu stays usable while Plans waits; its action runs after Plans' fails.
     await choose(page, 'Plans', 'Publish');
     await choose(page, 'Hello', 'Unpublish');
     await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(2);
+    // Plans' request is held; Hello's is sent only once Plans' has failed.
+    await expect.poll(() => actionRequestsSince(request, before)).toEqual([`PUT ${plans}/publication`]);
+    await request.post(`${fakeApi}/actions/__release`);
     await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0);
 
     await expect(failureToast(page, `Couldn't publish "Plans". Try again.`)).toBeVisible();
@@ -284,17 +299,17 @@ for (const [outcome, mode] of [
 // One attempt per test: a second would close a menu the first had opened.
 for (const attempt of ['Enter', 'a click'] as const) {
   test(`while it waits, the row’s menu button keeps focus and ${attempt} does not open it`, async ({ page, request }) => {
-    await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+    await request.post(`${fakeApi}/actions/__hold`);
     await page.goto('/');
 
     await choose(page, 'Plans', 'Publish');
 
-    // Short timeouts: all of this happens well inside the 2 s the action waits.
-    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 1000 });
-    await expect(menuButton(page, 'Plans')).toBeFocused({ timeout: 1000 });
+    await expect(menuButton(page, 'Plans')).toBeDisabled();
+    await expect(menuButton(page, 'Plans')).toBeFocused();
     if (attempt === 'Enter') await page.keyboard.press('Enter');
     else await menuButton(page, 'Plans').click({ force: true });
     await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 100 });
+    await request.post(`${fakeApi}/actions/__release`);
 
     // A menu opened while waiting would still be open once the action has finished.
     await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0);
@@ -322,7 +337,7 @@ test('the failure message stays in view while the page scrolls', async ({ page, 
 });
 
 test('a result that arrives while another dialog is open leaves focus in that dialog', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=3000`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   await choose(page, 'Plans', 'Publish');
   await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
@@ -330,6 +345,9 @@ test('a result that arrives while another dialog is open leaves focus in that di
   const dialog = await ask(page, 'Hello', 'Unpublish');
   const cancel = dialog.getByRole('button', { name: 'Cancel' });
   await expect(cancel).toBeFocused();
+  // The result hasn't arrived yet: it comes only while this dialog is open.
+  await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0, { timeout: 6000 });
   await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Published "Plans".');
 
@@ -388,7 +406,7 @@ test.describe('on a phone', () => {
   });
 
   test('while it waits, the row’s sheet button is disabled', async ({ page, request }) => {
-    await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+    await request.post(`${fakeApi}/actions/__hold`);
     await page.goto('/');
 
     await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
@@ -406,16 +424,16 @@ test.describe('on a phone', () => {
   });
 
   test('while it waits, the row’s sheet button keeps focus and does not open', async ({ page, request }) => {
-    await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+    await request.post(`${fakeApi}/actions/__hold`);
     await page.goto('/');
 
     await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
 
-    // Short timeouts: all of this happens well inside the 2 s the action waits.
-    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 1000 });
-    await expect(menuButton(page, 'Plans')).toBeFocused({ timeout: 1000 });
+    await expect(menuButton(page, 'Plans')).toBeDisabled();
+    await expect(menuButton(page, 'Plans')).toBeFocused();
     await menuButton(page, 'Plans').click({ force: true });
     await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 100 });
+    await request.post(`${fakeApi}/actions/__release`);
 
     // A sheet opened while waiting would still be open once the action has finished.
     await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);

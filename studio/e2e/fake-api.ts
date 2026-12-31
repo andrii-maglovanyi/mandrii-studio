@@ -1,8 +1,8 @@
 // A stand-in for the API's GET /studio/posts, for the page tests. Run with Node's type
 // stripping: `node e2e/fake-api.ts <port>`. It checks what the studio sends more strictly
 // than the API (it also rejects `limit`, which the studio never sends), answers canned
-// pages from fixtures.ts, and changes state only for its `/actions/` posts. Every request except GET /__requests
-// is recorded there, with its JSON body when it has one.
+// pages from fixtures.ts, and changes state only for its `/actions/` posts. Every request except GET /__requests,
+// POST /__list-hold and POST /__list-release is recorded there, with its JSON body when it has one.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Post, StudioPostSummary } from '@mandrii/api-client';
 import { dateSlug, normalizeTagName, slugify } from '@mandrii/slug';
@@ -51,19 +51,32 @@ function isValid(query: URLSearchParams, only?: string[]) {
   });
 }
 
-/** A delay from `?ms=`: whole milliseconds from 0 to 10 s, so no request can set an endless timer; anything else is 0. */
-function delayFrom(url: URL): number {
-  const ms = Number(url.searchParams.get('ms') ?? 0);
-  // An explicit range check (NaN fails it too), which CodeQL recognises as a bound.
-  if (!(ms >= 0 && ms <= 10_000)) return 0;
-  return Math.trunc(ms);
+/**
+ * POST /__list-hold keeps every GET /studio/posts answer of the main and empty APIs back until
+ * POST /__list-release answers them in arrival order and says how many it released (search races).
+ */
+let listHolding = false;
+const heldLists: (() => void)[] = [];
+
+function releaseLists(): number {
+  listHolding = false;
+  let released = 0;
+  for (let next = heldLists.shift(); next !== undefined; next = heldLists.shift()) {
+    next();
+    released++;
+  }
+  return released;
 }
 
-/** POST /__list-delay?ms=… holds every GET /studio/posts answer of the main API this long (search races); 0 by default. */
-let listDelayMs = 0;
+function listPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) {
+  if (listHolding) {
+    heldLists.push(() => answerList(res, query, empty));
+    return;
+  }
+  answerList(res, query, empty);
+}
 
-async function listPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) {
-  if (listDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, listDelayMs));
+function answerList(res: ServerResponse, query: URLSearchParams, empty: boolean) {
   if (!isValid(query)) return problem(res, 400, 'Bad Request');
   if (query.get('tag') === failingTag) return problem(res, 500, 'Internal Server Error');
   if (query.get('cursor') === staleCursor) return problem(res, 400, 'Bad Request');
@@ -87,7 +100,7 @@ function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean)
 // the action and editor tests (upgrade-studio-post-list design.md §10). POST /__reset
 // restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|404|hang, applies
 // to its next row actions; `&route=get|change|tags|create` sets it for reading, changing,
-// tagging or (with `id=new`) creating instead. POST /__delay?ms=… delays every answer.
+// tagging or (with `id=new`) creating instead.
 // POST /__add-zebra adds the published post Zebra, for tests that need a fourth post.
 type StoredPost = StudioPostSummary & { body: string };
 const bodies: Record<string, string> = {
@@ -106,7 +119,24 @@ let store = initial();
 const clashingSlug = 'foo';
 let created = 0;
 const failures = new Map<string, string>();
-let delayMs = 0;
+
+// POST /__hold keeps every action request back, before it reads or changes the list, until
+// POST /__release handles them one at a time in arrival order (speed-up-test-runs design.md §3).
+// POST /__reset closes held requests unhandled, so none can change the restored list.
+let holding = false;
+const held: { res: ServerResponse; handle: () => void }[] = [];
+
+/** Handles every held request, one at a time, each to its end, in arrival order. */
+function release() {
+  holding = false;
+  for (let next = held.shift(); next !== undefined; next = held.shift()) next.handle();
+}
+
+/** Closes every held request without handling it. */
+function dropHeld() {
+  holding = false;
+  for (const { res } of held.splice(0)) res.destroy();
+}
 
 function actionCounts() {
   return {
@@ -205,8 +235,7 @@ function editorRoute(res: ServerResponse, method: string, id: string, tags: bool
   return changePost(res, post, body);
 }
 
-async function action(res: ServerResponse, method: string, path: string, body: unknown) {
-  await new Promise((resolve) => setTimeout(resolve, delayMs));
+function action(res: ServerResponse, method: string, path: string, body: unknown) {
   if (method === 'POST' && path === '/studio/posts') return createPost(res, body);
   const editor = /^\/studio\/posts\/([^/]+)(\/tags)?$/.exec(path);
   if (editor !== null && (method === 'GET' || method === 'PATCH' || editor[2] !== undefined)) {
@@ -236,25 +265,35 @@ async function action(res: ServerResponse, method: string, path: string, body: u
   res.writeHead(204).end();
 }
 
-function actionsApi(res: ServerResponse, method: string, url: URL, path: string, body: unknown) {
-  if (method === 'POST' && path === '/__reset') {
+/** The test-control routes (POST /__…): each sets the actions API's state and answers 200 at once, never held. */
+const controls: Record<string, (url: URL) => void> = {
+  '/__hold': () => {
+    holding = true;
+  },
+  '/__release': release,
+  '/__reset': () => {
+    dropHeld();
     store = initial();
     failures.clear();
-    delayMs = 0;
     created = 0;
-    return json(res, 200, {});
-  }
-  if (method === 'POST' && path === '/__fail') {
+  },
+  '/__fail': (url) => {
     const route = url.searchParams.get('route') ?? 'post';
     failures.set(`${route}:${url.searchParams.get('id') ?? ''}`, url.searchParams.get('mode') ?? '500');
-    return json(res, 200, {});
-  }
-  if (method === 'POST' && path === '/__add-zebra') {
+  },
+  // A post deleted elsewhere, at once, even while the studio's own actions are held.
+  '/__delete': (url) => {
+    store = store.filter((post) => post.id !== url.searchParams.get('id'));
+  },
+  '/__add-zebra': () => {
     if (!store.some((post) => post.id === posts.zebra.id)) store.push({ ...posts.zebra, body: '' });
-    return json(res, 200, {});
-  }
-  if (method === 'POST' && path === '/__delay') {
-    delayMs = delayFrom(url);
+  },
+};
+
+function actionsApi(res: ServerResponse, method: string, url: URL, path: string, body: unknown) {
+  const control = method === 'POST' && Object.hasOwn(controls, path) ? controls[path] : undefined;
+  if (control !== undefined) {
+    control(url);
     return json(res, 200, {});
   }
   if (method === 'GET' && path === '/studio/posts') {
@@ -263,7 +302,11 @@ function actionsApi(res: ServerResponse, method: string, url: URL, path: string,
     return json(res, 200, { items, nextCursor: null });
   }
   if (method === 'GET' && path === '/studio/posts/counts') return json(res, 200, actionCounts());
-  void action(res, method, path, body);
+  if (holding) {
+    held.push({ res, handle: () => action(res, method, path, body) });
+    return;
+  }
+  action(res, method, path, body);
 }
 
 /** The request's JSON body, or undefined when it has none or it isn't JSON. */
@@ -285,10 +328,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const method = req.method ?? 'GET';
   if (method === 'GET' && url.pathname === '/__requests') return json(res, 200, requests);
-  if (method === 'POST' && url.pathname === '/__list-delay') {
-    listDelayMs = delayFrom(url);
+  if (method === 'POST' && url.pathname === '/__list-hold') {
+    listHolding = true;
     return json(res, 200, {});
   }
+  if (method === 'POST' && url.pathname === '/__list-release') return json(res, 200, { released: releaseLists() });
   const body = method === 'GET' ? undefined : await readBody(req);
   requests.push({ method, path: url.pathname, query: url.search, ...(body !== undefined && { body }) });
 
@@ -299,7 +343,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const path = empty ? url.pathname.slice('/empty'.length) : url.pathname;
 
   if (method !== 'GET') return problem(res, 405, 'Method Not Allowed');
-  if (path === '/studio/posts') return void listPosts(res, url.searchParams, empty);
+  if (path === '/studio/posts') return listPosts(res, url.searchParams, empty);
   if (path === '/studio/posts/counts') return countPosts(res, url.searchParams, empty);
   problem(res, 404, 'Not Found');
 }
