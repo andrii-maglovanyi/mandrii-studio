@@ -1,15 +1,20 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { FieldProblem, problemProps } from './field-problem.tsx';
 import { addTag } from './rules.ts';
 
 interface TagsFieldProps {
   tags: readonly string[];
   onChange: (tags: string[]) => void;
-  /** A problem from saving, such as a name another tag has in another form. */
+  /** Why a name wasn't added, or a problem from saving, such as a name another tag has in another form. */
   problem?: string;
+  /** Says why a name typed wasn't added; undefined clears it. */
+  onProblem: (problem: string | undefined) => void;
+  /** The name typed and not yet added: the editor's, so Save can add it (improve-studio-editor-usability design.md §3). */
+  draft: string;
+  onDraftChange: (draft: string) => void;
   /** Larger targets in the phone's sheet. */
   touch?: boolean;
   /** Nothing can be added or removed (while a new post is created). */
@@ -22,9 +27,7 @@ interface TagsFieldProps {
  * empty field Backspace moves to the last remove button rather than deleting a tag, which
  * one stray key would otherwise do.
  */
-export function TagsField({ tags, onChange, problem, touch = false, readOnly = false }: Readonly<TagsFieldProps>) {
-  const [draft, setDraft] = useState('');
-  const [refusal, setRefusal] = useState<string | undefined>();
+export function TagsField({ tags, onChange, problem, onProblem, draft, onDraftChange, touch = false, readOnly = false }: Readonly<TagsFieldProps>) {
   const list = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   // After a remove button is pressed, focus goes to the button now in its place, else the
@@ -38,19 +41,20 @@ export function TagsField({ tags, onChange, problem, touch = false, readOnly = f
     (buttons[Math.min(index, buttons.length - 1)] ?? input.current)?.focus();
   }, [tags]);
   const inputId = useId();
-  const shown = refusal ?? problem;
+  const shown = problem;
 
   function commit() {
     if (readOnly) return;
     const result = addTag(tags, draft);
     if (result.ok) {
       onChange([...tags, result.name]);
-      setDraft('');
-      setRefusal(undefined);
+      onDraftChange('');
     } else if ('message' in result) {
-      setRefusal(result.message);
+      // A sixth name can't be added however it is retyped: the field clears, the reason stays.
+      if (result.full === true) onDraftChange('');
+      onProblem(result.message);
     } else {
-      setDraft('');
+      onDraftChange('');
     }
   }
 
@@ -89,10 +93,7 @@ export function TagsField({ tags, onChange, problem, touch = false, readOnly = f
         className={`w-full min-w-0 rounded-tile border border-border bg-transparent px-3 placeholder:text-muted-foreground ${touch ? 'h-11 text-base' : 'h-9.5 text-sm'}`}
         value={draft}
         {...problemProps(shown, `${inputId}-problem`)}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setRefusal(undefined);
-        }}
+        onChange={(event) => onDraftChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ',') {
             event.preventDefault();

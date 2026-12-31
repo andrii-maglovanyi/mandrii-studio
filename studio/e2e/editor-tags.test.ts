@@ -71,7 +71,7 @@ test('a name with the slug of a listed tag isn’t added twice', async ({ page }
   await expect(tagInput(page)).toHaveValue('');
 });
 
-test('a sixth tag is refused, with the reason', async ({ page }) => {
+test('a sixth tag is refused, with the reason, and the field is cleared', async ({ page }) => {
   await open(page);
   for (const name of ['A', 'B', 'C', 'D']) await add(page, name);
 
@@ -79,7 +79,7 @@ test('a sixth tag is refused, with the reason', async ({ page }) => {
 
   await expect(tagList(page)).toHaveCount(5);
   await expect(details(page).getByText('A post can have at most 5 tags.')).toBeVisible();
-  await expect(tagInput(page)).toHaveValue('E');
+  await expect(tagInput(page)).toHaveValue('');
 });
 
 test('names the API would reject are refused, with the reason', async ({ page }) => {
@@ -232,4 +232,80 @@ test('removing and adding back a tag leaves the post saved', async ({ page }) =>
   await add(page, 'Go');
 
   await expect(note(page)).toHaveText('Saved');
+});
+
+// A name typed and not added with Enter or a comma is added by Save first (specs/studio-editor
+// "A typed tag is added before saving", improve-studio-editor-usability design.md §3). The body
+// changes too, so Save is enabled; a typed tag alone is 3.3's.
+function saveButton(page: Page) {
+  return page.locator('main header').getByRole('button', { name: 'Save', exact: true }).filter({ visible: true });
+}
+
+for (const how of ['the Save button', 'Cmd/Ctrl+S'] as const) {
+  test(`a typed tag is saved by ${how}`, async ({ page, request }) => {
+    await open(page);
+    const since = (await recordedRequests(request)).length;
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+    await tagInput(page).fill('Rust');
+
+    if (how === 'Cmd/Ctrl+S') await tagInput(page).press('ControlOrMeta+s');
+    else await saveButton(page).click();
+
+    await expect(note(page)).toHaveText('Saved');
+    const tagWrites = (await writesSince(request, since)).filter((write) => write.path.endsWith('/tags'));
+    expect(tagWrites.map((write) => write.body)).toEqual([{ tags: ['Go', 'Rust'] }]);
+    await expect(tagList(page)).toHaveText(['Go', 'Rust']);
+    await expect(tagInput(page)).toHaveValue('');
+  });
+}
+
+for (const { name, typed } of [
+  { name: 'a typed duplicate', typed: 'go' },
+  { name: 'only spaces', typed: '   ' },
+]) {
+  test(`${name} in the tag field is dropped and the save goes on`, async ({ page, request }) => {
+    await open(page);
+    const since = (await recordedRequests(request)).length;
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+    await tagInput(page).fill(typed);
+
+    await saveButton(page).click();
+
+    await expect(note(page)).toHaveText('Saved');
+    expect((await writesSince(request, since)).map((write) => `${write.method} ${write.path}`)).toEqual([`PATCH /studio/posts/${posts.plans.id}`]);
+    await expect(tagList(page)).toHaveText(['Go']);
+    await expect(tagInput(page)).toHaveValue('');
+  });
+}
+
+test('a typed sixth tag stops the save, clears the field and says why', async ({ page, request }) => {
+  await open(page);
+  for (const tag of ['A', 'B', 'C', 'D']) await add(page, tag);
+  await saveButton(page).click();
+  await expect(note(page)).toHaveText('Saved');
+  const since = (await recordedRequests(request)).length;
+  await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+  await tagInput(page).fill('E');
+
+  await saveButton(page).click();
+
+  await expect(details(page).getByText('A post can have at most 5 tags.')).toBeVisible();
+  await expect(tagInput(page)).toHaveValue('');
+  await expect(note(page)).toHaveText('Unsaved changes');
+  expect(await writesSince(request, since)).toEqual([]);
+});
+
+test('a typed name the API would reject stops the save, stays, and takes focus', async ({ page, request }) => {
+  await open(page);
+  const since = (await recordedRequests(request)).length;
+  await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+  await tagInput(page).fill('Київ');
+  await page.getByRole('textbox', { name: 'Body' }).focus();
+
+  await saveButton(page).click();
+
+  await expect(details(page).getByText('Use at least one letter a-z or digit.')).toBeVisible();
+  await expect(tagInput(page)).toHaveValue('Київ');
+  await expect(tagInput(page)).toBeFocused();
+  expect(await writesSince(request, since)).toEqual([]);
 });

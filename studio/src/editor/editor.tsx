@@ -13,7 +13,7 @@ import { useNavigationGuard } from '../app/navigation-guard.tsx';
 import { PostDetails } from './post-details.tsx';
 import { PreviewLoader } from './preview-loader.tsx';
 import { titleValue } from './rules.ts';
-import { problemsOf, type Problems, type Values } from './prepare-save.ts';
+import { prepareSave, type Problems, type Values } from './prepare-save.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -279,6 +279,15 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setValues((current) => ({ ...current, tags: next }));
     setProblems(({ tags: _cleared, ...rest }) => rest);
   }
+  // The name typed in the tag field and not yet added: Save adds it first (improve-studio-editor-usability design.md §3).
+  const [tagDraft, setTagDraft] = useState('');
+  function changeTagDraft(next: string) {
+    setTagDraft(next);
+    setProblems(({ tags: _cleared, ...rest }) => rest);
+  }
+  function setTagsProblem(problem: string | undefined) {
+    setProblems(({ tags: _cleared, ...rest }) => (problem === undefined ? rest : { ...rest, tags: problem }));
+  }
   // A refused save moves focus to its first field with a problem, so the owner sees it and a
   // screen reader reads its message (code review). On a phone the slug and tags are in the
   // Details sheet, which opens at that field.
@@ -320,7 +329,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     return target;
   }
 
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating || publishing, tags, onTagsChange: setTags, tagsProblem: problems.tags, tagsReadOnly: creating };
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating || publishing, tags, onTagsChange: setTags, tagsProblem: problems.tags, onTagsProblem: setTagsProblem, tagDraft, onTagDraftChange: changeTagDraft, tagsReadOnly: creating };
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
@@ -329,12 +338,17 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   async function save(publishAfter = false): Promise<boolean> {
     if (saving) return false;
     if (!canSave) return !unsaved && savedPost !== null;
-    const sent = values;
+    // The slug is checked only when it is sent: a new post's followed slug is only a preview,
+    // which the API makes; a published post's is frozen. The typed tag doesn't change it.
+    const slugSent = changesOf(values, saved, savedPost?.status === 'published').slug !== undefined && !(savedPost === null && following);
+    // Read once, from what this render holds: nothing reads state right after setting it.
+    const prepared = prepareSave(values, tagDraft, { checkSlug: slugSent });
+    setTagDraft(prepared.tagDraft);
+    if (prepared.values !== values) setValues(prepared.values);
+    showProblems(prepared.problems);
+    if (Object.keys(prepared.problems).length > 0) return false;
+    const sent = prepared.values;
     const changes = changesOf(sent, saved, savedPost?.status === 'published');
-    // A new post's followed slug is only a preview: the API makes the real one.
-    const checked = problemsOf(sent, changes.slug !== undefined && !(savedPost === null && following));
-    showProblems(checked);
-    if (Object.keys(checked).length > 0) return false;
     if (savedPost === null) {
       await create(sent, publishAfter);
       return false;

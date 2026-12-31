@@ -169,21 +169,28 @@ test('while a new post is created, the slug, the tags and the toolbar change not
   await expect(page.getByRole('textbox', { name: 'Body' })).toHaveValue('Cold.');
 });
 
-// Second code review: a tag name already typed can't be added while the first save runs.
-test('while a new post is created, Enter in the tag field adds nothing', async ({ page, request }) => {
+// Second code review: nothing can be added while the first save runs. A name typed before it is
+// added by the save itself (improve-studio-editor-usability design.md §3), once.
+test('a tag typed before a new post is created is added once, and Enter during the save adds nothing', async ({ page, request }) => {
   await page.goto('/posts/new');
   await editorHydrated(page);
   const tagInput = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' });
+  const tagList = page.getByRole('complementary', { name: 'Post details' }).getByRole('list', { name: 'Tags' }).getByRole('listitem');
   await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
   await tagInput.fill('Rust');
   await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
+  await expect(tagList).toHaveText(['Rust']);
+  await expect(tagInput).toHaveValue('');
   await tagInput.press('Enter');
+  await expect(tagList).toHaveText(['Rust']);
 
-  await expect(page.getByRole('complementary', { name: 'Post details' }).getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveCount(0);
-  await expect(tagInput).toHaveValue('Rust');
+  await request.post(`${fakeApi}/actions/__release`);
+  await expect(page).toHaveURL(/\/posts\/00000000-0000-4000-8000-000000000101$/);
+  const tagWrites = (await recordedRequests(request)).filter((recorded) => recorded.method === 'PUT' && recorded.path === '/actions/studio/posts/00000000-0000-4000-8000-000000000101/tags');
+  expect(tagWrites.map((recorded) => recorded.body)).toEqual([{ tags: ['Rust'] }]);
 });
 
 // Third code review: the owner can't leave while the first save runs, so its address change
