@@ -302,6 +302,72 @@ describe('contact_messages table', () => {
   });
 });
 
+describe('sign-in links and owner sessions', () => {
+  const hash = (byte: number) => Buffer.alloc(32, byte);
+  const later = sql<Date>`now() + interval '30 days'`;
+
+  async function columns(table: string) {
+    const { rows } = await sql<{ name: string; type: string; nullable: string; default: string | null }>`
+      SELECT column_name AS name, data_type AS type, is_nullable AS nullable, column_default AS default
+      FROM information_schema.columns WHERE table_name = ${table} ORDER BY ordinal_position`.execute(db);
+    return rows;
+  }
+
+  it('has the columns of design.md §2', async () => {
+    expect(await columns('sign_in_links')).toEqual([
+      { name: 'token_hash', type: 'bytea', nullable: 'NO', default: null },
+      { name: 'created_at', type: 'timestamp with time zone', nullable: 'NO', default: 'now()' },
+      { name: 'expires_at', type: 'timestamp with time zone', nullable: 'NO', default: null },
+      { name: 'used_at', type: 'timestamp with time zone', nullable: 'YES', default: null },
+    ]);
+    expect(await columns('owner_sessions')).toEqual([
+      { name: 'id', type: 'uuid', nullable: 'NO', default: 'uuidv7()' },
+      { name: 'token_hash', type: 'bytea', nullable: 'NO', default: null },
+      { name: 'created_at', type: 'timestamp with time zone', nullable: 'NO', default: 'now()' },
+      { name: 'last_used_at', type: 'timestamp with time zone', nullable: 'NO', default: 'now()' },
+      { name: 'expires_at', type: 'timestamp with time zone', nullable: 'NO', default: null },
+    ]);
+  });
+
+  it('fills in created_at and last_used_at for a session given only its hash and end', async () => {
+    const session = await db
+      .insertInto('owner_sessions')
+      .values({ token_hash: hash(1), expires_at: later })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    expect(session.created_at).toBeInstanceOf(Date);
+    expect(session.last_used_at).toEqual(session.created_at);
+  });
+
+  it('refuses a session with no last_used_at', async () => {
+    const insert = sql`INSERT INTO owner_sessions (token_hash, expires_at, last_used_at) VALUES (${hash(1)}, now() + interval '1 day', NULL)`.execute(db);
+    await expect(insert).rejects.toMatchObject({ code: '23502', column: 'last_used_at' });
+  });
+
+  it('refuses two sessions with the same token hash', async () => {
+    await db.insertInto('owner_sessions').values({ token_hash: hash(1), expires_at: later }).execute();
+    await rejected(db.insertInto('owner_sessions').values({ token_hash: hash(1), expires_at: later }).execute(), '23505', 'owner_sessions_token_hash_key');
+  });
+
+  it('refuses a session that ends when it starts', async () => {
+    await rejected(
+      db.insertInto('owner_sessions').values({ token_hash: hash(1), expires_at: sql<Date>`now()` }).execute(),
+      '23514',
+      'owner_sessions_expires_after_created',
+    );
+  });
+
+  it('refuses two links with the same token hash', async () => {
+    await db.insertInto('sign_in_links').values({ token_hash: hash(2), expires_at: later }).execute();
+    await rejected(db.insertInto('sign_in_links').values({ token_hash: hash(2), expires_at: later }).execute(), '23505', 'sign_in_links_pkey');
+  });
+
+  it('gives a session a version 7 UUID', async () => {
+    const { id } = await db.insertInto('owner_sessions').values({ token_hash: hash(3), expires_at: later }).returning('id').executeTakeFirstOrThrow();
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});
+
 describe('ids', () => {
   it('assigns a version 7 UUID when a row has no id', async () => {
     const v7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

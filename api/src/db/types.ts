@@ -50,9 +50,32 @@ export interface ContactMessagesTable {
   telegram_sent_at: OptionalTimestamp;
 }
 
+/** A timestamp every insert sets. */
+type RequiredTimestamp = ColumnType<Date, Date | string, Date | string>;
+
+/** One-time sign-in links (migration 0006); only the SHA-256 hash of the token is stored. */
+export interface SignInLinksTable {
+  token_hash: Buffer;
+  created_at: DefaultedTimestamp;
+  expires_at: RequiredTimestamp;
+  /** NULL until the link is used. */
+  used_at: OptionalTimestamp;
+}
+
+/** The owner's sessions (migration 0006); only the SHA-256 hash of the token is stored. */
+export interface OwnerSessionsTable {
+  id: Generated<string>;
+  token_hash: Buffer;
+  created_at: DefaultedTimestamp;
+  last_used_at: DefaultedTimestamp;
+  expires_at: RequiredTimestamp;
+}
+
 export interface Database {
   posts: PostsTable;
   tags: TagsTable;
   post_tags: PostTagsTable;
   contact_messages: ContactMessagesTable;
+  sign_in_links: SignInLinksTable;
+  owner_sessions: OwnerSessionsTable;
 }
