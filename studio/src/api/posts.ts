@@ -16,6 +16,9 @@ export interface StudioApiOptions {
 
 export type ActionResult = { ok: true } | { ok: false; reason?: 'gone' };
 
+/** A publication change from the editor: the post as the API has it now, or null when it couldn't be read. */
+export type EditorPublication = { ok: true; post: Post | null } | { ok: false; reason?: 'gone' };
+
 /** The editor's fields the API can reject; a 400 names them, never with the API's words. */
 export type FieldKey = 'title' | 'slug' | 'body' | 'tags';
 
@@ -214,6 +217,17 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
     /** Publish a post. A 404 means it is gone: the list should be read again. */
     publishPost: (id: string) =>
       rowAction(id, 'gone', (options) => publishPost({ ...request(), ...options })),
+    /** Publish from the editor: the API's post comes back (improve-studio-editor-usability design.md §8). */
+    async publishPostForEditor(id: string): Promise<EditorPublication> {
+      if (!uuid.test(id)) return { ok: false };
+      try {
+        const result = await publishPost({ ...request(), parseAs: 'json', path: { id } });
+        if (result.response?.ok === true) return { ok: true, post: result.error === undefined && isPost(result.data) ? result.data : null };
+        return result.response?.status === 404 ? { ok: false, reason: 'gone' } : { ok: false };
+      } catch {
+        return { ok: false };
+      }
+    },
     /**
      * Turn a post back into a draft. For the list a 404 means it's not there, which is what
      * was asked; the editor passes 'gone', since it shows the post as still there.
