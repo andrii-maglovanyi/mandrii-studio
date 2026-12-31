@@ -46,6 +46,15 @@ The contact form adds six more (see [Contact form](#contact-form)). All six are 
 
 Email needs all three of its variables and Telegram both of its; setting only part of a group is an error. No value may contain whitespace or control characters (`CONTACT_EMAIL_FROM` may have spaces in its `Name <address>` form). Production refuses Cloudflare's three published test secrets. Error messages name these variables but never show their values. At startup the API logs which notifications are off, and warns whenever a test secret is in use: the form then has no real human check.
 
+Owner sign-in by email adds two more. Both are required in production. Outside production set both or neither; with neither, `POST /auth/sign-in-links` answers 503. When set, they also need the three email variables above: the sign-in email uses the same Resend key and sender.
+
+| Variable | What it is | Unset in development and test |
+|---|---|---|
+| `OWNER_EMAIL` | the only address a sign-in link is sent to | sign-in by email off |
+| `STUDIO_URL` | the studio's address, an origin with no path (`https://MacBook-Pro.local:3002` for the home Wi-Fi command, `http://127.0.0.1:3002` for the laptop alone); every link starts with it. Production needs `https://` | sign-in by email off |
+
+Error messages name `OWNER_EMAIL` but never show its value.
+
 **Before the form is exposed in production:** set `NODE_ENV=production` explicitly (an unset `NODE_ENV` means development, which would start with the test secret and no notifications), and set Fastify's `trustProxy` to the proxy's address. Behind a proxy without it, every visitor has the proxy's address and shares one rate limit. Both belong to the deploy change.
 
 ```sh

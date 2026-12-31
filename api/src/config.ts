@@ -13,6 +13,16 @@ export interface Config {
   logLevel: LogLevel;
   databaseUrl: string;
   contact: ContactConfig;
+  /** Unset outside production when neither sign-in variable is set: sign-in by email is off. */
+  signIn?: SignInConfig;
+}
+
+/** Owner sign-in by email (add-owner-login). The email is sent with the contact form's Resend key and sender. */
+export interface SignInConfig {
+  /** The only address a sign-in link is sent to. */
+  ownerEmail: string;
+  /** The studio's origin, lower-cased, no trailing slash; every sign-in link starts with it. */
+  studioUrl: string;
 }
 
 export interface ContactConfig {
@@ -127,6 +137,73 @@ function readContact(
   };
 }
 
+const signInVariables = ['OWNER_EMAIL', 'STUDIO_URL'] as const;
+
+/**
+ * An origin only: the links are built from it, so a path, query, fragment or
+ * user name would end up in every link. Plain http is allowed outside
+ * production, for the laptop alone on 127.0.0.1.
+ */
+function readStudioUrl(value: string, production: boolean): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  const schemes = production ? ['https:'] : ['http:', 'https:'];
+  const plain = url.pathname === '/' && url.search === '' && url.hash === '' && url.username === '' && url.password === '';
+  // A space is percent-encoded by URL; the raw value must have none.
+  if (!schemes.includes(url.protocol) || !plain || unsafeCharacter.test(value) || value.includes('?') || value.includes('#')) return undefined;
+  return url.origin;
+}
+
+/** Outside production the pair is all or nothing, and it needs the email variables. */
+function checkDevelopmentSignIn(env: Record<string, string | undefined>, errors: string[]): void {
+  const ownerEmail = Boolean(env.OWNER_EMAIL);
+  const studioUrl = Boolean(env.STUDIO_URL);
+  if (ownerEmail === studioUrl) {
+    if (ownerEmail) for (const name of emailVariables) if (!env[name]) errors.push(`${name} is required when OWNER_EMAIL and STUDIO_URL are set.`);
+    return;
+  }
+  errors.push(ownerEmail ? 'STUDIO_URL is required when OWNER_EMAIL is set.' : 'OWNER_EMAIL is required when STUDIO_URL is set.');
+}
+
+function checkSignInPresence(env: Record<string, string | undefined>, production: boolean, errors: string[]): void {
+  if (!production) {
+    checkDevelopmentSignIn(env, errors);
+    return;
+  }
+  for (const name of signInVariables) if (!env[name]) errors.push(`${name} is required in production.`);
+}
+
+/** OWNER_EMAIL, never quoted: it is the address a sign-in link goes to. */
+function readOwnerEmail(value: string | undefined, errors: string[]): string | undefined {
+  if (!value) return undefined;
+  if (isEmail(value)) return value;
+  errors.push('OWNER_EMAIL must be an email address.');
+  return undefined;
+}
+
+function readStudioOrigin(value: string | undefined, production: boolean, errors: string[]): string | undefined {
+  if (!value) return undefined;
+  const origin = readStudioUrl(value, production);
+  if (origin !== undefined) return origin;
+  // eslint-disable-next-line sonarjs/no-clear-text-protocols -- names the schemes the check accepts; plain http is allowed only outside production
+  const schemes = production ? 'https://' : 'http:// or https://';
+  errors.push(`STUDIO_URL must be an ${schemes} address with no path, query or fragment.`);
+  return undefined;
+}
+
+/** OWNER_EMAIL and STUDIO_URL; nothing when sign-in by email is off or a value is wrong. */
+function readSignIn(env: Record<string, string | undefined>, mode: Mode, errors: string[]): { signIn?: SignInConfig } {
+  const production = mode === 'production';
+  checkSignInPresence(env, production, errors);
+  const ownerEmail = readOwnerEmail(env.OWNER_EMAIL, errors);
+  const studioUrl = readStudioOrigin(env.STUDIO_URL, production, errors);
+  return ownerEmail && studioUrl ? { signIn: { ownerEmail, studioUrl } } : {};
+}
+
 export type ConfigResult = { ok: true; config: Config } | { ok: false; errors: string[] };
 
 function oneOf<T extends string>(allowed: readonly T[], value: string): value is T {
@@ -179,9 +256,10 @@ export function readConfig(env: Record<string, string | undefined>): ConfigResul
   if (!database.ok) errors.push(database.error);
 
   const contact = readContact(env, mode, errors);
+  const signIn = readSignIn(env, mode, errors);
 
   if (errors.length > 0 || host === undefined || !oneOf(logLevels, level) || !database.ok || !contact) {
     return { ok: false, errors };
   }
-  return { ok: true, config: { mode, port, host, logLevel: level, databaseUrl: database.url, contact } };
+  return { ok: true, config: { mode, port, host, logLevel: level, databaseUrl: database.url, contact, ...signIn } };
 }

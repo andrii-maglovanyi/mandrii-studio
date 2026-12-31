@@ -47,7 +47,7 @@ function startServer(env: Record<string, string>) {
 }
 
 /**
- * Production needs the six contact variables (api-lifecycle spec). Fake
+ * Production needs the six contact variables and the two sign-in ones (api-lifecycle spec). Fake
  * values: nothing in these tests sends a message.
  */
 const production = {
@@ -58,6 +58,8 @@ const production = {
   CONTACT_EMAIL_TO: 'owner@example.com',
   TELEGRAM_BOT_TOKEN: '1:not-a-real-token',
   TELEGRAM_CHAT_ID: '1',
+  OWNER_EMAIL: 'owner@example.com',
+  STUDIO_URL: 'https://studio.example',
 };
 
 const running = new Set<ChildProcess>();
