@@ -42,7 +42,7 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
 
   const { query } = read;
   // Both from the API at once; either failing gets the error page.
-  const api = studioApi();
+  const api = await studioApi();
   const [result, counts] = await Promise.all([api.listPosts(query), api.countPosts(query)]);
   // One time for every relative date on the page (design.md §8).
   const now = new Date();

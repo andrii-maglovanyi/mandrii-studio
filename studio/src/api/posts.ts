@@ -1,5 +1,6 @@
 import { countStudioPosts, createPost, deletePost, getStudioPost, listStudioPosts, publishPost, setPostTags, unpublishPost, updatePost, type ListStudioPostsData, type Post, type PostChanges, type StudioPostCounts, type StudioPostPage } from '@mandrii/api-client';
 import { createClient, createConfig } from '@mandrii/api-client/client';
+import { cookies } from 'next/headers';
 import { defaultOrder, defaultSort, type ListQuery } from '../list/query.ts';
 
 /** How long one API call may take before it counts as failed. */
@@ -12,12 +13,25 @@ export interface StudioApiOptions {
   fetch?: typeof fetch;
   /** Replaces the 8-second timeout (tests). */
   timeoutMs?: number;
+  /** The owner's session token, from the `__Host-session` cookie. */
+  token?: string;
 }
 
-export type ActionResult = { ok: true } | { ok: false; reason?: 'gone' };
+/**
+ * A page load the API answered with 401: the session has ended or there is none. The
+ * page redirects to sign-in (add-owner-login design.md §7). The message names only the request.
+ */
+export class SignedOutError extends Error {
+  constructor(request: string) {
+    super(`${request} failed: 401, signed out`);
+    this.name = 'SignedOutError';
+  }
+}
+
+export type ActionResult = { ok: true } | { ok: false; reason?: 'gone' | 'signed-out' };
 
 /** A publication change from the editor: the post as the API has it now, or null when it couldn't be read. */
-export type EditorPublication = { ok: true; post: Post | null } | { ok: false; reason?: 'gone' };
+export type EditorPublication = { ok: true; post: Post | null } | { ok: false; reason?: 'gone' | 'signed-out' };
 
 /** The editor's fields the API can reject; a 400 names them, never with the API's words. */
 export type FieldKey = 'title' | 'slug' | 'body' | 'tags';
@@ -26,7 +40,7 @@ export type FieldKey = 'title' | 'slug' | 'body' | 'tags';
 export type SaveResult =
   | { ok: true; post: Post }
   | { ok: false; reason: 'invalid'; fields: FieldKey[] }
-  | { ok: false; reason: 'slug-taken' | 'tag-name-taken' | 'gone' | 'failed' };
+  | { ok: false; reason: 'slug-taken' | 'tag-name-taken' | 'gone' | 'signed-out' | 'failed' };
 
 export type PostResult = { kind: 'post'; post: Post } | { kind: 'not-found' };
 
@@ -54,6 +68,7 @@ function failure(request: string, { error, response }: Outcome): Error {
   if (response === undefined) {
     return new Error(`${request} failed: no response (network error or timeout)`, { cause: error });
   }
+  if (response.status === 401) return new SignedOutError(request);
   if (!response.ok) return new Error(`${request} failed: ${response.status}`);
   if (error instanceof DOMException && error.name === 'TimeoutError') {
     return new Error(`${request} failed: ${response.status}, then timed out reading the body`, { cause: error });
@@ -102,6 +117,7 @@ async function rowAction(
     const result = await call({ path: { id } });
     if (result.error === undefined && result.response?.ok === true) return { ok: true };
     if (result.response?.status === 404) return onNotFound === 'done' ? { ok: true } : { ok: false, reason: 'gone' };
+    if (result.response?.status === 401) return { ok: false, reason: 'signed-out' };
     return { ok: false };
   } catch {
     return { ok: false };
@@ -151,6 +167,7 @@ async function save(
     }
     if (response?.status === 409) return { ok: false, reason: conflict };
     if (response?.status === 404) return { ok: false, reason: 'gone' };
+    if (response?.status === 401) return { ok: false, reason: 'signed-out' };
     return { ok: false, reason: 'failed' };
   } catch {
     return { ok: false, reason: 'failed' };
@@ -177,13 +194,15 @@ function apiQuery(query: ListQuery): NonNullable<ListStudioPostsData['query']> {
  * network error, a timeout or an answer the page can't use throws, so Next renders the
  * error page with status 500.
  */
-export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }: StudioApiOptions) {
+export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs, token }: StudioApiOptions) {
   function request() {
     if (!baseUrl) throw new Error('API_URL is not set: the studio has no API address');
     // The client appends `/studio/posts`, so a trailing slash would give `//studio/posts`.
     let base = baseUrl;
     while (base.endsWith('/')) base = base.slice(0, -1);
-    const client = createClient(createConfig({ baseUrl: base, ...(fetch && { fetch }) }));
+    const client = createClient(
+      createConfig({ baseUrl: base, ...(fetch && { fetch }), ...(token !== undefined && { headers: { Authorization: `Bearer ${token}` } }) }),
+    );
     return { client, cache: 'no-store' as const, signal: AbortSignal.timeout(timeoutMs) };
   }
 
@@ -223,7 +242,8 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
       try {
         const result = await publishPost({ ...request(), parseAs: 'json', path: { id } });
         if (result.response?.ok === true) return { ok: true, post: result.error === undefined && isPost(result.data) ? result.data : null };
-        return result.response?.status === 404 ? { ok: false, reason: 'gone' } : { ok: false };
+        if (result.response?.status === 404) return { ok: false, reason: 'gone' };
+        return result.response?.status === 401 ? { ok: false, reason: 'signed-out' } : { ok: false };
       } catch {
         return { ok: false };
       }
@@ -265,7 +285,14 @@ export function createStudioApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }
   };
 }
 
-/** The calls the pages use, with the server's `API_URL`, read when a request runs. */
-export function studioApi() {
-  return createStudioApi({ baseUrl: process.env.API_URL });
+/** The cookie that holds the owner's session token (design.md §7). */
+export const sessionCookie = '__Host-session';
+
+/**
+ * The calls the pages use, with the server's `API_URL`, read when a request runs, and the
+ * session token from the request's cookie, sent as `Authorization: Bearer`.
+ */
+export async function studioApi() {
+  const token = (await cookies()).get(sessionCookie)?.value;
+  return createStudioApi({ baseUrl: process.env.API_URL, ...(token !== undefined && { token }) });
 }

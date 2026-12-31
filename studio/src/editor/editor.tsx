@@ -84,6 +84,8 @@ function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems;
       return { problems: { tags: 'A tag with this name exists in another form. Use its exact name.' } };
     case 'gone':
       return { problems: {}, toast: { type: 'info', title: 'This post no longer exists.' } };
+    // Until add-owner-login task 3.11 gives signed-out its own toast, it reads as any failure.
+    case 'signed-out':
     case 'failed':
       return { problems: {}, toast: { type: 'error', title: what === 'post' ? "Couldn't save the post. Try again." : "Couldn't save the tags. Try again." } };
   }

@@ -10,7 +10,7 @@ interface EditPostPageProps {
 }
 
 // The metadata and the page share one API request per render.
-const loadPost = cache((id: string) => studioApi().getPost(id));
+const loadPost = cache(async (id: string) => (await studioApi()).getPost(id));
 
 export async function generateMetadata({ params }: Readonly<EditPostPageProps>): Promise<Metadata> {
   const result = await loadPost((await params).id);

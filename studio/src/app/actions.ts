@@ -18,11 +18,11 @@ async function run(action: Promise<ActionResult>): Promise<ActionResult> {
 }
 
 export async function publishPost(id: string): Promise<ActionResult> {
-  return run(studioApi().publishPost(id));
+  return run((await studioApi()).publishPost(id));
 }
 
 export async function unpublishPost(id: string): Promise<ActionResult> {
-  return run(studioApi().unpublishPost(id));
+  return run((await studioApi()).unpublishPost(id));
 }
 
 /**
@@ -31,7 +31,7 @@ export async function unpublishPost(id: string): Promise<ActionResult> {
  * rather than the refresh rendering its 404 page. An Unpublish that finds no post is gone.
  */
 export async function publishFromEditor(id: string): Promise<EditorPublication> {
-  const result = await studioApi().publishPostForEditor(id);
+  const result = await (await studioApi()).publishPostForEditor(id);
   // Not when the post couldn't be read: the route's render reads it again and may show the error page (code review).
   if (result.ok && result.post !== null) refresh();
   return result;
@@ -44,7 +44,7 @@ export async function publishFromEditor(id: string): Promise<EditorPublication> 
  * and would show the error page while the API can't answer (code review).
  */
 export async function unpublishFromEditor(id: string): Promise<EditorPublication> {
-  const api = studioApi();
+  const api = await studioApi();
   const result = await api.unpublishPost(id, 'gone');
   if (!result.ok) return result;
   const read = await api.getPost(id).catch(() => null);
@@ -54,7 +54,7 @@ export async function unpublishFromEditor(id: string): Promise<EditorPublication
 }
 
 export async function deletePost(id: string): Promise<ActionResult> {
-  return run(studioApi().deletePost(id));
+  return run((await studioApi()).deletePost(id));
 }
 
 /** One part of a save: done, not sent because nothing changed, or why it failed. */
@@ -80,7 +80,7 @@ function part(result: SaveResult): SavePart {
 export async function savePost(input: unknown): Promise<SaveOutcome> {
   const save = parseSaveInput(input);
   if (save === null) return { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
-  const api = studioApi();
+  const api = await studioApi();
   let post: Post | null = null;
   let change: SaveOutcome['change'] = 'unchanged';
   let tags: SaveOutcome['tags'] = 'unchanged';
@@ -106,7 +106,7 @@ export async function savePost(input: unknown): Promise<SaveOutcome> {
 export async function createDraft(input: unknown): Promise<SaveOutcome> {
   const draft = parseCreateInput(input);
   if (draft === null) return { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
-  const api = studioApi();
+  const api = await studioApi();
   const created = await api.createPost({ title: draft.title, body: draft.body, ...(draft.slug !== undefined && { slug: draft.slug }) });
   if (!created.ok) return { post: null, change: created, tags: 'unchanged' };
   let post = created.post;
