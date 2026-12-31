@@ -62,7 +62,32 @@ function delayFrom(url: URL): number {
 /** POST /__list-delay?ms=… holds every GET /studio/posts answer of the main API this long (search races); 0 by default. */
 let listDelayMs = 0;
 
+/**
+ * POST /__list-hold keeps every GET /studio/posts answer of the main and empty APIs back until
+ * POST /__list-release answers them in arrival order and says how many it released (search races).
+ */
+let listHolding = false;
+const heldLists: (() => Promise<void>)[] = [];
+
+async function releaseLists(): Promise<number> {
+  listHolding = false;
+  let released = 0;
+  for (let next = heldLists.shift(); next !== undefined; next = heldLists.shift()) {
+    await next();
+    released++;
+  }
+  return released;
+}
+
 async function listPosts(res: ServerResponse, query: URLSearchParams, empty: boolean) {
+  if (listHolding) {
+    heldLists.push(() => answerList(res, query, empty));
+    return;
+  }
+  await answerList(res, query, empty);
+}
+
+async function answerList(res: ServerResponse, query: URLSearchParams, empty: boolean) {
   if (listDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, listDelayMs));
   if (!isValid(query)) return problem(res, 400, 'Bad Request');
   if (query.get('tag') === failingTag) return problem(res, 500, 'Internal Server Error');
@@ -321,6 +346,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const method = req.method ?? 'GET';
   if (method === 'GET' && url.pathname === '/__requests') return json(res, 200, requests);
+  if (method === 'POST' && url.pathname === '/__list-hold') {
+    listHolding = true;
+    return json(res, 200, {});
+  }
+  if (method === 'POST' && url.pathname === '/__list-release') return json(res, 200, { released: await releaseLists() });
   if (method === 'POST' && url.pathname === '/__list-delay') {
     listDelayMs = delayFrom(url);
     return json(res, 200, {});

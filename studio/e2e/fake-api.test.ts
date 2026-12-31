@@ -84,6 +84,43 @@ test('reset closes a held action without handling it, so it never changes the re
   expect(await statuses(request)).toEqual({ Plans: 'draft', Hello: 'published', '(untitled)': 'draft' });
 });
 
+test.describe('the list hold', () => {
+  test.afterEach(async ({ request }) => {
+    await request.post(`${fakeApi}/__list-release`);
+  });
+
+  /** Releases the held lists; resolves to how many it released. */
+  async function releaseLists(request: APIRequestContext) {
+    const res = await request.post(`${fakeApi}/__list-release`);
+    expect(res.status()).toBe(200);
+    return ((await res.json()) as { released: number }).released;
+  }
+
+  test('a held GET /studio/posts is answered only when released, after any before it', async ({ request }) => {
+    await request.post(`${fakeApi}/__list-hold`);
+    const since = (await recordedRequests(request)).length;
+    const answered: string[] = [];
+    const list = (query: string) =>
+      request.get(`${fakeApi}/studio/posts${query}`).then((res) => {
+        answered.push(`${query} ${String(res.status())}`);
+      });
+
+    const drafts = list('?status=draft');
+    await expect.poll(async () => (await recordedRequests(request)).length).toBe(since + 1);
+    const published = list('?status=published');
+    await expect.poll(async () => (await recordedRequests(request)).length).toBe(since + 2);
+    expect(answered).toEqual([]);
+
+    expect(await releaseLists(request)).toBe(2);
+    await Promise.all([drafts, published]);
+    expect(answered).toEqual(['?status=draft 200', '?status=published 200']);
+  });
+
+  test('release with no list held releases none', async ({ request }) => {
+    expect(await releaseLists(request)).toBe(0);
+  });
+});
+
 test.describe('a test that ends with an action still held', () => {
   test.describe.configure({ mode: 'serial' });
   let left: Promise<APIResponse> | undefined;
