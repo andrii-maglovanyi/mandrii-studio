@@ -32,6 +32,8 @@ export function createServerApp(config: Config, db: Kysely<Database>, options: S
   const app = buildApp({
     logger: options.logger === undefined ? loggerOptions(config.mode, config.logLevel) : options.logger,
     store: createPostgresPostStore(db),
+    // In every mode: the studio and a rebinding page both reach 127.0.0.1.
+    hostCheck: true,
     auth: {
       store: createPostgresAuthStore(db),
       ...(config.signIn && config.contact.email

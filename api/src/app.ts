@@ -6,6 +6,7 @@ import { authRoutes } from './auth/routes.js';
 import { requireSession, sessionCheck } from './auth/session-check.js';
 import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
+import { hostCheck } from './host-check.js';
 import { componentSchemas } from './openapi/components.js';
 import { swaggerOptions } from './openapi/options.js';
 import { publicPostRoutes } from './posts/public-routes.js';
@@ -21,6 +22,8 @@ export interface BuildAppOptions {
   auth: AuthOptions;
   /** POST /contact is registered only when given. */
   contact?: ContactOptions;
+  /** Answer only local Host names (add-owner-login design.md §13). Off unless set; createServerApp sets it in every mode. */
+  hostCheck?: boolean;
 }
 
 /** The app, plus a way to wait for notifications still being sent. */
@@ -73,6 +76,8 @@ export function buildApp(options: BuildAppOptions): App {
     applyRequestId(request, reply);
     done();
   });
+  // Before every route, so a rebound request reaches no handler.
+  if (options.hostCheck) app.addHook('onRequest', hostCheck);
 
   // During close(), requests already running finish, but a new one arriving
   // on a still-open connection gets a 503 problem. Fastify itself adds
