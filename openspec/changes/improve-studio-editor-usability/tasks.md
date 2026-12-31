@@ -5,7 +5,7 @@ Every behaviour change starts with a test run red on an assertion (not a missing
 ## 1. Laptop header
 
 - [x] 1.1 Save last (specs/studio-editor "Editor on a laptop", design.md §1). Start with `studio/e2e/editor-layout.test.ts` cases "Save stays in place" (at 1280 px, Save's right edge and last place before publishing, after publishing and after unpublishing "Plans") and "The main action is filled" (computed background of Publish and Save for "Plans" and "Hello" with unsaved changes); update "Laptop" (Publish, then Save). Rebuild, run red, then write the two buttons in the new order and drop the `order-*` classes. Mutation: put the `order-*` swap back, rebuild, watch "Save stays in place" go red, restore.
-- [ ] 1.2 Inactive Save (specs/studio-editor "Disabled Save looks inactive", design.md §12). Start with an `editor-layout.test.ts` case: the published "Hello" with nothing unsaved, at 1280 and 375 px, light and dark (`e2e/theme-setups.ts`): Save is disabled and its background is the muted token, its text the muted foreground, opacity 1. Rebuild, run red, then add the `disabled:` classes to the editor's filled Save. Mutation: drop `disabled:bg-muted`, rebuild, watch it go red, restore.
+- [x] 1.2 Inactive Save (specs/studio-editor "Disabled Save looks inactive", design.md §12). Start with an `editor-layout.test.ts` case: the published "Hello" with nothing unsaved, at 1280 and 375 px, light and dark (`e2e/theme-setups.ts`): Save is disabled and its background is the muted token, its text the muted foreground, opacity 1. Rebuild, run red, then add the `disabled:` classes to the editor's filled Save. Mutation: drop `disabled:bg-muted`, rebuild, watch it go red, restore.
 
 ## 2. Phone status row
 

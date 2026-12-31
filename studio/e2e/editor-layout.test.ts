@@ -113,6 +113,31 @@ for (const { name, path, main, other } of [
   });
 }
 
+// A disabled filled Save shows the muted fill, not a faded orange that still looks active
+// (specs/studio-editor "Disabled Save looks inactive", "Disabled Save on a phone").
+const mutedColours = {
+  light: { fill: 'rgb(241, 245, 249)', text: 'rgb(93, 107, 127)' },
+  dark: { fill: 'rgb(39, 39, 42)', text: 'rgb(161, 161, 170)' },
+};
+for (const scheme of ['light', 'dark'] as const) {
+  for (const { where, width, path } of [
+    { where: 'a published post at 1280 px', width: 1280, path: `/posts/${posts.hello.id}` },
+    { where: 'a draft at 375 px', width: 375, path: plans },
+  ]) {
+    test(`a disabled Save looks inactive: ${where}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await editorHydrated(page);
+      const save = headerButton(page, 'Save');
+
+      await expect(save).toBeDisabled();
+      const style = () => save.evaluate((el) => { const s = getComputedStyle(el); return { fill: s.backgroundColor, text: s.color, opacity: s.opacity }; });
+      await expect.poll(style).toEqual({ ...mutedColours[scheme], opacity: '1' });
+    });
+  }
+}
+
 test('a published post shows its publication date and offers Unpublish', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/posts/${posts.hello.id}`);

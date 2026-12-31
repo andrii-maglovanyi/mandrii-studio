@@ -11,6 +11,9 @@ import { PostDetails, type DetailsProps } from './post-details.tsx';
 
 type Publication = 'publish' | 'unpublish';
 
+/** A filled Save that can't be pressed looks inactive, not a faded orange (improve-studio-editor-usability design.md §12). */
+const inactiveWhenDisabled = 'disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100';
+
 interface EditorHeaderProps {
   isNew: boolean;
   published: boolean;
@@ -93,7 +96,7 @@ export function EditorHeader({
           <Button
             variant={published ? 'default' : 'outline'}
             size="lg"
-            className="min-w-18 px-3.5 font-semibold"
+            className={`min-w-18 px-3.5 font-semibold ${published ? inactiveWhenDisabled : ''}`}
             disabled={!canSave}
             onClick={onSave}
           >
@@ -124,7 +127,7 @@ export function EditorHeader({
               </button>
             </SheetContent>
           </Sheet>
-          <Button className="h-11 min-w-18 rounded-xl px-4 text-base font-semibold" disabled={!canSave} onClick={onSave}>
+          <Button className={`h-11 min-w-18 rounded-xl px-4 text-base font-semibold ${inactiveWhenDisabled}`} disabled={!canSave} onClick={onSave}>
             {saveLabel}
           </Button>
         </div>
