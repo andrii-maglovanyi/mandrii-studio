@@ -718,7 +718,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
             <FieldProblem problem={problems.body} id={bodyProblemId} />
             </Tabs.Panel>
             <Tabs.Panel value="preview">
-              {tab === 'preview' && <PreviewLoader title={title} body={body} tags={tags} publishedAt={published ? (savedPost.publishedAt ?? null) : null} />}
+              {tab === 'preview' && <PreviewLoader title={title} body={body} tags={tags} publishedAt={savedPost?.publishedAt ?? null} published={published} />}
             </Tabs.Panel>
           </Tabs.Root>
         </div>
