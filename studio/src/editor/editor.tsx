@@ -227,6 +227,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const bodyProblemId = useId();
   const [problems, setProblems] = useState<Problems>({});
   const [values, setValues] = useState(() => valuesOf(post));
+  // The name typed in the tag field and not yet added: Save adds it first (improve-studio-editor-usability design.md §3).
+  const [tagDraft, setTagDraft] = useState('');
   // What the API holds: the typed values are compared with it, so "Unsaved changes" means
   // a real difference, not a key pressed (design.md §1).
   const [saved, setSaved] = useState(() => valuesOf(post));
@@ -263,9 +265,11 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       mounted.current = false;
     };
   }, []);
-  const unsaved = isUnsaved(values, saved, savedPost?.status === 'published');
+  // A name typed in the tag field and not added is a change too: Save adds it (improve-studio-editor-usability design.md §3).
+  const tagTyped = tagDraft.trim() !== '';
+  const unsaved = isUnsaved(values, saved, savedPost?.status === 'published') || tagTyped;
   // A new post can be saved once anything is typed; nothing is stored before (design.md §2).
-  const hasContent = title !== '' || body !== '' || slug !== '' || tags.length > 0;
+  const hasContent = title !== '' || body !== '' || slug !== '' || tags.length > 0 || tagTyped;
   const canSave = !saving && (savedPost === null ? hasContent : unsaved);
   // While a new post is created the fields can't change: the editor of the new post replaces this one.
   const creating = saving && savedPost === null;
@@ -279,8 +283,6 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setValues((current) => ({ ...current, tags: next }));
     setProblems(({ tags: _cleared, ...rest }) => rest);
   }
-  // The name typed in the tag field and not yet added: Save adds it first (improve-studio-editor-usability design.md §3).
-  const [tagDraft, setTagDraft] = useState('');
   function changeTagDraft(next: string) {
     setTagDraft(next);
     setProblems(({ tags: _cleared, ...rest }) => rest);

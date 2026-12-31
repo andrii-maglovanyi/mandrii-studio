@@ -132,3 +132,24 @@ test('Cancel returns focus to the link even when its click didn’t focus it', a
   await expect(leaveDialog(page)).toBeHidden();
   await expect(postsLink(page)).toBeFocused();
 });
+
+// A name typed in the tag field and not added is an unsaved change (specs/studio-editor
+// "A typed tag is an unsaved change", improve-studio-editor-usability design.md §3).
+test('a typed tag alone reads Unsaved changes, and a studio link asks first', async ({ page }) => {
+  await open(page);
+  await page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' }).fill('Rust');
+
+  await expect(page.locator('main header').getByRole('status').filter({ visible: true })).toHaveText('Unsaved changes');
+  await postsLink(page).click();
+
+  await expect(leaveDialog(page)).toBeVisible();
+});
+
+test('spaces typed in the tag field are no unsaved change', async ({ page }) => {
+  await open(page);
+  await page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' }).fill('   ');
+
+  await postsLink(page).click();
+
+  await expect(page).toHaveURL(`${servers.actions}/`);
+});

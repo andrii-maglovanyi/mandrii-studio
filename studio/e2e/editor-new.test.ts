@@ -178,6 +178,7 @@ test('a tag typed before a new post is created is added once, and Enter during t
   const tagList = page.getByRole('complementary', { name: 'Post details' }).getByRole('list', { name: 'Tags' }).getByRole('listitem');
   await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
   await tagInput.fill('Rust');
+  const since = (await recordedRequests(request)).length;
   await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
@@ -189,7 +190,7 @@ test('a tag typed before a new post is created is added once, and Enter during t
 
   await request.post(`${fakeApi}/actions/__release`);
   await expect(page).toHaveURL(/\/posts\/00000000-0000-4000-8000-000000000101$/);
-  const tagWrites = (await recordedRequests(request)).filter((recorded) => recorded.method === 'PUT' && recorded.path === '/actions/studio/posts/00000000-0000-4000-8000-000000000101/tags');
+  const tagWrites = (await recordedRequests(request)).slice(since).filter((recorded) => recorded.method === 'PUT' && recorded.path === '/actions/studio/posts/00000000-0000-4000-8000-000000000101/tags');
   expect(tagWrites.map((recorded) => recorded.body)).toEqual([{ tags: ['Rust'] }]);
 });
 
@@ -244,4 +245,19 @@ test('the first save from the middle of a long body keeps the cursor and the scr
 
   await expect.poll(() => body.inputValue()).toContain('Xline 120');
   expect((await body.inputValue()).indexOf('Xline 120')).toBe(offset);
+});
+
+// A new post with only a typed tag can be saved (specs/studio-editor "Typed tag on a new post").
+test('a new post with only a typed tag can be saved, with the tag', async ({ page, request }) => {
+  await page.goto('/posts/new');
+  await editorHydrated(page);
+  await page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' }).fill('Rust');
+  const since = (await recordedRequests(request)).length;
+
+  await expect(button(page, 'Save')).toBeEnabled();
+  await button(page, 'Save').click();
+
+  await expect(page).toHaveURL(/\/posts\/00000000-0000-4000-8000-000000000101$/);
+  const tagWrites = (await recordedRequests(request)).slice(since).filter((recorded) => recorded.method === 'PUT' && recorded.path === '/actions/studio/posts/00000000-0000-4000-8000-000000000101/tags');
+  expect(tagWrites.map((recorded) => recorded.body)).toEqual([{ tags: ['Rust'] }]);
 });

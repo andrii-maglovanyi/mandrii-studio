@@ -173,6 +173,23 @@ test.describe('on a phone', () => {
     expect(remove!.width).toBeGreaterThanOrEqual(44);
     expect(remove!.height).toBeGreaterThanOrEqual(44);
   });
+
+  // specs/studio-editor "Typed invalid name on a phone".
+  test('a refused typed name opens the sheet at the tag field when Save is pressed', async ({ page, request }) => {
+    await open(page);
+    await page.locator('main header').getByRole('button', { name: 'Details' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Plans' });
+    await sheet.getByRole('textbox', { name: 'Add a tag' }).fill('Київ');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    const since = (await recordedRequests(request)).length;
+
+    await saveButton(page).click();
+
+    await expect(sheet.getByRole('textbox', { name: 'Add a tag' })).toBeFocused();
+    await expect(sheet.getByText('Use at least one letter a-z or digit.')).toBeVisible();
+    expect(await writesSince(request, since)).toEqual([]);
+  });
 });
 
 // Code review of add-studio-post-editor: removing a tag keeps keyboard focus in the field.
