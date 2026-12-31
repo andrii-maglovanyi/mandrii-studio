@@ -52,7 +52,7 @@ export function slugProblem(slug: string): string | null {
 export type TagAddition =
   | { ok: true; name: string; slug: string }
   | { ok: false; reason: 'duplicate' | 'empty' }
-  | { ok: false; message: string };
+  | { ok: false; message: string; full?: true };
 
 /** Checks a typed name against the API's tag rules and the tags already listed. */
 export function addTag(tags: readonly string[], raw: string): TagAddition {
@@ -63,6 +63,7 @@ export function addTag(tags: readonly string[], raw: string): TagAddition {
   const slug = slugify(name);
   if (slug === '') return { ok: false, message: 'Use at least one letter a-z or digit.' };
   if (tags.some((tag) => slugify(tag) === slug)) return { ok: false, reason: 'duplicate' };
-  if (tags.length >= maxTags) return { ok: false, message: `A post can have at most ${String(maxTags)} tags.` };
+  // `full`: retyping can't help, so the field clears (improve-studio-editor-usability design.md §3).
+  if (tags.length >= maxTags) return { ok: false, message: `A post can have at most ${String(maxTags)} tags.`, full: true };
   return { ok: true, name, slug };
 }

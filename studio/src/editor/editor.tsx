@@ -12,7 +12,8 @@ import { EditorHeader, LeaveDialog, PublicationDialog } from './editor-header.ts
 import { useNavigationGuard } from '../app/navigation-guard.tsx';
 import { PostDetails } from './post-details.tsx';
 import { PreviewLoader } from './preview-loader.tsx';
-import { bodyProblem, slugProblem, titleProblem, titleValue } from './rules.ts';
+import { titleValue } from './rules.ts';
+import { problemsOf, type Problems, type Values } from './prepare-save.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -32,14 +33,6 @@ interface EditorProps {
  * window and a content area of at least 52 rem (34 for the writing, 18 for the details);
  * otherwise one column with a Details sheet.
  */
-/** What the owner can change, as the fields hold it: an empty title is no title. */
-interface Values {
-  title: string;
-  body: string;
-  slug: string;
-  tags: string[];
-}
-
 function valuesOf(post: Post | null): Values {
   return { title: post?.title ?? '', body: post?.body ?? '', slug: post?.slug ?? '', tags: post?.tags.map((tag) => tag.name) ?? [] };
 }
@@ -72,8 +65,6 @@ function isUnsaved(values: Values, saved: Values, slugFrozen: boolean): boolean 
 const pendingToastKey = 'studio:pending-toast';
 
 
-/** Problems shown with their field, in the studio's words (design.md §4). */
-type Problems = Partial<Record<'title' | 'body' | 'slug' | 'tags', string>>;
 /** The fields in the order the owner meets them, for focusing the first with a problem. */
 const problemOrder = ['title', 'body', 'slug', 'tags'] as const;
 
@@ -112,12 +103,6 @@ function slugHintFor(following: boolean, isNew: boolean, slug: string, published
   if (!following) return undefined;
   if (!isNew) return 'Follows the title until you edit it.';
   return slug === '' ? 'A date slug is chosen when you first save.' : "Set when you first save. A number is added if it's taken.";
-}
-
-/** The fields' problems by the browser's rules (design.md §4); the slug only when it is sent. */
-function problemsOf(values: Values, checkSlug: boolean): Problems {
-  const found = { title: titleProblem(values.title), body: bodyProblem(values.body), slug: checkSlug ? slugProblem(values.slug) : null };
-  return Object.fromEntries(Object.entries(found).filter((entry): entry is [string, string] => entry[1] !== null));
 }
 
 /**
