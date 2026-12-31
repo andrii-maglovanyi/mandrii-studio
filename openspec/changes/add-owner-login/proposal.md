@@ -13,7 +13,7 @@ The API's `/studio/*` routes take any request, so the studio can only run on 127
 - **Signed out mid-task.** A studio page without a session goes to the sign-in page. A save, publish or delete that finds the session ended keeps what the owner typed, says so, and offers sign-in in a new tab. Each API request is accepted or refused whole; when one UI action makes several (save then tags, save then publish), the ones accepted before the session ended stay done and the screen says exactly what is still unsaved.
 - **Rate limit.** At most 5 sign-in emails to the owner per 15 minutes. Requests for other addresses send nothing and don't count. Using a link has no limit: its 256-bit token can't be guessed, and a limit would only let someone lock the owner out.
 - **API host check.** Outside production the API answers only `127.0.0.1`, `localhost` and `[::1]` in `Host` (421 otherwise), so a web page can't reach the now-public sign-in route by DNS rebinding (moved here from the backlog).
-- **Home Wi-Fi.** A new opt-in studio command serves the development server over HTTPS on the network at `https://MacBook-Pro.local:3002` with a certificate made by `mkcert` (a Homebrew tool, approved). The `Host` check also allows that one configured name. The default commands still listen on 127.0.0.1 only, and the API stays on 127.0.0.1.
+- **Home Wi-Fi.** A new opt-in studio command builds the studio and serves the production build over HTTPS on the network at `https://MacBook-Pro.local:3002`, through a small Node `https` server around Next, with a certificate made by `mkcert` (a Homebrew tool, approved). The development server is never exposed: its own endpoints run before the studio's checks. The `Host` check also allows that one configured name. The default commands still listen on 127.0.0.1 only, and the API stays on 127.0.0.1.
 - **Configuration.** New API variables `OWNER_EMAIL` and `STUDIO_URL` (the address sign-in links point to), required in production; sign-in email reuses `RESEND_API_KEY` and `CONTACT_EMAIL_FROM`. New studio variable `STUDIO_HOST`.
 - **Docs.** ADR-004's consequences, `studio/PRODUCT.md`, the READMEs (Wi-Fi setup, trusting the mkcert certificate on an iPhone), `.env.example` and `docs/backlog.md`.
 
@@ -36,15 +36,15 @@ Out of scope:
 
 ### Modified Capabilities
 
-- `api-contract`: "The contract declares no authentication yet" becomes the bearer scheme on owner routes; operation tags gain `auth`; studio operations no longer say "currently unauthenticated".
+- `api-contract`: "The contract declares no authentication yet" becomes the bearer scheme on owner routes; operation tags gain `auth`; studio operations no longer say "currently unauthenticated"; the exact route list gains the three auth routes; `expiresAt` is a documented timestamp.
 - `api-lifecycle`: configuration gains `OWNER_EMAIL` and `STUDIO_URL`, checked and never quoted, required in production; outside production the API answers only local host names.
 - `api-logging`: sign-in tokens, session tokens and the owner's address never reach the logs.
-- `studio-editor`: "Save problems are shown in the studio's words" and "A failed save before a publication says so" give an ended session the signed-out toast instead of the generic failure toasts.
+- `studio-editor`: "Save problems are shown in the studio's words", "A failed save before a publication says so" and "Publish and unpublish from the editor" give an ended session the signed-out toast instead of the generic failure toasts.
 - `studio-site`: "Row actions after the session ended" is added; "The studio listens only on this machine" gains the Wi-Fi command; "Only local host names are served" gains the configured host; "Theme menu" is replaced by the Account menu (theme choices and Sign out), and "Studio navigation", the theme cookie, the first response and "New post button" name the Account button instead of the Theme button.
 
 ## Impact
 
 - API: new `api/src/auth/` (routes, session hook, Postgres store, email), migration `0006` (sessions and sign-in links), `app.ts`, `server-app.ts`, `config.ts`, `openapi/` (security scheme, `auth` tag), `api/openapi.yaml`, regenerated `@mandrii/api-client`. Existing studio route tests get an explicit test authenticator (design.md §3).
-- Studio: `studio/src/proxy.ts`, `studio/src/api/posts.ts` (token from the cookie), `actions.ts`, new `studio/src/app/sign-in/`, the rail and theme menu, `studio/package.json` (Wi-Fi script), `next.config.ts`; `e2e/fake-api.ts` checks the bearer token and serves the auth routes; Playwright gives each test a session cookie.
+- Studio: `studio/src/proxy.ts`, `studio/src/api/posts.ts` (token from the cookie), `actions.ts`, new `studio/src/app/sign-in/`, the rail and theme menu, `studio/package.json` and `studio/scripts/serve-wifi.mjs` (Wi-Fi command); `e2e/fake-api.ts` checks the bearer token and serves the auth routes; Playwright gives each test a session cookie.
 - Dependencies: none new in npm. `mkcert` is installed with Homebrew on the owner's Mac, not used by the repo or CI.
 - Owner setup: a Resend key and verified sender in `.env` (sign-in doesn't work without them), `mkcert -install`, and the mkcert root certificate trusted on the phone.

@@ -2,6 +2,40 @@
 
 ## MODIFIED Requirements
 
+### Requirement: The contract file describes every route
+The repository SHALL hold `api/openapi.yaml`, an OpenAPI 3.1 document listing every route the API serves, each once, by method and path, with path parameters written as `{name}`. Routes Fastify adds on its own (HEAD for each GET) SHALL NOT be listed. The document SHALL list no route the API doesn't serve.
+
+#### Scenario: Public and owner routes
+- **WHEN** a client reads `api/openapi.yaml`
+- **THEN** it lists `GET /posts/{slug}`, `PATCH /studio/posts/{id}`, `POST /contact` and `GET /health`, each once
+
+#### Scenario: Exactly the served operations
+- **WHEN** a client lists the method and path of every operation in `api/openapi.yaml`
+- **THEN** the list is exactly `GET /health`, `GET /posts`, `GET /posts/{slug}`, `GET /tags`, `GET /tags/{slug}/posts`, `GET /studio/posts`, `GET /studio/posts/counts`, `POST /studio/posts`, `GET /studio/posts/{id}`, `PATCH /studio/posts/{id}`, `DELETE /studio/posts/{id}`, `PUT /studio/posts/{id}/publication`, `DELETE /studio/posts/{id}/publication`, `PUT /studio/posts/{id}/tags`, `POST /contact`, `POST /auth/sign-in-links`, `POST /auth/sessions` and `DELETE /auth/session`
+
+#### Scenario: No HEAD routes
+- **WHEN** a client reads `api/openapi.yaml`
+- **THEN** no operation uses the method HEAD
+
+#### Scenario: Route without a document entry
+- **WHEN** a route is added to the API and `api/openapi.yaml` isn't regenerated
+- **THEN** `npm test` fails
+
+### Requirement: Timestamps are documented as date-time
+Every timestamp field (`publishedAt`, `createdAt`, `updatedAt`, `expiresAt`) SHALL be documented as a string with `format: date-time`; `publishedAt` on the owner's post also allows null. The values the API sends SHALL not change.
+
+#### Scenario: Documented format
+- **WHEN** a client reads the `Post` component
+- **THEN** `createdAt` is a `date-time` string and `publishedAt` is a `date-time` string or null
+
+#### Scenario: Unchanged values
+- **WHEN** a client reads a post after the contract is added
+- **THEN** its timestamps keep the form `2026-12-27T08:09:00.000Z`
+
+#### Scenario: Session expiry
+- **WHEN** a client reads the 201 response of `POST /auth/sessions`
+- **THEN** its `expiresAt` is a `date-time` string
+
 ### Requirement: Each operation is identified and described
 Every operation SHALL have an `operationId` unique in the document, exactly one tag out of `public`, `studio`, `auth`, `contact` and `health`, a `summary`, and a `description` on every response that is not the generator's default text. Every `studio` operation's description SHALL say it is intended for owner use and needs the owner's session. `npm test` SHALL fail when any of these is missing.
 

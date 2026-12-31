@@ -6,7 +6,7 @@
 <title>Owner login (mockup)</title>
 <!--
   add-owner-login mockups. Open with ?view=<name>&scheme=light|dark
-  Views: form, sending, sent, failed, link, signing-in, link-expired, ended, account-rail, account-phone, toast.
+  Views: form, sending, sent, signed-out, failed, link, signing-in, link-expired, ended, account-rail, account-phone, toast.
   Styles: the studio's tokens from add-studio-post-editor's mockups (base.css).
   Static pictures: nothing here is wired up.
 -->
@@ -28,6 +28,7 @@
 .alert { display:flex; gap:.5rem; font-size:.875rem; color:var(--fg); background:var(--muted); border-radius:.625rem; padding:.625rem .75rem; }
 .alert::before { content:''; flex:none; width:.5rem; height:.5rem; margin-top:.4rem; border-radius:999px; background:var(--destructive); }
 .alert.warn::before { background:var(--draft-dot); }
+.alert.neutral::before { background:var(--muted-fg); }
 .btn.busy { opacity:.6; }
 .foot { font-size:.8125rem; color:var(--muted-fg); }
 .icon-mail { width:2.75rem; height:2.75rem; border-radius:.75rem; display:grid; place-items:center; background:var(--muted); color:var(--fg); }
@@ -49,6 +50,7 @@
 .toast { position:fixed; right:1.5rem; bottom:1.5rem; width:23rem; background:var(--popover); border:1px solid var(--border); border-radius:.75rem; padding:.875rem 1rem; box-shadow:0 .75rem 2rem rgb(0 0 0 / .14); font-size:.875rem; font-weight:500; z-index:8; display:flex; gap:.625rem; align-items:flex-start; }
 .toast::before { content:''; flex:none; width:.5rem; height:.5rem; margin-top:.4rem; border-radius:999px; background:var(--destructive); }
 .toast a { margin-left:auto; color:var(--primary); font-weight:600; white-space:nowrap; display:inline-flex; gap:.25rem; align-items:center; text-decoration:none; }
+.toast .dismiss { border:0; background:none; color:var(--muted-fg); display:grid; place-items:center; width:1.75rem; height:1.75rem; margin:-.25rem -.375rem 0 0; border-radius:.375rem; }
 .toast a svg { width:.875rem; height:.875rem; }
 .caption { position:fixed; left:50%; top:.5rem; transform:translateX(-50%); font-size:.75rem; color:var(--muted-fg); background:var(--muted); padding:.125rem .5rem; border-radius:.375rem; z-index:9; white-space:nowrap; }
 </style>
@@ -72,6 +74,7 @@ const i = {
   posts: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   ext: '<svg viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
 };
 
@@ -88,6 +91,7 @@ const form = (extra = '', value = '<span style="color:var(--muted-fg)">you@examp
 const views = {
   form: () => form('', undefined, 'focus'),
   sending: () => form('', 'owner@example.com', '', 'Sending…', 'busy'),
+  'signed-out': () => form('<div class="alert neutral">Signed out.</div>'),
   ended: () => form('<div class="alert warn">Your session has ended. Sign in again.</div>'),
   failed: () => form('<div class="alert" role="status">Too many sign-in emails. Try again in 9 minutes.</div>', 'owner@example.com'),
   sent: () => `
@@ -153,7 +157,7 @@ const views = {
           <div class="details"><div><h2>Slug</h2><div class="field">plans</div></div></div></div>
       </div>
     </div>
-    <div class="toast" role="status">You're signed out. Sign in, then try again.<a href="#" aria-label="Sign in (opens in a new tab)">Sign in ${i.ext}</a></div>`,
+    <div class="toast" role="status">You're signed out. Sign in, then try again.<a href="#" aria-label="Sign in (opens in a new tab)">Sign in ${i.ext}</a><button class="dismiss" aria-label="Dismiss">${i.x}</button></div>`,
 };
 document.getElementById('root').innerHTML = (views[view] ?? views.form)();
 </script>

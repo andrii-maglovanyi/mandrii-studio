@@ -2,6 +2,33 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Publish and unpublish from the editor
+A saved draft SHALL offer Publish and a published post Unpublish, with the same dialogs as the list (Cancel focused, nothing sent until confirmed). With unsaved changes the confirm button SHALL read "Save and publish" or "Save and unpublish" and save first, and SHALL NOT publish or unpublish when the save fails. A new post SHALL be saved by Publish first. The dialog SHALL keep its wording while it closes.
+
+#### Scenario: Publish a draft
+- **WHEN** the owner opens "Plans", chooses Publish and confirms
+- **THEN** the API receives a publication request, the status reads "Published", and a toast reads `Published "Plans".`
+
+#### Scenario: Publish with unsaved changes
+- **WHEN** the owner changes the body of "Plans" and chooses Publish
+- **THEN** the dialog's confirm button reads "Save and publish", and confirming sends the change request before the publication request
+
+#### Scenario: Save fails before publishing
+- **WHEN** the owner confirms "Save and publish" and the change request fails with anything but 401
+- **THEN** no publication request is sent, the status still reads "Draft", and a toast reads "Not published: couldn't save the post. Try again."
+
+#### Scenario: Unpublish
+- **WHEN** the owner opens "Hello", chooses Unpublish and presses Cancel
+- **THEN** the dialog closes with focus back on the Unpublish button, and the API has received no publication request
+
+#### Scenario: Wording while the dialog closes
+- **WHEN** the owner chooses Unpublish on "Hello" and presses Cancel
+- **THEN** from the press until the dialog is gone, its title and buttons read "Unpublish", never "Publish"
+
+#### Scenario: Session ended at the publication request
+- **WHEN** the owner confirms "Save and publish", the change request succeeds and the publication request answers 401
+- **THEN** the changes count as saved, the status still reads "Draft", and the only toast is the signed-out toast of studio-sign-in
+
 ### Requirement: Save problems are shown in the studio's words
 Before sending, the studio SHALL check the API's field rules and show each problem under its field, and SHALL NOT send. A rejected save SHALL keep every value. A taken slug SHALL read "Another post uses this slug.", a post deleted meanwhile "This post no longer exists.", an ended session the signed-out toast of studio-sign-in, and any other failure a toast "Couldn't save the post. Try again." No message SHALL contain text from the API.
 

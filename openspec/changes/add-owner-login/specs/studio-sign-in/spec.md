@@ -48,7 +48,7 @@ After sign-in the studio SHALL set the cookie `__Host-session` to the session to
 - **THEN** the browser sends no cookie, the studio redirects to `/sign-in`, and the API receives no request
 
 ### Requirement: Sign-in page
-`/sign-in` SHALL show the heading "Sign in", an email field and the button "Email me a sign-in link". After the API accepts the request, the page SHALL say "Check your email", name the address, say the link works for 15 minutes, move focus to that heading, and offer "Use a different address", which shows the form again with focus in the field. The browser SHALL check the address's format before sending.
+`/sign-in` SHALL show the heading "Sign in", an email field and the button "Email me a sign-in link". After the API accepts the request, the page SHALL say "Check your email", name the address, say the link works for 15 minutes, move focus to that heading, and offer the button "Use a different address", which shows the form again with focus in the field. The browser SHALL check the address's format before sending.
 
 #### Scenario: Link requested
 - **WHEN** the owner enters `owner@example.com` and presses the button
@@ -74,18 +74,18 @@ While a link is being requested, the button SHALL read "Sending…" and be disab
 - **THEN** the API receives one request, and the page never shows the expired-link message
 
 ### Requirement: Sign-in page failures
-When requesting a link fails, the sign-in page SHALL keep the address and say why in a polite live region: a 429 says "Too many sign-in emails. Try again in N minutes." with N from `Retry-After` rounded up; a 503, a network failure or a timeout says "Couldn't send the sign-in email. Try again later."
+When requesting a link fails, the sign-in page SHALL keep the address, return focus to the field, and say why in a polite live region: a 429 says "Too many sign-in emails. Try again in N minutes." with N from `Retry-After` rounded up; a 503, a network failure or a timeout says "Couldn't send the sign-in email. Try again later."
 
 #### Scenario: Rate limited
 - **WHEN** the API answers 429 with `Retry-After: 540`
-- **THEN** the page says "Too many sign-in emails. Try again in 9 minutes." and the field still holds the address
+- **THEN** the page says "Too many sign-in emails. Try again in 9 minutes.", the field still holds the address, and focus is in it
 
 #### Scenario: API down
 - **WHEN** the API can't be reached
 - **THEN** the page says "Couldn't send the sign-in email. Try again later."
 
 ### Requirement: The link page asks before signing in
-`/sign-in/link` SHALL read the token from the address's fragment, keep it for the tab (session storage), remove the fragment from the address bar, and show the button "Sign in". Only pressing it SHALL send the token to the API. On success the studio SHALL set the session cookie, forget the kept token and open `/`. A missing, invalid, used or expired token SHALL show "This sign-in link has expired or was already used." with a link to `/sign-in`, and forget the kept token.
+`/sign-in/link` SHALL read the token from the address's fragment, keep it for the tab (session storage), remove the fragment from the address bar, and show the button "Sign in". Only pressing it SHALL send the token to the API. On success the studio SHALL set the session cookie, forget the kept token and open `/`.
 
 #### Scenario: Opened, not pressed
 - **WHEN** a browser opens the link and does nothing else
@@ -99,12 +99,19 @@ When requesting a link fails, the sign-in page SHALL keep the address and say wh
 - **WHEN** the owner opens a fresh link and presses "Sign in"
 - **THEN** the studio sets the session cookie, shows the post list, and the tab no longer holds the token
 
+### Requirement: A bad link says so
+A missing, invalid, used or expired token on the link page SHALL show the heading "Link expired" with "This sign-in link has expired or was already used." and a link to `/sign-in`, move focus to that heading, and forget the kept token.
+
 #### Scenario: Used link
 - **WHEN** the owner presses "Sign in" on a link already used
-- **THEN** the page says the link has expired or was already used and links to `/sign-in`, no cookie is set, and a reload shows the same message
+- **THEN** the page says the link has expired or was already used, focus is on its heading, it links to `/sign-in`, no cookie is set, and a reload shows the same message
+
+#### Scenario: No token
+- **WHEN** a browser opens `/sign-in/link` with no fragment and nothing kept
+- **THEN** the "Link expired" heading shows at once, and the API receives no request
 
 ### Requirement: Sign out
-The Account menu SHALL offer "Sign out". Choosing it SHALL end the session in the API, delete the cookie and show `/sign-in` with "Signed out.". If the API can't end the session, the studio SHALL still delete the cookie and sign out. With unsaved changes in the editor, Sign out SHALL first ask as leaving does, and SHALL sign out only when the owner confirms leaving.
+The Account menu SHALL offer "Sign out". Choosing it SHALL end the session in the API, delete the cookie and show `/sign-in` with "Signed out.". If the API can't end the session within 2 seconds, the studio SHALL still delete the cookie and sign out. In the editor (a laptop width; the phone editor has no Account menu), Sign out chosen during a save SHALL wait for it, and with unsaved changes SHALL first ask as leaving does and sign out only when the owner confirms.
 
 #### Scenario: Sign out
 - **WHEN** the owner chooses Sign out on `/`
@@ -115,12 +122,16 @@ The Account menu SHALL offer "Sign out". Choosing it SHALL end the session in th
 - **THEN** the cookie is gone and the page shows `/sign-in`
 
 #### Scenario: Unsaved changes, Cancel
-- **WHEN** the owner has unsaved changes in the editor, chooses Sign out and presses Cancel
+- **WHEN** the owner has unsaved changes in the editor at 1280 CSS pixels wide, chooses Sign out and presses Cancel
 - **THEN** the API receives no sign-out, the cookie stays, and the text is in place
 
 #### Scenario: Unsaved changes, Leave
-- **WHEN** the owner has unsaved changes in the editor, chooses Sign out and confirms leaving
+- **WHEN** the owner has unsaved changes in the editor at 1280 CSS pixels wide, chooses Sign out and confirms leaving
 - **THEN** the API receives `DELETE /auth/session`, the cookie is gone and the page shows "Signed out."
+
+#### Scenario: During a save
+- **WHEN** the owner chooses Sign out while a save is running, and the save succeeds with nothing left unsaved
+- **THEN** the sign-out request is sent only after the save's answer, and no dialog opens
 
 ### Requirement: An action after the session ended keeps the work
 When the studio finds the session ended during a save, publish, unpublish, delete or tag change, it SHALL keep every change the API had already accepted, undo only an optimistic change the API didn't accept, keep the editor's still-unsaved values and their unsaved state, and show the toast "You're signed out. Sign in, then try again." It SHALL stay until dismissed, and its link, named "Sign in (opens in a new tab)", SHALL open `/sign-in` in a new tab.
@@ -143,7 +154,7 @@ When the studio finds the session ended during a save, publish, unpublish, delet
 
 #### Scenario: New post created, tags refused
 - **WHEN** the owner saves a new post with a tag, the create succeeds and the tags request gets 401
-- **THEN** the editor shows the created post with its address, the tag still counts as unsaved, and the toast shows
+- **THEN** the editor stays on screen without a page load, the address becomes the created post's, the tag still counts as unsaved, and the toast shows
 
 #### Scenario: Saved, then publication refused
 - **WHEN** the owner confirms "Save and publish", the save succeeds and the publication request gets 401

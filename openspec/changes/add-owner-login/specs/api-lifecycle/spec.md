@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Sign-in settings are configured and checked
-The API SHALL read `OWNER_EMAIL` and `STUDIO_URL` with the other variables before startup. In production both SHALL be required. Outside production they SHALL be set together or not at all, and when set they SHALL need the email variables too. `OWNER_EMAIL` SHALL follow the contact form's email rule. No message SHALL quote `OWNER_EMAIL`'s value.
+The API SHALL read `OWNER_EMAIL` and `STUDIO_URL` with the other variables before startup. In production both SHALL be required. Outside production they SHALL be set together or not at all, and when set they SHALL need `RESEND_API_KEY`, `CONTACT_EMAIL_FROM` and `CONTACT_EMAIL_TO` too (the contact email group, which is all or nothing). `OWNER_EMAIL` SHALL follow the contact form's email rule. No message SHALL quote `OWNER_EMAIL`'s value.
 
 #### Scenario: Production without them
 - **WHEN** the API starts with `NODE_ENV=production` and no `OWNER_EMAIL` or `STUDIO_URL`
@@ -18,8 +18,8 @@ The API SHALL read `OWNER_EMAIL` and `STUDIO_URL` with the other variables befor
 - **THEN** it exits with code 1 naming `RESEND_API_KEY`
 
 #### Scenario: Not an address
-- **WHEN** `OWNER_EMAIL` is `owner`
-- **THEN** the API exits with code 1 naming `OWNER_EMAIL`, and the output doesn't contain `owner`
+- **WHEN** `OWNER_EMAIL` is `not-an-address-7f3`
+- **THEN** the API exits with code 1 naming `OWNER_EMAIL`, and the output doesn't contain `not-an-address-7f3`
 
 #### Scenario: Development without them
 - **WHEN** the API starts in development with neither set
@@ -41,7 +41,7 @@ The API SHALL read `OWNER_EMAIL` and `STUDIO_URL` with the other variables befor
 - **THEN** the emailed link still begins with `STUDIO_URL`
 
 ### Requirement: Outside production the API answers only local host names
-Outside production the API SHALL answer a request only when its `Host` names `127.0.0.1`, `localhost` or `[::1]` (any port, ignoring case). Any other `Host` SHALL get 421 with a problem+json body before any route runs, so a web page in the owner's browser can't reach the API by pointing its own domain at 127.0.0.1 (DNS rebinding). Production's host names are set by the deploy change.
+Outside production the API SHALL answer a request only when its `Host` header (never a forwarded host) names `127.0.0.1`, `localhost` or `[::1]` (any port, ignoring case). Any other `Host` SHALL get 421 with a problem+json body before any route runs, so a web page in the owner's browser can't reach the API by pointing its own domain at 127.0.0.1 (DNS rebinding). Production's host names are set by the deploy change.
 
 #### Scenario: Local name
 - **WHEN** the API runs in development and a client sends `GET /health` with `Host: 127.0.0.1:3000`

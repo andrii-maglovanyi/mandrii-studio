@@ -22,11 +22,15 @@ How the owner proves who they are to the API: one-time sign-in links sent by ema
 - **THEN** the API answers 400 with a problem whose `errors` name `email`, and no email is sent
 
 ### Requirement: A new link replaces earlier ones
-Making a sign-in link SHALL end every earlier link that hasn't been used, so at most one link works at a time.
+Making a sign-in link SHALL end every earlier link that hasn't been used, so at most one link works at a time, also when two are made at the same moment.
 
 #### Scenario: Two requests
 - **WHEN** the owner requests a link, then another, and uses the first
 - **THEN** the API answers 400 for the first link, and the second still works
+
+#### Scenario: Two requests at once
+- **WHEN** two links for the owner are made at the same moment
+- **THEN** exactly one of them can be used
 
 ### Requirement: The sign-in email
 The sign-in email SHALL be plain text, sent through Resend from `CONTACT_EMAIL_FROM` to `OWNER_EMAIL`, with the subject "Sign in to Mandrii Studio". It SHALL hold the link on a line of its own, say that it works once and for 15 minutes, and say that it can be ignored if the owner didn't ask for it.
@@ -145,11 +149,15 @@ The API SHALL store a sign-in link or session token only as its SHA-256 hash, ne
 - **THEN** it is 43 base64url characters, and a thousand tokens made in a row are all different
 
 ### Requirement: Ended links and sessions are deleted
-When a sign-in link or a session is made, the API SHALL delete links that have expired or been used and sessions that have ended, and SHALL keep links and sessions still valid.
+Making a sign-in link SHALL delete links that have expired or been used. Making a session SHALL delete sessions that have ended. Links and sessions still valid SHALL be kept.
 
-#### Scenario: Cleared on the next sign-in
-- **WHEN** a link expired yesterday and a session ended last week, and the owner requests a new link
-- **THEN** neither the old link nor the old session is in the database afterwards
+#### Scenario: Old links cleared on the next request
+- **WHEN** a link expired yesterday and the owner requests a new link
+- **THEN** the old link is no longer in the database
+
+#### Scenario: Old sessions cleared on the next sign-in
+- **WHEN** a session ended last week and the owner signs in with a new link
+- **THEN** the old session is no longer in the database
 
 #### Scenario: Live rows kept
 - **WHEN** the owner has a session on the phone and signs in on the laptop

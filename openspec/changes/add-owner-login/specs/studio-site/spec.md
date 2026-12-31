@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The studio listens only on this machine
-The studio's development and production commands SHALL listen on `127.0.0.1` only, on port 3002 unless `PORT` names another. The separate Wi-Fi command SHALL listen on every address of the machine over HTTPS only, with the certificate and key from the repo's ignored `certs/` folder, and SHALL refuse to start without them.
+The studio's development and production commands SHALL listen on `127.0.0.1` only, on port 3002 unless `PORT` names another. The separate Wi-Fi command SHALL serve the production build, never the development server, on every address of the machine over HTTPS only, with the certificate and key from the repo's ignored `certs/` folder, and SHALL refuse to start without them.
 
 #### Scenario: Started from the repo
 - **WHEN** the owner runs the studio's development or production command without `PORT`
@@ -15,7 +15,7 @@ The studio's development and production commands SHALL listen on `127.0.0.1` onl
 
 #### Scenario: Wi-Fi command
 - **WHEN** the owner runs the Wi-Fi command with the certificate files in place and `STUDIO_HOST=MacBook-Pro.local`
-- **THEN** a phone on the same network opens `https://MacBook-Pro.local:3002` and gets the sign-in page, and plain `http://` on that port gets no page
+- **THEN** a phone on the same network opens `https://MacBook-Pro.local:3002` and gets the sign-in page, plain `http://` on that port gets no page, and development endpoints such as `/__nextjs_launch-editor` don't exist
 
 #### Scenario: No certificate
 - **WHEN** the owner runs the Wi-Fi command without the certificate files
@@ -29,7 +29,7 @@ The studio SHALL answer a request only when its `Host` names `127.0.0.1`, `local
 - **THEN** the studio answers as usual
 
 #### Scenario: Configured host name
-- **WHEN** `STUDIO_HOST` is `MacBook-Pro.local` and a client sends `GET /sign-in` with `Host: macbook-pro.local:3002`
+- **WHEN** `STUDIO_HOST` is `MacBook-Pro.local` and a client sends `GET /sign-in` with `Host: macbook-pro.local:3002`, `Host: MacBook-Pro.local:3002` or `Host: LOCALHOST:3002`
 - **THEN** the studio answers as usual
 
 #### Scenario: Other host name
@@ -121,7 +121,7 @@ The list SHALL offer a "New post" link to `/posts/new`. From 1024 CSS pixels it 
 ## ADDED Requirements
 
 ### Requirement: Account menu
-Every studio page except the sign-in pages SHALL offer an Account menu: a button with a person icon named "Account", opening a menu with a "Theme" group of System, Light and Dark, the current one checked, then a separator and "Sign out". Picking a theme SHALL apply it at once, with no reload and no request to the server. Closing the menu without picking SHALL change nothing.
+The Account menu's button SHALL have a person icon and be named "Account", and SHALL open a menu with a "Theme" group of System, Light and Dark, the current one checked, then a separator and "Sign out". Picking a theme SHALL apply it at once, with no reload and no request to the server. Closing the menu without picking SHALL change nothing.
 
 #### Scenario: Default choice
 - **WHEN** the owner, with no theme chosen before, opens the Account menu on `/` at 1280 CSS pixels wide
@@ -139,9 +139,22 @@ Every studio page except the sign-in pages SHALL offer an Account menu: a button
 - **WHEN** the owner opens the Account menu at 375 CSS pixels wide
 - **THEN** each item is at least 44 CSS pixels tall, and the Account button is at least 44 by 44 CSS pixels
 
+
+
 ### Requirement: Row actions after the session ended
 When a row action gets 401, the list SHALL undo its optimistic change and show the signed-out toast of studio-sign-in in place of the failure toast that names the post and the action.
 
 #### Scenario: Session ended
 - **WHEN** publishing "Plans" from the list gets 401
 - **THEN** "Plans" comes back, and the toast reads "You're signed out. Sign in, then try again.", not `Couldn't publish "Plans". Try again.`
+
+### Requirement: Where the Account menu is
+From 1024 CSS pixels every studio page except the sign-in pages SHALL show the Account button at the rail's foot. Narrower, every page with a page heading (the list, 404 and error pages) SHALL show it beside the heading; the phone editor SHALL have none, and the owner reaches it through Posts.
+
+#### Scenario: Laptop editor
+- **WHEN** `/posts/{id}` is shown 1280 CSS pixels wide
+- **THEN** the Account button is at the rail's foot
+
+#### Scenario: Phone editor
+- **WHEN** `/posts/{id}` is shown 375 CSS pixels wide
+- **THEN** the editor's header has no Account button

@@ -10,6 +10,7 @@ const shots = [
   ['signing-in-phone-light', 'view=signing-in&scheme=light', 375, 640],
   ['sent-phone-light', 'view=sent&scheme=light', 375, 640],
   ['failed-phone-light', 'view=failed&scheme=light', 375, 640],
+  ['signed-out-phone-light', 'view=signed-out&scheme=light', 375, 640],
   ['ended-phone-light', 'view=ended&scheme=light', 375, 640],
   ['link-phone-light', 'view=link&scheme=light', 375, 640],
   ['link-expired-phone-dark', 'view=link-expired&scheme=dark', 375, 640],
