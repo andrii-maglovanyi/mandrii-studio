@@ -271,6 +271,10 @@ const controls: Record<string, (url: URL) => void | Promise<void>> = {
     const route = url.searchParams.get('route') ?? 'post';
     failures.set(`${route}:${url.searchParams.get('id') ?? ''}`, url.searchParams.get('mode') ?? '500');
   },
+  // A post deleted elsewhere, at once, even while the studio's own actions are held.
+  '/__delete': (url) => {
+    store = store.filter((post) => post.id !== url.searchParams.get('id'));
+  },
   '/__add-zebra': () => {
     if (!store.some((post) => post.id === posts.zebra.id)) store.push({ ...posts.zebra, body: '' });
   },

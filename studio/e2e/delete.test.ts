@@ -10,6 +10,10 @@ test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
 
 function row(page: Page, title: string) {
   return page.locator('main tbody tr').filter({ hasText: title });
@@ -44,7 +48,7 @@ test('an untitled post’s dialog names it by its date', async ({ page }) => {
 });
 
 test('confirming removes the row at once, deletes it, reads the list again and says so', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   const before = (await recordedRequests(request)).length;
 
@@ -53,6 +57,7 @@ test('confirming removes the row at once, deletes it, reads the list again and s
 
   await expect(row(page, 'Hello')).toHaveCount(0);
   expect(await actionRequestsSince(request, before)).not.toContain('GET /studio/posts');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(successToast(page, 'Deleted "Hello".')).toBeVisible();
   expect(await actionRequestsSince(request, before)).toEqual([
     `DELETE /studio/posts/${posts.hello.id}`,
@@ -156,7 +161,7 @@ test('after another row’s menu was opened and closed, a delete still moves foc
 
 test('cancelling the dialog of a row that has gone meanwhile focuses the heading', async ({ page, request }) => {
   // Hello's unpublish is held, so its refresh arrives while Plans' dialog is open.
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   await menuButton(page, 'Hello').click();
   await page.getByRole('menuitem', { name: 'Unpublish' }).click();
@@ -164,8 +169,8 @@ test('cancelling the dialog of a row that has gone meanwhile focuses the heading
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   const dialog = await askToDelete(page, 'Plans');
   // Plans is deleted elsewhere, at once, before Hello's answer comes back.
-  await request.post(`${fakeApi}/actions/__delay?ms=0`);
-  expect((await request.delete(`${fakeApi}/actions/studio/posts/${posts.plans.id}`)).status()).toBe(204);
+  await request.post(`${fakeApi}/actions/__delete?id=${posts.plans.id}`);
+  await request.post(`${fakeApi}/actions/__release`);
 
   await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0);
   await expect(row(page, 'Plans')).toHaveCount(0);
