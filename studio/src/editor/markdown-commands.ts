@@ -69,13 +69,21 @@ function prefixLines(prefix: (index: number) => string): Command {
   };
 }
 
-/** The line of the cursor (or of the selection's start) starts with `prefix`. */
-function prefixLine(prefix: string): Command {
-  return (text, { start, end }) => {
-    const from = lineStart(text, start);
-    return { from, to: from, insert: prefix, selection: { start: start + prefix.length, end: end + prefix.length } };
-  };
-}
+/** An ATX heading marker at a line's start: one to six # and a space or tab (CommonMark). */
+const headingMarker = /^#{1,6}[ \t]+/;
+
+/**
+ * The cursor's line becomes a "# " heading: a heading marker already there is replaced, so
+ * Heading on "## Title" gives "# Title", never "# ## Title" (improve-studio-editor-usability
+ * design.md §11). Offsets inside the old marker move to the end of the new one.
+ */
+const heading: Command = (text, { start, end }) => {
+  const from = lineStart(text, start);
+  const old = headingMarker.exec(text.slice(from))?.[0] ?? '';
+  const marker = '# ';
+  const moved = (offset: number) => (offset < from + old.length ? from + marker.length : offset - old.length + marker.length);
+  return { from, to: from + old.length, insert: marker, selection: { start: moved(start), end: moved(end) } };
+};
 
 /** Inline code: a backtick run longer than any inside, with a space against a backtick at an edge. */
 const inlineCode: Command = (text, { start, end }) => {
@@ -122,7 +130,7 @@ const link: Command = (text, { start, end }) => {
  * title, so "#" is the h2 right under it (design.md §5).
  */
 export const markdownCommands = {
-  heading: prefixLine('# '),
+  heading,
   bold: wrap('**', '**', 'bold text'),
   // `*`, not `_`: CommonMark ignores `_` inside a word, as in un_believ_able.
   italic: wrap('*', '*', 'italic text'),

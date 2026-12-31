@@ -36,6 +36,33 @@ describe('Link', () => {
 });
 
 describe('Heading', () => {
+  // A line that is a heading already gets "# " as its marker, never a second one
+  // (specs/studio-editor "Heading on a heading", improve-studio-editor-usability design.md §11).
+  it('makes an existing heading marker "# " instead of adding one', () => {
+    expect(run('heading', '## Wri|ting')).toBe('# Wri|ting');
+    expect(run('heading', 'Intro\n## Wri|ting\nMore')).toBe('Intro\n# Wri|ting\nMore');
+    expect(run('heading', '###### a|')).toBe('# a|');
+    expect(run('heading', '##\ta|')).toBe('# a|');
+  });
+
+  it('leaves a "# " heading as it is', () => {
+    expect(run('heading', '# Wri|ting')).toBe('# Wri|ting');
+    expect(run('heading', '# [Writing]')).toBe('# [Writing]');
+  });
+
+  it('keeps the selection on the text when the marker shrinks', () => {
+    expect(run('heading', '### [Writing] plans')).toBe('# [Writing] plans');
+  });
+
+  it('moves a cursor inside the old marker to the end of the new one', () => {
+    expect(run('heading', '#|# a')).toBe('# |a');
+  });
+
+  it('treats a # with no space after it as text', () => {
+    expect(run('heading', '#hash|tag')).toBe('# #hash|tag');
+    expect(run('heading', '####### a|')).toBe('# ####### a|');
+  });
+
   it('starts the cursor’s line with "# ", the level under the page title', () => {
     expect(run('heading', 'Intro\nWri|ting\nMore')).toBe('Intro\n# Wri|ting\nMore');
   });
