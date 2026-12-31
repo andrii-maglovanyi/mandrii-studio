@@ -77,10 +77,14 @@ export function PostDetails({ post, now, slug, onSlugChange, onSlugBlur, slugPro
           readOnly={slugReadOnly}
           spellCheck={false}
           autoCapitalize="none"
-          {...problemProps(slugProblem, `${slugId}-problem`)}
+          {...problemProps(slugProblem, `${slugId}-problem`, slugHint === undefined ? undefined : `${slugId}-hint`)}
         />
         <FieldProblem problem={slugProblem} id={`${slugId}-problem`} />
-        {slugHint !== undefined && <p className="mt-1.5 text-meta text-muted-foreground">{slugHint}</p>}
+        {slugHint !== undefined && (
+          <p id={`${slugId}-hint`} className="mt-1.5 text-meta text-pretty text-muted-foreground">
+            {slugHint}
+          </p>
+        )}
       </section>
       <section>
         <h2 className={sectionLabel}>Tags</h2>

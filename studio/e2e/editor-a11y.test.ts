@@ -71,3 +71,49 @@ test('on a phone the status line carries the note as a status', async ({ page })
   await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
   await expect(page.locator('main header').getByRole('status').filter({ visible: true })).toHaveText('Unsaved changes');
 });
+
+// A field's hint is its description, with its problem after it, and problems are announced
+// politely where they appear (specs/studio-editor "Editor fields and tabs are accessible",
+// improve-studio-editor-usability design.md §7).
+test('the slug and tag hints describe their fields', async ({ page }) => {
+  await page.goto(`/posts/${posts.hello.id}`);
+  const details = page.getByRole('complementary', { name: 'Post details' });
+
+  await expect(details.getByRole('textbox', { name: 'Slug' })).toHaveAccessibleDescription('Unpublish to change the slug.');
+  await expect(details.getByRole('textbox', { name: 'Add a tag' })).toHaveAccessibleDescription('Enter or comma adds it. Up to 5.');
+});
+
+test('a sixth tag’s reason follows the hint in the description, announced politely in place', async ({ page }) => {
+  await page.goto(plans);
+  await editorHydrated(page);
+  const details = page.getByRole('complementary', { name: 'Post details' });
+  const input = details.getByRole('textbox', { name: 'Add a tag' });
+  for (const name of ['A', 'B', 'C', 'D']) {
+    await input.fill(name);
+    await input.press('Enter');
+  }
+  // Mark the live regions already on the page: one that appears with its message isn't announced reliably.
+  await details.evaluate((column) => {
+    for (const region of column.querySelectorAll('[aria-live="polite"]')) region.setAttribute('data-was-there', '');
+  });
+
+  await input.fill('E');
+  await input.press('Enter');
+
+  const message = details.getByText('A post can have at most 5 tags.');
+  await expect(message).toBeVisible();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAccessibleDescription('Enter or comma adds it. Up to 5. A post can have at most 5 tags.');
+  expect(await message.evaluate((el) => el.closest('[aria-live="polite"]')?.hasAttribute('data-was-there') ?? false)).toBe(true);
+  expect(await message.evaluate((el) => el.closest('[role="alert"]') === null)).toBe(true);
+});
+
+test('field hints wrap without a lone last word where the browser can', async ({ page }) => {
+  await page.goto('/posts/new');
+  const details = page.getByRole('complementary', { name: 'Post details' });
+
+  for (const hint of [details.getByText('A date slug is chosen when you first save.'), details.getByText('Enter or comma adds it. Up to 5.')]) {
+    await expect(hint).toHaveCSS('text-wrap-style', 'pretty');
+  }
+});
+

@@ -92,7 +92,7 @@ export function TagsField({ tags, onChange, problem, onProblem, draft, onDraftCh
         placeholder="Add a tag"
         className={`w-full min-w-0 rounded-tile border border-border bg-transparent px-3 placeholder:text-muted-foreground ${touch ? 'h-11 text-base' : 'h-9.5 text-sm'}`}
         value={draft}
-        {...problemProps(shown, `${inputId}-problem`)}
+        {...problemProps(shown, `${inputId}-problem`, `${inputId}-hint`)}
         onChange={(event) => onDraftChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ',') {
@@ -105,7 +105,9 @@ export function TagsField({ tags, onChange, problem, onProblem, draft, onDraftCh
         }}
       />
       <FieldProblem problem={shown} id={`${inputId}-problem`} />
-      <p className="mt-1.5 text-meta text-muted-foreground">Enter or comma adds it. Up to 5.</p>
+      <p id={`${inputId}-hint`} className="mt-1.5 text-meta text-pretty text-muted-foreground">
+        Enter or comma adds it. Up to 5.
+      </p>
     </>
   );
 }
