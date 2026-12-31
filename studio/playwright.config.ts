@@ -35,7 +35,10 @@ export function slotServers(slot: number) {
  * The main process has no index and uses slot 0's only to list servers. The isolation
  * project (e2e/isolation.test.ts) fails if a Playwright upgrade changes this.
  */
-export const { fakeApi, servers } = slotServers(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
+const slot = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
+// Only `workers` slots have servers: a run with more (--workers=3) would reach ports nobody started.
+if (slot >= workers) throw new Error(`The studio page tests have servers for ${String(workers)} workers; run them with --workers=${String(workers)} or fewer.`);
+export const { fakeApi, servers } = slotServers(slot);
 
 /** The public site's address the actions servers link to (View on site). */
 export const siteUrl = 'http://127.0.0.1:3901';

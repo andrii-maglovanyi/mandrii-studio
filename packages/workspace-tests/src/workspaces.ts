@@ -25,9 +25,12 @@ export function suitesFrom(output: string): Suite[] {
   if (!Array.isArray(parsed) || parsed.length === 0 || !parsed.every(isWorkspace)) {
     throw new Error(`Couldn't read the workspaces: npm query didn't print a list of workspaces.`);
   }
-  return parsed
+  const suites = parsed
     .filter((workspace) => typeof workspace.scripts?.test === 'string')
     .map(({ name }) => ({ name, command: 'npm', args: ['run', 'test', '--workspace', name] }));
+  // No suite at all would pass without running a test.
+  if (suites.length === 0) throw new Error(`Couldn't read the workspaces: npm query listed no workspace with a test script.`);
+  return suites;
 }
 
 /** Lists the repo's workspaces with npm, from the current directory. */

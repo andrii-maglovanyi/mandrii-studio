@@ -110,14 +110,14 @@ describe('runInterruptible', () => {
   });
 
   /** Starts a runner whose one suite starts a server; resolves once that server listens. */
-  async function startRunner(serverSetup = '') {
+  async function startRunner(serverSetup = '', serverStdio: 'inherit' | 'ignore' = 'inherit') {
     folder = await mkdtemp(join(tmpdir(), 'workspace-tests-'));
     const ready = join(folder, 'ready');
     // The suite's command starts a server of its own, as Playwright starts web servers.
     const server = `${serverSetup} require('node:net').createServer().listen(0, '127.0.0.1', function () {
       require('node:fs').writeFileSync(${JSON.stringify(ready)}, this.address().port + ' ' + process.pid + ' ' + process.ppid);
     });`;
-    const suite = node('servers', `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(server)}], { stdio: 'inherit' });`);
+    const suite = node('servers', `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(server)}], { stdio: '${serverStdio}' });`);
     const runnerScript = `import { runInterruptible } from ${JSON.stringify(new URL('./run.ts', import.meta.url).href)};
       process.exitCode = await runInterruptible(JSON.parse(process.argv[1]), (text) => process.stdout.write(text));`;
     const runner = spawn(process.execPath, ['--input-type=module', '-e', runnerScript, JSON.stringify([suite])], { stdio: 'ignore' });
@@ -187,6 +187,18 @@ describe('runInterruptible', () => {
 
   test('a process that ignores the signal to stop is killed after the grace period', { timeout: 15_000 }, async () => {
     const { runner, exited, port, serverPid } = await startRunner(`process.on('SIGINT', () => {}); process.on('SIGTERM', () => {});`);
+
+    runner.kill('SIGTERM');
+    await exited;
+
+    await expect.poll(() => listening(port), { timeout: 8_000 }).toBe(false);
+    expect(alive(serverPid)).toBe(false);
+  });
+
+  // Code review: the suite's own process exits at once, and a process it started that ignores
+  // the signal and doesn't share its output is all that's left. It must still be killed.
+  test('a process left behind by a suite that has already exited is killed after the grace period', { timeout: 15_000 }, async () => {
+    const { runner, exited, port, serverPid } = await startRunner(`process.on('SIGINT', () => {}); process.on('SIGTERM', () => {});`, 'ignore');
 
     runner.kill('SIGTERM');
     await exited;

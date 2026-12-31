@@ -23,6 +23,8 @@ describe('suitesFrom', () => {
     ['not a list', '{"name":"@mandrii/api"}'],
     ['an empty list', '[]'],
     ['a workspace without a name', '[{"scripts":{"test":"vitest run"}}]'],
+    // Code review: npm leaving out `scripts` would otherwise run nothing and pass.
+    ['workspaces none of which has a test script', '[{"name":"@mandrii/api","location":"api"}]'],
   ])('refuses output that is %s', (_what, output) => {
     expect(() => suitesFrom(output)).toThrow(/workspaces/);
   });

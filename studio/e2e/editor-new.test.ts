@@ -191,6 +191,11 @@ test('Posts does nothing while a new post is created; Back afterwards goes to th
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
   await header(page).getByRole('link', { name: 'Posts' }).click();
+  // A swallowed click sends no event to wait for, so this is the one bounded wait: a link the
+  // guard let through would have left /posts/new by then (code review of speed-up-test-runs).
+  // eslint-disable-next-line sonarjs/no-fixed-wait-in-tests -- proving that nothing happens needs a time window.
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/posts\/new$/);
 
   await request.post(`${fakeApi}/actions/__release`);
   await expect(page).toHaveURL(newPostId);

@@ -27,6 +27,31 @@ function signalGroup(pid: number, signal: NodeJS.Signals) {
   }
 }
 
+/** True while any process of the group is left. */
+function groupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * After a stop, waits until the whole group has gone, killing what is left when the grace
+ * period ends. The suite's own process can exit first and leave processes behind that ignore
+ * the signal and don't share its output, so its exit alone doesn't mean the group has gone.
+ */
+async function groupGone(pid: number, stoppedAt: number) {
+  while (groupAlive(pid)) {
+    if (performance.now() - stoppedAt >= graceMs) {
+      signalGroup(pid, 'SIGKILL');
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 interface Result {
   name: string;
   passed: boolean;
@@ -43,9 +68,11 @@ function runOne(suite: Suite, signal: AbortSignal | undefined): Promise<{ passed
   return new Promise((resolve) => {
     let output = '';
     const child = spawn(suite.command, suite.args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    let stoppedAt: number | undefined;
     const stop = () => {
       if (child.pid === undefined) return;
       const pid = child.pid;
+      stoppedAt = performance.now();
       // SIGINT, as Ctrl+C in a terminal sends it: Playwright stops its web servers, which
       // lead groups of their own, only on SIGINT; on SIGTERM it exits and leaves them running.
       signalGroup(pid, 'SIGINT');
@@ -60,7 +87,9 @@ function runOne(suite: Suite, signal: AbortSignal | undefined): Promise<{ passed
     child.on('error', (error) => resolve({ passed: false, output: `${output}${error.message}\n` }));
     child.on('close', (code, signal) => {
       const ending = signal === null ? '' : `Stopped by ${signal}.\n`;
-      resolve({ passed: code === 0, output: output + ending });
+      const result = { passed: code === 0, output: output + ending };
+      if (stoppedAt === undefined || child.pid === undefined) resolve(result);
+      else void groupGone(child.pid, stoppedAt).then(() => resolve(result));
     });
   });
 }

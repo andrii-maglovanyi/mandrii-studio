@@ -122,6 +122,8 @@ test.describe('the list hold', () => {
 });
 
 test.describe('a test that ends with an action still held', () => {
+  // The held response resolves during the first test's afterEach release, which Playwright runs
+  // before it disposes that test's request context, so the second test can still read it.
   test.describe.configure({ mode: 'serial' });
   let left: Promise<APIResponse> | undefined;
 

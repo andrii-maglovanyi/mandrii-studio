@@ -18,7 +18,9 @@ const workers = ['one worker', 'the other worker'];
 
 /** Waits until both workers have reached this step; fails if the other never does. */
 async function barrier(testInfo: TestInfo, step: string) {
-  const folder = join(testInfo.project.outputDir, 'isolation-barrier', step);
+  // One folder per repetition and retry, so a later run never finds an earlier run's files.
+  const run = `${String(testInfo.repeatEachIndex)}-${String(testInfo.retry)}`;
+  const folder = join(testInfo.project.outputDir, 'isolation-barrier', run, step);
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, String(testInfo.parallelIndex)), '');
   await expect

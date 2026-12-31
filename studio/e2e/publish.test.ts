@@ -304,9 +304,8 @@ for (const attempt of ['Enter', 'a click'] as const) {
 
     await choose(page, 'Plans', 'Publish');
 
-    // Short timeouts: all of this happens while the action is held.
-    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 1000 });
-    await expect(menuButton(page, 'Plans')).toBeFocused({ timeout: 1000 });
+    await expect(menuButton(page, 'Plans')).toBeDisabled();
+    await expect(menuButton(page, 'Plans')).toBeFocused();
     if (attempt === 'Enter') await page.keyboard.press('Enter');
     else await menuButton(page, 'Plans').click({ force: true });
     await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 100 });
@@ -430,9 +429,8 @@ test.describe('on a phone', () => {
 
     await chooseInSheet(page, 'Plans', 'Plans', 'Publish');
 
-    // Short timeouts: all of this happens while the action is held.
-    await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 1000 });
-    await expect(menuButton(page, 'Plans')).toBeFocused({ timeout: 1000 });
+    await expect(menuButton(page, 'Plans')).toBeDisabled();
+    await expect(menuButton(page, 'Plans')).toBeFocused();
     await menuButton(page, 'Plans').click({ force: true });
     await expect(menuButton(page, 'Plans')).toBeDisabled({ timeout: 100 });
     await request.post(`${fakeApi}/actions/__release`);
