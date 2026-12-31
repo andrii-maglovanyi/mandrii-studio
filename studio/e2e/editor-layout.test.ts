@@ -199,6 +199,45 @@ test.describe('on a phone', () => {
     await expect.poll(() => headerButton(page, 'Save').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(orange);
   });
 
+  // specs/studio-editor "Busy while publishing", "Busy, then a failure".
+  test.describe('busy', () => {
+    test.afterEach(async ({ request }) => {
+      await request.post(`${fakeApi}/actions/__release`);
+    });
+
+    test('during Save and publish, Save and Publish are disabled; after success Unpublish is enabled', async ({ page, request }) => {
+      await page.goto(plans);
+      await editorHydrated(page);
+      await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+      await request.post(`${fakeApi}/actions/__hold`);
+
+      await headerButton(page, 'Publish').click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+      await expect(headerButton(page, 'Publish')).toBeDisabled();
+      await expect(header(page).getByRole('button', { name: /^Sav/ }).filter({ visible: true })).toBeDisabled();
+
+      await request.post(`${fakeApi}/actions/__release`);
+      await expect(headerButton(page, 'Unpublish')).toBeEnabled();
+    });
+
+    test('during a publication that fails, Save and Publish are disabled; afterwards Publish is enabled', async ({ page, request }) => {
+      await page.goto(plans);
+      await editorHydrated(page);
+      await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500`);
+      await request.post(`${fakeApi}/actions/__hold`);
+
+      await headerButton(page, 'Publish').click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+      await expect(headerButton(page, 'Publish')).toBeDisabled();
+      await expect(headerButton(page, 'Save')).toBeDisabled();
+
+      await request.post(`${fakeApi}/actions/__release`);
+      await expect(page.getByRole('region', { name: 'Notifications' }).getByText(`Couldn't publish "Plans". Try again.`)).toBeVisible();
+      await expect(headerButton(page, 'Publish')).toBeEnabled();
+      await expect(headerButton(page, 'Unpublish')).toHaveCount(0);
+    });
+  });
+
   test('Publish in the status row: Cancel and Escape each return focus to it', async ({ page }) => {
     await page.goto(plans);
     await editorHydrated(page);
