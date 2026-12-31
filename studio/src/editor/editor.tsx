@@ -18,7 +18,7 @@ import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
 import type { SaveOutcome, SavePart } from '../app/actions.ts';
-import type { ActionResult } from '../api/posts.ts';
+import type { EditorPublication } from '../api/posts.ts';
 
 interface EditorProps {
   /** The saved post, or null on /posts/new. */
@@ -210,19 +210,22 @@ function nameOf(title: string, post: Post | null): string {
 /** A Server Action call that never answered (the network dropped, the studio restarted): a failed save. */
 const notSent: SaveOutcome = { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
 
-async function publication(kind: 'publish' | 'unpublish', id: string, name: string): Promise<ToastMessage> {
-  const result = await (kind === 'publish' ? publishFromEditor(id) : unpublishFromEditor(id)).catch((): ActionResult => ({ ok: false }));
-  if (result.ok) return { type: 'success', title: `${kind === 'publish' ? 'Published' : 'Unpublished'} ${name}.` };
-  if (result.reason === 'gone') return { type: 'info', title: 'This post no longer exists.' };
-  return { type: 'error', title: `Couldn't ${kind} ${name}. Try again.` };
+/** How a publication change went: its toast and, once done, the post as the API has it (null when it couldn't be read). */
+type PublicationOutcome = { toast: ToastMessage; done: false } | { toast: ToastMessage; done: true; post: Post | null };
+
+async function publication(kind: 'publish' | 'unpublish', id: string, name: string): Promise<PublicationOutcome> {
+  const result = await (kind === 'publish' ? publishFromEditor(id) : unpublishFromEditor(id)).catch((): EditorPublication => ({ ok: false }));
+  const did = kind === 'publish' ? 'Published' : 'Unpublished';
+  if (result.ok && result.post !== null) return { done: true, post: result.post, toast: { type: 'success', title: `${did} ${name}.` } };
+  // Done, but the post as the API has it couldn't be read (improve-studio-editor-usability design.md §8).
+  if (result.ok) return { done: true, post: null, toast: { type: 'info', title: `${did} ${name}, but its details couldn't be refreshed. Reload to update them.` } };
+  if (result.reason === 'gone') return { done: false, toast: { type: 'info', title: 'This post no longer exists.' } };
+  return { done: false, toast: { type: 'error', title: `Couldn't ${kind} ${name}. Try again.` } };
 }
 
-/** The post after a publication change, as the API makes it: a first publication sets its date. */
-
-function publishedAs(post: Post, kind: 'publish' | 'unpublish'): Post {
-  const at = new Date().toISOString();
-  if (kind === 'unpublish') return { ...post, status: 'draft', updatedAt: at };
-  return { ...post, status: 'published', publishedAt: post.publishedAt ?? at, updatedAt: at };
+/** The post after a publication change the API's post couldn't be read for: only its status is known. */
+function withStatus(post: Post, kind: 'publish' | 'unpublish'): Post {
+  return { ...post, status: kind === 'publish' ? 'published' : 'draft' };
 }
 
 /** The editor with its own toasts: their manager needs the provider above it. */
@@ -443,7 +446,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
       const pending = tagsFailed ? [tagsFailedToast(sent.tags, publishAfter)] : [];
       // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
-      if (publishAfter && !tagsFailed) pending.push(await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post)));
+      if (publishAfter && !tagsFailed) pending.push((await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post))).toast);
       // The editor was left meanwhile (browser Back, which can't be stopped): don't pull the owner back.
       if (!mounted.current) return;
       sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: outcome.post.id, toasts: pending, caret: caretOf(), scrollY: window.scrollY }));
@@ -517,10 +520,10 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     }
     if (!(await save(kind))) return;
     const name = nameOf(values.title, savedPost);
-    const result = await publication(kind, savedPost.id, name);
-    showToast(result);
-    if (result.type !== 'success') return;
-    setSavedPost((current) => (current === null ? current : publishedAs(current, kind)));
+    const outcome = await publication(kind, savedPost.id, name);
+    showToast(outcome.toast);
+    if (!outcome.done) return;
+    setSavedPost((current) => (current === null ? current : (outcome.post ?? withStatus(current, kind))));
     if (kind === 'publish') setFollowing(false);
   }
 

@@ -479,3 +479,74 @@ test('an Unpublish dialog reads Unpublish until it is gone', async ({ page }) =>
   }
 });
 
+// After a publication change the dates are the API's, not the browser's clock (specs/studio-editor
+// "Dates after a publication change come from the API", improve-studio-editor-usability design.md §8).
+// The browser's clock is set to 2030, far from the fake API's real clock.
+test.describe('dates after a publication change', () => {
+  const browserNow = new Date('2030-06-01T10:00:00Z');
+
+  async function apiPost(request: APIRequestContext, id: string) {
+    return (await (await request.get(`${fakeApi}/actions/studio/posts/${id}`)).json()) as { publishedAt: string | null; updatedAt: string };
+  }
+
+  function updated(page: Page) {
+    return details(page).locator('time');
+  }
+
+  test('Publish shows the API’s publication and update times', async ({ page, request }) => {
+    await page.clock.install({ time: browserNow });
+    await open(page, plans);
+
+    await headerButton(page, 'Publish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+
+    const stored = await apiPost(request, posts.plans.id);
+    await expect(updated(page)).toHaveAttribute('datetime', stored.updatedAt);
+    const line = details(page).getByText(/^Published \d/);
+    await expect(line).toContainText(String(new Date(stored.publishedAt!).getUTCFullYear()));
+    await expect(line).not.toContainText('2030');
+  });
+
+  test('Unpublish shows the API’s update time', async ({ page, request }) => {
+    await page.clock.install({ time: browserNow });
+    await open(page, hello);
+
+    await headerButton(page, 'Unpublish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+    await expect(toastRegion(page).getByText('Unpublished "Hello".')).toBeVisible();
+
+    await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+    await expect(updated(page)).toHaveAttribute('datetime', (await apiPost(request, posts.hello.id)).updatedAt);
+  });
+
+  test('a read that fails after Unpublish still counts it done, keeping the dates', async ({ page, request }) => {
+    await open(page, hello);
+    const before = await updated(page).getAttribute('datetime');
+    // Only the action's read fails: the page's own read when it is refreshed works.
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=get&once=1`);
+
+    await headerButton(page, 'Unpublish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+
+    await expect(toastRegion(page).getByText(`Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`)).toBeVisible();
+    await expect(toastRegion(page).getByText(/Couldn't unpublish/)).toHaveCount(0);
+    await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+    await expect(updated(page)).toHaveAttribute('datetime', before!);
+    await expect(details(page).getByRole('textbox', { name: 'Slug' })).toBeEditable();
+  });
+
+  test('an unreadable answer to Publish still counts it done, keeping the dates', async ({ page, request }) => {
+    await open(page, plans);
+    const before = await updated(page).getAttribute('datetime');
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=bad-body`);
+
+    await headerButton(page, 'Publish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+
+    await expect(toastRegion(page).getByText(`Published "Plans", but its details couldn't be refreshed. Reload to update them.`)).toBeVisible();
+    await expect(details(page).getByText('Published', { exact: true })).toBeVisible();
+    await expect(updated(page)).toHaveAttribute('datetime', before!);
+  });
+});
+

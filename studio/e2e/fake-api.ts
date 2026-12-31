@@ -101,6 +101,7 @@ function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean)
 // restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|404|hang|bad-body, applies
 // to its next row actions; `&route=get|change|tags|create` sets it for reading, changing,
 // tagging or (with `id=new`) creating instead. `bad-body` publishes but answers 200 with `{}`.
+// `&once=1` makes it apply to the next such request only.
 // POST /__add-zebra adds the published post Zebra, for tests that need a fourth post.
 type StoredPost = StudioPostSummary & { body: string };
 const bodies: Record<string, string> = {
@@ -119,6 +120,8 @@ let store = initial();
 const clashingSlug = 'foo';
 let created = 0;
 const failures = new Map<string, string>();
+/** The failure modes that apply to one request only. */
+const onceOnly = new Set<string>();
 
 // POST /__hold keeps every action request back, before it reads or changes the list, until
 // POST /__release handles them one at a time in arrival order (speed-up-test-runs design.md §3).
@@ -151,7 +154,10 @@ function summary({ body: _body, ...post }: StoredPost): StudioPostSummary {
 
 /** The mode set for this route and post, if any. */
 function failure(route: string, id: string): string | undefined {
-  return failures.get(`${route}:${id}`);
+  const key = `${route}:${id}`;
+  const mode = failures.get(key);
+  if (onceOnly.delete(key)) failures.delete(key);
+  return mode;
 }
 
 /** Answers a failure mode: true when it did. */
@@ -281,11 +287,15 @@ const controls: Record<string, (url: URL) => void> = {
     dropHeld();
     store = initial();
     failures.clear();
+    onceOnly.clear();
     created = 0;
   },
   '/__fail': (url) => {
     const route = url.searchParams.get('route') ?? 'post';
-    failures.set(`${route}:${url.searchParams.get('id') ?? ''}`, url.searchParams.get('mode') ?? '500');
+    const key = `${route}:${url.searchParams.get('id') ?? ''}`;
+    failures.set(key, url.searchParams.get('mode') ?? '500');
+    if (url.searchParams.get('once') === '1') onceOnly.add(key);
+    else onceOnly.delete(key);
   },
   // A post deleted elsewhere, at once, even while the studio's own actions are held.
   '/__delete': (url) => {
