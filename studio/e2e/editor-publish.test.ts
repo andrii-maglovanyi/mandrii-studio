@@ -83,9 +83,64 @@ test('a save that fails before publishing publishes nothing', async ({ page, req
   await headerButton(page, 'Publish').click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
 
-  await expect(toastRegion(page).getByText("Couldn't save the post. Try again.")).toBeVisible();
+  await expect(toastRegion(page).getByText("Not published: couldn't save the post. Try again.")).toBeVisible();
+  await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+  // No field has a problem, so focus goes back to Publish.
+  await expect(headerButton(page, 'Publish')).toBeFocused();
+  expect(await writesSince(request, since)).toEqual([`PATCH /studio/posts/${posts.plans.id}`]);
+});
+
+// A save the API refuses after the dialog says what wasn't done (specs/studio-editor
+// "A failed save before a publication says so", improve-studio-editor-usability design.md §4).
+test('a taken slug after confirming publishes nothing, focuses the slug and says Not published', async ({ page, request }) => {
+  await open(page, plans);
+  const slug = details(page).getByRole('textbox', { name: 'Slug' });
+  await slug.fill('hello');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText('Not published: fix the slug, then publish.')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(slug).toBeFocused();
+  await expect(details(page).getByText('Another post uses this slug.')).toBeVisible();
   await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
   expect(await writesSince(request, since)).toEqual([`PATCH /studio/posts/${posts.plans.id}`]);
+});
+
+test('a tag clash after confirming publishes nothing, focuses the tag field and says Not published', async ({ page, request }) => {
+  await open(page, plans);
+  const tagInput = details(page).getByRole('textbox', { name: 'Add a tag' });
+  await tagInput.fill('Foo');
+  await tagInput.press('Enter');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText('Not published: fix the tags, then publish.')).toBeVisible();
+  await expect(tagInput).toBeFocused();
+  await expect(details(page).getByText('A tag with this name exists in another form. Use its exact name.')).toBeVisible();
+  await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Unsaved changes');
+  await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+  expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
+});
+
+test('tags that fail before unpublishing leave the post published and say Still published', async ({ page, request }) => {
+  await open(page, hello);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=tags`);
+  const tagInput = details(page).getByRole('textbox', { name: 'Add a tag' });
+  await tagInput.fill('Rust');
+  await tagInput.press('Enter');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Unpublish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and unpublish' }).click();
+
+  await expect(toastRegion(page).getByText("Still published: couldn't save the tags. Try again.")).toBeVisible();
+  await expect(details(page).getByText('Published', { exact: true })).toBeVisible();
+  expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
 });
 
 test('Unpublish asks first; Cancel sends nothing and returns focus to Unpublish', async ({ page, request }) => {

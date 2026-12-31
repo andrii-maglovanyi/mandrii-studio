@@ -141,6 +141,22 @@ function tagsFailedToast(tags: readonly string[], publishAfter: boolean): ToastM
   };
 }
 
+/** How the owner names a field in a sentence. */
+const fieldNames: Record<keyof Problems, string> = { title: 'the title', body: 'the body', slug: 'the slug', tags: 'the tags' };
+
+/**
+ * A save that failed before Publish or Unpublish, in one toast that starts with what wasn't
+ * done (improve-studio-editor-usability design.md §4): which fields to fix, or why it failed.
+ * A post gone keeps its own message.
+ */
+function publicationFailureToasts(kind: 'publish' | 'unpublish', problems: Problems, toasts: readonly ToastMessage[]): ToastMessage[] {
+  if (toasts.some((toast) => toast.type === 'info')) return [...toasts];
+  const outcome = kind === 'publish' ? 'Not published' : 'Still published';
+  const fields = problemOrder.filter((field) => problems[field] !== undefined).map((field) => fieldNames[field]);
+  if (fields.length > 0) return [{ type: 'error', title: `${outcome}: fix ${fields.join(' and ')}, then ${kind}.` }];
+  return toasts.map((toast) => ({ ...toast, title: `${outcome}: ${toast.title.charAt(0).toLowerCase()}${toast.title.slice(1)}` }));
+}
+
 /** Where the cursor was when a new post was first saved. */
 type Caret = { field: 'title' | 'body'; start: number; end: number };
 /** What the first save leaves for the new post's editor. */
@@ -352,7 +368,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
    * Saves what differs from the saved post (design.md §3). The values sent become the
    * saved ones for each part that succeeded, so typing during the save stays unsaved.
    */
-  async function save(publishAfter = false): Promise<boolean> {
+  /** `before`: the save runs before Publish or Unpublish, whose toast then says what wasn't done. */
+  async function save(before?: 'publish' | 'unpublish'): Promise<boolean> {
     if (saving) return false;
     if (!canSave) return !unsaved && savedPost !== null;
     const prepared = prepare();
@@ -360,7 +377,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     const sent = prepared;
     const changes = changesOf(sent, saved, savedPost?.status === 'published');
     if (savedPost === null) {
-      await create(sent, publishAfter);
+      await create(sent, before === 'publish');
       return false;
     }
     const tagsChanged = !sameTags(sent.tags, saved.tags);
@@ -373,7 +390,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       if (storedTags !== undefined) setValues((current) => (sameTags(current.tags, sent.tags) ? { ...current, tags: storedTags } : current));
       if (outcome.post !== null) setSavedPost(outcome.post);
       showProblems(result.problems);
-      showSaveToasts(result.toasts);
+      showSaveToasts(before === undefined ? result.toasts : publicationFailureToasts(before, result.problems, result.toasts));
       return Object.keys(result.problems).length === 0 && result.toasts.length === 0;
     } finally {
       setSaving(false);
@@ -420,7 +437,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (outcome.change !== 'unchanged') {
       const failure = failureOf(outcome.change, 'post');
       showProblems(failure.problems);
-      showSaveToasts(failure.toast === undefined ? [] : [failure.toast]);
+      const toastsShown = failure.toast === undefined ? [] : [failure.toast];
+      showSaveToasts(publishAfter ? publicationFailureToasts('publish', failure.problems, toastsShown) : toastsShown);
     }
   }
 
@@ -475,10 +493,10 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   }
   async function publishAfterSave(kind: 'publish' | 'unpublish') {
     if (savedPost === null) {
-      await save(true);
+      await save('publish');
       return;
     }
-    if (!(await save())) return;
+    if (!(await save(kind))) return;
     const name = nameOf(values.title, savedPost);
     const result = await publication(kind, savedPost.id, name);
     showToast(result);
