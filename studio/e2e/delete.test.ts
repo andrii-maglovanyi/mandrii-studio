@@ -1,12 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
-import { fakeApi, servers } from '../playwright.config.ts';
+import { expect, type Page } from '@playwright/test';
+import { test } from './test.ts';
+import { fakeApi } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { actionRequestsSince, recordedRequests } from './requests.ts';
 import { failureToast, successToast } from './toast-locators.ts';
 
 // Delete from the list after a confirmation (upgrade-studio-post-list design.md §6).
 // The actions API starts as Plans (draft), Hello (published) and the untitled draft.
-test.use({ baseURL: servers.actions });
+test.use({ server: 'actions' });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

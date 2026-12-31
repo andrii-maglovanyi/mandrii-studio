@@ -1,10 +1,11 @@
-import { expect, test } from '@playwright/test';
-import { fakeApi, servers } from '../playwright.config.ts';
+import { expect } from '@playwright/test';
+import { test } from './test.ts';
+import { fakeApi } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 
 // Accessible fields and save note (specs/studio-editor "Editor fields and tabs are
 // accessible", add-studio-post-editor design.md §6). The tabs are tested with the preview (7.3).
-test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

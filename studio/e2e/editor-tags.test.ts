@@ -1,12 +1,13 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { fakeApi, servers } from '../playwright.config.ts';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test } from './test.ts';
+import { fakeApi } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 import { toastRegion } from './toast-locators.ts';
 
 // The tag field (specs/studio-editor "Tags in the editor", add-studio-post-editor design.md
 // §10), and the tag cases of saving moved here from 6.1-6.3. Plans has the tag Go.
-test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

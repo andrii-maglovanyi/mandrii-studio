@@ -1,11 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './test.ts';
 import { fakeApi, servers, siteUrl } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 
 // The "…" menu of each post (upgrade-studio-post-list design.md §6), on the server whose
 // fake API keeps a list that actions change. It starts as Plans (draft), Hello
 // (published) and the untitled draft from 27 December 2026.
-test.use({ baseURL: servers.actions });
+test.use({ server: 'actions' });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

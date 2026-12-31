@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { test } from './test.ts';
 import { fakeApi } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 import { actionRequestsSince, recordedRequests } from './requests.ts';

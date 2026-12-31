@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { fakeApi, servers } from '../playwright.config.ts';
+import { expect, type Page } from '@playwright/test';
+import { test } from './test.ts';
+import { fakeApi } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 import { paintedRing } from './focus-ring.ts';
 
@@ -7,7 +8,7 @@ import { paintedRing } from './focus-ring.ts';
 // add-studio-post-editor design.md §11): from 1024 px with a content area of at least
 // 52 rem, a header, the writing column and a details column; otherwise one column, with
 // a Details sheet.
-test.use({ baseURL: servers.actions });
+test.use({ server: 'actions' });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

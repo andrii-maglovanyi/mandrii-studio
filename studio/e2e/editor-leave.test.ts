@@ -1,11 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './test.ts';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { posts } from './fixtures.ts';
 
 // The unsaved-changes guard (specs/studio-editor "Unsaved changes are announced and guarded",
 // add-studio-post-editor design.md §7): the studio's own links ask first, and the browser asks
 // before a reload or close. The browser's Back button can't be guarded (design.md §8).
-test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

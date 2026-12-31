@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test } from './test.ts';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { secretDetail } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
@@ -6,7 +7,7 @@ import { toastRegion } from './toast-locators.ts';
 
 // The first save of a new post (specs/studio-editor "A new post is stored on its first
 // save", "An empty title means no title", add-studio-post-editor design.md §2).
-test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

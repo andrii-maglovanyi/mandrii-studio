@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test.ts';
 
 // Relative dates, with the exact London time in the accessible text and on hover
 // (upgrade-studio-post-list design.md §8).

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test.ts';
 
 // With JavaScript on, Next prefetches the links in view. A post page reads its post from
 // the API on every visit, so prefetching every title in view would ask the API for each

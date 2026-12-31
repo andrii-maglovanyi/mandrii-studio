@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test.ts';
 import { servers } from '../playwright.config.ts';
 import { staleCursor } from './fixtures.ts';
 import { activeTag } from './locators.ts';

@@ -1,9 +1,10 @@
-import { expect, test } from '@playwright/test';
-import { fakeApi, servers } from '../playwright.config.ts';
+import { expect } from '@playwright/test';
+import { test } from './test.ts';
+import { fakeApi } from '../playwright.config.ts';
 import { paintedRing } from './focus-ring.ts';
 
 // Following a title opens the post's editor (specs/studio-site "The post list links every post").
-test.use({ baseURL: servers.actions });
+test.use({ server: 'actions' });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });

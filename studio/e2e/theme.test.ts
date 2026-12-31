@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { test } from './test.ts';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { chooseTheme } from './theme-setups.ts';
 
@@ -253,7 +254,7 @@ test.describe('on a touch screen 1024 px and wider', () => {
 // A row action refreshes the page from the server (upgrade-studio-post-list design.md §6),
 // which renders the layout again with the cookie as it is then.
 test.describe('after a row action refreshes the page', () => {
-  test.use({ baseURL: servers.actions, viewport: laptop, colorScheme: 'light' });
+  test.use({ server: 'actions', viewport: laptop, colorScheme: 'light' });
   test.beforeEach(async ({ request }) => {
     await request.post(`${fakeApi}/actions/__reset`);
   });

@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fakeApi, servers } from '../playwright.config.ts';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from './test.ts';
+import { fakeApi } from '../playwright.config.ts';
 import { paintedRing } from './focus-ring.ts';
 import { menuButton, successToast } from './toast-locators.ts';
 
@@ -66,7 +67,7 @@ for (const width of [375, 1024]) {
 }
 
 test.describe('the toasts', () => {
-  test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
+  test.use({ server: 'actions', viewport: { width: 1280, height: 800 } });
   test.beforeEach(async ({ request }) => {
     await request.post(`${fakeApi}/actions/__reset`);
   });

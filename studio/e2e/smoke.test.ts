@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test.ts';
 import { fakeApi, servers } from '../playwright.config.ts';
 
 test('every studio server answers / as its API allows', async ({ request }) => {

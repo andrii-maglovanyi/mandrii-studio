@@ -56,6 +56,26 @@ export default defineConfig(
     },
   },
   {
+    // Studio page tests run on two workers, each with its own servers. Playwright's own `test`
+    // gets the config's baseURL, worker 0's, so tests take `test` from ./test.ts, whose
+    // baseURL follows the worker (speed-up-test-runs design.md §4).
+    files: ['studio/e2e/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message: "Import `test` from './test.ts': its baseURL follows the worker's servers.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Plain JS config files aren't in any tsconfig, so skip type-aware rules for them.
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],

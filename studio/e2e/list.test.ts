@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test.ts';
 import { posts } from './fixtures.ts';
 
 test('the page has one h1, the language and the title', async ({ page }) => {

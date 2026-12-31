@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from './test.ts';
 import { servers } from '../playwright.config.ts';
 import { chooseTheme, themeSetups } from './theme-setups.ts';
 
