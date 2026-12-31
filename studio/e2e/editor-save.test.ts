@@ -13,6 +13,10 @@ test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
 
 const plans = `/posts/${posts.plans.id}`;
 
@@ -117,7 +121,7 @@ test('nothing changed: Save is off, the editor reads Saved, and Cmd+S sends noth
 test('while saving, Save reads Saving…, is off, and a second Cmd+S sends nothing', async ({ page, request }) => {
   const since = await open(page, request);
   const body = page.getByRole('textbox', { name: 'Body' });
-  await request.post(`${fakeApi}/actions/__delay?ms=600`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await body.fill('Slow.');
   await body.press('ControlOrMeta+s');
@@ -126,6 +130,7 @@ test('while saving, Save reads Saving…, is off, and a second Cmd+S sends nothi
   await expect(note(page, 'Saving…')).toBeVisible();
   await body.press('ControlOrMeta+s');
 
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(note(page, 'Saved')).toBeVisible();
   expect(await writesSince(request, since)).toHaveLength(1);
 });
@@ -133,7 +138,7 @@ test('while saving, Save reads Saving…, is off, and a second Cmd+S sends nothi
 test('typing while a save runs is kept, and counts as unsaved', async ({ page, request }) => {
   await open(page, request);
   const body = page.getByRole('textbox', { name: 'Body' });
-  await request.post(`${fakeApi}/actions/__delay?ms=600`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await body.fill('One.');
   await saveButton(page).click();
@@ -141,6 +146,7 @@ test('typing while a save runs is kept, and counts as unsaved', async ({ page, r
   await body.press('End');
   await body.pressSequentially(' Two.');
 
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(saveButton(page)).toHaveText('Save');
   await expect(body).toHaveValue('One. Two.');
   await expect(note(page, 'Unsaved changes')).toBeVisible();

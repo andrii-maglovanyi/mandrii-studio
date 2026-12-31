@@ -10,6 +10,10 @@ test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
 
 const newPostId = /\/posts\/00000000-0000-4000-8000-0000000001\d\d$/;
 
@@ -85,13 +89,14 @@ test('leaving an empty new post creates nothing', async ({ page, request }) => {
 
 test('the fields are read-only while the post is created', async ({ page, request }) => {
   await page.goto('/posts/new');
-  await request.post(`${fakeApi}/actions/__delay?ms=600`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await page.getByRole('textbox', { name: 'Body' }).fill('Slow.');
   await button(page, 'Save').click();
 
   await expect(page.getByRole('textbox', { name: 'Title' })).toHaveAttribute('readonly', '');
   await expect(page.getByRole('textbox', { name: 'Body' })).toHaveAttribute('readonly', '');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(page).toHaveURL(newPostId);
 });
 
@@ -145,7 +150,7 @@ test('while a new post is created, the slug, the tags and the toolbar change not
   const details = page.getByRole('complementary', { name: 'Post details' });
   await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
   await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
-  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
@@ -164,7 +169,7 @@ test('while a new post is created, Enter in the tag field adds nothing', async (
   const tagInput = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' });
   await page.getByRole('textbox', { name: 'Body' }).fill('Cold.');
   await tagInput.fill('Rust');
-  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
@@ -181,14 +186,14 @@ test('Posts does nothing while a new post is created; Back afterwards goes to th
   await page.getByRole('link', { name: 'New post' }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/posts\/new$/);
   await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');
-  await request.post(`${fakeApi}/actions/__delay?ms=1500`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await button(page, 'Save').click();
   await expect(header(page).getByRole('button', { name: 'Saving…' }).filter({ visible: true })).toBeVisible();
   await header(page).getByRole('link', { name: 'Posts' }).click();
 
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(page).toHaveURL(newPostId);
-  await request.post(`${fakeApi}/actions/__delay?ms=0`);
   await page.goBack();
   await expect(page).toHaveURL(`${servers.actions}/`);
 });

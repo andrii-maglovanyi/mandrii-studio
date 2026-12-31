@@ -8,6 +8,10 @@ test.use({ baseURL: servers.actions, viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
 
 const plans = `/posts/${posts.plans.id}`;
 
@@ -42,7 +46,7 @@ test('a field with a problem is marked invalid and described by its message', as
 test('the save note is a polite status, changing from Unsaved changes to Saving… to Saved', async ({ page, request }) => {
   await page.goto(plans);
   const status = page.locator('main header').getByRole('status').filter({ visible: true });
-  await request.post(`${fakeApi}/actions/__delay?ms=400`);
+  await request.post(`${fakeApi}/actions/__hold`);
 
   await expect(status).toHaveText('Saved');
   await expect(status).not.toHaveAttribute('aria-live', 'assertive');
@@ -50,6 +54,7 @@ test('the save note is a polite status, changing from Unsaved changes to Saving�
   await expect(status).toHaveText('Unsaved changes');
   await page.locator('main header').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(status).toHaveText('Saving…');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(status).toHaveText('Saved');
   // Not an alert: the note is announced politely.
   await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
