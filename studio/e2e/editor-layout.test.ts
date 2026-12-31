@@ -49,6 +49,70 @@ for (const width of [1280, 1024]) {
   });
 }
 
+/** The visible header buttons' names, left to right. */
+async function headerButtons(page: Page): Promise<string[]> {
+  return header(page)
+    .getByRole('button')
+    .filter({ visible: true })
+    .evaluateAll((buttons) =>
+      buttons
+        .map((button) => ({ name: button.textContent?.trim() ?? '', x: button.getBoundingClientRect().x }))
+        .sort((a, b) => a.x - b.x)
+        .map(({ name }) => name),
+    );
+}
+
+function headerButton(page: Page, name: string) {
+  return header(page).getByRole('button', { name, exact: true }).filter({ visible: true });
+}
+
+async function rightEdge(page: Page): Promise<number> {
+  const box = await headerButton(page, 'Save').boundingBox();
+  return Math.round(box!.x + box!.width);
+}
+
+// The laptop header's buttons keep their places after a publication change (specs/studio-editor
+// "Editor on a laptop", improve-studio-editor-usability design.md §1): Save last, always.
+test('Save stays the last header button, at the same place, through Publish and Unpublish', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(plans);
+  await editorHydrated(page);
+
+  expect(await headerButtons(page)).toEqual(['Publish', 'Save']);
+  const before = await rightEdge(page);
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(headerButton(page, 'Unpublish')).toBeEnabled();
+  expect(await headerButtons(page)).toEqual(['Unpublish', 'Save']);
+  expect(await rightEdge(page)).toBe(before);
+
+  await headerButton(page, 'Unpublish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect(headerButton(page, 'Publish')).toBeEnabled();
+  expect(await headerButtons(page)).toEqual(['Publish', 'Save']);
+  expect(await rightEdge(page)).toBe(before);
+});
+
+const orange = 'rgb(194, 65, 12)'; // --color-primary in light
+const white = 'rgb(255, 255, 255)'; // the outline button's --color-background in light
+
+for (const { name, path, main, other } of [
+  { name: 'Publish for a draft', path: plans, main: 'Publish', other: 'Save' },
+  { name: 'Save for a published post', path: `/posts/${posts.hello.id}`, main: 'Save', other: 'Unpublish' },
+]) {
+  test(`the main action has the orange fill: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const fill = (button: string) => expect.poll(() => headerButton(page, button).evaluate((el) => getComputedStyle(el).backgroundColor));
+    await page.goto(path);
+    await editorHydrated(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+
+    await fill(main).toBe(orange);
+    await fill(other).toBe(white);
+  });
+}
+
 test('a published post shows its publication date and offers Unpublish', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/posts/${posts.hello.id}`);

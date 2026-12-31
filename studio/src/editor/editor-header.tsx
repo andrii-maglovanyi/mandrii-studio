@@ -78,25 +78,26 @@ export function EditorHeader({
             {note === 'Unsaved changes' && <span className="size-1.75 rounded-full bg-draft-dot" aria-hidden />}
             {note}
           </span>
-          {/* One element each, reordered: a published post's main action is Save, a draft's Publish. */}
-          <Button
-            variant={published ? 'default' : 'outline'}
-            size="lg"
-            className={`min-w-18 px-3.5 font-semibold ${published ? 'order-2' : 'order-1'}`}
-            disabled={!canSave}
-            onClick={onSave}
-          >
-            {saveLabel}
-          </Button>
+          {/* Save is always last, so it never changes place (improve-studio-editor-usability
+              design.md §1); the orange fill marks the main action: a draft's Publish, a published post's Save. */}
           <Button
             ref={publicationButton}
             variant={published ? 'outline' : 'default'}
             size="lg"
-            className={`px-3.5 font-semibold ${published ? 'order-1' : 'order-2'}`}
+            className="px-3.5 font-semibold"
             disabled={!canAsk}
             onClick={() => onAsk(published ? 'unpublish' : 'publish', 'header')}
           >
             {published ? 'Unpublish' : 'Publish'}
+          </Button>
+          <Button
+            variant={published ? 'default' : 'outline'}
+            size="lg"
+            className="min-w-18 px-3.5 font-semibold"
+            disabled={!canSave}
+            onClick={onSave}
+          >
+            {saveLabel}
           </Button>
         </div>
         {/* Phone: the details sheet and Save, the action that matters most here. */}
