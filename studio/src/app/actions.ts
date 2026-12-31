@@ -38,15 +38,18 @@ export async function publishFromEditor(id: string): Promise<EditorPublication> 
 
 /**
  * Unpublish answers 204, so the post is read again for its dates (improve-studio-editor-usability
- * design.md §8). A read that fails doesn't undo the unpublish: it is done, with no post.
+ * design.md §8). A read that fails doesn't undo the unpublish: it is done, with no post. Only a
+ * read that worked is followed by refresh(), whose render of the editor reads the post again
+ * and would show the error page while the API can't answer (code review).
  */
 export async function unpublishFromEditor(id: string): Promise<EditorPublication> {
   const api = studioApi();
   const result = await api.unpublishPost(id, 'gone');
   if (!result.ok) return result;
-  refresh();
   const read = await api.getPost(id).catch(() => null);
-  return { ok: true, post: read?.kind === 'post' ? read.post : null };
+  if (read?.kind !== 'post') return { ok: true, post: null };
+  refresh();
+  return { ok: true, post: read.post };
 }
 
 export async function deletePost(id: string): Promise<ActionResult> {

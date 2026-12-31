@@ -326,3 +326,19 @@ test('a typed name the API would reject stops the save, stays, and takes focus',
   await expect(tagInput(page)).toBeFocused();
   expect(await writesSince(request, since)).toEqual([]);
 });
+
+// Code review: a typed duplicate alone leaves nothing to send, so Save makes no round trip.
+test('Save with only a typed duplicate sends nothing and clears the field', async ({ page }) => {
+  await open(page);
+  const actions: string[] = [];
+  page.on('request', (sent) => {
+    if (sent.method() === 'POST' && sent.headers()['next-action'] !== undefined) actions.push(sent.url());
+  });
+  await tagInput(page).fill('go');
+
+  await page.locator('main header').getByRole('button', { name: 'Save', exact: true }).click();
+
+  await expect(tagInput(page)).toHaveValue('');
+  await expect(note(page)).toHaveText('Saved');
+  expect(actions).toEqual([]);
+});

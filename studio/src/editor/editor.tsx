@@ -14,6 +14,7 @@ import { PostDetails } from './post-details.tsx';
 import { PreviewLoader } from './preview-loader.tsx';
 import { slugProblem, titleValue } from './rules.ts';
 import { prepareSave, type Problems, type Values } from './prepare-save.ts';
+import { publicationFailureToasts, type ToastMessage } from './publication-toasts.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -127,8 +128,6 @@ function readOutcome(outcome: SaveOutcome, sent: Values, changes: PostChanges) {
   return { saved, problems, toasts };
 }
 
-/** A toast's kind and text. */
-type ToastMessage = { type: 'success' | 'error' | 'info'; title: string };
 
 /** A new post was created but its tags weren't; with Publish, it wasn't published either. */
 function tagsFailedToast(tags: readonly string[], publishAfter: boolean): ToastMessage {
@@ -139,22 +138,6 @@ function tagsFailedToast(tags: readonly string[], publishAfter: boolean): ToastM
       ? `Saved as a draft, not published: its tags didn’t save (${names}). Add them again, then publish.`
       : `Saved the post, but not its tags: ${names}. Add them again.`,
   };
-}
-
-/** How the owner names a field in a sentence. */
-const fieldNames: Record<keyof Problems, string> = { title: 'the title', body: 'the body', slug: 'the slug', tags: 'the tags' };
-
-/**
- * A save that failed before Publish or Unpublish, in one toast that starts with what wasn't
- * done (improve-studio-editor-usability design.md §4): which fields to fix, or why it failed.
- * A post gone keeps its own message.
- */
-function publicationFailureToasts(kind: 'publish' | 'unpublish', problems: Problems, toasts: readonly ToastMessage[]): ToastMessage[] {
-  if (toasts.some((toast) => toast.type === 'info')) return [...toasts];
-  const outcome = kind === 'publish' ? 'Not published' : 'Still published';
-  const fields = problemOrder.filter((field) => problems[field] !== undefined).map((field) => fieldNames[field]);
-  if (fields.length > 0) return [{ type: 'error', title: `${outcome}: fix ${fields.join(' and ')}, then ${kind}.` }];
-  return toasts.map((toast) => ({ ...toast, title: `${outcome}: ${toast.title.charAt(0).toLowerCase()}${toast.title.slice(1)}` }));
 }
 
 /** Where the cursor was when a new post was first saved. */
@@ -206,13 +189,13 @@ function nameOf(title: string, post: Post | null): string {
   return `the post from ${formatDate(date)}`;
 }
 
-/** Publishes or unpublishes, as the list's row actions do, and says how it went. */
 /** A Server Action call that never answered (the network dropped, the studio restarted): a failed save. */
 const notSent: SaveOutcome = { post: null, change: { ok: false, reason: 'failed' }, tags: 'unchanged' };
 
 /** How a publication change went: its toast and, once done, the post as the API has it (null when it couldn't be read). */
 type PublicationOutcome = { toast: ToastMessage; done: false } | { toast: ToastMessage; done: true; post: Post | null };
 
+/** Publishes or unpublishes, as the list's row actions do, and says how it went. */
 async function publication(kind: 'publish' | 'unpublish', id: string, name: string): Promise<PublicationOutcome> {
   const result = await (kind === 'publish' ? publishFromEditor(id) : unpublishFromEditor(id)).catch((): EditorPublication => ({ ok: false }));
   const did = kind === 'publish' ? 'Published' : 'Unpublished';
@@ -284,9 +267,16 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setProblems(({ slug: _old, ...rest }) => (problem === null ? rest : { ...rest, slug: problem }));
     setSlugLive(problem !== null);
   }
-  /** Focus left the slug field: an edited slug that will be sent is checked, in the browser only. */
+  /**
+   * The slug is checked only when it is sent: a new post's followed slug is only a preview,
+   * which the API makes, an empty one is left to the API too, and a published post's is frozen.
+   */
+  function slugSent(current: Values): boolean {
+    return changesOf(current, saved, savedPost?.status === 'published').slug !== undefined && !(savedPost === null && following);
+  }
+  /** Focus left the slug field: a slug that will be sent is checked, in the browser only. */
   function checkSlugFormat() {
-    if (following || savedPost?.status === 'published') return;
+    if (!slugSent(values)) return;
     const problem = slugProblem(slug);
     if (problem === null) return;
     setProblems((current) => ({ ...current, slug: problem }));
@@ -373,36 +363,35 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   /**
    * The typed tag added and the fields checked, on what this render holds (nothing reads state
    * right after setting it; improve-studio-editor-usability design.md §3). The values to save,
-   * or null when a problem is shown instead. The slug is checked only when it is sent: a new
-   * post's followed slug is only a preview, which the API makes; a published post's is frozen.
+   * or null when a problem is shown instead.
    */
   function prepare(): Values | null {
-    const slugSent = changesOf(values, saved, savedPost?.status === 'published').slug !== undefined && !(savedPost === null && following);
-    const prepared = prepareSave(values, tagDraft, { checkSlug: slugSent });
+    const prepared = prepareSave(values, tagDraft, { checkSlug: slugSent(values) });
     setTagDraft(prepared.tagDraft);
     if (prepared.values !== values) setValues(prepared.values);
     showProblems(prepared.problems);
-    if (prepared.problems.slug !== undefined) setSlugLive(true);
+    setSlugLive(prepared.problems.slug !== undefined);
     return Object.keys(prepared.problems).length > 0 ? null : prepared.values;
   }
 
   /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
    * saved ones for each part that succeeded, so typing during the save stays unsaved.
+   * `before`: the save runs before Publish or Unpublish, whose toast then says what wasn't done.
    */
-  /** `before`: the save runs before Publish or Unpublish, whose toast then says what wasn't done. */
   async function save(before?: 'publish' | 'unpublish'): Promise<boolean> {
     if (saving) return false;
     if (!canSave) return !unsaved && savedPost !== null;
-    const prepared = prepare();
-    if (prepared === null) return false;
-    const sent = prepared;
+    const sent = prepare();
+    if (sent === null) return false;
     const changes = changesOf(sent, saved, savedPost?.status === 'published');
     if (savedPost === null) {
       await create(sent, before === 'publish');
       return false;
     }
     const tagsChanged = !sameTags(sent.tags, saved.tags);
+    // Only a typed duplicate was unsaved, and preparing dropped it: nothing to send (code review).
+    if (Object.keys(changes).length === 0 && !tagsChanged) return true;
     setSaving(true);
     try {
       const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }) }).catch(() => notSent);
@@ -503,13 +492,18 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   }
 
   /** Confirmed in the dialog: save first when anything is unsaved, then publish or unpublish. */
+  // Set while a publication runs, so a second Confirm during the dialog's close starts none (code review).
+  const publicationRunning = useRef(false);
   async function confirmPublication(kind: 'publish' | 'unpublish') {
+    if (publicationRunning.current) return;
+    publicationRunning.current = true;
     // From here to the end, the save before the publication included, the slug can't change
     // (third code review): the post may be published with what was sent.
     setPublishing(true);
     try {
       await publishAfterSave(kind);
     } finally {
+      publicationRunning.current = false;
       setPublishing(false);
     }
   }
@@ -547,7 +541,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const leaveFrom = useRef<HTMLElement | null>(null);
   // While a new post is created, links do nothing until its editor opens (third code review).
   // While an existing post saves, the first link waits for the save and later ones do nothing
-  // (improve-studio-editor-usability design.md §5).
+  // (improve-studio-editor-usability design.md §5). A publication change needs no hold: Next's
+  // router waits for a running Server Action before it navigates (e2e/editor-leave.test.ts).
   const heldLink = useRef<{ href: string; from: HTMLElement | null } | null>(null);
   const guarded = unsaved || saving;
   useEffect(() => {

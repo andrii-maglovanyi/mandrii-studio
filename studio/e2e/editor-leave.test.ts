@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { fakeApi, servers } from '../playwright.config.ts';
 import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
+import { recordedRequests } from './requests.ts';
 
 // The unsaved-changes guard (specs/studio-editor "Unsaved changes are announced and guarded",
 // add-studio-post-editor design.md §7): the studio's own links ask first, and the browser asks
@@ -177,6 +178,8 @@ test.describe('a link followed during a save', () => {
     await saveHeld(page, request);
 
     await postsLink(page).click();
+    // The click has been handled once the save's request is waiting at the API: nothing has left or asked.
+    await expect.poll(async () => (await recordedRequests(request)).filter((recorded) => recorded.method === 'PATCH').length).toBeGreaterThan(0);
     await expect(leaveDialog(page)).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`${plans}$`));
 
@@ -223,6 +226,27 @@ test.describe('a link followed during a save', () => {
     await request.post(`${fakeApi}/actions/__release`);
 
     await expect(page).toHaveURL(`${servers.actions}/?status=draft`);
+  });
+
+  // Code review: a link followed during a publication change waits for it too, so the list it
+  // opens shows the change. Next's router does this itself: it waits for a running Server Action
+  // before it navigates. Green with and without a hold in the editor.
+  test('during a publication, the link waits for it, then the list shows the post published', async ({ page, request }) => {
+    await page.goto('/?status=draft');
+    await page.getByRole('link', { name: 'Plans', exact: true }).click();
+    await editorHydrated(page);
+    await request.post(`${fakeApi}/actions/__hold`);
+    await page.locator('main header').getByRole('button', { name: 'Publish', exact: true }).filter({ visible: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect.poll(async () => (await recordedRequests(request)).filter((recorded) => recorded.method === 'PUT' && recorded.path.endsWith('/publication')).length).toBeGreaterThan(0);
+
+    await postsLink(page).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${plans}$`));
+
+    await request.post(`${fakeApi}/actions/__release`);
+    await expect(page).toHaveURL(`${servers.actions}/?status=draft`);
+    await expect(page.getByRole('main').getByRole('table').getByRole('link', { name: 'Plans', exact: true })).toHaveCount(0);
   });
 
   test('a Cmd/Ctrl-click opens a new tab as before, with no dialog', async ({ page, request, context }) => {

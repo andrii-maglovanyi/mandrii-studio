@@ -218,3 +218,15 @@ test.describe('checked on leaving the field', () => {
   });
 });
 
+// Code review: an empty slug on a new post isn't sent (the API makes one), so it isn't a problem.
+test('a new post’s slug cleared and left shows no problem, and later edits aren’t checked as typed', async ({ page }) => {
+  await open(page, '/posts/new');
+  await title(page).fill('Hello');
+  await slug(page).fill('');
+
+  await slug(page).blur();
+  await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toHaveCount(0);
+  await slug(page).fill('My');
+
+  await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toHaveCount(0);
+});

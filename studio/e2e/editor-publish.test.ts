@@ -550,3 +550,63 @@ test.describe('dates after a publication change', () => {
   });
 });
 
+// Code review of improve-studio-editor-usability.
+test.describe('code review fixes', () => {
+  test('reads that keep failing after Unpublish keep the editor, with the refresh toast', async ({ page, request }) => {
+    await open(page, hello);
+    await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=500&route=get`);
+
+    await headerButton(page, 'Unpublish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+
+    await expect(toastRegion(page).getByText(`Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`)).toBeVisible();
+    await expect(details(page).getByText('Draft', { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Hello');
+  });
+
+  // A slow close makes the moment the dialog closes long enough to act in.
+  async function slowClose(page: Page) {
+    await page.addStyleTag({ content: '[role="alertdialog"], [role="alertdialog"] * { transition-duration: 1500ms !important; }' });
+  }
+
+  test('Save and publish keeps its label while the dialog closes, though the save ends', async ({ page }) => {
+    await open(page, plans);
+    await slowClose(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+    await headerButton(page, 'Publish').click();
+    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => {
+      const labels: string[] = [];
+      (window as unknown as { confirmLabels: string[] }).confirmLabels = labels;
+      new MutationObserver(() => {
+        const open = document.querySelector('[role="alertdialog"]');
+        if (open !== null) labels.push([...open.querySelectorAll('button')].at(-1)?.textContent ?? '');
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+
+    await dialog.getByRole('button', { name: 'Save and publish' }).click();
+    await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Saved');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+    const labels = await page.evaluate(() => (window as unknown as { confirmLabels: string[] }).confirmLabels);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(new Set(labels)).toEqual(new Set(['Save and publish']));
+  });
+
+  test('a second Confirm while the dialog closes sends one publication', async ({ page, request }) => {
+    await open(page, plans);
+    await slowClose(page);
+    const since = (await recordedRequests(request)).length;
+    await headerButton(page, 'Publish').click();
+    const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true });
+
+    await confirm.click();
+    // The closing dialog no longer takes pointer input from Playwright's actionability checks; a DOM click still reaches the handler.
+    await confirm.dispatchEvent('click');
+
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
+  });
+});

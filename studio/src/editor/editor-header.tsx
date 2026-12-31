@@ -169,9 +169,11 @@ interface PublicationDialogProps {
 export function PublicationDialog({ asking, onClose, name, needsSave, returnFocusTo, onConfirm }: Readonly<PublicationDialogProps>) {
   // The action the dialog was opened for, kept while it closes, so it never reads "Publish"
   // for a moment after an Unpublish (improve-studio-editor-usability design.md §12).
-  const [shown, setShown] = useState<Publication>('publish');
-  if (asking !== null && asking !== shown) setShown(asking);
-  const kind = asking ?? shown;
+  const [shown, setShown] = useState<{ kind: Publication; needsSave: boolean }>({ kind: 'publish', needsSave: false });
+  if (asking !== null && (asking !== shown.kind || needsSave !== shown.needsSave)) setShown({ kind: asking, needsSave });
+  const kind = asking ?? shown.kind;
+  // Kept too: a save that ends while the dialog closes would otherwise turn "Save and publish" into "Publish" (code review).
+  const saveFirst = asking === null ? shown.needsSave : needsSave;
   return (
     <AlertDialog open={asking !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Cancel and Escape return focus to what opened the dialog: the laptop header's button,
@@ -193,7 +195,7 @@ export function PublicationDialog({ asking, onClose, name, needsSave, returnFocu
             className="max-lg:h-11 max-lg:px-4"
             onClick={() => onConfirm(kind)}
           >
-            {confirmLabel(kind, needsSave)}
+            {confirmLabel(kind, saveFirst)}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
