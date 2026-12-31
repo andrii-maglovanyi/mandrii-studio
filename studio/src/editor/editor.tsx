@@ -12,7 +12,7 @@ import { EditorHeader, LeaveDialog, PublicationDialog } from './editor-header.ts
 import { useNavigationGuard } from '../app/navigation-guard.tsx';
 import { PostDetails } from './post-details.tsx';
 import { PreviewLoader } from './preview-loader.tsx';
-import { titleValue } from './rules.ts';
+import { slugProblem, titleValue } from './rules.ts';
 import { prepareSave, type Problems, type Values } from './prepare-save.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
@@ -267,9 +267,27 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     if (following && !publishing) setValues((current) => ({ ...current, slug: followedSlug(current.slug, next, post === null) }));
   }
   const setBody = (next: string) => edit('body', next);
+  // Set while a format problem found in the browser shows: each edit then checks the slug again
+  // instead of clearing the problem; the API's "taken" never sets it (improve-studio-editor-usability design.md §6).
+  const [slugLive, setSlugLive] = useState(false);
   function setSlug(next: string) {
     setFollowing(false);
-    edit('slug', next);
+    if (!slugLive) {
+      edit('slug', next);
+      return;
+    }
+    const problem = slugProblem(next);
+    setValues((current) => ({ ...current, slug: next }));
+    setProblems(({ slug: _old, ...rest }) => (problem === null ? rest : { ...rest, slug: problem }));
+    setSlugLive(problem !== null);
+  }
+  /** Focus left the slug field: an edited slug that will be sent is checked, in the browser only. */
+  function checkSlugFormat() {
+    if (following || savedPost?.status === 'published') return;
+    const problem = slugProblem(slug);
+    if (problem === null) return;
+    setProblems((current) => ({ ...current, slug: problem }));
+    setSlugLive(true);
   }
   const slugHint = slugHintFor(following, savedPost === null, slug, savedPost?.status === 'published');
   const router = useRouter();
@@ -347,7 +365,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     return target;
   }
 
-  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating || publishing, tags, onTagsChange: setTags, tagsProblem: problems.tags, onTagsProblem: setTagsProblem, tagDraft, onTagDraftChange: changeTagDraft, tagsReadOnly: creating };
+  const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, onSlugBlur: checkSlugFormat, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating || publishing, tags, onTagsChange: setTags, tagsProblem: problems.tags, onTagsProblem: setTagsProblem, tagDraft, onTagDraftChange: changeTagDraft, tagsReadOnly: creating };
 
   /**
    * The typed tag added and the fields checked, on what this render holds (nothing reads state
@@ -361,6 +379,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     setTagDraft(prepared.tagDraft);
     if (prepared.values !== values) setValues(prepared.values);
     showProblems(prepared.problems);
+    if (prepared.problems.slug !== undefined) setSlugLive(true);
     return Object.keys(prepared.problems).length > 0 ? null : prepared.values;
   }
 

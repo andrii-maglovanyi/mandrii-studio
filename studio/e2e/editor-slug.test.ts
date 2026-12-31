@@ -140,3 +140,81 @@ test.describe('an existing draft', () => {
     await expect(slug(page)).toHaveValue('sea-walk');
   });
 });
+
+// The slug's format is checked on leaving the field, and again on each edit while a format
+// problem shows, in the browser only (specs/studio-editor "Slug format is checked on leaving
+// the field", improve-studio-editor-usability design.md §6).
+test.describe('checked on leaving the field', () => {
+  const format = 'Use lowercase letters a-z, digits and single hyphens.';
+  const plans = `/posts/${posts.plans.id}`;
+
+  async function writes(request: APIRequestContext, since: number) {
+    return (await recordedRequests(request)).slice(since).filter((recorded) => recorded.method !== 'GET' && recorded.path.startsWith('/actions/studio/'));
+  }
+
+  test('an invalid slug shows its problem when focus leaves, with no request', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+    await slug(page).fill('My Slug!!');
+    await expect(details(page).getByText(format)).toHaveCount(0);
+
+    await details(page).getByRole('textbox', { name: 'Add a tag' }).focus();
+
+    await expect(details(page).getByText(format)).toBeVisible();
+    expect(await writes(request, since)).toEqual([]);
+  });
+
+  test('while the problem shows, each edit checks again', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+    await slug(page).fill('My Slug!!');
+    await slug(page).blur();
+    await expect(details(page).getByText(format)).toBeVisible();
+
+    await slug(page).fill('My Slug');
+    await expect(details(page).getByText(format)).toBeVisible();
+    await slug(page).fill('my-slug');
+
+    await expect(details(page).getByText(format)).toHaveCount(0);
+    expect(await writes(request, since)).toEqual([]);
+  });
+
+  test('a problem found by Cmd/Ctrl+S is checked again on each edit too', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+    await slug(page).fill('My Slug!!');
+    await slug(page).press('ControlOrMeta+s');
+    await expect(details(page).getByText(format)).toBeVisible();
+    await expect(slug(page)).toBeFocused();
+
+    await slug(page).fill('My Slug');
+    await expect(details(page).getByText(format)).toBeVisible();
+    await slug(page).fill('my-slug');
+
+    await expect(details(page).getByText(format)).toHaveCount(0);
+    expect(await writes(request, since)).toEqual([]);
+  });
+
+  test('a slug that follows the title isn’t checked when focus passes through it', async ({ page }) => {
+    await open(page, '/posts/new');
+    await title(page).fill('Hello');
+    await slug(page).focus();
+
+    await slug(page).blur();
+
+    await expect(details(page).getByText(format)).toHaveCount(0);
+  });
+
+  test('a taken slug’s problem clears on the next edit', async ({ page }) => {
+    await open(page, plans);
+    await slug(page).fill('hello');
+    await save(page);
+    await expect(details(page).getByText('Another post uses this slug.')).toBeVisible();
+
+    await slug(page).press('End');
+    await slug(page).pressSequentially('x');
+
+    await expect(details(page).getByText('Another post uses this slug.')).toHaveCount(0);
+  });
+});
+

@@ -12,6 +12,8 @@ export interface DetailsProps {
   now: Date;
   slug: string;
   onSlugChange: (slug: string) => void;
+  /** Focus left the slug field: its format is checked (improve-studio-editor-usability design.md §6). */
+  onSlugBlur: () => void;
   /** Why the slug can't be saved, shown under it. */
   slugProblem?: string;
   /** A published post's slug can't change. */
@@ -39,7 +41,7 @@ const field =
  * The post's details (add-studio-post-editor design.md §11): status and dates, slug and
  * tags. The laptop's details column and the phone's Details sheet both show it.
  */
-export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHint, slugReadOnly = false, tags, onTagsChange, tagsProblem, onTagsProblem, tagDraft, onTagDraftChange, tagsReadOnly = false, touch = false }: Readonly<DetailsProps>) {
+export function PostDetails({ post, now, slug, onSlugChange, onSlugBlur, slugProblem, slugHint, slugReadOnly = false, tags, onTagsChange, tagsProblem, onTagsProblem, tagDraft, onTagDraftChange, tagsReadOnly = false, touch = false }: Readonly<DetailsProps>) {
   const slugId = useId();
   const status = post?.status ?? 'draft';
   return (
@@ -71,6 +73,7 @@ export function PostDetails({ post, now, slug, onSlugChange, slugProblem, slugHi
           className={field}
           value={slug}
           onChange={(event) => onSlugChange(event.target.value)}
+          onBlur={onSlugBlur}
           readOnly={slugReadOnly}
           spellCheck={false}
           autoCapitalize="none"
