@@ -40,7 +40,7 @@ Every behaviour change starts with a test run red on an assertion (not a missing
 
 ## 7. Touch toolbar
 
-- [ ] 7.1 Lasting highlight after a tap (design.md §12). Write a `studio/e2e/touch.test.ts` case in a `hasTouch`, `isMobile` context at 375 px: tap Bold, then read the button's computed background and outline after the tap ends; expect no muted fill and no outline. If it goes red, find the cause, fix only that state and keep `e2e/styles.test.ts`'s tap-highlight case green. If it is green at once, record in `evidence/touch.md` that the finding doesn't reproduce and why (Tailwind's `hover:` is behind `@media (hover: hover)`), and prove the test by mutation: give the toolbar buttons a `focus:bg-muted` class, rebuild, watch it go red, restore. No code change in that case.
+- [x] 7.1 Lasting highlight after a tap (design.md §12). Write a `studio/e2e/touch.test.ts` case in a `hasTouch`, `isMobile` context at 375 px: tap Bold, then read the button's computed background and outline after the tap ends; expect no muted fill and no outline. If it goes red, find the cause, fix only that state and keep `e2e/styles.test.ts`'s tap-highlight case green. If it is green at once, record in `evidence/touch.md` that the finding doesn't reproduce and why (Tailwind's `hover:` is behind `@media (hover: hover)`), and prove the test by mutation: give the toolbar buttons a `focus:bg-muted` class, rebuild, watch it go red, restore. No code change in that case.
 
 ## 8. Finish
 
