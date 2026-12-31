@@ -30,7 +30,7 @@ When the API answers 401 to a page's request, the studio SHALL redirect to `/sig
 
 #### Scenario: A note with a crafted value
 - **WHEN** a browser opens `/sign-in?ended=https://evil.example`
-- **THEN** the page shows "Your session has ended. Sign in again." and stays on `/sign-in`
+- **THEN** the page shows "Your session has ended. Sign in again.", stays on `/sign-in`, and nowhere contains `evil.example`
 
 #### Scenario: The API fails otherwise
 - **WHEN** the API answers 500 to the list request
@@ -169,6 +169,10 @@ In the editor at a laptop width, Sign out SHALL wait for a running save, publica
 #### Scenario: During a first save
 - **WHEN** the owner chooses Sign out while a new post is being created, and the creation succeeds with nothing left unsaved
 - **THEN** the studio signs out and shows "Signed out."
+
+#### Scenario: Typing during a first save
+- **WHEN** the owner chooses Sign out while a new post is being created, types another word, and the creation then succeeds
+- **THEN** the leave dialog opens with "Sign out", because the new word is unsaved, and the API has received no sign-out
 
 #### Scenario: During a first save that fails
 - **WHEN** the owner chooses Sign out while a new post is being created, and the creation fails
