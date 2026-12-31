@@ -5,6 +5,7 @@ import { buildApp } from '../app.js';
 import type { PostStore } from '../posts/store.js';
 import { contractProblems } from './completeness.js';
 import { buildOpenApiDocument, type OpenApiDocument } from './document.js';
+import { testAuth } from '../testing/auth.js';
 
 const contractPath = new URL('../../openapi.yaml', import.meta.url);
 
@@ -317,7 +318,7 @@ describe('error responses', () => {
 describe('problem bodies sent through the documented schema', () => {
   it('keep every member of a route-decided 404', async () => {
     const store = { getPublishedPost: () => Promise.resolve(undefined) } as unknown as PostStore;
-    const app = buildApp({ store });
+    const app = buildApp({ auth: testAuth(),  store });
     try {
       const res = await app.inject({ method: 'GET', url: '/posts/nothing' });
       expect(res.statusCode).toBe(404);
@@ -336,7 +337,7 @@ describe('problem bodies sent through the documented schema', () => {
 
   it('keep the errors list of a validation failure', async () => {
     // Validation fails before the handler, so the store is never reached.
-    const app = buildApp({ store: {} as PostStore });
+    const app = buildApp({ auth: testAuth(),  store: {} as PostStore });
     try {
       const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: 'T', slug: 'Bad Slug', body: '' } });
       expect(res.statusCode).toBe(400);
@@ -348,7 +349,7 @@ describe('problem bodies sent through the documented schema', () => {
 
   it('still answer a server failure with a 500 problem', async () => {
     const store = { listPublishedPosts: () => Promise.reject(new Error('boom')) } as unknown as PostStore;
-    const app = buildApp({ store });
+    const app = buildApp({ auth: testAuth(),  store });
     try {
       const res = await app.inject({ method: 'GET', url: '/posts' });
       expect(res.statusCode).toBe(500);
@@ -459,7 +460,7 @@ describe('the completeness check', () => {
 describe('the API', () => {
   it.each(['/openapi.json', '/openapi.yaml', '/documentation'])('does not serve the document at %s', async (url) => {
     // No request here reaches a store.
-    const app = buildApp({ store: {} as PostStore });
+    const app = buildApp({ auth: testAuth(),  store: {} as PostStore });
     try {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode).toBe(404);

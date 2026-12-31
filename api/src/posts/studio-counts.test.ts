@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loggedTestDatabase, resetDatabase, testDatabase } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
-  return buildApp({ store: createPostgresPostStore(testDatabase()) });
+  return buildApp({ auth: testAuth(),  store: createPostgresPostStore(testDatabase()) });
 }
 
 let inserted = 0;
@@ -117,7 +118,7 @@ describe('post counts for a search and a tag', () => {
     await insertPost({ title: 'sea', body: 'A long trip.' });
     const logged = loggedTestDatabase();
     try {
-      const app = buildApp({ store: createPostgresPostStore(logged.db) });
+      const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(logged.db) });
       expect((await counts(app, 'q=sea%20trip%20calm')).statusCode).toBe(200);
       const last = logged.queries.at(-1);
       if (!last) throw new Error('no query was logged');

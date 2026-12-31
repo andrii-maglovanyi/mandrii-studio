@@ -5,6 +5,7 @@ import { buildApp } from '../app.js';
 import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createDraft, readPost } from '../testing/post-helpers.js';
 import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
@@ -48,7 +49,7 @@ async function writeAfterAWaitingRequest(
 
 describe('times never move backwards when a write waits for the post', () => {
   it('PATCH', async () => {
-    const app = buildApp({ store: testStore() });
+    const app = buildApp({ auth: testAuth(),  store: testStore() });
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'draft', () =>
@@ -60,7 +61,7 @@ describe('times never move backwards when a write waits for the post', () => {
   });
 
   it('PUT publication: publishedAt and updatedAt', async () => {
-    const app = buildApp({ store: testStore() });
+    const app = buildApp({ auth: testAuth(),  store: testStore() });
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'draft', () =>
@@ -73,7 +74,7 @@ describe('times never move backwards when a write waits for the post', () => {
   });
 
   it('DELETE publication: updatedAt is not earlier than publishedAt', async () => {
-    const app = buildApp({ store: testStore() });
+    const app = buildApp({ auth: testAuth(),  store: testStore() });
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'published', () =>
@@ -88,7 +89,7 @@ describe('times never move backwards when a write waits for the post', () => {
   });
 
   it('PUT tags', async () => {
-    const app = buildApp({ store: testStore() });
+    const app = buildApp({ auth: testAuth(),  store: testStore() });
     const draft = await createDraft(app);
 
     const { res, otherWriteAt } = await writeAfterAWaitingRequest(draft.id, 'draft', () =>

@@ -1,6 +1,7 @@
 import swagger from '@fastify/swagger';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
 import { createPendingSet } from './contact/notify.js';
+import type { AuthOptions } from './auth/options.js';
 import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
 import { componentSchemas } from './openapi/components.js';
@@ -14,6 +15,8 @@ import { applyRequestId, genReqId } from './request-id.js';
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   store: PostStore;
+  /** Owner login (add-owner-login design.md §3). Required, so no app can be built without deciding it. */
+  auth: AuthOptions;
   /** POST /contact is registered only when given. */
   contact?: ContactOptions;
 }
@@ -25,6 +28,10 @@ export type App = FastifyInstance & {
 };
 
 export function buildApp(options: BuildAppOptions): App {
+  // The test bypass must never reach production, even through a wiring mistake.
+  if (options.auth.authenticateRequest && process.env.NODE_ENV === 'production') {
+    throw new Error('authenticateRequest is for tests only; production uses the session check.');
+  }
   const app = Fastify({
     logger: options.logger ?? false,
     return503OnClosing: false,

@@ -11,12 +11,13 @@ import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { loggedTestDatabase, resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post, PostStore } from './store.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
   const store = createPostgresPostStore(testDatabase());
-  const app = buildApp({ store });
+  const app = buildApp({ auth: testAuth(),  store });
   return { app, store };
 }
 
@@ -1107,7 +1108,7 @@ describe('internal fields never leave the server', () => {
   }
 
   it('drops a field the store adds from every route that returns posts or tags', async () => {
-    const app = buildApp({ store: leakyStore() });
+    const app = buildApp({ auth: testAuth(),  store: leakyStore() });
 
     const created = await app.inject({ method: 'POST', url: '/studio/posts', payload: validPost });
     const id = created.json<{ id: string }>().id;
@@ -1140,7 +1141,7 @@ describe('internal fields never leave the server', () => {
 
 describe('a body with thousands of unknown fields', () => {
   it('gets 20 errors, a detail with the total and a small body', async () => {
-    const app = buildApp({ store: testStore() });
+    const app = buildApp({ auth: testAuth(),  store: testStore() });
     const payload: Record<string, string> = { title: 'Hello', slug: 'hello', body: '' };
     for (let i = 0; i < 10_000; i++) payload[`extra${i}`] = 'x';
 
@@ -1163,14 +1164,14 @@ describe('the errors cap at its edge', () => {
   }
 
   it('lists all 20 with the plain detail when exactly 20 fields are invalid', async () => {
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload: withUnknownFields(20) });
+    const res = await buildApp({ auth: testAuth(),  store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload: withUnknownFields(20) });
 
     expect(res.json()).toMatchObject({ detail: 'The body is invalid.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
   });
 
   it('lists 20 and gives the total when 21 fields are invalid', async () => {
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload: withUnknownFields(21) });
+    const res = await buildApp({ auth: testAuth(),  store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload: withUnknownFields(21) });
 
     expect(res.json()).toMatchObject({ detail: 'The body has 21 invalid fields; the first 20 are listed.' });
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(20);
@@ -1183,7 +1184,7 @@ describe('route rejections in the log', () => {
 
   it('a missing post logs exactly one rejection line with 404 and the path', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger, store: testStore() });
+    const app = buildApp({ auth: testAuth(),  logger, store: testStore() });
 
     await app.inject({ method: 'GET', url: '/studio/posts/not-there' });
 
@@ -1192,7 +1193,7 @@ describe('route rejections in the log', () => {
 
   it('a taken slug logs exactly one rejection line with 409', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger, store: testStore() });
+    const app = buildApp({ auth: testAuth(),  logger, store: testStore() });
     await app.inject({ method: 'POST', url: '/studio/posts', payload: post });
 
     await app.inject({ method: 'POST', url: '/studio/posts', payload: post });
@@ -1202,7 +1203,7 @@ describe('route rejections in the log', () => {
 
   it('a validation error still logs exactly one rejection line', async () => {
     const { logger, lines } = captureLogs();
-    const app = buildApp({ logger, store: testStore() });
+    const app = buildApp({ auth: testAuth(),  logger, store: testStore() });
 
     await app.inject({ method: 'POST', url: '/studio/posts', payload: {} });
 
@@ -1215,7 +1216,7 @@ describe('a very long unknown field name', () => {
     const name = 'a'.repeat(900_000);
     const payload = { title: 'Hello', slug: 'hello', body: '', [name]: 'x' };
 
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload });
+    const res = await buildApp({ auth: testAuth(),  store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload });
 
     expect(res.statusCode).toBe(400);
     expect(res.json<{ errors: { field: string }[] }>().errors).toEqual([{ field: 'a'.repeat(200), message: 'is not an allowed field' }]);
@@ -1226,7 +1227,7 @@ describe('a very long unknown field name', () => {
     const start = 'a'.repeat(300);
     const payload = { title: 'Hello', slug: 'hello', body: '', [`${start}1`]: 'x', [`${start}2`]: 'x' };
 
-    const res = await buildApp({ store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload });
+    const res = await buildApp({ auth: testAuth(),  store: testStore() }).inject({ method: 'POST', url: '/studio/posts', payload });
 
     expect(res.json<{ errors: unknown[] }>().errors).toHaveLength(2);
   });
@@ -1289,7 +1290,7 @@ describe('posts in Postgres', () => {
     'GET with id %s gives 404 and logs no error',
     async (id) => {
       const { logger, errorLines } = captureLogs();
-      const app = buildApp({ logger, store: createPostgresPostStore(testDatabase()) });
+      const app = buildApp({ auth: testAuth(),  logger, store: createPostgresPostStore(testDatabase()) });
 
       const res = await app.inject({ method: 'GET', url: `/studio/posts/${id}` });
 
@@ -1305,7 +1306,7 @@ describe('posts in Postgres', () => {
 
     const otherPool = separateTestDatabase({});
     try {
-      const second = buildApp({ store: createPostgresPostStore(otherPool) });
+      const second = buildApp({ auth: testAuth(),  store: createPostgresPostStore(otherPool) });
       const res = await second.inject({ method: 'GET', url: `/studio/posts/${String(post.id)}` });
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual(post);
@@ -1377,7 +1378,7 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
     const silent = await silentServer();
     const db = createDatabase(silent.url);
     try {
-      const app = buildApp({ store: createPostgresPostStore(db) });
+      const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(db) });
       const started = Date.now();
 
       const res = await app.inject({ method: 'GET', url: '/studio/posts' });
@@ -1393,7 +1394,7 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
 
   it('GET /studio/posts while posts is locked gives 500 once the statement timeout passes', async () => {
     const db = separateTestDatabase({ statementTimeoutMs: 300 });
-    const app = buildApp({ store: createPostgresPostStore(db) });
+    const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(db) });
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     let locked = () => {};
@@ -1424,7 +1425,7 @@ describe('when the database misbehaves', { timeout: 15_000 }, () => {
     let dropped = 0;
     const db = separateTestDatabase({ applicationName, onPoolError: () => (dropped += 1) });
     try {
-      const app = buildApp({ store: createPostgresPostStore(db) });
+      const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(db) });
       // Open two connections at once, so two sit idle in the pool afterwards.
       await Promise.all([1, 2].map(() => sql`SELECT pg_sleep(0.05)`.execute(db)));
 
@@ -1512,7 +1513,7 @@ describe('publishedAt and tags in the representation', () => {
     for (let i = 0; i < count; i++) await postWithTags(`post-${i}`, mixedCase);
     const logged = loggedTestDatabase();
     try {
-      const app = buildApp({ store: createPostgresPostStore(logged.db) });
+      const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(logged.db) });
 
       const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 

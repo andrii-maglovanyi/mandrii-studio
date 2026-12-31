@@ -6,6 +6,7 @@ import { resetDatabase, separateTestDatabase, testDatabase } from '../testing/da
 import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { createPostgresPostStore } from './postgres-store.js';
 import type { Post } from './store.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 afterEach(() => {
@@ -13,7 +14,7 @@ afterEach(() => {
 });
 
 function setup() {
-  return buildApp({ store: createPostgresPostStore(testDatabase()) });
+  return buildApp({ auth: testAuth(),  store: createPostgresPostStore(testDatabase()) });
 }
 
 async function create(payload: Record<string, unknown>) {
@@ -135,7 +136,7 @@ describe('a create that finds no free slug (specs/posts "No free slug found")', 
   it('says no free slug was found, not that the slug "" is taken', async () => {
     // The store gives up after five lost races; that it gives up is the store's, the answer the route's.
     const store = createPostgresPostStore(testDatabase());
-    const app = buildApp({ store: { ...store, create: () => Promise.resolve({ ok: false, reason: 'slug_taken' } as const) } });
+    const app = buildApp({ auth: testAuth(),  store: { ...store, create: () => Promise.resolve({ ok: false, reason: 'slug_taken' } as const) } });
 
     const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: 'Hello', body: '' } });
 

@@ -5,6 +5,7 @@ import type { Config } from './config.js';
 import { type Cleanup, startContactCleanup } from './contact/cleanup.js';
 import { createPostgresContactStore } from './contact/postgres-store.js';
 import type { ServiceUrls } from './contact/routes.js';
+import { createPostgresAuthStore } from './auth/postgres-store.js';
 import { closeDatabaseOnClose } from './db/database.js';
 import type { Database } from './db/types.js';
 import { loggerOptions } from './logging.js';
@@ -31,6 +32,12 @@ export function createServerApp(config: Config, db: Kysely<Database>, options: S
   const app = buildApp({
     logger: options.logger === undefined ? loggerOptions(config.mode, config.logLevel) : options.logger,
     store: createPostgresPostStore(db),
+    auth: {
+      store: createPostgresAuthStore(db),
+      ...(config.signIn && config.contact.email
+        ? { signIn: { ...config.signIn, email: { apiKey: config.contact.email.apiKey, from: config.contact.email.from } } }
+        : {}),
+    },
     contact: {
       store: contactStore,
       config: config.contact,

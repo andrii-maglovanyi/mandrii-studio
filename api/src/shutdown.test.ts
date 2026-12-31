@@ -13,10 +13,11 @@ import { captureLogs } from './testing/capture-logs.js';
 import { contactOptions, fullContactConfig, storedMessages, useFakeServices, validContact } from './testing/contact-app.js';
 import { resetDatabase, separateTestDatabase, testStore } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
+import { testAuth } from './testing/auth.js';
 
 /** An app with a `/slow` route that waits until `finish()` is called. */
 async function appWithSlowRoute(logger?: FastifyServerOptions['logger']) {
-  const app = buildApp({ logger, store: testStore() });
+  const app = buildApp({ auth: testAuth(),  logger, store: testStore() });
   let finish = () => {};
   let started = () => {};
   const slowStarted = new Promise<void>((resolve) => (started = resolve));
@@ -183,7 +184,7 @@ describe('handleShutdown', () => {
 describe('handleShutdown when close() fails', () => {
   it('logs shutdown failed and exits 1', async () => {
     const { logger, errorLines } = captureLogs();
-    const app = buildApp({ logger, store: testStore() });
+    const app = buildApp({ auth: testAuth(),  logger, store: testStore() });
     await app.ready();
     // Stand-in for a failing onClose hook or plugin.
     Object.defineProperty(app, 'close', { value: () => Promise.reject(new Error('plugin would not close')) });
@@ -201,7 +202,7 @@ describe('handleShutdown when close() fails', () => {
 describe('database connections at shutdown', () => {
   it('lets a request in flight still query the database during close, then ends the pool', async () => {
     const db = separateTestDatabase({});
-    const app = buildApp({ store: createPostgresPostStore(db) });
+    const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(db) });
     closeDatabaseOnClose(app, db);
     let started = () => {};
     let finish = () => {};
@@ -236,7 +237,7 @@ describe('notifications at shutdown', () => {
   /** An app on a pool of its own, closed the way server.ts closes it. */
   function contactAppWithPool(notificationTimeoutMs: number, logger?: FastifyServerOptions['logger']) {
     const db = separateTestDatabase({});
-    const app = buildApp({
+    const app = buildApp({ auth: testAuth(), 
       logger,
       store: createPostgresPostStore(db),
       contact: contactOptions(fake(), {
