@@ -48,6 +48,10 @@ Every behaviour change starts with a test run red on an assertion (not a missing
 - [x] 8.2 Impeccable audit (Impeccable `audit`, with its detector `impeccable detect --json --changed` from `studio/`) of the editor at 1280, 1024, 375 and 320 px and 375 px at 200% text, light and dark, against `mockups/`. Fix P0-P1 in this change, test first; put P2-P3 in `docs/backlog.md`. Record the result in `evidence/audit.md`.
 - [x] 8.3 Zero-context usability review: a subagent with no design rationale, given the built studio on a free port with the fake API and screenshots, asked to write, save, publish and unpublish a post on a laptop and a phone. Fix P0-P1 test first; P2-P3 to the backlog. Record the answers and triage in `evidence/usability.md`.
 
+## 9. Code review fixes
+
+- [x] 9.1 Fixes from the code review of bf3eff3..62cd84d, each test first and proven by reverting the fix: a read that keeps failing after Unpublish keeps the editor ("reads that keep failing after Unpublish keep the editor"); an empty new-post slug shows no problem on leaving the field ("a new post’s slug cleared and left"); the "Save and publish" label is kept while the dialog closes; a second Confirm during the close sends one publication; a typed duplicate alone makes no round trip; three or more fields in a "Not published" toast are listed with commas (`publication-toasts.test.ts`). A test for a link followed during a publication was added as a guard (Next's router already waits). The spec's failed-publication, unsaved-text and slug wording was corrected, with scenarios "Post gone before publishing", "A typed tag stays added after Cancel" and "A new post's slug cleared". Two items went to `docs/backlog.md`.
+
 ## Workflow follow-up
 
 - `requesting-code-review` on the change's commits, then fixes.

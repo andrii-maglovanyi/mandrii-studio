@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Unsaved changes are announced and guarded
-While a value differs from the saved post, or the tag field holds text not added, the editor SHALL read "Unsaved changes". Reloading, closing the tab or opening another address SHALL get the browser's leave prompt. Following a studio link SHALL open a dialog "Leave without saving?" whose buttons are "Cancel", focused, and "Leave"; Cancel or Escape SHALL keep the owner in the editor with every value.
+While a value differs from the saved post, or the tag field holds text other than spaces that isn't added, the editor SHALL read "Unsaved changes". Reloading, closing the tab or opening another address SHALL get the browser's leave prompt. Following a studio link SHALL open a dialog "Leave without saving?" whose buttons are "Cancel", focused, and "Leave"; Cancel or Escape SHALL keep the owner in the editor with every value.
 
 #### Scenario: Leave by a studio link
 - **WHEN** the owner changes the title of "Plans" and follows the "Posts" link
@@ -238,7 +238,7 @@ The title and body fields SHALL be named "Title" and "Body". Write and Preview S
 ## ADDED Requirements
 
 ### Requirement: A failed save before a publication says so
-When the save before Publish or Unpublish fails, the dialog SHALL be closed, nothing SHALL be published or unpublished, a field problem SHALL take focus, and every failure SHALL show a toast that starts with the outcome: "Not published:" or "Still published:".
+When the save before Publish or Unpublish fails, the dialog SHALL be closed and nothing SHALL be published or unpublished. A field with a problem, if any, SHALL take focus. Every failure except a post that is gone SHALL show a toast that starts with the outcome, "Not published:" or "Still published:", in place of the plain save toast ("Couldn't save the post. Try again.").
 
 #### Scenario: Slug taken after confirming
 - **WHEN** the owner sets the slug of "Plans" to `hello`, which another post has, chooses Publish and confirms "Save and publish"
@@ -247,6 +247,10 @@ When the save before Publish or Unpublish fails, the dialog SHALL be closed, not
 #### Scenario: Tag clash after confirming
 - **WHEN** the owner adds "foo" to "Plans" while a tag named "Foo" exists under the slug `foo-old`, chooses Publish and confirms "Save and publish", and the API answers the tags request with 409
 - **THEN** the dialog closes, no publication request is sent, the status still reads "Draft", the tags still count as unsaved, the tag field shows "A tag with this name exists in another form. Use its exact name." and has focus, and a toast reads "Not published: fix the tags, then publish."
+
+#### Scenario: Post gone before publishing
+- **WHEN** the owner changes the body of "Plans", confirms "Save and publish", and the change request answers 404
+- **THEN** no publication request is sent, and the toast reads "This post no longer exists.", with no "Not published:" toast
 
 #### Scenario: Save fails before unpublishing
 - **WHEN** the owner changes the tags of the published "Hello", confirms "Save and unpublish", and the tags request fails
@@ -313,8 +317,12 @@ Before the Publish or Unpublish dialog opens, the editor SHALL check the fields 
 - **WHEN** the owner, 375 CSS pixels wide, sets the slug of "Plans" to `My Slug!!`, closes the Details sheet and presses Publish in the status row
 - **THEN** no dialog opens, and the Details sheet opens with focus in the slug field showing the problem
 
+#### Scenario: A typed tag stays added after Cancel
+- **WHEN** the owner types "Rust" in the tag field of "Plans", presses Publish, and then Cancel in the dialog
+- **THEN** the tags read "Go" and "Rust", the tag field is empty, the editor reads "Unsaved changes", and the API has received no request
+
 ### Requirement: Slug format is checked on leaving the field
-When the owner leaves a slug field they edited, the editor SHALL check the slug by the browser's rules and show any problem under it. While such a format problem shows, whether found on leaving the field, by Save or before a dialog, each edit SHALL check it again. No slug SHALL be sent to the API to check it; whether another post has it is known only when saving, and that problem SHALL clear when the slug changes.
+When the owner leaves a slug field whose slug a save would send, the editor SHALL check it by the browser's rules and show any problem under it. While such a format problem shows, whether found on leaving the field, by Save or before a dialog, each edit SHALL check it again. No slug SHALL be sent to the API to check it; whether another post has it is known only when saving, and that problem SHALL clear when the slug changes.
 
 #### Scenario: Invalid slug on leaving the field
 - **WHEN** the owner types `My Slug!!` as the slug of "Plans" and moves focus to the tag field
@@ -327,6 +335,10 @@ When the owner leaves a slug field they edited, the editor SHALL check the slug 
 #### Scenario: Found by Cmd/Ctrl+S
 - **WHEN** focus stays in the slug field, the owner types `My Slug!!`, presses Cmd/Ctrl+S, then edits it to `My Slug` and then to `my-slug`
 - **THEN** the format problem shows after Cmd/Ctrl+S and after `My Slug`, and is gone at `my-slug`, with no request sent
+
+#### Scenario: A new post's slug cleared
+- **WHEN** on a new post titled "Hello" the owner clears the slug, leaves the field, and then types `My`
+- **THEN** no problem is shown at either point
 
 #### Scenario: Not edited
 - **WHEN** the owner tabs through the slug field of a new post whose slug follows the title "Hello"

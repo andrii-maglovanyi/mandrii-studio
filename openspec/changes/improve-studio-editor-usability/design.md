@@ -63,6 +63,8 @@ A pure function in `studio/src/editor/prepare-save.ts`:
 
 `save()`, Cmd/Ctrl+S and the Publish or Unpublish press call it first and act on what it returns; nothing reads React state right after setting it. With problems: show them (`showProblems`, which opens the sheet at the field on a phone) and stop. Without: the prepared values are committed (`setValues`, draft cleared) and the save sends the prepared values, not `values` from the render. For Publish the dialog opens after the commit, so its "Save and publish" label sees the added tag.
 
+When preparing drops a typed duplicate and nothing else differs, Save returns at once without a Server Action call.
+
 The tag draft moves up into the editor: `TagsField` takes `draft` and `onDraftChange`, and its own refusal becomes the editor's `problems.tags`. This also makes the laptop column and the sheet, two `PostDetails`, share one draft. "Unsaved changes" and the leave guard count `tagDraft.trim() !== ''`; a new post with only a typed tag can be saved.
 
 Considered: adding the tag on blur (Angular Material's `addOnBlur`). It misses Cmd/Ctrl+S, which doesn't blur, and races the click on a Save that becomes enabled by the blur.
@@ -76,11 +78,13 @@ The dialog already closes on confirm. When the save before a publication fails, 
 - Unpublish: `Still published: …` with the same endings;
 - a post gone: `This post no longer exists.`, unchanged.
 
-A plain Save keeps today's toasts. The checks before the dialog (§3) catch every local rule, so these toasts are for what only the API knows: a taken slug, a tag clash, a failed or lost request.
+Three or more fields are listed with commas and a final "and". A plain Save keeps today's toasts. The checks before the dialog (§3) catch every local rule, so these toasts are for what only the API knows: a taken slug, a tag clash, a failed or lost request.
 
 ### 5. A link followed during a save is held
 
 The leave check (`useNavigationGuard`) gets one more case: while an existing post is saving, the first studio link is held in a ref (`{ href, from }`) and the check returns `false`; later links return `false` and are ignored. When `saving` turns false, an effect resolves the hold: nothing unsaved (the tag draft included) means the guard is cleared and `router.push(href)`; otherwise `setLeaving(held)` opens the ordinary dialog, which then states the truth ("will be lost"). The save's own toast still shows on failure.
+
+A publication change needs no hold of its own: Next's router waits for a running Server Action before it navigates, so a link followed during the publication request opens the list after it (checked by an e2e test, which stays green without a hold in the editor).
 
 Modifier and middle clicks never reach the check (Next's `Link` calls `onNavigate` only for same-tab navigation), and Back and reload keep today's behaviour (`beforeunload`, design §8 of add-studio-post-editor). A new post's first save keeps today's rule, links doing nothing until its editor opens.
 
@@ -88,7 +92,7 @@ Rewording the dialog for the saving case was the lighter alternative; waiting an
 
 ### 6. Slug checked on leaving the field
 
-The slug input gets `onBlur`: when the owner has edited it (`following` is false) and the post isn't published, the editor runs `slugProblem()` and shows the result. A flag, `slugLive`, is set whenever a local format problem is shown for the slug, whether found on blur, by Save (Cmd/Ctrl+S doesn't blur) or by the check before a dialog. It makes each later edit check again (showing the new problem or clearing it) instead of clearing, and turns off once the slug is valid. A taken-slug problem from the API never sets it. A taken-slug problem from the API clears on any edit, as today. This is "reward early, punish late" (Mihael Konjević, "Inline validation in forms: designing the experience", 2017): no error while typing a fresh value, an immediate all-clear while fixing one. No request is made: uniqueness needs an API route and a request per key, which the studio doesn't need for one owner.
+The slug input gets `onBlur`: when a save would send the slug (the rule Save uses: it differs from the saved slug, the post isn't published, and it isn't a new post's followed preview; so a new post's empty slug isn't checked), the editor runs `slugProblem()` and shows the result. A flag, `slugLive`, is set whenever a local format problem is shown for the slug, whether found on blur, by Save (Cmd/Ctrl+S doesn't blur) or by the check before a dialog. It makes each later edit check again (showing the new problem or clearing it) instead of clearing, and turns off once the slug is valid, or when a save finds no slug problem. A taken-slug problem from the API never sets it. A taken-slug problem from the API clears on any edit, as today. This is "reward early, punish late" (Mihael Konjević, "Inline validation in forms: designing the experience", 2017): no error while typing a fresh value, an immediate all-clear while fixing one. No request is made: uniqueness needs an API route and a request per key, which the studio doesn't need for one owner.
 
 ### 7. Hints and problems in the accessibility tree
 
@@ -98,7 +102,7 @@ Hints get `text-pretty` (`text-wrap: pretty`), which avoids a lone last word whe
 
 ### 8. Dates from the API
 
-`studioApi().publishPost` gets an editor variant that returns `{ ok: true, post }` when the 200 body passes `isPost`, else `{ ok: true, post: null }`. `unpublishFromEditor` calls `unpublishPost`, then `getPost`, and returns `{ ok: true, post: Post | null }`; the read's failure never turns the unpublish into a failure. The editor sets `savedPost` to the returned post; with `null` it changes only the status and keeps the dates, and the info toast reads `Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`, or for a publish whose 200 body isn't a post, `Published "Plans", but …` (specs/studio-editor "Dates after a publication change come from the API"). `publishedAs()` and its clock go.
+`studioApi().publishPost` gets an editor variant that returns `{ ok: true, post }` when the 200 body passes `isPost`, else `{ ok: true, post: null }`. `unpublishFromEditor` calls `unpublishPost`, then `getPost`, and returns `{ ok: true, post: Post | null }`; the read's failure never turns the unpublish into a failure. It calls `refresh()` only after a read that worked: the route's render reads the post again and throws when the API can't answer, which would replace the editor with the error page (code review). The editor sets `savedPost` to the returned post; with `null` it changes only the status and keeps the dates, and the info toast reads `Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`, or for a publish whose 200 body isn't a post, `Published "Plans", but …` (specs/studio-editor "Dates after a publication change come from the API"). `publishedAs()` and its clock go.
 
 Changing `DELETE …/publication` to return the post is an API change, out of scope; one more local `GET` costs little.
 
@@ -116,7 +120,7 @@ Backlog line 109 (Back can show a row the editor found deleted) stays deferred. 
 
 ### 12. Small fixes
 
-- **Dialog wording.** The dialog shows `shownKind`, kept from the last non-null `asking`, so it reads the closing action until it unmounts.
+- **Dialog wording.** The dialog keeps the last non-null `asking` and its "Save and …" flag, so it reads the closing action, and its label, until it unmounts. A ref stops a second Confirm during the close from starting a second publication.
 - **Inactive Save.** The editor's filled Save gets `disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100` through its `className`; the shared `Button` is unchanged. The outline Save keeps the faded look.
 - **Sixth tag by Enter** clears the field (part of §3's rules).
 - **Toolbar tap.** First reproduce it in a touch-emulated Playwright context (`hasTouch`, `isMobile`): tap a toolbar button and read its computed background and outline afterwards. Only a reproduced cause is fixed, for that state only; `-webkit-tap-highlight-color: revert` and its test stay. If it doesn't reproduce (likely, given Tailwind's hover media query; the reviewer probably used a mouse at phone width), that is recorded in `evidence/` and nothing changes.

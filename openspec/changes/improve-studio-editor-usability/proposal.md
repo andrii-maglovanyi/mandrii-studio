@@ -41,6 +41,6 @@ None.
 
 ## Impact
 
-- Studio: `studio/src/editor/editor.tsx`, `editor-header.tsx`, `post-details.tsx`, `tags-field.tsx`, `field-problem.tsx`, `markdown-commands.ts`, `markdown-toolbar.tsx`, `post-preview.tsx`, a new pure `studio/src/editor/prepare-save.ts`; `studio/src/app/actions.ts` and `studio/src/api/posts.ts` (publish returns the post, unpublish reads it again).
+- Studio: `studio/src/editor/editor.tsx`, `editor-header.tsx`, `post-details.tsx`, `tags-field.tsx`, `field-problem.tsx`, `markdown-commands.ts`, `post-preview.tsx`, new pure `studio/src/editor/prepare-save.ts` and `publication-toasts.ts`; `studio/src/app/actions.ts` and `studio/src/api/posts.ts` (publish returns the post, unpublish reads it again).
 - Tests: unit tests beside those files; `studio/e2e/editor-*.test.ts`, `studio/e2e/fake-api.ts` (a failing read after unpublish, an unreadable publish answer).
 - Docs: `docs/backlog.md`. No API, database or dependency change.

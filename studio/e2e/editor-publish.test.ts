@@ -610,3 +610,36 @@ test.describe('code review fixes', () => {
     expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
   });
 });
+
+// specs/studio-editor "Post gone before publishing": a post deleted meanwhile keeps its own message.
+test('a post gone before publishing says so, with no Not published toast', async ({ page, request }) => {
+  await open(page, plans);
+  await page.getByRole('textbox', { name: 'Body' }).fill('Ready.');
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=404&route=change`);
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+
+  await expect(toastRegion(page).getByText('This post no longer exists.')).toBeVisible();
+  await expect(toastRegion(page).getByText(/^Not published/)).toHaveCount(0);
+  expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([]);
+});
+
+// specs/studio-editor "A typed tag stays added after Cancel".
+test('a typed tag added by Publish stays added after Cancel, and nothing is sent', async ({ page, request }) => {
+  await open(page, plans);
+  const tagInput = details(page).getByRole('textbox', { name: 'Add a tag' });
+  await tagInput.fill('Rust');
+  const since = (await recordedRequests(request)).length;
+
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(details(page).getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['Go', 'Rust']);
+  await expect(tagInput).toHaveValue('');
+  await expect(header(page).getByRole('status').filter({ visible: true })).toHaveText('Unsaved changes');
+  expect(await writesSince(request, since)).toEqual([]);
+});
+
