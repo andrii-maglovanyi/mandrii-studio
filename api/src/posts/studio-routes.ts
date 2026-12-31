@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
 import { operation } from '../openapi/operations.js';
-import { bodyErrors, errors, json, noBody } from '../openapi/responses.js';
+import { bodyErrors, ownerErrors, json, noBody } from '../openapi/responses.js';
 import { cursorMessage, type FieldError, sendRejectedProblem } from '../problem.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { parseTagName } from '../tags/names.js';
@@ -96,7 +96,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         querystring: StudioPostQuery,
         response: {
           200: json("A page of posts of every status, without bodies, by the studio date (a published post's publication, a draft's last update), newest first.", StudioPostPageResponse),
-          ...errors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `q`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
+          ...ownerErrors({ 400: 'A bad `limit`, `cursor`, `status`, `tag`, `q`, `sort` or `order`, a cursor from another query, a repeated or unknown query parameter.' }),
         },
       },
     },
@@ -132,7 +132,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         querystring: StudioPostCountsQuery,
         response: {
           200: json('How many posts have each status.', StudioPostCountsResponse),
-          ...errors({ 400: 'A bad `tag` or `q`, a repeated or unknown query parameter.' }),
+          ...ownerErrors({ 400: 'A bad `tag` or `q`, a repeated or unknown query parameter.' }),
         },
       },
     },
@@ -150,7 +150,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         params: IdParams,
         response: {
           200: json('The post.', PostResponse),
-          ...errors({ 404: 'No post has that id.' }),
+          ...ownerErrors({ 404: 'No post has that id.' }),
         },
       },
     },
@@ -169,7 +169,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         body: PostChangesBody,
         response: {
           200: json('The post with the sent fields changed.', PostResponse),
-          ...errors({
+          ...ownerErrors({
             ...bodyErrors,
             404: 'No post has that id.',
             409: 'Another post uses the slug, or the post is published and its slug can’t change.',
@@ -196,7 +196,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         params: IdParams,
         response: {
           200: json('The published post. The first call sets `publishedAt`; a later call changes nothing.', PostResponse),
-          ...errors({ 404: 'No post has that id.' }),
+          ...ownerErrors({ 404: 'No post has that id.' }),
         },
       },
     },
@@ -215,7 +215,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         body: TagsBody,
         response: {
           200: json('The post carrying exactly the given tags.', PostResponse),
-          ...errors({
+          ...ownerErrors({
             ...bodyErrors,
             400: 'The body is invalid, or a tag name is invalid (`errors` names each one by position).',
             404: 'No post has that id.',
@@ -244,7 +244,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         params: IdParams,
         response: {
           204: noBody('The post is a draft again; `publishedAt` is kept. Repeating it is fine.'),
-          ...errors({ 404: 'No post has that id.' }),
+          ...ownerErrors({ 404: 'No post has that id.' }),
         },
       },
     },
@@ -263,7 +263,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
         params: IdParams,
         response: {
           204: noBody('The post is deleted.'),
-          ...errors({ 404: 'No post has that id.' }),
+          ...ownerErrors({ 404: 'No post has that id.' }),
         },
       },
     },
@@ -285,7 +285,7 @@ export const studioPostRoutes: FastifyPluginCallbackTypebox<PostRoutesOptions> =
             ...json('The new draft.', PostResponse),
             headers: { Location: { type: 'string', description: 'The path of the new post, `/studio/posts/{id}`.' } },
           },
-          ...errors({ ...bodyErrors, 409: 'Another post already uses the sent slug, or, without one, no free slug was found after five tries.' }),
+          ...ownerErrors({ ...bodyErrors, 409: 'Another post already uses the sent slug, or, without one, no free slug was found after five tries.' }),
         },
       },
     },

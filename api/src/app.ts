@@ -2,6 +2,7 @@ import swagger from '@fastify/swagger';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
 import { createPendingSet } from './contact/notify.js';
 import type { AuthOptions } from './auth/options.js';
+import { authRoutes } from './auth/routes.js';
 import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
 import { componentSchemas } from './openapi/components.js';
@@ -108,6 +109,7 @@ export function buildApp(options: BuildAppOptions): App {
   void app.register(healthRoutes);
   void app.register(publicPostRoutes, { store: options.store });
   void app.register(studioPostRoutes, { prefix: '/studio', store: options.store });
+  void app.register(authRoutes, { prefix: '/auth', ...options.auth });
   const notifications = createPendingSet();
   if (options.contact) void app.register(contactRoutes, { ...options.contact, track: notifications.add });
 

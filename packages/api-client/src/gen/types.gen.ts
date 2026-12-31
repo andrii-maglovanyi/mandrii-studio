@@ -309,6 +309,10 @@ export type ListStudioPostsErrors = {
      */
     400: Problem;
     /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
+    /**
      * Any other error, such as 500 when the server fails.
      */
     default: Problem;
@@ -337,6 +341,10 @@ export type CreatePostErrors = {
      * The body is invalid; `errors` names each invalid field. A `text/plain` body also gets 400, because it is read as a string.
      */
     400: Problem;
+    /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
     /**
      * Another post already uses the sent slug, or, without one, no free slug was found after five tries.
      */
@@ -388,6 +396,10 @@ export type CountStudioPostsErrors = {
      */
     400: Problem;
     /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
+    /**
      * Any other error, such as 500 when the server fails.
      */
     default: Problem;
@@ -414,6 +426,10 @@ export type DeletePostData = {
 };
 
 export type DeletePostErrors = {
+    /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
     /**
      * No post has that id.
      */
@@ -445,6 +461,10 @@ export type GetStudioPostData = {
 };
 
 export type GetStudioPostErrors = {
+    /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
     /**
      * No post has that id.
      */
@@ -480,6 +500,10 @@ export type UpdatePostErrors = {
      * The body is invalid; `errors` names each invalid field. A `text/plain` body also gets 400, because it is read as a string.
      */
     400: Problem;
+    /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
     /**
      * No post has that id.
      */
@@ -524,6 +548,10 @@ export type UnpublishPostData = {
 
 export type UnpublishPostErrors = {
     /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
+    /**
      * No post has that id.
      */
     404: Problem;
@@ -554,6 +582,10 @@ export type PublishPostData = {
 };
 
 export type PublishPostErrors = {
+    /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
     /**
      * No post has that id.
      */
@@ -590,6 +622,10 @@ export type SetPostTagsErrors = {
      */
     400: Problem;
     /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
+    /**
      * No post has that id.
      */
     404: Problem;
@@ -621,6 +657,122 @@ export type SetPostTagsResponses = {
 };
 
 export type SetPostTagsResponse = SetPostTagsResponses[keyof SetPostTagsResponses];
+
+export type RequestSignInLinkData = {
+    body: {
+        email: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/auth/sign-in-links';
+};
+
+export type RequestSignInLinkErrors = {
+    /**
+     * The body is invalid; `errors` names each invalid field. A `text/plain` body also gets 400, because it is read as a string.
+     */
+    400: Problem;
+    /**
+     * The body is larger than the route accepts.
+     */
+    413: Problem;
+    /**
+     * The body has a media type the API does not read (it expects `application/json`).
+     */
+    415: Problem;
+    /**
+     * Too many sign-in emails for the owner's address.
+     */
+    429: Problem;
+    /**
+     * Sign-in by email is not set up, or the owner's email couldn't be sent. Nothing was sent; try again later.
+     */
+    503: Problem;
+    /**
+     * Any other error, such as 500 when the server fails.
+     */
+    default: Problem;
+};
+
+export type RequestSignInLinkError = RequestSignInLinkErrors[keyof RequestSignInLinkErrors];
+
+export type RequestSignInLinkResponses = {
+    /**
+     * Accepted. When the address is the owner's, a link that works once for 15 minutes was emailed; any other address gets the same answer and no email.
+     */
+    202: unknown;
+};
+
+export type CreateSessionData = {
+    body: {
+        token: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/auth/sessions';
+};
+
+export type CreateSessionErrors = {
+    /**
+     * The token is missing or malformed, or the link is invalid, used or expired; the answer never says which.
+     */
+    400: Problem;
+    /**
+     * The body is larger than the route accepts.
+     */
+    413: Problem;
+    /**
+     * The body has a media type the API does not read (it expects `application/json`).
+     */
+    415: Problem;
+    /**
+     * Any other error, such as 500 when the server fails.
+     */
+    default: Problem;
+};
+
+export type CreateSessionError = CreateSessionErrors[keyof CreateSessionErrors];
+
+export type CreateSessionResponses = {
+    /**
+     * The session. Send its token as `Authorization: Bearer <token>`.
+     */
+    201: {
+        token: string;
+        expiresAt: string;
+    };
+};
+
+export type CreateSessionResponse = CreateSessionResponses[keyof CreateSessionResponses];
+
+export type EndSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/session';
+};
+
+export type EndSessionErrors = {
+    /**
+     * No valid session: the request has no bearer token, or its session has ended. Sign in again.
+     */
+    401: Problem;
+    /**
+     * Any other error, such as 500 when the server fails.
+     */
+    default: Problem;
+};
+
+export type EndSessionError = EndSessionErrors[keyof EndSessionErrors];
+
+export type EndSessionResponses = {
+    /**
+     * The session has ended; its token no longer works.
+     */
+    204: void;
+};
+
+export type EndSessionResponse = EndSessionResponses[keyof EndSessionResponses];
 
 export type SendContactMessageData = {
     body: ContactMessage;
