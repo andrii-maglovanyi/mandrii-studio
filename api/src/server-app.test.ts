@@ -30,6 +30,14 @@ function config() {
 // The exact composition server.ts uses: its stores, its configuration and
 // its close hook. Only the service URLs and the logger are test values.
 describe('createServerApp', () => {
+  it('checks sessions on /studio: no token gets 401', async () => {
+    const db = separateTestDatabase({});
+    const app = createServerApp(config(), db, { urls: fake().urls, logger: false });
+    const res = await app.inject({ method: 'GET', url: '/studio/posts' });
+    expect(res.statusCode).toBe(401);
+    await app.close();
+  });
+
   it('stores a message, verifies it with the configured secret and records both notifications', async () => {
     const db = separateTestDatabase({});
     const app = createServerApp(config(), db, { urls: fake().urls, logger: false });

@@ -1,7 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { type AddressInfo, createServer } from 'node:net';
+import { sql } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
+import { hashToken, newToken } from './auth/tokens.js';
 import { testDatabase, testDatabaseUrl } from './testing/database.js';
 import { waitFor } from './testing/wait-for.js';
 
@@ -185,10 +187,13 @@ describe('the database at startup', { timeout: 15_000 }, () => {
     const server = startServer({ PORT: '0' });
     const url = await server.listening();
     const slug = `spawned-${randomUUID()}`;
+    // A real session: the route needs one (add-owner-login). Only the token's hash is stored.
+    const token = newToken();
+    await testDatabase().insertInto('owner_sessions').values({ token_hash: hashToken(token), expires_at: sql<Date>`now() + interval '1 hour'` }).execute();
 
     const res = await fetch(`${url}/studio/posts`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ title: 'From a process', slug, body: '' }),
     });
 
@@ -196,6 +201,7 @@ describe('the database at startup', { timeout: 15_000 }, () => {
     const row = await testDatabase().selectFrom('posts').select('title').where('slug', '=', slug).executeTakeFirst();
     expect(row).toEqual({ title: 'From a process' });
     await testDatabase().deleteFrom('posts').where('slug', '=', slug).execute();
+    await testDatabase().deleteFrom('owner_sessions').where('token_hash', '=', hashToken(token)).execute();
   });
 });
 

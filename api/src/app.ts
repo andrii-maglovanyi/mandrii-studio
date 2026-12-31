@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController
 import { createPendingSet } from './contact/notify.js';
 import type { AuthOptions } from './auth/options.js';
 import { authRoutes } from './auth/routes.js';
+import { requireSession, sessionCheck } from './auth/session-check.js';
 import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
 import { componentSchemas } from './openapi/components.js';
@@ -108,7 +109,16 @@ export function buildApp(options: BuildAppOptions): App {
   for (const schema of componentSchemas()) app.addSchema(schema);
   void app.register(healthRoutes);
   void app.register(publicPostRoutes, { store: options.store });
-  void app.register(studioPostRoutes, { prefix: '/studio', store: options.store });
+  // The owner's routes, each behind the session check (add-owner-login design.md §3).
+  // The hook lives in this plugin, so encapsulation keeps it to /studio.
+  const authenticate = options.auth.authenticateRequest ?? sessionCheck(options.auth.store);
+  void app.register(
+    async (studio) => {
+      studio.addHook('onRequest', requireSession(authenticate));
+      await studio.register(studioPostRoutes, { store: options.store });
+    },
+    { prefix: '/studio' },
+  );
   void app.register(authRoutes, { prefix: '/auth', ...options.auth });
   const notifications = createPendingSet();
   if (options.contact) void app.register(contactRoutes, { ...options.contact, track: notifications.add });
