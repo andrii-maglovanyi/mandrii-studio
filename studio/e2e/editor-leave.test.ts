@@ -74,9 +74,10 @@ test('a reload with unsaved changes gets the browser’s leave prompt', async ({
     await dialog.dismiss();
   });
 
-  await page.reload({ timeout: 2000 }).catch(() => undefined);
+  // The dismissed prompt keeps the page, so this reload never finishes; the test doesn't wait for it.
+  void page.reload().catch(() => undefined);
 
-  expect(prompts).toEqual(['beforeunload']);
+  await expect.poll(() => prompts).toEqual(['beforeunload']);
 });
 
 test('with nothing unsaved, links go at once and the browser doesn’t ask', async ({ page }) => {
