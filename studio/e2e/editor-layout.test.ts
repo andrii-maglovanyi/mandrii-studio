@@ -320,6 +320,53 @@ test('focus on the Posts link and the title field paints a whole ring', async ({
   }
 });
 
+// specs/studio-editor "Larger text on a phone", "Narrow phone", "Toolbar stays reachable":
+// the status row's action wraps rather than widening the page, and the toolbar stays right under
+// the measured header, status row included.
+for (const { name, width, large } of [
+  { name: '375 px at 200% text', width: 375, large: true },
+  { name: '320 px', width: 320, large: false },
+  { name: '375 px', width: 375, large: false },
+]) {
+  test(`phone at ${name}: controls fit, nothing scrolls sideways, the toolbar is under the header`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(plans);
+    await editorHydrated(page);
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    // With a change, the status row holds its longest note, "Unsaved changes".
+    await page.getByRole('textbox', { name: 'Title' }).fill('Plans for 2027');
+    await expect(header(page).getByText('Unsaved changes').filter({ visible: true })).toBeVisible();
+
+    expect(await scrollsSideways(page)).toBe(false);
+    for (const control of [header(page).getByRole('link', { name: 'Posts' }), headerButton(page, 'Details'), headerButton(page, 'Save'), headerButton(page, 'Publish')]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const box = await control.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    const tools = page.getByRole('toolbar', { name: 'Formatting' }).filter({ visible: true }).getByRole('button');
+    await expect(tools).toHaveCount(8);
+    for (const tool of await tools.all()) {
+      await expect(tool).toBeInViewport({ ratio: 1 });
+      const box = await tool.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(38);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const bar = page.getByRole('toolbar', { name: 'Formatting' }).filter({ visible: true });
+    const underHeader = async () => {
+      const barBox = await bar.boundingBox();
+      const headerBox = await header(page).boundingBox();
+      return Math.round(barBox!.y) - Math.round(headerBox!.y + headerBox!.height);
+    };
+    expect(await underHeader()).toBeGreaterThanOrEqual(0);
+    await page.getByRole('textbox', { name: 'Body' }).fill('line\n'.repeat(200));
+    await page.mouse.wheel(0, 3000);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    expect(await underHeader()).toBe(0);
+  });
+}
+
 test.describe('at 200% text (Impeccable audit, add-studio-post-editor 10.1)', () => {
   async function large(page: Page, width: number) {
     await page.setViewportSize({ width, height: 760 });
