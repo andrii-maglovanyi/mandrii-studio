@@ -25,6 +25,10 @@
 - **WHEN** `npm test` can't list the workspaces (the listing command fails or its output can't be read)
 - **THEN** it prints the error, starts no suite, and exits non-zero
 
+#### Scenario: No workspace has tests
+- **WHEN** the workspaces are listed but none has a `test` script
+- **THEN** `npm test` prints that no tests were found, starts nothing, and exits non-zero instead of passing with no tests run
+
 #### Scenario: Run interrupted
 - **WHEN** `npm test` is stopped with Ctrl+C or SIGTERM while suites and their test servers are running
 - **THEN** every suite and every process it started stops, no test server is left listening on its port, and `npm test` exits non-zero

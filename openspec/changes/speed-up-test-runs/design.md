@@ -26,11 +26,11 @@ See proposal.md for the numbers. The state that shapes the approach:
 
 The runner is a private workspace, `packages/workspace-tests`, with a TypeScript entry point that Node 26 runs directly (type stripping, as `studio/e2e/fake-api.ts` already does). The root script becomes `"test": "node packages/workspace-tests/src/main.ts"`. The runner:
 
-1. Lists workspaces with `npm query .workspace`. That is npm's own view of the root `workspaces` globs, so a new workspace needs no change, and it gives each workspace's `scripts`. Workspaces without `test` are skipped, as `--if-present` does today. If the listing fails or its output isn't a JSON list of workspaces, the runner prints the error and exits 1 before starting any suite, so it never passes on an incomplete set.
+1. Lists workspaces with `npm query .workspace`. That is npm's own view of the root `workspaces` globs, so a new workspace needs no change, and it gives each workspace's `scripts`. Workspaces without `test` are skipped, as `--if-present` does today. If the listing fails, its output isn't a JSON list of workspaces, or no workspace has a `test` script, the runner prints the error and exits 1 before starting any suite, so it never passes on an incomplete set or on no tests at all.
 2. Starts `npm run test -w <name>` for each at once, with stdout and stderr merged into one buffer per suite.
-3. Prints a one-line notice when each suite starts and ends (so a long run shows progress), and the suite's buffered output when it ends, under a `── <name>` header.
+3. Prints one line naming every suite when they start, and each suite's buffered output when it ends, under a `── <name>` header and closed by its result and time (`passed: <name> (<n> s)`), so a long run shows which suites have finished.
 4. Prints a summary (name, passed or failed, seconds) and exits 1 if any suite failed or couldn't start.
-5. On Ctrl+C or SIGTERM, stops every child's process tree, then exits non-zero. Each child starts as the leader of its own process group (`detached: true`), and the runner signals the whole group (`process.kill(-pid)`), so Playwright's web servers and the fake APIs stop too. The signal goes to the groups as SIGTERM, then SIGKILL to any group still alive after 5 s.
+5. On Ctrl+C or SIGTERM, stops every child's process tree, then exits non-zero (130 or 143). Each child starts as the leader of its own process group (`detached: true`), and the runner signals the whole group (`process.kill(-pid)`). The signal is SIGINT, as Ctrl+C in a terminal sends it, because Playwright stops its web servers, which lead process groups of their own, only on SIGINT; on SIGTERM it exits and leaves them running (found during apply, task 1.3). The runner then waits until each group is empty, even when the suite's own process has already exited, and sends SIGKILL to whatever is left after 5 s.
 
 As a workspace it gets lint, `tsc` and Vitest tests like `packages/slug`. Its tests spawn real tiny commands (`node -e …`) through an injectable list of suites and an injectable workspace listing, so the output-block, exit-code, discovery-error and interruption rules are tested on real processes. The interruption test starts a suite whose command starts its own child, which listens on a free port, waits until that port answers, signals the runner, and checks that the port is closed and both processes are gone.
 
@@ -40,7 +40,7 @@ Alternatives:
 - CI matrix jobs: they parallelise only CI, not the owner's local runs. They would also change the required check name `checks` in the ruleset.
 - A `scripts/` file at the root: the root has no `tsconfig.json`, so lint's type-aware rules and `npm run typecheck` wouldn't cover it without new root config. A workspace follows the existing pattern.
 
-Buffered output means a suite shows nothing until it ends (at most about 2 min). The start and end notices cover progress. When a single suite needs to be watched live, `npm test -w <name>` still works as before.
+Buffered output means a suite shows nothing until it ends (at most about 2 min). The start line and each suite's result line cover progress. When a single suite needs to be watched live, `npm test -w <name>` still works as before.
 
 ### 2. Lint and typecheck stay in sequence before the tests
 
@@ -64,7 +64,9 @@ The fake API's own behaviour gets a request-only Playwright file, `studio/e2e/fa
 
 `__list-delay` in `search.test.ts` becomes the same hold for the main API's `GET /studio/posts` (`__list-hold` and `__list-release`, with no store to change). The race test holds, types `b`, waits until `?q=seab` is recorded, deletes the letter, waits until the later `?q=sea` is recorded too, and only then releases, so both navigations are in flight at once. Release drains them in order: `?q=seab` is answered first, as with the equal delays today. Its `afterEach` release stays as cleanup.
 
-The reload test in `editor-leave.test.ts` waits for the `dialog` event (`page.waitForEvent('dialog')`) and dismisses it, instead of a reload that times out after 2 s.
+The reload test in `editor-leave.test.ts` dismisses the leave prompt from a `dialog` handler and waits with `expect.poll` until it has seen it, instead of a reload that times out after 2 s.
+
+One test keeps a bounded wait: "Posts does nothing while a new post is created". A click the guard swallows sends no request and changes nothing, so there is no event to wait for. The test holds the create, clicks Posts, waits 500 ms and checks the address is still `/posts/new` before it releases. A link the guard let through would have left by then: with the guard bypassed in a rebuilt studio, the test failed 5 runs out of 5 (without the window it passed 5 out of 5, because the create's own address change could hide the navigation).
 
 Alternative: shorter fixed delays (a few hundred ms, the backlog's wording). Fewer edits, but every assertion still races a timer, and the margin shrinks as load grows.
 
@@ -92,7 +94,7 @@ The backlog suggested an environment variable that shortens the studio's API tim
 
 - Runner: its Vitest tests are written first, run red, then green.
 - Holds: the fake API's own tests (§3) and one representative test per hold (an action hold and the list hold) are written first and run red with an assertion failure because the answer wasn't held (for example, the row is no longer busy, or the result toast is already shown), before the hold exists.
-- Converted tests: once converted, each group of tests is shown red against a mutation that breaks what it checks while the answer waits (for example, the row isn't marked busy, or Publish stays enabled). The studio is rebuilt after each mutation and again after the file is restored. Each file gets at least one mutation, and every distinct "while it waits" behaviour gets one. Mutations are listed in each task's commit message.
+- Converted tests: once converted, each group of tests is shown red against a mutation that breaks what it checks while the answer waits (for example, the row isn't marked busy, or Publish stays enabled). The studio is rebuilt after each mutation and again after the file is restored. Each file gets at least one mutation, and every distinct "while it waits" behaviour gets one, run repeatedly (`--repeat-each`) where the result could depend on timing. Mutations are listed in each task's commit message.
 - Worker isolation: the probe (§4) is written first and run red with `--workers=2` against today's shared servers. After the change it passes, and two rebuilt mutations turn it red again: both workers on slot 0's servers (`fakeApi` and `baseURL`), as a worker that didn't load the config again would have, and only `baseURL` on slot 0's studio, as the main process's `use` reaching every worker unchanged would.
 - Stability: three full `npm run lint && npm run typecheck && npm test` runs in a row pass locally, and CI passes. Times are recorded in the PR description.
 
@@ -100,9 +102,9 @@ The backlog suggested an environment variable that shortens the studio's API tim
 
 - [Load from running everything at once makes timing-sensitive tests flaky] → The fixed delays become holds (§3) before the workers go to two, and stability is checked with three runs in a row. Tests that use Playwright's page clock don't depend on load.
 - [CI's 4 vCPUs are slower with two studio workers beside the API and web suites] → The CI time is compared with run 52862381013. If two workers are slower or flaky there, the owner decides from that measurement (task 4.3) whether CI uses one (`workers: process.env.CI ? 1 : 2`); the parallel suites apply either way.
-- [Buffered output hides a hung suite] → Each suite keeps its own timeouts (Vitest's, Playwright's), and the start and end notices show which suite is still running.
+- [Buffered output hides a hung suite] → Each suite keeps its own timeouts (Vitest's, Playwright's), and the suites whose result line hasn't been printed yet are the ones still running.
 - [New ports 4021 and 3204-3207 are taken on the owner's machine] → Playwright fails to start with a port-in-use error, as it does today for 3200-3203. `studio/README.md` lists the ports.
-- [Ctrl+C leaves orphaned Next servers holding ports] → The runner stops each child's process group (§1), and a test covers it.
+- [Ctrl+C leaves orphaned Next servers holding ports] → The runner stops each child's process group and waits until it is empty (§1). Tests cover a server that keeps the suite's output, one that leaves it, one that ignores the signal, and a Playwright-like suite whose servers lead their own groups.
 
 ## Migration Plan
 
