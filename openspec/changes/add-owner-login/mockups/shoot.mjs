@@ -6,6 +6,8 @@ const shots = [
   ['form-laptop-light', 'view=form&scheme=light', 1280, 720],
   ['form-phone-light', 'view=form&scheme=light', 375, 640],
   ['form-phone-dark', 'view=form&scheme=dark', 375, 640],
+  ['sending-phone-light', 'view=sending&scheme=light', 375, 640],
+  ['signing-in-phone-light', 'view=signing-in&scheme=light', 375, 640],
   ['sent-phone-light', 'view=sent&scheme=light', 375, 640],
   ['failed-phone-light', 'view=failed&scheme=light', 375, 640],
   ['ended-phone-light', 'view=ended&scheme=light', 375, 640],

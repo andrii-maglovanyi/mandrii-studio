@@ -138,3 +138,10 @@ Every studio page except the sign-in pages SHALL offer an Account menu: a button
 #### Scenario: On a phone
 - **WHEN** the owner opens the Account menu at 375 CSS pixels wide
 - **THEN** each item is at least 44 CSS pixels tall, and the Account button is at least 44 by 44 CSS pixels
+
+### Requirement: Row actions after the session ended
+When a row action gets 401, the list SHALL undo its optimistic change and show the signed-out toast of studio-sign-in in place of the failure toast that names the post and the action.
+
+#### Scenario: Session ended
+- **WHEN** publishing "Plans" from the list gets 401
+- **THEN** "Plans" comes back, and the toast reads "You're signed out. Sign in, then try again.", not `Couldn't publish "Plans". Try again.`

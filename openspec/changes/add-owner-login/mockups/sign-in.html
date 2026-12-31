@@ -6,7 +6,7 @@
 <title>Owner login (mockup)</title>
 <!--
   add-owner-login mockups. Open with ?view=<name>&scheme=light|dark
-  Views: form, sent, failed, link, link-expired, ended, account-rail, account-phone, toast.
+  Views: form, sending, sent, failed, link, signing-in, link-expired, ended, account-rail, account-phone, toast.
   Styles: the studio's tokens from add-studio-post-editor's mockups (base.css).
   Static pictures: nothing here is wired up.
 -->
@@ -27,7 +27,8 @@
 .link { color:var(--primary); font-weight:600; text-decoration:none; font-size:.9375rem; }
 .alert { display:flex; gap:.5rem; font-size:.875rem; color:var(--fg); background:var(--muted); border-radius:.625rem; padding:.625rem .75rem; }
 .alert::before { content:''; flex:none; width:.5rem; height:.5rem; margin-top:.4rem; border-radius:999px; background:var(--destructive); }
-.alert.info::before { background:var(--pub-dot); }
+.alert.warn::before { background:var(--draft-dot); }
+.btn.busy { opacity:.6; }
 .foot { font-size:.8125rem; color:var(--muted-fg); }
 .icon-mail { width:2.75rem; height:2.75rem; border-radius:.75rem; display:grid; place-items:center; background:var(--muted); color:var(--fg); }
 .icon-mail svg { width:1.375rem; height:1.375rem; }
@@ -75,18 +76,19 @@ const i = {
 };
 
 const mark = '<div class="mark" role="img" aria-label="Mandrii Studio">M</div>';
-const form = (extra = '', value = '<span style="color:var(--muted-fg)">you@example.com</span>', focus = '') => `
+const form = (extra = '', value = '<span style="color:var(--muted-fg)">you@example.com</span>', focus = '', label = 'Email me a sign-in link', busy = '') => `
   <main class="auth"><div class="box">
     ${mark}
     <div><h1>Sign in</h1><p style="margin-top:.375rem">We'll email you a link that signs you in.</p></div>
     ${extra}
     <div><label class="lbl">Email</label><div class="input ${focus}">${value}</div></div>
-    <span class="btn fill wide">Email me a sign-in link</span>
+    <span class="btn fill wide ${busy}">${label}</span>
   </div></main>`;
 
 const views = {
   form: () => form('', undefined, 'focus'),
-  ended: () => form('<div class="alert info">Your session has ended. Sign in again.</div>'),
+  sending: () => form('', 'owner@example.com', '', 'Sending…', 'busy'),
+  ended: () => form('<div class="alert warn">Your session has ended. Sign in again.</div>'),
   failed: () => form('<div class="alert" role="status">Too many sign-in emails. Try again in 9 minutes.</div>', 'owner@example.com'),
   sent: () => `
     <main class="auth"><div class="box">
@@ -100,6 +102,12 @@ const views = {
       ${mark}
       <div><h1>Sign in to Mandrii Studio</h1><p style="margin-top:.375rem">Press the button to finish signing in on this device.</p></div>
       <span class="btn fill wide">Sign in</span>
+    </div></main>`,
+  'signing-in': () => `
+    <main class="auth"><div class="box">
+      ${mark}
+      <div><h1>Sign in to Mandrii Studio</h1><p style="margin-top:.375rem">Press the button to finish signing in on this device.</p></div>
+      <span class="btn fill wide busy">Signing in…</span>
     </div></main>`,
   'link-expired': () => `
     <main class="auth"><div class="box">
@@ -145,7 +153,7 @@ const views = {
           <div class="details"><div><h2>Slug</h2><div class="field">plans</div></div></div></div>
       </div>
     </div>
-    <div class="toast" role="status">You're signed out. Sign in, then try again.<a href="#">Sign in ${i.ext}</a></div>`,
+    <div class="toast" role="status">You're signed out. Sign in, then try again.<a href="#" aria-label="Sign in (opens in a new tab)">Sign in ${i.ext}</a></div>`,
 };
 document.getElementById('root').innerHTML = (views[view] ?? views.form)();
 </script>

@@ -7,7 +7,7 @@ How the owner proves who they are to the API: one-time sign-in links sent by ema
 ## ADDED Requirements
 
 ### Requirement: Request a sign-in link
-`POST /auth/sign-in-links` with `{"email": "<address>"}` SHALL answer 202 with no body for any valid address. When the address equals `OWNER_EMAIL`, ignoring case, the API SHALL first email the owner a sign-in link; for any other address it SHALL send nothing. A missing, unknown or invalid field SHALL get the usual 400 validation problem.
+`POST /auth/sign-in-links` with `{"email": "<address>"}` (at most 254 characters) SHALL answer 202 with no body for any valid address. When the address equals `OWNER_EMAIL`, ignoring case, the API SHALL first email the owner a sign-in link; for any other address it SHALL send nothing. A missing, unknown or invalid field SHALL get the usual 400 validation problem, and a body over 1 KiB 413.
 
 #### Scenario: The owner's address
 - **WHEN** a client posts `{"email": "Owner@Example.com"}` and `OWNER_EMAIL` is `owner@example.com`
@@ -18,8 +18,15 @@ How the owner proves who they are to the API: one-time sign-in links sent by ema
 - **THEN** the API answers 202 with no body, and no email is sent
 
 #### Scenario: Not an address
-- **WHEN** a client posts `{"email": "owner"}`
+- **WHEN** a client posts `{"email": "owner"}`, or an address of 255 characters
 - **THEN** the API answers 400 with a problem whose `errors` name `email`, and no email is sent
+
+### Requirement: A new link replaces earlier ones
+Making a sign-in link SHALL end every earlier link that hasn't been used, so at most one link works at a time.
+
+#### Scenario: Two requests
+- **WHEN** the owner requests a link, then another, and uses the first
+- **THEN** the API answers 400 for the first link, and the second still works
 
 ### Requirement: The sign-in email
 The sign-in email SHALL be plain text, sent through Resend from `CONTACT_EMAIL_FROM` to `OWNER_EMAIL`, with the subject "Sign in to Mandrii Studio". It SHALL hold the link on a line of its own, say that it works once and for 15 minutes, and say that it can be ignored if the owner didn't ask for it.
@@ -33,37 +40,45 @@ The sign-in email SHALL be plain text, sent through Resend from `CONTACT_EMAIL_F
 - **THEN** the API answers 503 with a problem saying the email couldn't be sent, and the link it made can't be used
 
 ### Requirement: Sign-in by email needs its configuration
-Outside production, when `OWNER_EMAIL` and `STUDIO_URL` are unset, `POST /auth/sign-in-links` SHALL answer 503 with a problem saying sign-in by email is not set up, for every address, and send nothing.
+Outside production, when `OWNER_EMAIL` and `STUDIO_URL` are unset, `POST /auth/sign-in-links` SHALL answer 503 with a problem saying sign-in by email is not set up, for every valid address, and send nothing.
 
 #### Scenario: Not set up
 - **WHEN** the API runs in development without `OWNER_EMAIL` and `STUDIO_URL` and a client posts the owner's address
 - **THEN** the API answers 503 and no email is sent
 
 ### Requirement: A sign-in link works once, for 15 minutes
-`POST /auth/sessions` with `{"token": "<link token>"}` SHALL, for a link that is unused and less than 15 minutes old, mark the link used and answer 201 with `{"token", "expiresAt"}`: a new session's token and when the session ends at the latest. A token that is unknown, used or expired SHALL get one and the same 400 problem, which doesn't say which of the three it was.
+`POST /auth/sessions` with `{"token": "<link token>"}` SHALL, for a link that is unused and less than 15 minutes old, mark the link used and answer 201 with `{"token", "expiresAt"}`, a new session's token and when it ends at the latest, and `Cache-Control: no-store`. A well-formed token that is unknown, used or expired SHALL get one and the same 400 problem, which doesn't say which. A token that isn't 43 base64url characters SHALL get the usual 400 validation problem.
 
-#### Scenario: A fresh link
-- **WHEN** a client posts the token of a link made 14 minutes ago
-- **THEN** the API answers 201 with a session token and an `expiresAt` 30 days from now
+#### Scenario: Just inside the limit
+- **WHEN** a client posts the token of a link made 14 minutes and 59 seconds ago
+- **THEN** the API answers 201 with a session token, an `expiresAt` 30 days from now and `Cache-Control: no-store`
+
+#### Scenario: Exactly 15 minutes
+- **WHEN** a client posts the token of a link made exactly 15 minutes ago
+- **THEN** the API answers 400 with the same problem as for an unknown token
 
 #### Scenario: Used twice
 - **WHEN** a client posts the same link token a second time
-- **THEN** the API answers 400 with the same problem as for an unknown token, and no second session exists
-
-#### Scenario: Expired
-- **WHEN** a client posts the token of a link made 15 minutes and 1 second ago
-- **THEN** the API answers 400 with that problem
+- **THEN** the API answers 400 with that problem, and no second session exists
 
 #### Scenario: Two at once
 - **WHEN** two requests post the same fresh link token at the same moment
 - **THEN** exactly one answers 201 and the other answers 400
 
+#### Scenario: Malformed token
+- **WHEN** a client posts a token of 42 characters, or one with `+`
+- **THEN** the API answers 400 with `errors` naming `token`
+
 ### Requirement: Owner routes need a session
-Every route under `/studio/` SHALL answer 401 with a problem+json body and `WWW-Authenticate: Bearer` unless the request carries `Authorization: Bearer <token>` naming a session that hasn't ended. A request whose token is unknown or ended SHALL get `WWW-Authenticate: Bearer error="invalid_token"`. The check SHALL run before body validation and before any data is read or changed. `/health`, the public routes and `POST /contact` SHALL need no session.
+Every route under `/studio/` SHALL answer 401 with a problem+json body and `WWW-Authenticate: Bearer` unless the request carries `Authorization: Bearer <token>` naming a session that hasn't ended. A malformed header SHALL count as none. A well-formed token that is unknown or ended SHALL get `WWW-Authenticate: Bearer error="invalid_token"`. The check SHALL run before body validation and before any data is read or changed. `/health`, the public routes and `POST /contact` SHALL need no session.
 
 #### Scenario: No header
 - **WHEN** a client sends `GET /studio/posts` without `Authorization`
 - **THEN** the API answers 401 with `WWW-Authenticate: Bearer` and a problem+json body, and reads no posts
+
+#### Scenario: Malformed header
+- **WHEN** a client sends `Authorization: Basic abc`, or `Bearer` with a 42-character token
+- **THEN** the API answers 401 with `WWW-Authenticate: Bearer`
 
 #### Scenario: Ended session
 - **WHEN** a client sends `DELETE /studio/posts/{id}` with the token of a session that has ended
@@ -74,26 +89,33 @@ Every route under `/studio/` SHALL answer 401 with a problem+json body and `WWW-
 - **THEN** the API answers 401, not 400
 
 #### Scenario: Valid session
-- **WHEN** a client sends `GET /studio/posts` with a valid session's token
+- **WHEN** a client sends `GET /studio/posts` with a valid session's token, in any case of `Bearer`
 - **THEN** the API answers 200 as before
 
 #### Scenario: Public routes
 - **WHEN** a client without a session sends `GET /posts`, `GET /health` or a valid `POST /contact`
 - **THEN** each answers as before, with no 401
 
+### Requirement: A failed session check is a server error
+When the session check can't reach the database or the database fails, the API SHALL answer 500 or 503 as for any other database failure, never 401.
+
+#### Scenario: Database down
+- **WHEN** the database fails during the session check of `GET /studio/posts`
+- **THEN** the API answers with a 5xx problem, not 401
+
 ### Requirement: Sessions last 30 days, or 7 days without use
 A session SHALL end 30 days after it was made, and earlier when 7 days pass without a request it was accepted on. Each accepted request SHALL restart the 7 days. An ended session SHALL stay ended.
 
-#### Scenario: Used every day
-- **WHEN** a session made 29 days ago was last used yesterday
+#### Scenario: Just inside both limits
+- **WHEN** a session made 29 days, 23 hours, 59 minutes and 59 seconds ago was last used 6 days, 23 hours, 59 minutes and 59 seconds ago
 - **THEN** a request with its token is accepted
 
-#### Scenario: Past 30 days
-- **WHEN** a session made 30 days and 1 second ago was last used a minute ago
+#### Scenario: Exactly 30 days
+- **WHEN** a session made exactly 30 days ago was last used a minute ago
 - **THEN** a request with its token gets 401
 
-#### Scenario: A week unused
-- **WHEN** a session was last used 7 days and 1 second ago
+#### Scenario: Exactly a week unused
+- **WHEN** a session was last used exactly 7 days ago
 - **THEN** a request with its token gets 401, and so does every later one
 
 ### Requirement: Sign out ends the session
@@ -123,19 +145,30 @@ The API SHALL store a sign-in link or session token only as its SHA-256 hash, ne
 - **THEN** it is 43 base64url characters, and a thousand tokens made in a row are all different
 
 ### Requirement: Ended links and sessions are deleted
-When a sign-in link or a session is made, the API SHALL delete links more than 15 minutes old and sessions that have ended.
+When a sign-in link or a session is made, the API SHALL delete links that have expired or been used and sessions that have ended, and SHALL keep links and sessions still valid.
 
 #### Scenario: Cleared on the next sign-in
 - **WHEN** a link expired yesterday and a session ended last week, and the owner requests a new link
 - **THEN** neither the old link nor the old session is in the database afterwards
 
-### Requirement: Sign-in requests are rate limited
-`POST /auth/sign-in-links` SHALL accept at most 5 requests and `POST /auth/sessions` at most 10 requests per 15 minutes, counted together for all clients. A request over the limit SHALL get 429 with a problem+json body and `Retry-After` in seconds, and SHALL send no email and make no session.
+#### Scenario: Live rows kept
+- **WHEN** the owner has a session on the phone and signs in on the laptop
+- **THEN** the phone's session is still in the database and still accepted
 
-#### Scenario: Sixth link request
-- **WHEN** a sixth `POST /auth/sign-in-links` arrives within 15 minutes of the first
+### Requirement: Sign-in emails are rate limited
+`POST /auth/sign-in-links` SHALL accept at most 5 requests for the owner's address per 15 minutes, whoever sends them. Requests for other addresses SHALL NOT count. A request over the limit SHALL get 429 with a problem+json body, the code `SIGN_IN_RATE_LIMITED` and `Retry-After` in seconds, and SHALL send no email.
+
+#### Scenario: Sixth request for the owner
+- **WHEN** a sixth request for the owner's address arrives within 15 minutes of the first
 - **THEN** the API answers 429 with `Retry-After`, and no sixth email is sent
 
-#### Scenario: Eleventh link use
-- **WHEN** an eleventh `POST /auth/sessions` arrives within 15 minutes, with a fresh link token
-- **THEN** the API answers 429 and the link stays unused
+#### Scenario: Other addresses don't use the quota
+- **WHEN** ten requests for other addresses arrive, then one for the owner's
+- **THEN** all eleven answer 202, and the owner gets the email
+
+### Requirement: The owner's address isn't secret
+The same 202 for every address SHALL be the only answer that hides whether an address is the owner's. A slower answer for the owner's address, a 503 when its email fails and a 429 when its quota is used SHALL be allowed, because the address appears on every email the owner sends.
+
+#### Scenario: Outage
+- **WHEN** Resend is down and a client requests links for the owner's and another address
+- **THEN** the owner's request answers 503 and the other 202

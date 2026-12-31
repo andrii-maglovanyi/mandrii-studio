@@ -44,17 +44,21 @@ The document SHALL define one security scheme, `ownerSession`, of type `http` wi
 - **WHEN** a client reads `GET /posts`, `POST /auth/sign-in-links` and `POST /auth/sessions` in the document
 - **THEN** none declares security
 
+#### Scenario: Security on a public route
+- **WHEN** `GET /posts` is registered with the security requirement
+- **THEN** `npm test` fails and names the route
+
 #### Scenario: Owner route without the scheme
 - **WHEN** a `studio` route is registered without the security requirement
 - **THEN** `npm test` fails and names the route
 
 ### Requirement: Sign-in errors are documented
-`POST /auth/sign-in-links` SHALL document 400, 413, 415, 429 with `Retry-After`, and 503. `POST /auth/sessions` SHALL document 400, 413, 415 and 429 with `Retry-After`. Each SHALL be problem+json with the shared `Problem` schema.
+`POST /auth/sign-in-links` SHALL document 400, 413, 415, 429 with `Retry-After`, and 503. `POST /auth/sessions` SHALL document 201 with `Cache-Control`, 400, 413 and 415. Each error SHALL be problem+json with the shared `Problem` schema.
 
 #### Scenario: Link request
 - **WHEN** a client reads `POST /auth/sign-in-links` in the document
 - **THEN** it documents 202 with no content, and 400, 413, 415, 429 and 503 as problem+json
 
-#### Scenario: Link use without its limit
-- **WHEN** `POST /auth/sessions` is registered without its 429 response
+#### Scenario: Link request without its limit
+- **WHEN** `POST /auth/sign-in-links` is registered without its 429 response
 - **THEN** `npm test` fails and names the route
