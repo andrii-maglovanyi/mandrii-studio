@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 
 // The Markdown toolbar and its shortcuts (specs/studio-editor "Markdown toolbar",
@@ -18,7 +19,7 @@ const plans = `/posts/${posts.plans.id}`;
  */
 async function open(page: Page) {
   await page.goto(plans);
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
 }
 const names = ['Heading', 'Bold', 'Italic', 'Link', 'Bulleted list', 'Numbered list', 'Quote', 'Code'];
 

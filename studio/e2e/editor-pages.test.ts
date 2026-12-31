@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts, secretDetail } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
 
@@ -94,7 +95,7 @@ test.describe('the editor’s Posts link (specs/studio-editor "Back to the list"
 
   test('leads to / when the editor was opened directly', async ({ page }) => {
     await page.goto(`/posts/${posts.plans.id}`);
-    await page.waitForLoadState('networkidle');
+    await editorHydrated(page);
 
     await expect(postsLink(page)).toHaveAttribute('href', '/');
   });
@@ -108,7 +109,7 @@ test.describe('the editor’s Posts link (specs/studio-editor "Back to the list"
         sessionStorage.setItem('studio:list-address', value);
       }, stored);
       await page.goto(`/posts/${posts.plans.id}`);
-      await page.waitForLoadState('networkidle');
+      await editorHydrated(page);
 
       await expect(postsLink(page)).toHaveAttribute('href', '/');
     });

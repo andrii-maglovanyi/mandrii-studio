@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { paintedRing } from './focus-ring.ts';
 
@@ -128,6 +129,7 @@ test.describe('on a phone', () => {
 
   test('the header stays at the top while a long body scrolls', async ({ page }) => {
     await page.goto(plans);
+    await editorHydrated(page);
     await page.getByRole('textbox', { name: 'Body' }).fill('line\n'.repeat(200));
 
     await page.mouse.wheel(0, 2000);
@@ -142,6 +144,7 @@ test.describe('on a phone', () => {
 test('focus on the Posts link and the title field paints a whole ring', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(plans);
+  await editorHydrated(page);
 
   for (const target of [header(page).getByRole('link', { name: 'Posts' }), page.getByRole('textbox', { name: 'Title' })]) {
     await target.focus();
@@ -157,7 +160,7 @@ test.describe('at 200% text (Impeccable audit, add-studio-post-editor 10.1)', ()
   async function large(page: Page, width: number) {
     await page.setViewportSize({ width, height: 760 });
     await page.goto(plans);
-    await page.waitForLoadState('networkidle');
+    await editorHydrated(page);
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   }
 

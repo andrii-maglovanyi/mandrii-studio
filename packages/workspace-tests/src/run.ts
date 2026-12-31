@@ -15,7 +15,7 @@ export interface RunOptions {
   signal?: AbortSignal;
 }
 
-/** How long a suite's processes get to stop after SIGINT before they're killed. */
+/** How long a suite's processes get to stop after SIGINT before what is left is killed. */
 const graceMs = 5_000;
 
 /** Signals a whole process group; a group that has already gone is fine. */
@@ -38,15 +38,21 @@ function groupAlive(pid: number): boolean {
 }
 
 /**
- * After a stop, waits until the whole group has gone, killing what is left when the grace
- * period ends. The suite's own process can exit first and leave processes behind that ignore
- * the signal and don't share its output, so its exit alone doesn't mean the group has gone.
+ * Stops a suite's process group and resolves once the whole group has gone. SIGINT first, as
+ * Ctrl+C in a terminal sends it: Playwright stops its web servers, which lead groups of their
+ * own, only on SIGINT; on SIGTERM it exits and leaves them running. What is still there when
+ * the grace period ends gets one SIGKILL. The suite's own process can exit first and leave
+ * processes behind that ignore the signal, so the group is checked, not the suite's exit, and
+ * nothing more is sent once it has gone: by then the system may give its number to another group.
  */
-async function groupGone(pid: number, stoppedAt: number) {
+async function stopGroup(pid: number) {
+  signalGroup(pid, 'SIGINT');
+  const stoppedAt = performance.now();
+  let killed = false;
   while (groupAlive(pid)) {
-    if (performance.now() - stoppedAt >= graceMs) {
+    if (!killed && performance.now() - stoppedAt >= graceMs) {
       signalGroup(pid, 'SIGKILL');
-      return;
+      killed = true;
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -68,28 +74,25 @@ function runOne(suite: Suite, signal: AbortSignal | undefined): Promise<{ passed
   return new Promise((resolve) => {
     let output = '';
     const child = spawn(suite.command, suite.args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    let stoppedAt: number | undefined;
+    let stopping: Promise<void> | undefined;
     const stop = () => {
-      if (child.pid === undefined) return;
-      const pid = child.pid;
-      stoppedAt = performance.now();
-      // SIGINT, as Ctrl+C in a terminal sends it: Playwright stops its web servers, which
-      // lead groups of their own, only on SIGINT; on SIGTERM it exits and leaves them running.
-      signalGroup(pid, 'SIGINT');
-      setTimeout(() => signalGroup(pid, 'SIGKILL'), graceMs).unref();
+      if (child.pid !== undefined) stopping ??= stopGroup(child.pid);
     };
     if (signal?.aborted === true) stop();
     signal?.addEventListener('abort', stop, { once: true });
     child.on('close', () => signal?.removeEventListener('abort', stop));
-    child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
-    child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
+    // Decoded as a stream, so a character split between two chunks stays whole.
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => (output += chunk));
+    child.stderr.on('data', (chunk: string) => (output += chunk));
     // A command that can't start emits 'error' and, for a spawn failure, no 'close' after it.
     child.on('error', (error) => resolve({ passed: false, output: `${output}${error.message}\n` }));
     child.on('close', (code, signal) => {
       const ending = signal === null ? '' : `Stopped by ${signal}.\n`;
       const result = { passed: code === 0, output: output + ending };
-      if (stoppedAt === undefined || child.pid === undefined) resolve(result);
-      else void groupGone(child.pid, stoppedAt).then(() => resolve(result));
+      if (stopping === undefined) resolve(result);
+      else void stopping.then(() => resolve(result));
     });
   });
 }

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 
 // Accessible fields and save note (specs/studio-editor "Editor fields and tabs are
@@ -25,6 +26,7 @@ test('the frameless title and body are named Title and Body', async ({ page }) =
 
 test('a field with a problem is marked invalid and described by its message', async ({ page }) => {
   await page.goto(plans);
+  await editorHydrated(page);
   const title = page.getByRole('textbox', { name: 'Title' });
   const slug = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Slug' });
 
@@ -45,6 +47,7 @@ test('a field with a problem is marked invalid and described by its message', as
 
 test('the save note is a polite status, changing from Unsaved changes to Savingâ€¦ to Saved', async ({ page, request }) => {
   await page.goto(plans);
+  await editorHydrated(page);
   const status = page.locator('main header').getByRole('status').filter({ visible: true });
   await request.post(`${fakeApi}/actions/__hold`);
 
@@ -63,6 +66,7 @@ test('the save note is a polite status, changing from Unsaved changes to Savingâ
 test('on a phone the status line carries the note as a status', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 760 });
   await page.goto(plans);
+  await editorHydrated(page);
 
   await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
   await expect(page.locator('main header').getByRole('status').filter({ visible: true })).toHaveText('Unsaved changes');

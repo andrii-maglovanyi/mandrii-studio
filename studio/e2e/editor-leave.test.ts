@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 
 // The unsaved-changes guard (specs/studio-editor "Unsaved changes are announced and guarded",
@@ -14,7 +15,7 @@ const plans = `/posts/${posts.plans.id}`;
 
 async function open(page: Page) {
   await page.goto(plans);
-  await page.waitForLoadState('networkidle');
+  await editorHydrated(page);
 }
 
 function postsLink(page: Page) {

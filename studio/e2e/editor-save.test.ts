@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { posts, secretDetail } from './fixtures.ts';
+import { editorHydrated } from './hydration.ts';
 import { recordedRequests } from './requests.ts';
 import { toastRegion } from './toast-locators.ts';
 
@@ -43,7 +44,7 @@ function note(page: Page, text: string) {
 
 async function open(page: Page, request: APIRequestContext, path = plans) {
   await page.goto(path);
-  await expect(page.getByRole('textbox', { name: 'Body' })).toBeVisible();
+  await editorHydrated(page);
   return (await recordedRequests(request)).length;
 }
 
@@ -66,6 +67,8 @@ test('Cmd+S and Ctrl+S save from the body, without the browser’s save dialog',
   const body = page.getByRole('textbox', { name: 'Body' });
 
   await body.fill('First.');
+  // The change has reached the editor before the shortcut asks it to save.
+  await expect(note(page, 'Unsaved changes')).toBeVisible();
   const meta = await body.evaluate((el) => {
     const event = new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true });
     el.dispatchEvent(event);
@@ -75,6 +78,7 @@ test('Cmd+S and Ctrl+S save from the body, without the browser’s save dialog',
   await expect(note(page, 'Saved')).toBeVisible();
 
   await body.fill('Second.');
+  await expect(note(page, 'Unsaved changes')).toBeVisible();
   await body.press('Control+s');
   await expect(note(page, 'Saved')).toBeVisible();
 
@@ -313,7 +317,7 @@ test.describe('a Server Action call that fails on the way', () => {
   test('creating a post shows the save toast, unlocks its fields and still asks before leaving', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/posts/new');
-    await page.waitForLoadState('networkidle');
+    await editorHydrated(page);
     await failActions(page);
 
     await page.getByRole('textbox', { name: 'Title' }).fill('Sea walk');

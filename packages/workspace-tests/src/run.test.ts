@@ -1,10 +1,10 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { runSuites, type Suite } from './run.ts';
 
 /** A suite whose command is a small Node script. */
@@ -42,13 +42,75 @@ describe('runSuites', () => {
   });
 
   test('runs the suites at the same time', async () => {
-    // Each prints when it started and ended; run one after the other, b would start after a ended.
-    const timed = `console.log('start', Date.now()); setTimeout(() => console.log('end', Date.now()), 400);`;
-    const { output } = await run([node('a', timed), node('b', timed)]);
+    // Each says it has started, then waits for the other to say so: run one after the other,
+    // the first would give up waiting and fail.
+    const folder = await mkdtemp(join(tmpdir(), 'workspace-tests-'));
+    const barrier = (own: string, other: string) =>
+      `const fs = require('node:fs'), path = require('node:path'), dir = ${JSON.stringify(folder)};
+       fs.writeFileSync(path.join(dir, ${JSON.stringify(own)}), '');
+       const started = Date.now();
+       const wait = setInterval(() => {
+         if (fs.existsSync(path.join(dir, ${JSON.stringify(other)}))) { clearInterval(wait); console.log('met'); }
+         else if (Date.now() - started > 5000) process.exit(1);
+       }, 20);`;
+    try {
+      const { code, output } = await run([node('a', barrier('a', 'b')), node('b', barrier('b', 'a'))]);
 
-    const time = (name: string, mark: string) => Number(block(output, name).find((line) => line.startsWith(mark))?.split(' ')[1]);
-    expect(time('b', 'start')).toBeLessThan(time('a', 'end'));
-    expect(time('a', 'start')).toBeLessThan(time('b', 'end'));
+      expect(code).toBe(0);
+      expect(block(output, 'a')).toContain('met');
+      expect(block(output, 'b')).toContain('met');
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  test('keeps a character whose bytes arrive in two pieces', async () => {
+    // ✘ is three bytes; the first two and the last one are written apart.
+    const { output } = await run([
+      node('split', `process.stdout.write(Buffer.from([0xe2, 0x9c])); setTimeout(() => process.stdout.write(Buffer.from([0x98, 0x0a])), 100);`),
+    ]);
+
+    expect(block(output, 'split')).toContain('✘');
+  });
+
+  // Code review: a stop of one suite must send nothing to its process group once it has gone,
+  // though another suite keeps the run going: the system may give that group number to a new
+  // process group by then.
+  test('sends nothing to a suite’s group after it has gone, while another suite keeps the run going', { timeout: 15_000 }, async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'workspace-tests-'));
+    const ready = (name: string) => `require('node:fs').writeFileSync(${JSON.stringify(join(folder, name))}, String(process.pid));`;
+    const kill = vi.spyOn(process, 'kill');
+    const started: number[] = [];
+    try {
+      const controller = new AbortController();
+      const running = runSuites(
+        [
+          // Stops at once on SIGINT.
+          node('quick', `${ready('quick')} setInterval(() => {}, 1000);`),
+          // Ignores SIGINT and keeps the run going until it is killed after the grace period.
+          node('stubborn', `${ready('stubborn')} process.on('SIGINT', () => {}); setInterval(() => {}, 1000);`),
+        ],
+        { write: () => undefined, signal: controller.signal },
+      );
+      const pidOf = async (name: string) => {
+        let text = '';
+        await expect.poll(async () => (text = await readFile(join(folder, name), 'utf8').catch(() => ''))).not.toBe('');
+        return Number(text);
+      };
+      const quick = await pidOf('quick');
+      started.push(quick, await pidOf('stubborn'));
+
+      controller.abort();
+      await running;
+
+      const sentToQuick = kill.mock.calls.filter(([pid, signal]) => pid === -quick && signal !== 0).map(([, signal]) => signal);
+      expect(sentToQuick).toEqual(['SIGINT']);
+    } finally {
+      kill.mockRestore();
+      // A red run can leave the suites running.
+      for (const pid of started) if (alive(pid)) process.kill(pid, 'SIGKILL');
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 
   test('a failing suite doesn’t stop the others, is named in the summary, and fails the run', async () => {
@@ -101,10 +163,29 @@ function listening(port: number): Promise<boolean> {
 
 describe('runInterruptible', () => {
   const leftovers: number[] = [];
+  const runners: ChildProcess[] = [];
   let folder = '';
 
+  /** Starts a runner process with these suites and keeps it for the cleanup. */
+  function startRunnerProcess(suites: Suite[]) {
+    const runnerScript = `import { runInterruptible } from ${JSON.stringify(new URL('./run.ts', import.meta.url).href)};
+      process.exitCode = await runInterruptible(JSON.parse(process.argv[1]), (text) => process.stdout.write(text));`;
+    const runner = spawn(process.execPath, ['--input-type=module', '-e', runnerScript, JSON.stringify(suites)], { stdio: 'ignore' });
+    runners.push(runner);
+    return { runner, exited: once(runner, 'exit') };
+  }
+
   afterEach(async () => {
-    // A red run leaves the suite's processes behind; don't let them outlive the test.
+    // A red run can leave its runner and the suite's processes behind; don't let them outlive
+    // the test. A runner still going gets SIGTERM, so it stops its own suites, then SIGKILL.
+    for (const runner of runners.splice(0)) {
+      if (runner.exitCode !== null || runner.signalCode !== null) continue;
+      const exited = once(runner, 'exit');
+      runner.kill('SIGTERM');
+      const timer = setTimeout(() => runner.kill('SIGKILL'), 8_000);
+      await exited;
+      clearTimeout(timer);
+    }
     for (const pid of leftovers.splice(0)) if (alive(pid)) process.kill(pid, 'SIGKILL');
     if (folder !== '') await rm(folder, { recursive: true, force: true });
   });
@@ -118,10 +199,7 @@ describe('runInterruptible', () => {
       require('node:fs').writeFileSync(${JSON.stringify(ready)}, this.address().port + ' ' + process.pid + ' ' + process.ppid);
     });`;
     const suite = node('servers', `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(server)}], { stdio: '${serverStdio}' });`);
-    const runnerScript = `import { runInterruptible } from ${JSON.stringify(new URL('./run.ts', import.meta.url).href)};
-      process.exitCode = await runInterruptible(JSON.parse(process.argv[1]), (text) => process.stdout.write(text));`;
-    const runner = spawn(process.execPath, ['--input-type=module', '-e', runnerScript, JSON.stringify([suite])], { stdio: 'ignore' });
-    const exited = once(runner, 'exit');
+    const { runner, exited } = startRunnerProcess([suite]);
 
     let content = '';
     await expect.poll(async () => (content = await readFile(ready, 'utf8').catch(() => '')), { timeout: 10_000 }).not.toBe('');
@@ -157,10 +235,7 @@ describe('runInterruptible', () => {
        process.on('SIGINT', () => { process.kill(-s.pid, 'SIGTERM'); process.exit(130); });
        setInterval(() => {}, 1000);`,
     );
-    const runnerScript = `import { runInterruptible } from ${JSON.stringify(new URL('./run.ts', import.meta.url).href)};
-      process.exitCode = await runInterruptible(JSON.parse(process.argv[1]), (text) => process.stdout.write(text));`;
-    const runner = spawn(process.execPath, ['--input-type=module', '-e', runnerScript, JSON.stringify([playwrightLike])], { stdio: 'ignore' });
-    const exited = once(runner, 'exit');
+    const { runner, exited } = startRunnerProcess([playwrightLike]);
     let content = '';
     await expect.poll(async () => (content = await readFile(ready, 'utf8').catch(() => '')), { timeout: 10_000 }).not.toBe('');
     const [port, serverPid] = content.split(' ').map(Number) as [number, number];
