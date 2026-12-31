@@ -524,14 +524,20 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   // The link that asked, for focus after the dialog: `leaving` is cleared before it closes.
   const leaveFrom = useRef<HTMLElement | null>(null);
   // While a new post is created, links do nothing until its editor opens (third code review).
-  const guarded = unsaved || creating;
+  // While an existing post saves, the first link waits for the save and later ones do nothing
+  // (improve-studio-editor-usability design.md §5).
+  const heldLink = useRef<{ href: string; from: HTMLElement | null } | null>(null);
+  const guarded = unsaved || saving;
   useEffect(() => {
     if (!guarded) return;
     setLeaveCheck((href, from) => {
-      if (!creating) {
-        leaveFrom.current = from;
-        setLeaving({ href, from });
+      if (creating) return false;
+      if (saving) {
+        heldLink.current ??= { href, from };
+        return false;
       }
+      leaveFrom.current = from;
+      setLeaving({ href, from });
       return false;
     });
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -542,7 +548,20 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       setLeaveCheck(null);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [guarded, creating, setLeaveCheck]);
+  }, [guarded, creating, saving, setLeaveCheck]);
+  // The save a link waited for has ended: leave when nothing is unsaved, else ask as usual.
+  useEffect(() => {
+    const held = heldLink.current;
+    if (saving || held === null) return;
+    heldLink.current = null;
+    if (unsaved) {
+      leaveFrom.current = held.from;
+      setLeaving(held);
+      return;
+    }
+    setLeaveCheck(null);
+    router.push(held.href);
+  }, [saving, unsaved, router, setLeaveCheck]);
 
   // The latest save, for the keyboard shortcut registered once below.
   // Nothing while a dialog is open: it owns the keyboard, and its own button saves (third code review).

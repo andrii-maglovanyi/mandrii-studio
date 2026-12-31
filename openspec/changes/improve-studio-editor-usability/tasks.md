@@ -24,7 +24,7 @@ Every behaviour change starts with a test run red on an assertion (not a missing
 
 ## 4. Leaving during a save
 
-- [ ] 4.1 Hold the link (specs/studio-editor "A studio link followed during a save waits for it", design.md §5). Start with `studio/e2e/editor-leave.test.ts` cases with `__hold`/`__release`: "Link followed during a save" (no dialog and the same address while held, the list after release), "Typing while a link waits", "Save fails while a link waits" (`__fail` on the change), "A second link while one waits", and a Cmd-click on "Posts" during a save still opening a new tab with no dialog. Rebuild, run red, then add the held link and its effect. Mutation: navigate after the save without checking for unsaved changes, rebuild, watch "Typing while a link waits" go red, restore.
+- [x] 4.1 Hold the link (specs/studio-editor "A studio link followed during a save waits for it", design.md §5). Start with `studio/e2e/editor-leave.test.ts` cases with `__hold`/`__release`: "Link followed during a save" (no dialog and the same address while held, the list after release), "Typing while a link waits", "Save fails while a link waits" (`__fail` on the change), "A second link while one waits", and a Cmd-click on "Posts" during a save still opening a new tab with no dialog. Rebuild, run red, then add the held link and its effect. Mutation: navigate after the save without checking for unsaved changes, rebuild, watch "Typing while a link waits" go red, restore.
 
 ## 5. Slug and accessibility
 
