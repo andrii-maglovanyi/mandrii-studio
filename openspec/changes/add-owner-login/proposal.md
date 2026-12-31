@@ -25,6 +25,7 @@ Out of scope:
 - A command-line recovery link (the email link covers recovery).
 - Keeping unsaved text in the browser across a reload (still in the backlog).
 - Rate limits per visitor address: every request reaches the API from the studio server (design.md §6).
+- Ending every session at once from the studio (the README gives a `psql` command until a sessions list exists).
 - Post statistics and the other planned studio sections.
 
 ## Capabilities
@@ -45,6 +46,6 @@ Out of scope:
 ## Impact
 
 - API: new `api/src/auth/` (routes, session hook, Postgres store, email), migration `0006` (sessions and sign-in links), `app.ts`, `server-app.ts`, `config.ts`, `openapi/` (security scheme, `auth` tag), `api/openapi.yaml`, regenerated `@mandrii/api-client`. Existing studio route tests get an explicit test authenticator (design.md §3).
-- Studio: `studio/src/proxy.ts`, `studio/src/api/posts.ts` (token from the cookie), `actions.ts`, new `studio/src/app/sign-in/`, the rail and theme menu, `studio/package.json` and `studio/scripts/serve-wifi.mjs` (Wi-Fi command); `e2e/fake-api.ts` checks the bearer token and serves the auth routes; Playwright gives each test a session cookie.
+- Studio: `studio/src/proxy.ts`, `studio/src/api/posts.ts` (token from the cookie), `actions.ts`, new `studio/src/app/sign-in/`, the rail and theme menu, `studio/package.json`, `studio/scripts/serve-wifi.mjs` and `next.config.ts`'s `distDir` (Wi-Fi command, built into `.next-wifi`); `e2e/fake-api.ts` checks the bearer token and serves the auth routes; Playwright gives each test a session cookie.
 - Dependencies: none new in npm. `mkcert` is installed with Homebrew on the owner's Mac, not used by the repo or CI.
 - Owner setup: a Resend key and verified sender in `.env` (sign-in doesn't work without them), `mkcert -install`, and the mkcert root certificate trusted on the phone.

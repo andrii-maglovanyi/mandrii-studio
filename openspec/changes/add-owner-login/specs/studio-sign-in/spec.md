@@ -18,8 +18,8 @@ A `GET` or `HEAD` request for any studio page except `/sign-in` and `/sign-in/li
 - **THEN** the sign-in page shows, with its styles, and no redirect
 
 #### Scenario: An action without the cookie
-- **WHEN** the session cookie is removed while the editor is open and the owner saves
-- **THEN** the save's request is not redirected, the API receives no request, and the editor shows the signed-out toast
+- **WHEN** a Server Action `POST` arrives without the session cookie
+- **THEN** it is not redirected
 
 ### Requirement: An ended session leads to sign-in
 When the API answers 401 to a page's request, the studio SHALL redirect to `/sign-in`, which then says "Your session has ended. Sign in again.", and SHALL NOT show the error page.
@@ -62,6 +62,17 @@ After sign-in the studio SHALL set the cookie `__Host-session` to the session to
 - **WHEN** the owner enters `owner` and presses the button
 - **THEN** the field shows a problem, and the API receives nothing
 
+### Requirement: An address the API refuses is a field problem
+An address the API refuses with a 400 naming `email` SHALL show under the field as "Use a full email address, like name@example.com.", with focus in the field. A long address SHALL wrap inside the page wherever it is shown.
+
+#### Scenario: An address only the API refuses
+- **WHEN** the owner enters `owner@localhost` and the API answers 400 naming `email`
+- **THEN** the field shows "Use a full email address, like name@example.com." and has focus, and no other message shows
+
+#### Scenario: A long address
+- **WHEN** the owner requests a link for an address of 120 characters at 375 CSS pixels wide
+- **THEN** "Check your email" shows the whole address and the page doesn't scroll sideways
+
 ### Requirement: One sign-in request at a time
 While a link is being requested, the button SHALL read "Sending…" and be disabled; while a link is being used, the "Sign in" button SHALL read "Signing in…" and be disabled. A second press SHALL send nothing.
 
@@ -74,7 +85,7 @@ While a link is being requested, the button SHALL read "Sending…" and be disab
 - **THEN** the API receives one request, and the page never shows the expired-link message
 
 ### Requirement: Sign-in page failures
-When requesting a link fails, the sign-in page SHALL keep the address, return focus to the field, and say why in a polite live region: a 429 says "Too many sign-in emails. Try again in N minutes." with N from `Retry-After` rounded up; a 503, a network failure or a timeout says "Couldn't send the sign-in email. Try again later."
+When requesting a link fails, the sign-in page SHALL keep the address, return focus to the field, and say why in a polite live region that is present from the first render and describes the field: a 429 says "Too many sign-in emails. Try again in N minutes." with N from `Retry-After` rounded up ("1 minute" for one); a 503, a network failure or a timeout says "Couldn't send the sign-in email. Try again later."
 
 #### Scenario: Rate limited
 - **WHEN** the API answers 429 with `Retry-After: 540`
@@ -85,11 +96,15 @@ When requesting a link fails, the sign-in page SHALL keep the address, return fo
 - **THEN** the page says "Couldn't send the sign-in email. Try again later."
 
 ### Requirement: The link page asks before signing in
-`/sign-in/link` SHALL read the token from the address's fragment, keep it for the tab (session storage), remove the fragment from the address bar, and show the button "Sign in". Only pressing it SHALL send the token to the API. On success the studio SHALL set the session cookie, forget the kept token and open `/`.
+`/sign-in/link` SHALL say "Sign in to this browser on this device.", read the token from the address's fragment, keep it for the tab (session storage) and remove the fragment from the address bar. Its "Sign in" button SHALL be disabled until the token has been read, and only pressing it SHALL send the token to the API. On success the studio SHALL set the session cookie, forget the kept token and open `/`.
 
 #### Scenario: Opened, not pressed
 - **WHEN** a browser opens the link and does nothing else
 - **THEN** the API receives no request, and the address bar shows `/sign-in/link` without the token
+
+#### Scenario: Pressed before the page is ready
+- **WHEN** the page's script is slow to start and the owner presses "Sign in" at once
+- **THEN** the button is disabled until the token is read, and the link is not spent
 
 #### Scenario: Reloaded before pressing
 - **WHEN** the owner opens the link, the tab reloads, and the owner presses "Sign in"
@@ -111,30 +126,41 @@ A missing, invalid, used or expired token on the link page SHALL show the headin
 - **THEN** the "Link expired" heading shows at once, and the API receives no request
 
 ### Requirement: Sign out
-The Account menu SHALL offer "Sign out". Choosing it SHALL end the session in the API, delete the cookie and show `/sign-in` with "Signed out.". If the API can't end the session within 2 seconds, the studio SHALL still delete the cookie and sign out. In the editor (a laptop width; the phone editor has no Account menu), Sign out chosen during a save SHALL wait for it, and with unsaved changes SHALL first ask as leaving does and sign out only when the owner confirms.
+The Account menu SHALL offer "Sign out". Choosing it SHALL end the session in the API, expire the cookie with `Secure`, `HttpOnly`, `SameSite=Lax` and `Path=/` (a `__Host-` cookie can't be removed otherwise), and show `/sign-in` with "Signed out.". While it runs, Sign out SHALL read "Signing out…" and a second choice SHALL send nothing. If the API can't end the session within 2 seconds, the cookie SHALL still be expired.
 
 #### Scenario: Sign out
 - **WHEN** the owner chooses Sign out on `/`
-- **THEN** the API receives `DELETE /auth/session` with the token, the cookie is gone, and the page shows "Signed out."
+- **THEN** the API receives `DELETE /auth/session` with the token, the response's `Set-Cookie` expires `__Host-session` with `Secure` and `Path=/`, the browser no longer holds it, and the page shows "Signed out."
 
 #### Scenario: API down
 - **WHEN** the owner chooses Sign out and the API can't be reached
 - **THEN** the cookie is gone and the page shows `/sign-in`
 
+### Requirement: Sign out from the editor
+In the editor at a laptop width, Sign out SHALL do nothing while a new post is first created, SHALL wait for a running save, and with unsaved changes SHALL first ask as leaving does, signing out only when the owner confirms. Cancel SHALL return focus to the Account button.
+
 #### Scenario: Unsaved changes, Cancel
 - **WHEN** the owner has unsaved changes in the editor at 1280 CSS pixels wide, chooses Sign out and presses Cancel
-- **THEN** the API receives no sign-out, the cookie stays, and the text is in place
+- **THEN** the API receives no sign-out, the cookie stays, the text is in place, and focus is on the Account button
 
 #### Scenario: Unsaved changes, Leave
 - **WHEN** the owner has unsaved changes in the editor at 1280 CSS pixels wide, chooses Sign out and confirms leaving
 - **THEN** the API receives `DELETE /auth/session`, the cookie is gone and the page shows "Signed out."
 
 #### Scenario: During a save
-- **WHEN** the owner chooses Sign out while a save is running, and the save succeeds with nothing left unsaved
-- **THEN** the sign-out request is sent only after the save's answer, and no dialog opens
+- **WHEN** the owner chooses Sign out while a save is running, types another word, and the save then succeeds
+- **THEN** the leave dialog opens, because the new word is unsaved, and the API has received no sign-out
+
+#### Scenario: During a first save
+- **WHEN** the owner chooses Sign out while a new post is being created
+- **THEN** nothing happens, and the owner stays signed in on the created post
 
 ### Requirement: An action after the session ended keeps the work
-When the studio finds the session ended during a save, publish, unpublish, delete or tag change, it SHALL keep every change the API had already accepted, undo only an optimistic change the API didn't accept, keep the editor's still-unsaved values and their unsaved state, and show the toast "You're signed out. Sign in, then try again." It SHALL stay until dismissed, and its link, named "Sign in (opens in a new tab)", SHALL open `/sign-in` in a new tab.
+When the studio finds the session ended during a save, publish, unpublish, delete or tag change, it SHALL send no later request of that action, keep what the API had already accepted, undo only an optimistic change it didn't, keep still-unsaved values as unsaved, and show one toast "You're signed out. Sign in, then try again." until dismissed, with a link "Sign in (opens in a new tab)" to `/sign-in` in a new tab.
+
+#### Scenario: Cookie gone while the editor is open
+- **WHEN** the session cookie is removed while the editor is open and the owner saves
+- **THEN** the API receives no request, the edit is kept as unsaved, and the toast shows
 
 #### Scenario: Save after the session ended
 - **WHEN** the owner edits a post's body and saves after the session has ended
@@ -152,9 +178,17 @@ When the studio finds the session ended during a save, publish, unpublish, delet
 - **WHEN** the owner changes a post's body and tags and saves, the change request succeeds and the tags request gets 401
 - **THEN** the body counts as saved, the tags still count as unsaved, and the toast shows
 
+#### Scenario: Change refused, tags not sent
+- **WHEN** the owner changes a post's body and tags and saves, and the change request gets 401
+- **THEN** the API receives no tags request
+
 #### Scenario: New post created, tags refused
 - **WHEN** the owner saves a new post with a tag, the create succeeds and the tags request gets 401
-- **THEN** the editor stays on screen without a page load, the address becomes the created post's, the tag still counts as unsaved, and the toast shows
+- **THEN** the editor stays on screen without a page load, the address and the page title become the created post's, the editor is headed as that post (not "New post"), the tag still counts as unsaved, and the toast shows
+
+#### Scenario: New post created, publication refused
+- **WHEN** the owner chooses Publish on a new post, the create succeeds and the publication request gets 401
+- **THEN** the editor stays on screen at the created draft's address, the status reads "Draft", and the toast shows
 
 #### Scenario: Saved, then publication refused
 - **WHEN** the owner confirms "Save and publish", the save succeeds and the publication request gets 401
@@ -167,3 +201,11 @@ When the studio finds the session ended during a save, publish, unpublish, delet
 #### Scenario: Delete from the list
 - **WHEN** the owner deletes a post from the list after the session has ended
 - **THEN** the row comes back and the toast shows, until dismissed
+
+#### Scenario: Several refused row actions
+- **WHEN** three row actions get 401 one after another
+- **THEN** one signed-out toast is shown, not three
+
+#### Scenario: Toast on a phone
+- **WHEN** the toast shows 375 CSS pixels wide, also at 200% text
+- **THEN** its Sign in link and Dismiss button are at least 44 by 44 CSS pixels, and its text wraps inside it

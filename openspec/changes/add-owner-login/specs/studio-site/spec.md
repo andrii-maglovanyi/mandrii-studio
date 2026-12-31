@@ -112,6 +112,52 @@ The list SHALL offer a "New post" link to `/posts/new`. From 1024 CSS pixels it 
 - **WHEN** the API lists no posts
 - **THEN** the New post button is still shown
 
+### Requirement: Not-found and error pages
+With a session cookie, an address the studio doesn't have, or a post the API doesn't have, SHALL get status 404 with a page that links to the list. An API failure, an API answer the studio can't use, or a missing API address SHALL get status 500 with an error page that links to the list. Neither page SHALL show anything from the API's error or a stack trace.
+
+#### Scenario: Address the studio doesn't have
+- **WHEN** the owner opens `/drafts`
+- **THEN** the studio responds 404 with the 404 page, which links to `/`
+
+#### Scenario: Error details stay hidden
+- **WHEN** the API answers 500 with a problem `detail`
+- **THEN** the studio's 500 response contains neither that detail nor a stack trace
+
+#### Scenario: Unknown address without a session
+- **WHEN** a browser without the session cookie opens `/drafts`
+- **THEN** it is redirected to `/sign-in` before any 404
+
+### Requirement: Row action feedback
+Every row action's result SHALL show as a toast, as "Toasts stay out of the way" says. A success (`Published "Plans".`) SHALL go after five seconds. A failure other than an ended session (see studio-sign-in) naming the post and the action (`Couldn't delete "Hello". Try again.`, or `Couldn't delete the post from 27 December 2026. Try again.`) SHALL stay until dismissed or replaced by a later result for the same post. It SHALL NOT show anything from the API's error.
+
+#### Scenario: Success stays visible
+- **WHEN** the owner, on the Drafts list, publishes "Plans"
+- **THEN** "Plans" leaves the list, a toast reads `Published "Plans".` and is announced politely, and it is gone after five seconds
+
+#### Scenario: Failure stays until dismissed
+- **WHEN** deleting "Hello" fails
+- **THEN** a toast reading `Couldn't delete "Hello". Try again.` is announced urgently, is still shown after ten seconds, focus stays where the action left it, and its Dismiss button removes it
+
+#### Scenario: A later result replaces the failure
+- **WHEN** publishing "Plans" fails and the owner then publishes "Plans" again successfully
+- **THEN** only `Published "Plans".` is shown, and no toast still names the failure
+
+#### Scenario: A replaced result shows as the newest
+- **WHEN** failures for "Plans", "Hello" and "Notes" and then "Ideas" are shown, so the "Plans" failure is hidden, and the owner then publishes "Plans" successfully
+- **THEN** `Published "Plans".` is visible as the newest toast, at the bottom, and no toast names the "Plans" failure
+
+#### Scenario: Error details stay hidden
+- **WHEN** a delete fails and the API's problem has a `detail`
+- **THEN** the toast names the post and the action and doesn't contain that `detail`
+
+#### Scenario: Untitled post fails
+- **WHEN** unpublishing the untitled post from 27 December 2026 fails
+- **THEN** the toast reads `Couldn't unpublish the post from 27 December 2026. Try again.`
+
+#### Scenario: Session ended
+- **WHEN** publishing "Plans" from the list gets 401
+- **THEN** "Plans" comes back, and the toast reads "You're signed out. Sign in, then try again.", not `Couldn't publish "Plans". Try again.`
+
 ## REMOVED Requirements
 
 ### Requirement: Theme menu
@@ -138,15 +184,6 @@ The Account menu's button SHALL have a person icon and be named "Account", and S
 #### Scenario: On a phone
 - **WHEN** the owner opens the Account menu at 375 CSS pixels wide
 - **THEN** each item is at least 44 CSS pixels tall, and the Account button is at least 44 by 44 CSS pixels
-
-
-
-### Requirement: Row actions after the session ended
-When a row action gets 401, the list SHALL undo its optimistic change and show the signed-out toast of studio-sign-in in place of the failure toast that names the post and the action.
-
-#### Scenario: Session ended
-- **WHEN** publishing "Plans" from the list gets 401
-- **THEN** "Plans" comes back, and the toast reads "You're signed out. Sign in, then try again.", not `Couldn't publish "Plans". Try again.`
 
 ### Requirement: Where the Account menu is
 From 1024 CSS pixels every studio page except the sign-in pages SHALL show the Account button at the rail's foot. Narrower, every page with a page heading (the list, 404 and error pages) SHALL show it beside the heading; the phone editor SHALL have none, and the owner reaches it through Posts.

@@ -7,7 +7,7 @@ How the owner proves who they are to the API: one-time sign-in links sent by ema
 ## ADDED Requirements
 
 ### Requirement: Request a sign-in link
-`POST /auth/sign-in-links` with `{"email": "<address>"}` (at most 254 characters) SHALL answer 202 with no body for any valid address. When the address equals `OWNER_EMAIL`, ignoring case, the API SHALL first email the owner a sign-in link; for any other address it SHALL send nothing. A missing, unknown or invalid field SHALL get the usual 400 validation problem, and a body over 1 KiB 413.
+`POST /auth/sign-in-links` with `{"email": "<address>"}` (at most 254 characters) SHALL normally answer 202 with no body for a valid address, except for the configuration, delivery and rate-limit failures below. When the address equals `OWNER_EMAIL`, ignoring case, the API SHALL first email the owner a sign-in link; for any other address it SHALL send nothing. A missing, unknown or invalid field SHALL get the usual 400 validation problem, and a body over 1 KiB 413.
 
 #### Scenario: The owner's address
 - **WHEN** a client posts `{"email": "Owner@Example.com"}` and `OWNER_EMAIL` is `owner@example.com`
@@ -20,6 +20,10 @@ How the owner proves who they are to the API: one-time sign-in links sent by ema
 #### Scenario: Not an address
 - **WHEN** a client posts `{"email": "owner"}`, or an address of 255 characters
 - **THEN** the API answers 400 with a problem whose `errors` name `email`, and no email is sent
+
+#### Scenario: A cross-site form post
+- **WHEN** a page on another site posts the owner's address to the route as `text/plain`
+- **THEN** the API answers 4xx and sends no email
 
 ### Requirement: A new link replaces earlier ones
 Making a sign-in link SHALL end every earlier link that hasn't been used, so at most one link works at a time, also when two are made at the same moment.
@@ -164,7 +168,7 @@ Making a sign-in link SHALL delete links that have expired or been used. Making 
 - **THEN** the phone's session is still in the database and still accepted
 
 ### Requirement: Sign-in emails are rate limited
-`POST /auth/sign-in-links` SHALL accept at most 5 requests for the owner's address per 15 minutes, whoever sends them. Requests for other addresses SHALL NOT count. A request over the limit SHALL get 429 with a problem+json body, the code `SIGN_IN_RATE_LIMITED` and `Retry-After` in seconds, and SHALL send no email.
+`POST /auth/sign-in-links` SHALL accept at most 5 requests for the owner's address per 15 minutes, whoever sends them. Requests for other addresses SHALL NOT count. A request over the limit SHALL get 429 with a problem+json body, the code `SIGN_IN_RATE_LIMITED` and `Retry-After` in seconds, and SHALL send no email. No answer below the limit SHALL carry rate-limit headers.
 
 #### Scenario: Sixth request for the owner
 - **WHEN** a sixth request for the owner's address arrives within 15 minutes of the first
@@ -172,7 +176,7 @@ Making a sign-in link SHALL delete links that have expired or been used. Making 
 
 #### Scenario: Other addresses don't use the quota
 - **WHEN** ten requests for other addresses arrive, then one for the owner's
-- **THEN** all eleven answer 202, and the owner gets the email
+- **THEN** all eleven answer 202 with the same headers apart from date and request id, and the owner gets the email
 
 ### Requirement: The owner's address isn't secret
 The same 202 for every address SHALL be the only answer that hides whether an address is the owner's. A slower answer for the owner's address, a 503 when its email fails and a 429 when its quota is used SHALL be allowed, because the address appears on every email the owner sends.
