@@ -163,4 +163,3 @@ test('route=get fails reading the post, and nothing else', async ({ request }) =
   expect((await request.get(`${fakeApi}/actions${hello}`)).status()).toBe(500);
   expect((await request.delete(`${fakeApi}/actions${hello}/publication`)).status()).toBe(204);
 });
-

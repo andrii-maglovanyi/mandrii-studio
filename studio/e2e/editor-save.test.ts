@@ -405,6 +405,7 @@ test.describe('focus after a refused save', () => {
 
     test('a taken slug after Save and publish from the status row reopens the sheet at the slug', async ({ page, request }) => {
       await open(page, request);
+      const since = (await recordedRequests(request)).length;
       await header(page).getByRole('button', { name: 'Details' }).click();
       await sheet(page).getByRole('textbox', { name: 'Slug' }).fill('hello');
       await page.keyboard.press('Escape');
@@ -414,6 +415,10 @@ test.describe('focus after a refused save', () => {
 
       await expect(sheet(page).getByText('Another post uses this slug.')).toBeVisible();
       await expect(sheet(page).getByRole('textbox', { name: 'Slug' })).toBeFocused();
+      // Code review: the outcome is said too, and nothing was published.
+      await expect(toastRegion(page).getByText('Not published: fix the slug, then publish.')).toBeVisible();
+      const publications = (await recordedRequests(request)).slice(since).filter((recorded) => recorded.path.endsWith('/publication'));
+      expect(publications).toEqual([]);
     });
   });
 });

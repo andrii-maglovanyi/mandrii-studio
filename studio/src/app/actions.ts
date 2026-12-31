@@ -32,7 +32,8 @@ export async function unpublishPost(id: string): Promise<ActionResult> {
  */
 export async function publishFromEditor(id: string): Promise<EditorPublication> {
   const result = await studioApi().publishPostForEditor(id);
-  if (result.ok) refresh();
+  // Not when the post couldn't be read: the route's render reads it again and may show the error page (code review).
+  if (result.ok && result.post !== null) refresh();
   return result;
 }
 

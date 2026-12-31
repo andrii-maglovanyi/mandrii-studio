@@ -11,8 +11,9 @@ interface Calls {
   reads: number;
   unpublish: { ok: boolean };
   read: 'post' | 'not-found' | 'throws';
+  published: 'post' | 'unreadable';
 }
-const calls = vi.hoisted((): Calls => ({ create: [], update: [], tags: [], refresh: 0, reads: 0, unpublish: { ok: true }, read: 'post' }));
+const calls = vi.hoisted((): Calls => ({ create: [], update: [], tags: [], refresh: 0, reads: 0, unpublish: { ok: true }, read: 'post', published: 'post' }));
 const post = {
   id: '00000000-0000-4000-8000-000000000001',
   title: 'Plans',
@@ -45,7 +46,8 @@ vi.mock('../api/posts.ts', () => ({
       return Promise.resolve({ ok: false, reason: 'failed' });
     },
     publishPost: () => Promise.resolve({ ok: true }),
-    publishPostForEditor: () => Promise.resolve({ ok: true, post: { ...post, status: 'published', publishedAt: '2026-12-31T09:00:00.000Z' } }),
+    publishPostForEditor: () =>
+      Promise.resolve({ ok: true, post: calls.published === 'post' ? { ...post, status: 'published', publishedAt: '2026-12-31T09:00:00.000Z' } : null }),
     unpublishPost: () => Promise.resolve(calls.unpublish),
     getPost: () => {
       calls.reads++;
@@ -65,6 +67,7 @@ beforeEach(() => {
   calls.reads = 0;
   calls.unpublish = { ok: true };
   calls.read = 'post';
+  calls.published = 'post';
 });
 
 describe('savePost', () => {
@@ -129,8 +132,17 @@ describe('createDraft', () => {
 // The editor's publication actions return the API's post, so the editor shows its dates
 // (improve-studio-editor-usability design.md §8).
 describe('publishFromEditor', () => {
-  it('returns the post the API published', async () => {
+  it('returns the post the API published, and refreshes', async () => {
     await expect(publishFromEditor(post.id)).resolves.toEqual({ ok: true, post: { ...post, status: 'published', publishedAt: '2026-12-31T09:00:00.000Z' } });
+    expect(calls.refresh).toBe(1);
+  });
+
+  // Code review: the route's render would read the post again and could show the error page.
+  it('doesn’t refresh when the published post couldn’t be read', async () => {
+    calls.published = 'unreadable';
+
+    await expect(publishFromEditor(post.id)).resolves.toEqual({ ok: true, post: null });
+    expect(calls.refresh).toBe(0);
   });
 });
 
@@ -153,4 +165,3 @@ describe('unpublishFromEditor', () => {
     expect(calls.reads).toBe(0);
   });
 });
-

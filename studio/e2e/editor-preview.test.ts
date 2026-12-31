@@ -246,4 +246,3 @@ test.describe('an untitled post’s date', () => {
     await expect(heading).not.toContainText('2030');
   });
 });
-

@@ -230,3 +230,18 @@ test('a new post’s slug cleared and left shows no problem, and later edits are
 
   await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toHaveCount(0);
 });
+
+// Code review: a new post's empty slug isn't sent, so clearing an invalid one clears its problem.
+test('a new post’s invalid slug, left and then cleared, shows no problem', async ({ page }) => {
+  await open(page, '/posts/new');
+  await title(page).fill('Hello');
+  await slug(page).fill('My Slug!!');
+  await slug(page).blur();
+  await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
+
+  await slug(page).fill('');
+
+  await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toHaveCount(0);
+  await slug(page).fill('My');
+  await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toHaveCount(0);
+});

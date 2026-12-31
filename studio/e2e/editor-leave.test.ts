@@ -261,4 +261,3 @@ test.describe('a link followed during a save', () => {
     await expect(page).toHaveURL(new RegExp(`${plans}$`));
   });
 });
-

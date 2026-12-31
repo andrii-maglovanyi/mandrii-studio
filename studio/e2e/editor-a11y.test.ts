@@ -116,4 +116,3 @@ test('field hints wrap without a lone last word where the browser can', async ({
     await expect(hint).toHaveCSS('text-wrap-style', 'pretty');
   }
 });
-

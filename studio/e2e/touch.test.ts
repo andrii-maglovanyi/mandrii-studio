@@ -84,4 +84,3 @@ test.describe('the phone toolbar after a tap', () => {
     expect(await bold.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
   });
 });
-

@@ -519,4 +519,3 @@ describe('the editor’s publish', () => {
     expect(calls).toEqual([]);
   });
 });
-

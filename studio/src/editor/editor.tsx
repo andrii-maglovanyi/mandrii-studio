@@ -262,7 +262,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       edit('slug', next);
       return;
     }
-    const problem = slugProblem(next);
+    // A slug that won't be sent (a new post's empty one: the API makes it) has no problem (code review).
+    const sent = changesOf({ ...values, slug: next }, saved, savedPost?.status === 'published').slug !== undefined;
+    const problem = sent ? slugProblem(next) : null;
     setValues((current) => ({ ...current, slug: next }));
     setProblems(({ slug: _old, ...rest }) => (problem === null ? rest : { ...rest, slug: problem }));
     setSlugLive(problem !== null);
@@ -297,7 +299,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const unsaved = isUnsaved(values, saved, savedPost?.status === 'published') || tagTyped;
   // A new post can be saved once anything is typed; nothing is stored before (design.md §2).
   const hasContent = title !== '' || body !== '' || slug !== '' || tags.length > 0 || tagTyped;
-  const canSave = !saving && (savedPost === null ? hasContent : unsaved);
+  const savable = !saving && (savedPost === null ? hasContent : unsaved);
+  // Not while a publication runs: its own save is the only one then (code review).
+  const canSave = savable && !publishing;
   // While a new post is created the fields can't change: the editor of the new post replaces this one.
   const creating = saving && savedPost === null;
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -380,8 +384,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
    * `before`: the save runs before Publish or Unpublish, whose toast then says what wasn't done.
    */
   async function save(before?: 'publish' | 'unpublish'): Promise<boolean> {
-    if (saving) return false;
-    if (!canSave) return !unsaved && savedPost !== null;
+    if (saving || (publishing && before === undefined)) return false;
+    if (!savable) return !unsaved && savedPost !== null;
     const sent = prepare();
     if (sent === null) return false;
     const changes = changesOf(sent, saved, savedPost?.status === 'published');

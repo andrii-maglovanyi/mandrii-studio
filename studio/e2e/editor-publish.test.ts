@@ -643,3 +643,22 @@ test('a typed tag added by Publish stays added after Cancel, and nothing is sent
   expect(await writesSince(request, since)).toEqual([]);
 });
 
+// Code review: Save and Cmd/Ctrl+S stay unavailable while a publication request runs, even with
+// edits made meanwhile (specs/studio-editor "Busy while publishing").
+test('edits made during a publication can’t be saved until it ends', async ({ page, request }) => {
+  await open(page, plans);
+  await request.post(`${fakeApi}/actions/__hold`);
+  await headerButton(page, 'Publish').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect.poll(async () => (await recordedRequests(request)).filter((recorded) => recorded.method === 'PUT' && recorded.path.endsWith('/publication')).length).toBeGreaterThan(0);
+  const since = (await recordedRequests(request)).length;
+
+  await page.getByRole('textbox', { name: 'Body' }).fill('Typed while publishing.');
+  await expect(headerButton(page, 'Save')).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Body' }).press('ControlOrMeta+s');
+  await request.post(`${fakeApi}/actions/__release`);
+
+  await expect(headerButton(page, 'Unpublish')).toBeEnabled();
+  expect((await writesSince(request, since)).filter((write) => write.startsWith('PATCH'))).toEqual([]);
+  await expect(headerButton(page, 'Save')).toBeEnabled();
+});
