@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronLeft, Undo2, Upload } from 'lucide-react';
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../components/ui/sheet.tsx';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -167,6 +167,11 @@ interface PublicationDialogProps {
 
 /** The confirmation of Publish and Unpublish, worded as the list's (polish-studio-list design.md §2). */
 export function PublicationDialog({ asking, onClose, name, needsSave, returnFocusTo, onConfirm }: Readonly<PublicationDialogProps>) {
+  // The action the dialog was opened for, kept while it closes, so it never reads "Publish"
+  // for a moment after an Unpublish (improve-studio-editor-usability design.md §12).
+  const [shown, setShown] = useState<Publication>('publish');
+  if (asking !== null && asking !== shown) setShown(asking);
+  const kind = asking ?? shown;
   return (
     <AlertDialog open={asking !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Cancel and Escape return focus to what opened the dialog: the laptop header's button,
@@ -175,10 +180,10 @@ export function PublicationDialog({ asking, onClose, name, needsSave, returnFocu
       <AlertDialogContent finalFocus={() => returnFocusTo() ?? true} className="[overflow-wrap:anywhere]">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {asking === 'unpublish' ? 'Unpublish' : 'Publish'} {name}?
+            {kind === 'unpublish' ? 'Unpublish' : 'Publish'} {name}?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {asking === 'unpublish' ? 'It will leave the public site. You can publish it again later.' : 'It will appear on the public site.'}
+            {kind === 'unpublish' ? 'It will leave the public site. You can publish it again later.' : 'It will appear on the public site.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -186,9 +191,9 @@ export function PublicationDialog({ asking, onClose, name, needsSave, returnFocu
           <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
           <Button
             className="max-lg:h-11 max-lg:px-4"
-            onClick={() => onConfirm(asking ?? 'publish')}
+            onClick={() => onConfirm(kind)}
           >
-            {confirmLabel(asking ?? 'publish', needsSave)}
+            {confirmLabel(kind, needsSave)}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

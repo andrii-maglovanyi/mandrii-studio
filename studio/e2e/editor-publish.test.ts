@@ -449,3 +449,33 @@ test.describe('checked before the dialog', () => {
   });
 });
 
+// The dialog keeps reading the action it was opened for until it is gone (specs/studio-editor
+// "Wording while the dialog closes", improve-studio-editor-usability design.md §12).
+test('an Unpublish dialog reads Unpublish until it is gone', async ({ page }) => {
+  await open(page, hello);
+  await headerButton(page, 'Unpublish').click();
+  const dialog = page.getByRole('alertdialog', { name: 'Unpublish "Hello"?' });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    const records: { title: string; confirm: string }[] = [];
+    (window as unknown as { dialogRecords: typeof records }).dialogRecords = records;
+    const record = () => {
+      const open = document.querySelector('[role="alertdialog"]');
+      if (open === null) return;
+      const buttons = [...open.querySelectorAll('button')];
+      records.push({ title: open.querySelector('h2')?.textContent ?? '', confirm: buttons.at(-1)?.textContent ?? '' });
+    };
+    new MutationObserver(record).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+
+  const records = await page.evaluate(() => (window as unknown as { dialogRecords: { title: string; confirm: string }[] }).dialogRecords);
+  expect(records.length).toBeGreaterThan(0);
+  for (const { title, confirm } of records) {
+    expect(title).toBe('Unpublish "Hello"?');
+    expect(confirm).toBe('Unpublish');
+  }
+});
+
