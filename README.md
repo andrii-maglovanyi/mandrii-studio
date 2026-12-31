@@ -60,6 +60,8 @@ npm run typecheck
 npm test
 ```
 
+`npm test` runs every workspace's `test` script at the same time (`packages/workspace-tests`). It prints each suite's output whole when that suite ends, then a summary, and fails if any suite failed. Ctrl+C stops every suite and its test servers. To watch one suite as it runs, use `npm test -w <workspace>`. Run one full `npm test` at a time: the API tests share one test database, and the page tests use fixed ports.
+
 CI doesn't validate specs (the OpenSpec CLI currently pulls in a vulnerable `tar`), so after editing anything in `openspec/`, run `openspec validate --all --strict`.
 
 Configured in GitHub settings, not in the repo:

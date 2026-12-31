@@ -19,7 +19,7 @@ Before every studio page-test run, mutation checks included: rebuild (`npx next 
 ## 3. Two studio workers
 
 - [x] 3.1 Start with the failing probe: `studio/e2e/isolation.test.ts` as its own project that the main project depends on (two tests in parallel mode, ready-file barriers, `?q=probe-<index>` markers, skipped below two workers). Verify red with `--workers=2` against today's shared servers. Then add `slotServers`, both slots in `webServer`, `fakeApi`, `servers` and `use.baseURL` from `TEST_PARALLEL_INDEX`, and `workers: 2`. Verify: probe green and the full studio suite passes on two workers; then red against two rebuilt mutations (both workers on slot 0's servers; only `baseURL` on slot 0's studio); restore, rebuild, green. Record the studio page-test time.
-- [ ] 3.2 Update `studio/README.md` (ports per worker, why two workers, the probe and what it guards), the config's comments, and `docs/backlog.md`: remove "Faster full test runs" and add the follow-ups (a database per API test worker; workers for the web page tests), each with this change's numbers. Verify the README's ports match the config.
+- [x] 3.2 Update `studio/README.md` (ports per worker, why two workers, the probe and what it guards), the config's comments, and `docs/backlog.md`: remove "Faster full test runs" and add the follow-ups (a database per API test worker; workers for the web page tests), each with this change's numbers. Verify the README's ports match the config.
 
 ## 4. Whole-run checks
 

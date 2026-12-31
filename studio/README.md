@@ -27,9 +27,18 @@ Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.
 ## Tests
 
 - **Unit tests** (Vitest, `src/**/*.test.ts`): reading the list's address and building its links (`src/list/query.ts`), relative and London dates and post names (`src/format/date.ts`), the API calls and row actions (`src/api/posts.ts`, `src/app/actions.ts`), the editor's field rules, Markdown commands, slug following and form input (`src/editor/*.test.ts`), the component classes (`src/components/ui/classes.test.ts`), and the server scripts' `-H 127.0.0.1`.
-- **Page tests** (Playwright, `e2e/`): the production build in Chromium. `playwright.config.ts` starts a fake API (`e2e/fake-api.ts`, port 4020, answering canned pages from `e2e/fixtures.ts`) and four studio servers through `npm run start`: 3200 (posts), 3201 (no posts), 3202 (an API that can't be reached) and 3203 (the fake API's `/actions/` posts, which row actions and the editor change, with `SITE_URL` set). The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. JavaScript is on; one test turns it off to check that the status links, tag links and paging still work without it.
+- **Page tests** (Playwright, `e2e/`): the production build in Chromium, on two workers. Tests read their fake API's request log and change its `/actions/` posts, so each worker has its own fake API (`e2e/fake-api.ts`, answering canned pages from `e2e/fixtures.ts`) and four studio servers, started through `npm run start`:
 
-Install the browser once: `npx playwright install chromium`. To rerun one page test file after a build:
+  | | Fake API | Posts | No posts | API can't be reached | `/actions/` posts, `SITE_URL` set |
+  |---|---|---|---|---|---|
+  | Worker 0 | 4020 | 3200 | 3201 | 3202 | 3203 |
+  | Worker 1 | 4021 | 3204 | 3205 | 3206 | 3207 |
+
+  `playwright.config.ts` works out each worker's `fakeApi`, `servers` and `baseURL` from `TEST_PARALLEL_INDEX`, because Playwright 1.66.1 loads the config again in each worker. Tests import them from the config as usual. `e2e/isolation.test.ts` runs first, as its own project, and fails if the two workers can see each other's requests, for example after a Playwright upgrade that stops loading the config in each worker. Two workers give most of the gain; each more would add four Next servers.
+
+  The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. To check the page while an action waits, a test holds the API's answers (`POST /actions/__hold`) and releases them (`POST /actions/__release`); `__list-hold` and `__list-release` do the same for the post list. Release answers them one at a time, in arrival order; `__reset` closes held requests without handling them. A test that holds also releases in `afterEach`. Apart from the test of the studio's real 8 s API timeout ("a delete the API never answers"), no test waits a set time. JavaScript is on; one test turns it off to check that the status links, tag links and paging still work without it.
+
+Install the browser once: `npx playwright install chromium`. Free ports 4020-4021 and 3200-3207 first. To rerun one page test file after a build (the isolation probe runs first, about 4 s):
 
 ```sh
 npm run build -w studio
