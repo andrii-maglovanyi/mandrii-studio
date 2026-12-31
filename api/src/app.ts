@@ -119,7 +119,7 @@ export function buildApp(options: BuildAppOptions): App {
     },
     { prefix: '/studio' },
   );
-  void app.register(authRoutes, { prefix: '/auth', ...options.auth });
+  void app.register(authRoutes, { prefix: '/auth', ...options.auth, authenticate });
   const notifications = createPendingSet();
   if (options.contact) void app.register(contactRoutes, { ...options.contact, track: notifications.add });
 

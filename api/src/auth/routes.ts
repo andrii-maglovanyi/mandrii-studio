@@ -2,17 +2,25 @@ import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebo
 import { operation, ownerSecurity } from '../openapi/operations.js';
 import { bodyErrors, errors, json, noBody, problem, unauthorized } from '../openapi/responses.js';
 import { sendProblem } from '../problem.js';
-import type { AuthOptions } from './options.js';
+import type { AuthOptions, RequestAuthentication } from './options.js';
 import { SessionBody, SessionResponse, SignInLinkBody } from './schemas.js';
+import { bearerToken, requireSession } from './session-check.js';
+import { hashToken, newToken } from './tokens.js';
 
 /** The largest valid body is well under 1 KiB; anything bigger gets 413 before it is parsed. */
 const bodyLimit = 1024;
+
+/** What app.ts passes besides the auth options: the same session check /studio uses. */
+export interface AuthRouteOptions extends AuthOptions {
+  authenticate: (authorization: string | undefined) => Promise<RequestAuthentication>;
+}
 
 /**
  * Owner sign-in (add-owner-login design.md §1): request a link, use it for a
  * session, end the session. app.ts registers these under `/auth`.
  */
-export const authRoutes: FastifyPluginCallbackTypebox<AuthOptions> = (app, _options, done) => {
+export const authRoutes: FastifyPluginCallbackTypebox<AuthRouteOptions> = (app, options, done) => {
+  const { store } = options;
   app.post(
     '/sign-in-links',
     {
@@ -52,7 +60,13 @@ export const authRoutes: FastifyPluginCallbackTypebox<AuthOptions> = (app, _opti
         },
       },
     },
-    async (_request, reply) => sendProblem(reply, 503, 'Not available yet.'),
+    async (request, reply) => {
+      const token = newToken();
+      // One answer for unknown, used and expired: it never says which (design.md §4).
+      const session = await store.useLink(hashToken(request.body.token), hashToken(token));
+      if (!session) return sendProblem(reply, 400, 'This sign-in link is invalid, used or expired.');
+      return reply.code(201).header('Cache-Control', 'no-store').send({ token, expiresAt: session.expiresAt.toISOString() });
+    },
   );
 
   app.delete(
@@ -63,8 +77,14 @@ export const authRoutes: FastifyPluginCallbackTypebox<AuthOptions> = (app, _opti
         security: ownerSecurity,
         response: { 204: noBody('The session has ended; its token no longer works.'), ...errors(), 401: unauthorized },
       },
+      onRequest: requireSession(options.authenticate),
     },
-    async (_request, reply) => sendProblem(reply, 503, 'Not available yet.'),
+    async (request, reply) => {
+      // The hook accepted the header, so it holds a token.
+      const token = bearerToken(request.headers.authorization);
+      if (token !== undefined) await store.endSession(hashToken(token));
+      return reply.code(204).send();
+    },
   );
   done();
 };
