@@ -12,6 +12,10 @@ test.use({ baseURL: servers.actions });
 test.beforeEach(async ({ request }) => {
   await request.post(`${fakeApi}/actions/__reset`);
 });
+// A test that holds the API's answers and fails before releasing them leaves nothing waiting.
+test.afterEach(async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__release`);
+});
 
 const plans = `/studio/posts/${posts.plans.id}`;
 
@@ -170,7 +174,7 @@ test('while publishing an untitled draft waits, it is named by today, its public
 });
 
 test('a busy row has its menu disabled while other rows stay usable', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=2000`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
 
   await choose(page, 'Plans', 'Publish');
@@ -179,6 +183,8 @@ test('a busy row has its menu disabled while other rows stay usable', async ({ p
   await expect(menuButton(page, 'Plans')).toBeDisabled();
   await menuButton(page, 'Hello').click();
   await expect(page.getByRole('menuitem', { name: 'Unpublish' })).toBeVisible();
+  // All of this while Plans still waits.
+  await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
 });
 
 test('a failed publish puts the row back, names the post and keeps focus on its menu', async ({ page, request }) => {
@@ -322,7 +328,7 @@ test('the failure message stays in view while the page scrolls', async ({ page, 
 });
 
 test('a result that arrives while another dialog is open leaves focus in that dialog', async ({ page, request }) => {
-  await request.post(`${fakeApi}/actions/__delay?ms=3000`);
+  await request.post(`${fakeApi}/actions/__hold`);
   await page.goto('/');
   await choose(page, 'Plans', 'Publish');
   await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
@@ -330,6 +336,9 @@ test('a result that arrives while another dialog is open leaves focus in that di
   const dialog = await ask(page, 'Hello', 'Unpublish');
   const cancel = dialog.getByRole('button', { name: 'Cancel' });
   await expect(cancel).toBeFocused();
+  // The result hasn't arrived yet: it comes only while this dialog is open.
+  await expect(row(page, 'Plans')).toHaveAttribute('aria-busy', 'true');
+  await request.post(`${fakeApi}/actions/__release`);
   await expect(page.locator('main tbody [aria-busy="true"]')).toHaveCount(0, { timeout: 6000 });
   await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Published "Plans".');
 

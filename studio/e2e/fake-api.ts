@@ -108,6 +108,24 @@ let created = 0;
 const failures = new Map<string, string>();
 let delayMs = 0;
 
+// POST /__hold keeps every action request back, before it reads or changes the list, until
+// POST /__release handles them one at a time in arrival order (speed-up-test-runs design.md §3).
+// POST /__reset closes held requests unhandled, so none can change the restored list.
+let holding = false;
+const held: { res: ServerResponse; handle: () => Promise<void> }[] = [];
+
+/** Handles every held request, one at a time, each to its end, in arrival order. */
+async function release() {
+  holding = false;
+  for (let next = held.shift(); next !== undefined; next = held.shift()) await next.handle();
+}
+
+/** Closes every held request without handling it. */
+function dropHeld() {
+  holding = false;
+  for (const { res } of held.splice(0)) res.destroy();
+}
+
 function actionCounts() {
   return {
     draft: store.filter((post) => post.status === 'draft').length,
@@ -236,25 +254,35 @@ async function action(res: ServerResponse, method: string, path: string, body: u
   res.writeHead(204).end();
 }
 
-function actionsApi(res: ServerResponse, method: string, url: URL, path: string, body: unknown) {
-  if (method === 'POST' && path === '/__reset') {
+/** The test-control routes (POST /__…): each sets the actions API's state and answers 200 at once, never held. */
+const controls: Record<string, (url: URL) => void | Promise<void>> = {
+  '/__hold': () => {
+    holding = true;
+  },
+  '/__release': release,
+  '/__reset': () => {
+    dropHeld();
     store = initial();
     failures.clear();
     delayMs = 0;
     created = 0;
-    return json(res, 200, {});
-  }
-  if (method === 'POST' && path === '/__fail') {
+  },
+  '/__fail': (url) => {
     const route = url.searchParams.get('route') ?? 'post';
     failures.set(`${route}:${url.searchParams.get('id') ?? ''}`, url.searchParams.get('mode') ?? '500');
-    return json(res, 200, {});
-  }
-  if (method === 'POST' && path === '/__add-zebra') {
+  },
+  '/__add-zebra': () => {
     if (!store.some((post) => post.id === posts.zebra.id)) store.push({ ...posts.zebra, body: '' });
-    return json(res, 200, {});
-  }
-  if (method === 'POST' && path === '/__delay') {
+  },
+  '/__delay': (url) => {
     delayMs = delayFrom(url);
+  },
+};
+
+async function actionsApi(res: ServerResponse, method: string, url: URL, path: string, body: unknown) {
+  const control = method === 'POST' && Object.hasOwn(controls, path) ? controls[path] : undefined;
+  if (control !== undefined) {
+    await control(url);
     return json(res, 200, {});
   }
   if (method === 'GET' && path === '/studio/posts') {
@@ -263,7 +291,11 @@ function actionsApi(res: ServerResponse, method: string, url: URL, path: string,
     return json(res, 200, { items, nextCursor: null });
   }
   if (method === 'GET' && path === '/studio/posts/counts') return json(res, 200, actionCounts());
-  void action(res, method, path, body);
+  if (holding) {
+    held.push({ res, handle: () => action(res, method, path, body) });
+    return;
+  }
+  await action(res, method, path, body);
 }
 
 /** The request's JSON body, or undefined when it has none or it isn't JSON. */
