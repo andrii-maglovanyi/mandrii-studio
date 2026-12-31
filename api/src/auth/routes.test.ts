@@ -1,7 +1,9 @@
 import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { hangTimeoutMs, useFakeServices } from '../testing/contact-app.js';
 import { resetDatabase, testDatabase, testStore } from '../testing/database.js';
+import type { AuthOptions } from './options.js';
 import { createPostgresAuthStore } from './postgres-store.js';
 import { hashToken, newToken } from './tokens.js';
 
@@ -115,5 +117,106 @@ describe('DELETE /auth/session', () => {
     const none = await app.inject({ method: 'DELETE', url: '/auth/session' });
     expect(none.statusCode).toBe(401);
     expect(none.headers['www-authenticate']).toBe('Bearer');
+  });
+});
+
+describe('POST /auth/sign-in-links', () => {
+  const fake = useFakeServices();
+  const signIn = {
+    ownerEmail: 'owner@example.com',
+    studioUrl: 'https://macbook-pro.local:3002',
+    email: { apiKey: 'resend-key', from: 'Mandrii Studio <contact@mandrii.com>' },
+  };
+  const linkApp = (overrides: Partial<AuthOptions> = {}) =>
+    buildApp({
+      store: testStore(),
+      auth: { store: authStore, signIn, urls: { resend: fake().urls.resend }, emailTimeoutMs: 2_000, ...overrides },
+    });
+  const request = (app: ReturnType<typeof linkApp>, email: unknown, headers: Record<string, string> = {}) =>
+    app.inject({ method: 'POST', url: '/auth/sign-in-links', payload: { email }, headers });
+  type SentEmail = { from: string; to: string[]; subject: string; text: string };
+  const sent = () => fake().email.requests.map((r) => r.body as SentEmail);
+
+  it("emails the owner a link that works once, for the owner's address in any case", async () => {
+    const app = linkApp();
+    const res = await request(app, 'Owner@Example.com');
+    expect(res.statusCode).toBe(202);
+    expect(res.body).toBe('');
+    const [email] = sent();
+    expect(email).toMatchObject({ from: 'Mandrii Studio <contact@mandrii.com>', to: ['owner@example.com'], subject: 'Sign in to Mandrii Studio' });
+    expect(fake().email.requests[0]?.headers.authorization).toBe('Bearer resend-key');
+    const lines = email!.text.split('\n');
+    const link = lines.find((line) => line.startsWith('https://'));
+    expect(link).toMatch(/^https:\/\/macbook-pro\.local:3002\/sign-in\/link#[A-Za-z0-9_-]{43}$/);
+    expect(email!.text).toContain('15 minutes');
+    expect(email!.text).toContain("If you didn't ask to sign in, you can ignore this email.");
+    const token = link!.split('#')[1];
+    expect((await useLink(app, token)).statusCode).toBe(201);
+    expect((await useLink(app, token)).statusCode).toBe(400);
+  });
+
+  it('sends nothing to another address, with the same answer', async () => {
+    const res = await request(linkApp(), 'someone@example.com');
+    expect(res.statusCode).toBe(202);
+    expect(res.body).toBe('');
+    expect(sent()).toEqual([]);
+  });
+
+  it.each([['owner'], ['a'.repeat(243) + '@example.com']])('names email %j as invalid', async (email) => {
+    const res = await request(linkApp(), email);
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ errors: { field: string }[] }>().errors.map((error) => error.field)).toEqual(['email']);
+    expect(sent()).toEqual([]);
+  });
+
+  it('answers 503 when Resend fails, and the link it made never works', async () => {
+    fake().email.respond({ status: 500, json: { message: 'down' } });
+    const app = linkApp();
+    const res = await request(app, 'owner@example.com');
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ detail: "The sign-in email couldn't be sent. Try again later." });
+    expect(await db.selectFrom('sign_in_links').select('token_hash').execute()).toEqual([]);
+  });
+
+  it('answers 503 when Resend does not answer in time', async () => {
+    fake().email.respond('hang');
+    const res = await request(linkApp({ emailTimeoutMs: hangTimeoutMs }), 'owner@example.com');
+    expect(res.statusCode).toBe(503);
+    expect(await db.selectFrom('sign_in_links').select('token_hash').execute()).toEqual([]);
+  });
+
+  it('answers 503 for every address when sign-in by email is not set up, sending nothing', async () => {
+    const app = buildApp({ store: testStore(), auth: { store: authStore, urls: { resend: fake().urls.resend } } });
+    for (const email of ['owner@example.com', 'someone@example.com']) {
+      const res = await request(app, email);
+      expect(res.statusCode).toBe(503);
+      expect(res.json()).toMatchObject({ detail: 'Sign-in by email is not set up.' });
+    }
+    expect(sent()).toEqual([]);
+  });
+
+  it('builds the link from STUDIO_URL, never from Host', async () => {
+    await request(linkApp(), 'owner@example.com', { host: 'evil.example' });
+    expect(sent()[0]?.text).toContain('https://macbook-pro.local:3002/sign-in/link#');
+    expect(sent()[0]?.text).not.toContain('evil.example');
+  });
+
+  it("during an outage, tells the owner's address apart (accepted: it isn't secret)", async () => {
+    fake().email.respond({ status: 500, json: {} });
+    const app = linkApp();
+    expect((await request(app, 'owner@example.com')).statusCode).toBe(503);
+    expect((await request(app, 'someone@example.com')).statusCode).toBe(202);
+  });
+
+  it('sends no email for a cross-site form post as text/plain', async () => {
+    const res = await linkApp().inject({
+      method: 'POST',
+      url: '/auth/sign-in-links',
+      headers: { 'content-type': 'text/plain' },
+      payload: 'email=owner@example.com',
+    });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).toBeLessThan(500);
+    expect(sent()).toEqual([]);
   });
 });

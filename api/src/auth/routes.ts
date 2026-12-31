@@ -4,6 +4,8 @@ import { bodyErrors, errors, json, noBody, problem, unauthorized } from '../open
 import { sendProblem } from '../problem.js';
 import type { AuthOptions, RequestAuthentication } from './options.js';
 import { SessionBody, SessionResponse, SignInLinkBody } from './schemas.js';
+import { realResendUrl } from '../contact/notify.js';
+import { isOwnerAddress, sendSignInEmail } from './email.js';
 import { bearerToken, requireSession } from './session-check.js';
 import { hashToken, newToken } from './tokens.js';
 
@@ -20,7 +22,8 @@ export interface AuthRouteOptions extends AuthOptions {
  * session, end the session. app.ts registers these under `/auth`.
  */
 export const authRoutes: FastifyPluginCallbackTypebox<AuthRouteOptions> = (app, options, done) => {
-  const { store } = options;
+  const { store, signIn } = options;
+  const email = { url: options.urls?.resend ?? realResendUrl, timeoutMs: options.emailTimeoutMs ?? 5_000 };
   app.post(
     '/sign-in-links',
     {
@@ -41,7 +44,22 @@ export const authRoutes: FastifyPluginCallbackTypebox<AuthRouteOptions> = (app, 
         },
       },
     },
-    async (_request, reply) => sendProblem(reply, 503, 'Sign-in by email is not set up.'),
+    async (request, reply) => {
+      if (!signIn) return sendProblem(reply, 503, 'Sign-in by email is not set up.');
+      // Another address gets the same 202 and nothing is sent (design.md §4).
+      if (!isOwnerAddress(signIn, request.body.email)) return reply.code(202).send();
+      const token = newToken();
+      await store.makeLink(hashToken(token));
+      // From configuration only, never from Host; the token in the fragment never reaches a server log.
+      const result = await sendSignInEmail(signIn, email, `${signIn.studioUrl}/sign-in/link#${token}`);
+      if (!result.sent) {
+        // A link nobody received must not work.
+        await store.deleteLink(hashToken(token));
+        request.log.warn({ service: 'email', outcome: result.outcome }, 'sign-in email not sent');
+        return sendProblem(reply, 503, "The sign-in email couldn't be sent. Try again later.");
+      }
+      return reply.code(202).send();
+    },
   );
 
   app.post(
