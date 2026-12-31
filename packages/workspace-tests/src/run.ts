@@ -15,7 +15,7 @@ export interface RunOptions {
   signal?: AbortSignal;
 }
 
-/** How long a suite's processes get to stop after SIGTERM before they're killed. */
+/** How long a suite's processes get to stop after SIGINT before they're killed. */
 const graceMs = 5_000;
 
 /** Signals a whole process group; a group that has already gone is fine. */
@@ -46,7 +46,9 @@ function runOne(suite: Suite, signal: AbortSignal | undefined): Promise<{ passed
     const stop = () => {
       if (child.pid === undefined) return;
       const pid = child.pid;
-      signalGroup(pid, 'SIGTERM');
+      // SIGINT, as Ctrl+C in a terminal sends it: Playwright stops its web servers, which
+      // lead groups of their own, only on SIGINT; on SIGTERM it exits and leaves them running.
+      signalGroup(pid, 'SIGINT');
       setTimeout(() => signalGroup(pid, 'SIGKILL'), graceMs).unref();
     };
     if (signal?.aborted === true) stop();

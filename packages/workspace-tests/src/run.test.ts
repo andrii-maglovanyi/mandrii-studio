@@ -143,6 +143,37 @@ describe('runInterruptible', () => {
     await expect.poll(() => alive(suitePid)).toBe(false);
   });
 
+  test('a suite that starts servers in their own group, as Playwright does, is asked to stop them', async () => {
+    folder = await mkdtemp(join(tmpdir(), 'workspace-tests-'));
+    const ready = join(folder, 'ready');
+    const server = `require('node:net').createServer().listen(0, '127.0.0.1', function () {
+      require('node:fs').writeFileSync(${JSON.stringify(ready)}, this.address().port + ' ' + process.pid);
+    });`;
+    // Like Playwright: its web servers lead their own process groups, and only SIGINT makes
+    // it stop them before it exits. SIGTERM ends it at once and leaves them running.
+    const playwrightLike = node(
+      'playwright-like',
+      `const s = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(server)}], { detached: true, stdio: 'ignore' });
+       process.on('SIGINT', () => { process.kill(-s.pid, 'SIGTERM'); process.exit(130); });
+       setInterval(() => {}, 1000);`,
+    );
+    const runnerScript = `import { runInterruptible } from ${JSON.stringify(new URL('./run.ts', import.meta.url).href)};
+      process.exitCode = await runInterruptible(JSON.parse(process.argv[1]), (text) => process.stdout.write(text));`;
+    const runner = spawn(process.execPath, ['--input-type=module', '-e', runnerScript, JSON.stringify([playwrightLike])], { stdio: 'ignore' });
+    const exited = once(runner, 'exit');
+    let content = '';
+    await expect.poll(async () => (content = await readFile(ready, 'utf8').catch(() => '')), { timeout: 10_000 }).not.toBe('');
+    const [port, serverPid] = content.split(' ').map(Number) as [number, number];
+    leftovers.push(serverPid);
+    expect(await listening(port)).toBe(true);
+
+    runner.kill('SIGTERM');
+    await exited;
+
+    await expect.poll(() => listening(port)).toBe(false);
+    expect(alive(serverPid)).toBe(false);
+  });
+
   test('SIGINT (Ctrl+C) stops them the same way', async () => {
     const { runner, exited, port, serverPid } = await startRunner();
 
@@ -154,8 +185,8 @@ describe('runInterruptible', () => {
     await expect.poll(() => alive(serverPid)).toBe(false);
   });
 
-  test('a process that ignores SIGTERM is killed after the grace period', { timeout: 15_000 }, async () => {
-    const { runner, exited, port, serverPid } = await startRunner(`process.on('SIGTERM', () => {});`);
+  test('a process that ignores the signal to stop is killed after the grace period', { timeout: 15_000 }, async () => {
+    const { runner, exited, port, serverPid } = await startRunner(`process.on('SIGINT', () => {}); process.on('SIGTERM', () => {});`);
 
     runner.kill('SIGTERM');
     await exited;
