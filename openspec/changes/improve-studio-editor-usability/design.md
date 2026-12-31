@@ -7,7 +7,7 @@ See proposal.md for why. What shapes the approach:
 - The editor is one client component, `studio/src/editor/editor.tsx`, with `editor-header.tsx` (laptop header, phone header and Details sheet, the publication and leave dialogs), `post-details.tsx` (status, slug, tags; rendered twice, in the laptop column and in the sheet) and `tags-field.tsx`, whose typed text lives in its own state today, so the editor can't see it.
 - The save state is three flags (`saving`, `publishing`, `creating`) plus `asking` and `leaving`. Refactoring them into one value stays in the backlog; the changes below add one ref for a held link.
 - `problemProps()` (`field-problem.tsx`) makes a problem a field's only `aria-describedby`, and `FieldProblem` renders nothing until there is a problem, so it can't be a live region.
-- Server Actions (`studio/src/app/actions.ts`) call `refresh()` after a change, but not after the editor's actions find a post gone, because `refresh()` would replace the open editor with its 404 page.
+- Server Actions (`studio/src/app/actions.ts`) call `refresh()` after a change, but not after the editor's actions find a post gone, because `refresh()` would replace the open editor with its 404 page (§9).
 - `PUT /studio/posts/{id}/publication` answers 200 with the post; `DELETE` answers 204. `studioApi().publishPost` (`studio/src/api/posts.ts`) discards the body, and the editor makes the dates with `new Date()` (`publishedAs`).
 - Tailwind 4.3: the `hover:` variant applies only under `@media (hover: hover)`, so a hover fill shouldn't stick after a tap on a touch screen. The browser's tap highlight is restored on purpose (`globals.css`, `e2e/styles.test.ts`).
 - Studio e2e runs against the prebuilt `studio/.next`, with the fake API's `__hold`/`__release`, `__fail` and `__delete` controls (`studio/e2e/fake-api.ts`).
@@ -56,10 +56,10 @@ Alternatives (mockups kept): "Details & publish" adds no element but keeps two t
 
 A pure function in `studio/src/editor/prepare-save.ts`:
 
-`prepareSave(values, tagDraft) -> { values, tagDraft, problems }`
+`prepareSave(values, tagDraft, { checkSlug }) -> { values, tagDraft, problems }`
 
-1. Check the typed tag with `addTag()` (`rules.ts`). Added: the returned values hold it and the draft is `''`. Duplicate: values unchanged, draft `''`. Sixth tag: draft `''`, `problems.tags` set. Other refusal: draft kept, `problems.tags` set. Empty or spaces: nothing.
-2. Then the other fields' checks (`problemsOf`), on the prepared values.
+1. Check the typed tag with `addTag()` (`rules.ts`). Added: the returned values hold it and the draft is `''`. Duplicate: values unchanged, draft `''`. Empty or only spaces: values unchanged, draft `''`, no problem. Sixth tag: draft `''`, `problems.tags` set. Other refusal: draft kept, `problems.tags` set.
+2. Then the other fields' checks (`problemsOf`, moved here), on the prepared values. `checkSlug` is the caller's rule, unchanged from today: true only when the slug will be sent, so never for a new post's preview slug (which may be empty), a published post's frozen slug, or an unchanged slug.
 
 `save()`, Cmd/Ctrl+S and the Publish or Unpublish press call it first and act on what it returns; nothing reads React state right after setting it. With problems: show them (`showProblems`, which opens the sheet at the field on a phone) and stop. Without: the prepared values are committed (`setValues`, draft cleared) and the save sends the prepared values, not `values` from the render. For Publish the dialog opens after the commit, so its "Save and publish" label sees the added tag.
 
@@ -69,7 +69,7 @@ Considered: adding the tag on blur (Angular Material's `addOnBlur`). It misses C
 
 ### 4. Refusals after the dialog: "Not published" toasts
 
-The dialog already closes on confirm. When the save before a publication fails, its field problems are shown and focused as for Save (`showProblems`), and the toast names the outcome first:
+The dialog already closes on confirm. When the save before a publication fails, its field problems, if any, are shown and the first takes focus as for Save (`showProblems`); a timeout or 500 has no field, so focus stays where the dialog returned it. Every failure's toast names the outcome first:
 
 - field problems: `Not published: fix the slug, then publish.`, with the fields in `problemOrder` (`the title`, `the body`, `the slug`, `the tags`) joined with "and";
 - a failed request: `Not published: couldn't save the post. Try again.` or `… the tags …`;
@@ -88,7 +88,7 @@ Rewording the dialog for the saving case was the lighter alternative; waiting an
 
 ### 6. Slug checked on leaving the field
 
-The slug input gets `onBlur`: when the owner has edited it (`following` is false) and the post isn't published, the editor runs `slugProblem()` and shows the result. A flag, `slugLive`, set when that finds a problem, makes each later edit check again (showing the new problem or clearing it) instead of clearing; it turns off once the slug is valid. A taken-slug problem from the API clears on any edit, as today. This is "reward early, punish late" (Mihael Konjević, "Inline validation in forms: designing the experience", 2017): no error while typing a fresh value, an immediate all-clear while fixing one. No request is made: uniqueness needs an API route and a request per key, which the studio doesn't need for one owner.
+The slug input gets `onBlur`: when the owner has edited it (`following` is false) and the post isn't published, the editor runs `slugProblem()` and shows the result. A flag, `slugLive`, is set whenever a local format problem is shown for the slug, whether found on blur, by Save (Cmd/Ctrl+S doesn't blur) or by the check before a dialog. It makes each later edit check again (showing the new problem or clearing it) instead of clearing, and turns off once the slug is valid. A taken-slug problem from the API never sets it. A taken-slug problem from the API clears on any edit, as today. This is "reward early, punish late" (Mihael Konjević, "Inline validation in forms: designing the experience", 2017): no error while typing a fresh value, an immediate all-clear while fixing one. No request is made: uniqueness needs an API route and a request per key, which the studio doesn't need for one owner.
 
 ### 7. Hints and problems in the accessibility tree
 
@@ -98,13 +98,13 @@ Hints get `text-pretty` (`text-wrap: pretty`), which avoids a lone last word whe
 
 ### 8. Dates from the API
 
-`studioApi().publishPost` gets an editor variant that returns `{ ok: true, post }` when the 200 body passes `isPost`, else `{ ok: true, post: null }`. `unpublishFromEditor` calls `unpublishPost`, then `getPost`, and returns `{ ok: true, post: Post | null }`; the read's failure never turns the unpublish into a failure. The editor sets `savedPost` to the returned post; with `null` it changes only the status and keeps the dates, and the toast reads `Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.` (an info toast; the same fallback for a publish whose body is unreadable, worded "Published"). `publishedAs()` and its clock go.
+`studioApi().publishPost` gets an editor variant that returns `{ ok: true, post }` when the 200 body passes `isPost`, else `{ ok: true, post: null }`. `unpublishFromEditor` calls `unpublishPost`, then `getPost`, and returns `{ ok: true, post: Post | null }`; the read's failure never turns the unpublish into a failure. The editor sets `savedPost` to the returned post; with `null` it changes only the status and keeps the dates, and the info toast reads `Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`, or for a publish whose 200 body isn't a post, `Published "Plans", but …` (specs/studio-editor "Dates after a publication change come from the API"). `publishedAs()` and its clock go.
 
 Changing `DELETE …/publication` to return the post is an API change, out of scope; one more local `GET` costs little.
 
-### 9. The list after a post is gone
+### 9. Not done: the list after a post is gone
 
-When an editor action (`savePost`, `publishFromEditor`, `unpublishFromEditor`) finds the post gone, it calls `revalidatePath('/', 'page')` instead of `refresh()`. Next's documentation (revalidatePath, updated 2026-12-15) says that in a Server Function it updates the UI immediately only when viewing the affected path, and that it makes previously visited pages refresh when navigated to again. The editor is at `/posts/{id}`, so it should stay open while the list (every `/` query) is read again on Back. The e2e test proves both; if the action re-renders the editor as a 404, the approach changes, and apply stops to ask.
+Backlog line 109 (Back can show a row the editor found deleted) stays deferred. Next's documentation says `revalidatePath` in a Server Function updates the UI immediately only when viewing the affected path, but the installed Next 16.5.3 marks every revalidation as affecting the current page (`next/dist/server/web/spec-extension/revalidate.js`, "TODO: only revalidate if the path matches"), and the action handler then renders the current route (`next/dist/server/app-render/action-handler.js`). The current route is the deleted post's editor, so it would render 404, as `refresh()` does. The remaining options, a route handler that invalidates the list or a client-side stale-list flag, add machinery for a rare cross-tab case. The backlog line gets this reason.
 
 ### 10. Preview dates
 
@@ -128,7 +128,6 @@ When an editor action (`savePost`, `publishFromEditor`, `unpublishFromEditor`) f
 ## Risks / Trade-offs
 
 - [A problem shown with a focus move is read twice: as the field's description and by the live region] → both polite, so they queue rather than interrupt; checked in the audit.
-- [`revalidatePath`'s "all previously visited pages" behaviour is described as temporary] → the Back test guards it; a narrower future behaviour still covers `/`.
 - [A held link looks dead for the save's duration] → the note reads "Saving…"; local saves take well under a second.
 - [The status row adds 16 px under the phone header] → it now carries an action, and the bar itself is unchanged.
 - [The tag draft shared by two `PostDetails`] → only one is visible at a time; tests run at both widths.

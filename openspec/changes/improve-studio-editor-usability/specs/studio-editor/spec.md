@@ -116,7 +116,7 @@ The details SHALL list the post's tags, each with a remove button named "Remove 
 - **THEN** the body counts as saved, the tags still count as unsaved, and a toast reads "Couldn't save the tags. Try again."
 
 ### Requirement: Publish and unpublish from the editor
-A saved draft SHALL offer Publish and a published post Unpublish, with the same dialogs as the list (Cancel focused, nothing sent until confirmed). With unsaved changes the confirm button SHALL read "Save and publish" or "Save and unpublish" and save first; when that save fails, nothing SHALL be published or unpublished, focus SHALL move to the field with a problem, and a toast SHALL say what happened. A new post SHALL be saved by Publish first. The dialog SHALL keep its wording while it closes.
+A saved draft SHALL offer Publish and a published post Unpublish, with the same dialogs as the list (Cancel focused, nothing sent until confirmed). With unsaved changes the confirm button SHALL read "Save and publish" or "Save and unpublish" and save first, and SHALL NOT publish or unpublish when the save fails. A new post SHALL be saved by Publish first. The dialog SHALL keep its wording while it closes.
 
 #### Scenario: Publish a draft
 - **WHEN** the owner opens "Plans", chooses Publish and confirms
@@ -126,17 +126,9 @@ A saved draft SHALL offer Publish and a published post Unpublish, with the same 
 - **WHEN** the owner changes the body of "Plans" and chooses Publish
 - **THEN** the dialog's confirm button reads "Save and publish", and confirming sends the change request before the publication request
 
-#### Scenario: Slug taken after confirming
-- **WHEN** the owner sets the slug of "Plans" to `hello`, which another post has, chooses Publish and confirms "Save and publish"
-- **THEN** the dialog closes, no publication request is sent, the status still reads "Draft", the slug field shows "Another post uses this slug." and has focus, and a toast reads "Not published: fix the slug, then publish."
-
 #### Scenario: Save fails before publishing
 - **WHEN** the owner confirms "Save and publish" and the change request fails
 - **THEN** no publication request is sent, the status still reads "Draft", and a toast reads "Not published: couldn't save the post. Try again."
-
-#### Scenario: Save fails before unpublishing
-- **WHEN** the owner changes the tags of the published "Hello", confirms "Save and unpublish", and the tags request fails
-- **THEN** no publication request is sent, the status still reads "Published", and a toast reads "Still published: couldn't save the tags. Try again."
 
 #### Scenario: Unpublish
 - **WHEN** the owner opens "Hello", chooses Unpublish and presses Cancel
@@ -170,7 +162,7 @@ When the window is at least 1024 CSS pixels wide and the editor's content area a
 - **THEN** it uses the one-column layout and doesn't scroll sideways
 
 ### Requirement: Editor on a phone
-Otherwise, the editor SHALL be one column: a header with a "Posts" link, "Details" and Save (the orange action); a status row with the status in words, the save note, and Publish for a draft or Unpublish for a published post; then the title, toolbar and body. "Details" SHALL open a bottom sheet with the status and dates, slug and tags. Controls SHALL be at least 44 by 44 CSS pixels; below 352 CSS pixels the toolbar's eight buttons share the row's width.
+Otherwise, the editor SHALL be one column: a header with a "Posts" link, "Details" and Save; a status row with the status in words, the save note, and Publish or Unpublish; then the title, toolbar and body. "Details" SHALL open a bottom sheet with the status and dates, slug and tags. Controls SHALL be at least 44 by 44 CSS pixels, except that below 352 CSS pixels toolbar buttons may be 38 wide, still 44 high.
 
 #### Scenario: Phone
 - **WHEN** the editor of "Plans" is shown 375 CSS pixels wide
@@ -188,9 +180,17 @@ Otherwise, the editor SHALL be one column: a header with a "Posts" link, "Detail
 - **WHEN** the owner, 375 CSS pixels wide, presses Publish in the status row of "Plans", and then presses Cancel; then presses it again and presses Escape
 - **THEN** the publication dialog opens each time, and each time it closes focus is back on the status row's Publish
 
-#### Scenario: Busy
-- **WHEN** a save or a publication change of "Plans" is in progress, 375 CSS pixels wide
-- **THEN** the status row's Publish is disabled and Save is disabled with the muted fill, and they are enabled again when it ends
+#### Scenario: Busy while publishing
+- **WHEN** the owner, 375 CSS pixels wide, changes the body of "Plans" and confirms "Save and publish", and the requests are held
+- **THEN** during the requests Save and the status row's Publish are disabled; when they succeed the status row shows Unpublish, enabled
+
+#### Scenario: Busy, then a failure
+- **WHEN** the owner, 375 CSS pixels wide, confirms Publish on "Plans" and the held publication request then fails
+- **THEN** during the request Save and Publish are disabled; afterwards the status row shows Publish again, enabled
+
+#### Scenario: Disabled Save on a phone
+- **WHEN** the editor of "Plans" is shown 375 CSS pixels wide with nothing unsaved
+- **THEN** Save is disabled and shows the muted fill and muted text, not the orange fill
 
 #### Scenario: Larger text on a phone
 - **WHEN** the editor of "Plans" is shown 375 CSS pixels wide with text at 200%
@@ -198,7 +198,7 @@ Otherwise, the editor SHALL be one column: a header with a "Posts" link, "Detail
 
 #### Scenario: Narrow phone
 - **WHEN** the editor of "Plans" is shown 320 CSS pixels wide
-- **THEN** the page doesn't scroll sideways, the "Posts" link, Details, Save and Publish are each at least 44 by 44, and all eight toolbar buttons are inside the window
+- **THEN** the page doesn't scroll sideways, the "Posts" link, Details, Save and Publish are each at least 44 by 44, and all eight toolbar buttons are inside the window, each at least 38 wide and 44 high
 
 #### Scenario: Toolbar stays reachable
 - **WHEN** the owner, 375 CSS pixels wide, scrolls down a long body
@@ -237,6 +237,21 @@ The title and body fields SHALL be named "Title" and "Body". Write and Preview S
 
 ## ADDED Requirements
 
+### Requirement: A failed save before a publication says so
+When the save before Publish or Unpublish fails, the dialog SHALL be closed, nothing SHALL be published or unpublished, a field problem SHALL take focus, and every failure SHALL show a toast that starts with the outcome: "Not published:" or "Still published:".
+
+#### Scenario: Slug taken after confirming
+- **WHEN** the owner sets the slug of "Plans" to `hello`, which another post has, chooses Publish and confirms "Save and publish"
+- **THEN** the dialog closes, no publication request is sent, the status still reads "Draft", the slug field shows "Another post uses this slug." and has focus, and a toast reads "Not published: fix the slug, then publish."
+
+#### Scenario: Tag clash after confirming
+- **WHEN** the owner adds "foo" to "Plans" while a tag named "Foo" exists under the slug `foo-old`, chooses Publish and confirms "Save and publish", and the API answers the tags request with 409
+- **THEN** the dialog closes, no publication request is sent, the status still reads "Draft", the tags still count as unsaved, the tag field shows "A tag with this name exists in another form. Use its exact name." and has focus, and a toast reads "Not published: fix the tags, then publish."
+
+#### Scenario: Save fails before unpublishing
+- **WHEN** the owner changes the tags of the published "Hello", confirms "Save and unpublish", and the tags request fails
+- **THEN** no publication request is sent, the status still reads "Published", and a toast reads "Still published: couldn't save the tags. Try again."
+
 ### Requirement: A studio link followed during a save waits for it
 A studio link followed while a save runs SHALL wait for the save. When it ends, the editor SHALL leave if nothing is unsaved, else open the "Leave without saving?" dialog. Other studio links followed meanwhile SHALL do nothing. Links opened in a new tab or window, and the browser's own navigation, SHALL behave as before.
 
@@ -257,7 +272,7 @@ A studio link followed while a save runs SHALL wait for the save. When it ends, 
 - **THEN** the address is the "Posts" link's list address
 
 ### Requirement: A typed tag is added before saving
-Save, Cmd/Ctrl+S, Publish and Unpublish SHALL first add a name typed in the tag field and not yet added, by the field's rules. A duplicate SHALL be dropped. Any other refusal SHALL stop them with its reason under the field. A sixth tag's text SHALL be cleared, whether it was added with Enter or by saving; any other refused name SHALL stay in the field.
+Save, Cmd/Ctrl+S, Publish and Unpublish SHALL first add a name typed in the tag field and not yet added, by the field's rules. A duplicate SHALL be dropped. Any other refusal SHALL stop them with its reason under the field. A sixth tag's text SHALL be cleared, whether it was added with Enter or by saving; any other refused name SHALL stay in the field. Text of only spaces SHALL be cleared, and the save SHALL go on.
 
 #### Scenario: Typed tag saved
 - **WHEN** the owner types "Rust" in the tag field of "Plans" without pressing Enter, and saves with the Save button or Cmd/Ctrl+S
@@ -270,6 +285,10 @@ Save, Cmd/Ctrl+S, Publish and Unpublish SHALL first add a name typed in the tag 
 #### Scenario: Typed duplicate on save
 - **WHEN** the post has "Go", the owner types "go" in the tag field and changes the body, then saves
 - **THEN** the body is saved, no tags request is sent, the tags read "Go" and the field is empty
+
+#### Scenario: Only spaces typed
+- **WHEN** the owner types three spaces in the tag field of "Plans", changes the body and saves
+- **THEN** the body is saved, no tags request is sent, and the tag field is empty
 
 #### Scenario: Typed sixth tag on save
 - **WHEN** the post has five tags, the owner types a sixth name and changes the body, then saves
@@ -295,7 +314,7 @@ Before the Publish or Unpublish dialog opens, the editor SHALL check the fields 
 - **THEN** no dialog opens, and the Details sheet opens with focus in the slug field showing the problem
 
 ### Requirement: Slug format is checked on leaving the field
-When the owner leaves a slug field they edited, the editor SHALL check the slug by the browser's rules and show any problem under it. While that problem shows, each edit SHALL check it again. No slug SHALL be sent to the API to check it; whether another post has it is known only when saving, and that problem SHALL clear when the slug changes.
+When the owner leaves a slug field they edited, the editor SHALL check the slug by the browser's rules and show any problem under it. While such a format problem shows, whether found on leaving the field, by Save or before a dialog, each edit SHALL check it again. No slug SHALL be sent to the API to check it; whether another post has it is known only when saving, and that problem SHALL clear when the slug changes.
 
 #### Scenario: Invalid slug on leaving the field
 - **WHEN** the owner types `My Slug!!` as the slug of "Plans" and moves focus to the tag field
@@ -304,6 +323,10 @@ When the owner leaves a slug field they edited, the editor SHALL check the slug 
 #### Scenario: Fixed while typing
 - **WHEN** the slug field shows that problem and the owner deletes characters until it reads `my-slug`
 - **THEN** the problem is gone as soon as the slug is valid, with no request sent
+
+#### Scenario: Found by Cmd/Ctrl+S
+- **WHEN** focus stays in the slug field, the owner types `My Slug!!`, presses Cmd/Ctrl+S, then edits it to `My Slug` and then to `my-slug`
+- **THEN** the format problem shows after Cmd/Ctrl+S and after `My Slug`, and is gone at `my-slug`, with no request sent
 
 #### Scenario: Not edited
 - **WHEN** the owner tabs through the slug field of a new post whose slug follows the title "Hello"
@@ -314,7 +337,7 @@ When the owner leaves a slug field they edited, the editor SHALL check the slug 
 - **THEN** the problem is gone
 
 ### Requirement: Dates after a publication change come from the API
-After Publish, the editor SHALL show the status and dates of the post the API returned. After Unpublish, it SHALL read the post again and show those. When that read fails, Unpublish SHALL still count as done: the status SHALL read "Draft", the dates SHALL stay as they were, and the toast SHALL say the details couldn't be refreshed.
+After Publish, the editor SHALL show the status and dates of the post the API returned. After Unpublish, it SHALL read the post again and show those. When that read fails, or Publish's answer holds no readable post, the change SHALL still count as done: the status SHALL change, the dates SHALL stay as they were, and the toast SHALL say the details couldn't be refreshed.
 
 #### Scenario: Publish
 - **WHEN** the owner publishes "Plans" and the API answers with `publishedAt` and `updatedAt` of 31 Dec 2026, 09:00, while the browser's clock says 10:00
@@ -327,3 +350,7 @@ After Publish, the editor SHALL show the status and dates of the post the API re
 #### Scenario: Read fails after unpublishing
 - **WHEN** the owner unpublishes "Hello", the publication request succeeds and the following read fails
 - **THEN** the status reads "Draft", the dates are unchanged, the slug becomes editable, and the toast reads `Unpublished "Hello", but its details couldn't be refreshed. Reload to update them.`, not "Couldn't unpublish"
+
+#### Scenario: Unreadable answer to Publish
+- **WHEN** the owner publishes "Plans" and the API answers 200 with a body that isn't a post
+- **THEN** the status reads "Published", the dates are unchanged, and the toast reads `Published "Plans", but its details couldn't be refreshed. Reload to update them.`
