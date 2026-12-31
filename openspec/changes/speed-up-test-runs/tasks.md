@@ -23,8 +23,8 @@ Before every studio page-test run, mutation checks included: rebuild (`npx next 
 
 ## 4. Whole-run checks
 
-- [ ] 4.1 Run `npm run lint && npm run typecheck && npm test` three times in a row; all pass. Record the three times in the PR description.
-- [ ] 4.2 Run `openspec validate speed-up-test-runs --strict` and confirm `git diff main --name-only` touches no production code under `api/src`, `web/src` or `studio/src`.
+- [x] 4.1 Run `npm run lint && npm run typecheck && npm test` three times in a row; all pass. Record the three times in the PR description.
+- [x] 4.2 Run `openspec validate speed-up-test-runs --strict` and confirm `git diff main --name-only` touches no production code under `api/src`, `web/src` or `studio/src`.
 - [ ] 4.3 Push the branch and compare CI's `npm test` step with run 52862381013 (6 min 45 s). If two studio workers are slower or flaky in CI, ask the owner before setting `workers: process.env.CI ? 1 : 2`, which needs a design.md §4 update; CI passes.
 
 ## Workflow follow-up
