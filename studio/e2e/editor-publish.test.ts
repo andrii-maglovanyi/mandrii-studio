@@ -152,12 +152,11 @@ test('going Back after publishing in the editor shows the Drafts list without th
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('Publish in the Details sheet asks first and publishes', async ({ page, request }) => {
+  test('Publish in the status row asks first and publishes', async ({ page, request }) => {
     await open(page, plans);
     const since = (await recordedRequests(request)).length;
 
-    await headerButton(page, 'Details').click();
-    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Publish' }).click();
+    await headerButton(page, 'Publish').click();
     const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -166,14 +165,13 @@ test.describe('on a phone', () => {
     expect(await writesSince(request, since)).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
   });
 
-  test('Cancel in the sheet’s dialog returns focus to Details', async ({ page }) => {
-    await open(page, plans);
+  test('Escape in the dialog returns focus to the status row’s Unpublish', async ({ page }) => {
+    await open(page, hello);
 
-    await headerButton(page, 'Details').click();
-    await page.getByRole('dialog', { name: 'Plans' }).getByRole('button', { name: 'Publish' }).click();
+    await headerButton(page, 'Unpublish').click();
     await page.getByRole('alertdialog').press('Escape');
 
-    await expect(headerButton(page, 'Details')).toBeFocused();
+    await expect(headerButton(page, 'Unpublish')).toBeFocused();
   });
 });
 
@@ -307,7 +305,8 @@ test.describe('a 200-character title on a phone', () => {
     await headerButton(page, 'Details').click();
     const sheet = page.getByRole('dialog', { name: long });
     expect(await fits(sheet)).toBe(true);
-    await sheet.getByRole('button', { name: 'Publish' }).click();
+    await page.keyboard.press('Escape');
+    await headerButton(page, 'Publish').click();
     const publish = page.getByRole('alertdialog');
     await expect(publish).toBeVisible();
     expect(await fits(publish)).toBe(true);

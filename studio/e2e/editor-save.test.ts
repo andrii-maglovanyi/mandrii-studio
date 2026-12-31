@@ -404,11 +404,13 @@ test.describe('focus after a refused save', () => {
       await expect(sheet(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
     });
 
-    test('a taken slug after Save and publish from the sheet reopens it at the slug', async ({ page, request }) => {
+    test('a taken slug after Save and publish from the status row reopens the sheet at the slug', async ({ page, request }) => {
       await open(page, request);
       await header(page).getByRole('button', { name: 'Details' }).click();
       await sheet(page).getByRole('textbox', { name: 'Slug' }).fill('hello');
-      await sheet(page).getByRole('button', { name: 'Publish' }).click();
+      await page.keyboard.press('Escape');
+      await expect(sheet(page)).toBeHidden();
+      await header(page).getByRole('button', { name: 'Publish', exact: true }).filter({ visible: true }).click();
       await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Save and publish' }).click();
 
       await expect(sheet(page).getByText('Another post uses this slug.')).toBeVisible();

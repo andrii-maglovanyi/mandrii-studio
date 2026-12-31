@@ -442,10 +442,11 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   useEffect(() => showPending(), []);
 
   const [asking, setAsking] = useState<'publish' | 'unpublish' | null>(null);
-  const askedFrom = useRef<'header' | 'sheet'>('header');
+  const askedFrom = useRef<'header' | 'status'>('header');
   const publicationButton = useRef<HTMLButtonElement>(null);
+  const statusPublicationButton = useRef<HTMLButtonElement>(null);
   const detailsButton = useRef<HTMLButtonElement>(null);
-  function ask(kind: 'publish' | 'unpublish', from: 'header' | 'sheet') {
+  function ask(kind: 'publish' | 'unpublish', from: 'header' | 'status') {
     askedFrom.current = from;
     setAsking(kind);
   }
@@ -550,6 +551,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         canAsk={!saving && !publishing && (savedPost !== null || hasContent)}
         onAsk={ask}
         publicationButton={publicationButton}
+        statusPublicationButton={statusPublicationButton}
         detailsButton={detailsButton}
         sheetOpen={sheetOpen}
         onSheetOpenChange={setSheetOpen}
@@ -579,7 +581,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         returnFocusTo={() => {
           const active = document.activeElement;
           if (active instanceof HTMLElement && active.getAttribute('aria-invalid') === 'true') return active;
-          return askedFrom.current === 'sheet' ? detailsButton.current : publicationButton.current;
+          return askedFrom.current === 'status' ? statusPublicationButton.current : publicationButton.current;
         }}
         onConfirm={(kind) => {
           setAsking(null);

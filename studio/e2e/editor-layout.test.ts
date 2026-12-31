@@ -168,15 +168,52 @@ test('the details column\'s hairline runs to the bottom of the window', async ({
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('one column: the header shows Draft, Details and Save, and nothing scrolls sideways', async ({ page }) => {
+  // The status row under the bar holds the status, the note and Publish or Unpublish
+  // (specs/studio-editor "Editor on a phone", improve-studio-editor-usability design.md §2).
+  test('one column: Details and Save in the bar, then Draft, the note and Publish, and nothing scrolls sideways', async ({ page }) => {
     await page.goto(plans);
+    await editorHydrated(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
 
     await expect(details(page)).toBeHidden();
-    await expect(header(page).getByText('Draft', { exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(header(page).getByRole('button', { name: 'Details' })).toBeVisible();
-    await expect(header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(header(page).getByRole('button', { name: 'Publish', exact: true }).filter({ visible: true })).toHaveCount(0);
+    const bar = await header(page).getByRole('link', { name: 'Posts' }).boundingBox();
+    const row = await header(page).getByText('Draft', { exact: true }).filter({ visible: true }).boundingBox();
+    for (const name of ['Details', 'Save']) {
+      const box = await headerButton(page, name).boundingBox();
+      expect(Math.abs(box!.y + box!.height / 2 - (bar!.y + bar!.height / 2)), `${name} is in the bar`).toBeLessThan(4);
+    }
+    const publish = await headerButton(page, 'Publish').boundingBox();
+    expect(publish!.y, 'Publish is under the bar').toBeGreaterThanOrEqual(bar!.y + bar!.height);
+    expect(Math.abs(publish!.y + publish!.height / 2 - (row!.y + row!.height / 2)), 'Publish is in the status row').toBeLessThan(4);
+    await expect(header(page).getByText('Unsaved changes').filter({ visible: true })).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);
+  });
+
+  test('a published post offers Unpublish in the status row, and Save keeps the orange fill', async ({ page }) => {
+    await page.goto(`/posts/${posts.hello.id}`);
+    await editorHydrated(page);
+    await page.getByRole('textbox', { name: 'Body' }).fill('Changed.');
+
+    await expect(header(page).getByText('Published', { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(headerButton(page, 'Unpublish')).toBeVisible();
+    await expect.poll(() => headerButton(page, 'Save').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(orange);
+  });
+
+  test('Publish in the status row: Cancel and Escape each return focus to it', async ({ page }) => {
+    await page.goto(plans);
+    await editorHydrated(page);
+    const publish = headerButton(page, 'Publish');
+
+    await publish.click();
+    await page.getByRole('alertdialog', { name: 'Publish "Plans"?' }).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(publish).toBeFocused();
+
+    await publish.click();
+    await expect(page.getByRole('alertdialog', { name: 'Publish "Plans"?' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(publish).toBeFocused();
   });
 
   test('the header controls are at least 44 by 44 px', async ({ page }) => {
@@ -186,6 +223,7 @@ test.describe('on a phone', () => {
       header(page).getByRole('link', { name: 'Posts' }),
       header(page).getByRole('button', { name: 'Details' }),
       header(page).getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }),
+      headerButton(page, 'Publish'),
     ]) {
       const box = await control.boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -193,7 +231,7 @@ test.describe('on a phone', () => {
     }
   });
 
-  test('Details opens a bottom sheet with the details and Publish, and Escape returns focus to Details', async ({ page }) => {
+  test('Details opens a bottom sheet with the details and no Publish, and Escape returns focus to Details', async ({ page }) => {
     await page.goto(plans);
     const button = header(page).getByRole('button', { name: 'Details' });
 
@@ -205,9 +243,7 @@ test.describe('on a phone', () => {
     await expect(sheet.getByText('Created 20 Dec 2026, 09:00')).toBeVisible();
     await expect(sheet.getByRole('textbox', { name: 'Slug' })).toHaveValue('plans');
     await expect(sheet.getByRole('list', { name: 'Tags' })).toHaveText('Go');
-    const publish = sheet.getByRole('button', { name: 'Publish' });
-    await expect(publish).toBeVisible();
-    expect((await publish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(sheet.getByRole('button', { name: /publish/i })).toHaveCount(0);
     // It slides in from below: its bottom reaches the window's once it has settled.
     await expect.poll(async () => { const box = await sheet.boundingBox(); return Math.round(box!.y + box!.height); }).toBe(760);
 
