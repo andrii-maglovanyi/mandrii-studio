@@ -46,7 +46,7 @@ Every behaviour change starts with a test run red on an assertion (not a missing
 
 - [x] 8.1 Docs and backlog. Remove from `docs/backlog.md` the items done or dropped here (lines 88-92, 94-96, 100, 101, 103, 110 and 111 as they stand in bf3eff3; line 92's Preview hint and title focus cue are dropped, line 95's multiline part was already fixed), add to line 109 why it was deferred (design.md §9), and add a P3 line for the 38 px toolbar buttons at 320 px. Check `studio/README.md` and `studio/PRODUCT.md` for wording about the phone header or the sheet's Publish (`grep -n -i 'publish\|details'`) and update it. Verify with `git diff docs/ studio/*.md`.
 - [x] 8.2 Impeccable audit (Impeccable `audit`, with its detector `impeccable detect --json --changed` from `studio/`) of the editor at 1280, 1024, 375 and 320 px and 375 px at 200% text, light and dark, against `mockups/`. Fix P0-P1 in this change, test first; put P2-P3 in `docs/backlog.md`. Record the result in `evidence/audit.md`.
-- [ ] 8.3 Zero-context usability review: a subagent with no design rationale, given the built studio on a free port with the fake API and screenshots, asked to write, save, publish and unpublish a post on a laptop and a phone. Fix P0-P1 test first; P2-P3 to the backlog. Record the answers and triage in `evidence/usability.md`.
+- [x] 8.3 Zero-context usability review: a subagent with no design rationale, given the built studio on a free port with the fake API and screenshots, asked to write, save, publish and unpublish a post on a laptop and a phone. Fix P0-P1 test first; P2-P3 to the backlog. Record the answers and triage in `evidence/usability.md`.
 
 ## Workflow follow-up
 
