@@ -51,6 +51,10 @@ The running API SHALL answer a request only when its `Host` header (never a forw
 - **WHEN** the API runs in development or production and a client connected to 127.0.0.1 sends `POST /auth/sign-in-links` with `Host: evil.example:3000`
 - **THEN** it answers 421 with a problem+json body, and no email is sent
 
+#### Scenario: No Host header
+- **WHEN** a client sends a request with no `Host` header
+- **THEN** the API answers 421
+
 #### Scenario: Names that only contain a local name
 - **WHEN** a client sends `Host: localhost.evil.example`, `127.0.0.1.evil.example`, `evil-localhost.example` or `[::ffff:127.0.0.1]`
 - **THEN** the API answers 421

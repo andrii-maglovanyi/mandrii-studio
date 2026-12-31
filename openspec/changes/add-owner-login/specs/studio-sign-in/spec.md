@@ -30,7 +30,7 @@ When the API answers 401 to a page's request, the studio SHALL redirect to `/sig
 
 #### Scenario: A note with a crafted value
 - **WHEN** a browser opens `/sign-in?ended=https://evil.example`
-- **THEN** the page shows "Your session has ended. Sign in again.", stays on `/sign-in`, and nowhere contains `evil.example`
+- **THEN** the page shows "Your session has ended. Sign in again.", stays on `/sign-in`, its visible text and its links, sources, form actions and meta content don't contain `evil.example`, and the browser makes no request to it
 
 #### Scenario: The API fails otherwise
 - **WHEN** the API answers 500 to the list request
@@ -152,7 +152,7 @@ The Account menu SHALL offer "Sign out". Choosing it SHALL end the session in th
 - **THEN** the cookie is gone and the page shows `/sign-in`
 
 ### Requirement: Sign out from the editor
-In the editor at a laptop width, Sign out SHALL wait for a running save, publication or first creation of a new post (after a successful creation the work is saved, so it signs out; after a failed one the unsaved post makes it ask), and with unsaved changes SHALL first ask as leaving does, with the confirm button "Sign out". Cancel SHALL return focus to the Account button.
+In the editor at a laptop width, Sign out SHALL wait for a running save, publication or first creation of a new post (after a creation it signs out only when nothing remains unsaved once the created post is adopted; otherwise it asks), and with unsaved changes SHALL first ask as leaving does, with the confirm button "Sign out". Cancel SHALL return focus to the Account button.
 
 #### Scenario: Unsaved changes, Cancel
 - **WHEN** the owner has unsaved changes in the editor at 1280 CSS pixels wide, chooses Sign out and presses Cancel
@@ -170,9 +170,9 @@ In the editor at a laptop width, Sign out SHALL wait for a running save, publica
 - **WHEN** the owner chooses Sign out while a new post is being created, and the creation succeeds with nothing left unsaved
 - **THEN** the studio signs out and shows "Signed out."
 
-#### Scenario: Typing during a first save
-- **WHEN** the owner chooses Sign out while a new post is being created, types another word, and the creation then succeeds
-- **THEN** the leave dialog opens with "Sign out", because the new word is unsaved, and the API has received no sign-out
+#### Scenario: First save with its tags refused
+- **WHEN** the owner chooses Sign out while a new post with a tag is being created, the creation succeeds and the tags request fails
+- **THEN** the leave dialog opens with "Sign out", because the tag is unsaved, and the API has received no sign-out
 
 #### Scenario: During a first save that fails
 - **WHEN** the owner chooses Sign out while a new post is being created, and the creation fails
@@ -217,9 +217,9 @@ When the studio finds the session ended during a save, publish, unpublish, delet
 - **WHEN** the create of an untitled new post succeeds with a slug the API generated, its tags request gets 401, and the owner signs in again and saves
 - **THEN** the save sends the tags and no slug
 
-#### Scenario: Typing while the next save runs
-- **WHEN** the editor kept a created post in place, and the owner saves again and types while that save runs
-- **THEN** after the save the typed text, the focus and the save's toast are all still there
+#### Scenario: The next save after a kept-in-place post
+- **WHEN** the editor kept a created post in place, and the owner saves again
+- **THEN** the fields are read-only while that save runs, as for a first save, and afterwards the text is unchanged, focus is back where it was and the save's toast still shows
 
 #### Scenario: New post created, publication refused
 - **WHEN** the owner chooses Publish on a new post, the create succeeds and the publication request gets 401

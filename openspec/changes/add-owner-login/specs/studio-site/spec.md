@@ -207,6 +207,10 @@ When the studio runs with `STUDIO_HOST` set, a page navigation (`Sec-Fetch-Mode:
 - **WHEN** the Wi-Fi command runs with `STUDIO_HOST=MacBook-Pro.local` and the owner opens `https://localhost:3002/posts/x`
 - **THEN** the browser lands on `https://macbook-pro.local:3002/posts/x`
 
+#### Scenario: Already at the Wi-Fi address
+- **WHEN** a navigation's `Host` already equals `STUDIO_HOST`, also when `STUDIO_HOST` is `localhost`
+- **THEN** it is not redirected
+
 #### Scenario: Not a navigation
 - **WHEN** a request to `localhost:3002` carries `Sec-Fetch-Mode: cors` or no `Sec-Fetch-Mode`
 - **THEN** it is not redirected
