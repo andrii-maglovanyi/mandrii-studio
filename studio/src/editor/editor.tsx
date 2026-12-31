@@ -334,22 +334,30 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const details = { post: savedPost, now: at, slug, onSlugChange: setSlug, slugProblem: problems.slug, slugHint, slugReadOnly: savedPost?.status === 'published' || creating || publishing, tags, onTagsChange: setTags, tagsProblem: problems.tags, onTagsProblem: setTagsProblem, tagDraft, onTagDraftChange: changeTagDraft, tagsReadOnly: creating };
 
   /**
+   * The typed tag added and the fields checked, on what this render holds (nothing reads state
+   * right after setting it; improve-studio-editor-usability design.md §3). The values to save,
+   * or null when a problem is shown instead. The slug is checked only when it is sent: a new
+   * post's followed slug is only a preview, which the API makes; a published post's is frozen.
+   */
+  function prepare(): Values | null {
+    const slugSent = changesOf(values, saved, savedPost?.status === 'published').slug !== undefined && !(savedPost === null && following);
+    const prepared = prepareSave(values, tagDraft, { checkSlug: slugSent });
+    setTagDraft(prepared.tagDraft);
+    if (prepared.values !== values) setValues(prepared.values);
+    showProblems(prepared.problems);
+    return Object.keys(prepared.problems).length > 0 ? null : prepared.values;
+  }
+
+  /**
    * Saves what differs from the saved post (design.md §3). The values sent become the
    * saved ones for each part that succeeded, so typing during the save stays unsaved.
    */
   async function save(publishAfter = false): Promise<boolean> {
     if (saving) return false;
     if (!canSave) return !unsaved && savedPost !== null;
-    // The slug is checked only when it is sent: a new post's followed slug is only a preview,
-    // which the API makes; a published post's is frozen. The typed tag doesn't change it.
-    const slugSent = changesOf(values, saved, savedPost?.status === 'published').slug !== undefined && !(savedPost === null && following);
-    // Read once, from what this render holds: nothing reads state right after setting it.
-    const prepared = prepareSave(values, tagDraft, { checkSlug: slugSent });
-    setTagDraft(prepared.tagDraft);
-    if (prepared.values !== values) setValues(prepared.values);
-    showProblems(prepared.problems);
-    if (Object.keys(prepared.problems).length > 0) return false;
-    const sent = prepared.values;
+    const prepared = prepare();
+    if (prepared === null) return false;
+    const sent = prepared;
     const changes = changesOf(sent, saved, savedPost?.status === 'published');
     if (savedPost === null) {
       await create(sent, publishAfter);
@@ -447,7 +455,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const publicationButton = useRef<HTMLButtonElement>(null);
   const statusPublicationButton = useRef<HTMLButtonElement>(null);
   const detailsButton = useRef<HTMLButtonElement>(null);
+  /** Publish or Unpublish pressed: the fields are checked first, and a problem opens no dialog (design.md §3). */
   function ask(kind: 'publish' | 'unpublish', from: 'header' | 'status') {
+    if (prepare() === null) return;
     askedFrom.current = from;
     setAsking(kind);
   }

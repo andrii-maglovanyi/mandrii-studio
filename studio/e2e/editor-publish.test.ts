@@ -319,3 +319,78 @@ test.describe('a 200-character title on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   });
 });
+
+// Publish and Unpublish check the fields, a typed tag included, before their dialog opens
+// (specs/studio-editor "Publish checks the fields before its dialog", improve-studio-editor-usability design.md §3).
+test.describe('checked before the dialog', () => {
+  function tagInput(page: Page) {
+    return details(page).getByRole('textbox', { name: 'Add a tag' });
+  }
+
+  test('an invalid slug opens no dialog, takes focus and sends nothing', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+    const slug = details(page).getByRole('textbox', { name: 'Slug' });
+    await slug.fill('My Slug!!');
+
+    await headerButton(page, 'Publish').click();
+
+    await expect(slug).toBeFocused();
+    await expect(details(page).getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect(await writesSince(request, since)).toEqual([]);
+  });
+
+  test('a typed tag is added before the dialog, which then reads Save and publish and saves it', async ({ page, request }) => {
+    await open(page, plans);
+    const since = (await recordedRequests(request)).length;
+    await tagInput(page).fill('Rust');
+
+    await headerButton(page, 'Publish').click();
+    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
+    await expect(dialog.getByRole('button', { name: 'Save and publish' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save and publish' }).click();
+
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+    await expect(details(page).getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['Go', 'Rust']);
+    await expect(tagInput(page)).toHaveValue('');
+    const tagWrites = (await recordedRequests(request)).slice(since).filter((recorded) => recorded.path.endsWith('/tags'));
+    expect(tagWrites.map((recorded) => recorded.body)).toEqual([{ tags: ['Go', 'Rust'] }]);
+  });
+
+  for (const [action, path] of [['Publish', plans], ['Unpublish', hello]] as const) {
+    test(`a refused typed tag opens no ${action} dialog and focuses the tag field`, async ({ page, request }) => {
+      await open(page, path);
+      const since = (await recordedRequests(request)).length;
+      await tagInput(page).fill('Київ');
+      await page.getByRole('textbox', { name: 'Body' }).focus();
+
+      await headerButton(page, action).click();
+
+      await expect(tagInput(page)).toBeFocused();
+      await expect(details(page).getByText('Use at least one letter a-z or digit.')).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      expect(await writesSince(request, since)).toEqual([]);
+    });
+  }
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 375, height: 760 } });
+
+    test('an invalid slug opens the Details sheet at the slug instead of the dialog', async ({ page }) => {
+      await open(page, plans);
+      await headerButton(page, 'Details').click();
+      const sheet = page.getByRole('dialog', { name: 'Plans' });
+      await sheet.getByRole('textbox', { name: 'Slug' }).fill('My Slug!!');
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+
+      await headerButton(page, 'Publish').click();
+
+      await expect(sheet.getByRole('textbox', { name: 'Slug' })).toBeFocused();
+      await expect(sheet.getByText('Use lowercase letters a-z, digits and single hyphens.')).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    });
+  });
+});
+

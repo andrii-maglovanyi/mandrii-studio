@@ -374,18 +374,17 @@ test.describe('focus after a refused save', () => {
     await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
   });
 
-  test('Save and publish with a bad slug leaves focus on the slug, not on Publish', async ({ page, request }) => {
+  // Publish checks the slug before its dialog (improve-studio-editor-usability design.md §3).
+  test('Publish with a bad slug leaves focus on the slug, not on Publish', async ({ page, request }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, request);
     const slug = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Slug' });
 
     await slug.fill('Hello World');
     await header(page).getByRole('button', { name: 'Publish', exact: true }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Publish "Plans"?' });
-    await dialog.getByRole('button', { name: 'Save and publish' }).click();
-    await expect(dialog).toBeHidden();
 
     await expect(slug).toBeFocused();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
   test.describe('on a phone', () => {
