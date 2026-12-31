@@ -112,3 +112,78 @@ describe('sign-in links', () => {
     expect(Math.abs(used!.expiresAt.getTime() - rows[0]!.end.getTime())).toBeLessThan(5_000);
   });
 });
+
+/** A session made `made` ago and last used `used` ago (Postgres intervals), ending 30 days after it was made. */
+async function sessionAged(trx: Kysely<Database>, hash: Buffer, made: string, used: string): Promise<void> {
+  await sql`INSERT INTO owner_sessions (token_hash, created_at, last_used_at, expires_at)
+    VALUES (${hash}, now() - ${made}::interval, now() - ${used}::interval, now() - ${made}::interval + interval '720 hours')`.execute(trx);
+}
+
+describe('owner sessions', () => {
+  it('accepts a session just inside both limits', async () => {
+    const ok = await atOneInstant(async (trx) => {
+      await sessionAged(trx, session, '719 hours 59 minutes 59 seconds', '167 hours 59 minutes 59 seconds');
+      return store.checkSession(session, trx);
+    });
+    expect(ok).toBe(true);
+  });
+
+  it('refuses a session made exactly 30 days ago, used a minute ago', async () => {
+    const ok = await atOneInstant(async (trx) => {
+      await sessionAged(trx, session, '720 hours', '1 minute');
+      return store.checkSession(session, trx);
+    });
+    expect(ok).toBe(false);
+  });
+
+  it('refuses a session last used exactly 7 days ago, and keeps refusing it', async () => {
+    const results = await atOneInstant(async (trx) => {
+      await sessionAged(trx, session, '200 hours', '168 hours');
+      return [await store.checkSession(session, trx), await store.checkSession(session, trx)];
+    });
+    expect(results).toEqual([false, false]);
+  });
+
+  it('restarts the 7 days on an accepted check', async () => {
+    await atOneInstant((trx) => sessionAged(trx, session, '100 hours', '100 hours'));
+    expect(await store.checkSession(session)).toBe(true);
+    const { rows } = await sql<{ fresh: boolean }>`SELECT last_used_at > now() - interval '1 minute' AS fresh FROM owner_sessions`.execute(db);
+    expect(rows[0]?.fresh).toBe(true);
+  });
+
+  it('refuses an unknown session', async () => {
+    expect(await store.checkSession(hashToken('never-made'))).toBe(false);
+  });
+
+  it('accepts the session a link makes', async () => {
+    await store.makeLink(link);
+    await store.useLink(link, session);
+    expect(await store.checkSession(session)).toBe(true);
+  });
+
+  it('ends one session and leaves another', async () => {
+    const phone = hashToken('phone-session');
+    await atOneInstant(async (trx) => {
+      await sessionAged(trx, session, '1 hour', '1 hour');
+      await sessionAged(trx, phone, '1 hour', '1 hour');
+    });
+    expect(await store.endSession(session)).toBe(true);
+    expect(await store.checkSession(session)).toBe(false);
+    expect(await store.checkSession(phone)).toBe(true);
+    expect(await store.endSession(session)).toBe(false);
+  });
+
+  it('deletes ended sessions when a link is used, keeping live ones', async () => {
+    const live = hashToken('live-session');
+    await atOneInstant(async (trx) => {
+      await sessionAged(trx, hashToken('old'), '800 hours', '800 hours');
+      await sessionAged(trx, hashToken('idle'), '200 hours', '170 hours');
+      await sessionAged(trx, live, '1 hour', '1 hour');
+    });
+    await store.makeLink(link);
+    await store.useLink(link, session);
+    const hashes = (await db.selectFrom('owner_sessions').select('token_hash').execute()).map((row) => row.token_hash.toString('hex'));
+    expect(new Set(hashes)).toEqual(new Set([live.toString('hex'), session.toString('hex')]));
+    expect(hashes).toHaveLength(2);
+  });
+});
