@@ -195,3 +195,14 @@ From 1024 CSS pixels every studio page except the sign-in pages SHALL show the A
 #### Scenario: Phone editor
 - **WHEN** `/posts/{id}` is shown 375 CSS pixels wide
 - **THEN** the editor's header has no Account button
+
+### Requirement: The Wi-Fi address is the one address
+When the studio runs with `STUDIO_HOST` set, a page navigation (`Sec-Fetch-Mode: navigate`) whose `Host` is `127.0.0.1` or `localhost` SHALL be redirected to the same path and query at `https://<STUDIO_HOST>:<port>`, so the owner's cookie lives at one origin. Other requests to the loopback names, such as Next's own fetches, SHALL be answered as usual.
+
+#### Scenario: Opened at localhost
+- **WHEN** the Wi-Fi command runs with `STUDIO_HOST=MacBook-Pro.local` and the owner opens `https://localhost:3002/posts/x`
+- **THEN** the browser lands on `https://macbook-pro.local:3002/posts/x`
+
+#### Scenario: Not a navigation
+- **WHEN** a request to `localhost:3002` carries `Sec-Fetch-Mode: cors` or no `Sec-Fetch-Mode`
+- **THEN** it is not redirected
