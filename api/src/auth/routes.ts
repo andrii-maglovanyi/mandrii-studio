@@ -1,4 +1,5 @@
-import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import rateLimit from '@fastify/rate-limit';
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { operation, ownerSecurity } from '../openapi/operations.js';
 import { bodyErrors, errors, json, noBody, problem, unauthorized } from '../openapi/responses.js';
 import { sendProblem } from '../problem.js';
@@ -21,9 +22,34 @@ export interface AuthRouteOptions extends AuthOptions {
  * Owner sign-in (add-owner-login design.md §1): request a link, use it for a
  * session, end the session. app.ts registers these under `/auth`.
  */
-export const authRoutes: FastifyPluginCallbackTypebox<AuthRouteOptions> = (app, options, done) => {
+export const authRoutes: FastifyPluginAsyncTypebox<AuthRouteOptions> = async (app, options) => {
   const { store, signIn } = options;
   const email = { url: options.urls?.resend ?? realResendUrl, timeoutMs: options.emailTimeoutMs ?? 5_000 };
+
+  // design.md §6. Registered here, beside the contact form's own limiter in
+  // its sibling plugin, so each keeps its own counts and error. preHandler, so
+  // the body is parsed; only the owner's address counts (others send nothing),
+  // and every request comes from the studio server, so one key counts them
+  // all. The X-RateLimit headers are off: the owner's requests pass the
+  // limiter and others skip it, so they would tell two 202s apart.
+  const noQuotaHeaders = { 'x-ratelimit-limit': false, 'x-ratelimit-remaining': false, 'x-ratelimit-reset': false } as const;
+  await app.register(rateLimit, {
+    global: false,
+    hook: 'preHandler',
+    addHeadersOnExceeding: noQuotaHeaders,
+    addHeaders: { ...noQuotaHeaders, 'retry-after': true },
+    errorResponseBuilder: (_request, context) =>
+      Object.assign(new Error('Rate limit exceeded'), { statusCode: context.statusCode, code: 'SIGN_IN_RATE_LIMITED' }),
+  });
+  const emailLimit = {
+    max: options.rateLimit?.max ?? 5,
+    timeWindow: options.rateLimit?.timeWindowMs ?? 15 * 60 * 1000,
+    keyGenerator: () => 'owner-sign-in-email',
+    allowList: (request: { body?: unknown }) => {
+      const address = (request.body as { email?: unknown } | undefined)?.email;
+      return !signIn || typeof address !== 'string' || !isOwnerAddress(signIn, address);
+    },
+  };
   app.post(
     '/sign-in-links',
     {
@@ -43,6 +69,7 @@ export const authRoutes: FastifyPluginCallbackTypebox<AuthRouteOptions> = (app, 
           },
         },
       },
+      config: { rateLimit: emailLimit },
     },
     async (request, reply) => {
       if (!signIn) return sendProblem(reply, 503, 'Sign-in by email is not set up.');
@@ -104,5 +131,4 @@ export const authRoutes: FastifyPluginCallbackTypebox<AuthRouteOptions> = (app, 
       return reply.code(204).send();
     },
   );
-  done();
 };
