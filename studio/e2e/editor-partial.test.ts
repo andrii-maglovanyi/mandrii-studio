@@ -169,6 +169,75 @@ test.describe('a new post created, its tags refused', () => {
   });
 });
 
+test.describe('a new post kept in place, then its next action', () => {
+  // Second code review (2027-01-01): the kept post's next success opens its route, which shows
+  // the post as the API has it, so nothing typed meanwhile may be lost and nothing refused dropped.
+  async function keepInPlace(page: Page, request: APIRequestContext) {
+    await open(page, '/posts/new');
+    await markEditor(page);
+    await title(page).fill('Sea walk');
+    await body(page).fill('Cold.');
+    await addTag(page, 'Rust');
+    await endSessionAt(request, createdId, 'tags');
+    await headerButton(page, 'Save').click();
+    await expect(toasts(page).filter({ hasText: signedOut })).toBeVisible();
+    // Signed in again: the post reads again.
+    await request.post(`${fakeApi}/actions/__fail?id=${createdId}&route=get&mode=none`);
+  }
+
+  test('left and come back with Back: the post’s own editor, as the API has it, not a blank new post', async ({ page, request }) => {
+    await keepInPlace(page, request);
+    await details(page).getByRole('button', { name: 'Remove tag Rust' }).click();
+    await expect(note(page, 'Saved')).toBeVisible();
+
+    await header(page).getByRole('link', { name: 'Posts' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeVisible();
+    await page.goBack();
+
+    await expect(page).toHaveURL(new RegExp(`/posts/${createdId}$`));
+    await editorHydrated(page);
+    await expect(header(page)).toContainText('Edit post');
+    await expect(title(page)).toHaveValue('Sea walk');
+    await expect(body(page)).toHaveValue('Cold.');
+  });
+
+  test('while its publication runs, the fields can’t change', async ({ page, request }) => {
+    await keepInPlace(page, request);
+    // Nothing unsaved, so Publish sends only the publication.
+    await details(page).getByRole('button', { name: 'Remove tag Rust' }).click();
+    await expect(note(page, 'Saved')).toBeVisible();
+    await request.post(`${fakeApi}/actions/__hold`);
+
+    await headerButton(page, 'Publish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(headerButton(page, 'Publish')).toBeDisabled();
+
+    await expect(title(page)).not.toBeEditable();
+    await expect(body(page)).not.toBeEditable();
+    await expect(details(page).getByRole('textbox', { name: 'Add a tag' })).not.toBeEditable();
+    await request.post(`${fakeApi}/actions/__release`);
+    await expect(editorKept(page)).toHaveCount(0);
+    await expect(body(page)).toHaveValue('Cold.');
+  });
+
+  test('a save whose change is accepted and its tags refused again: the editor stays, the tag unsaved', async ({ page, request }) => {
+    await keepInPlace(page, request);
+    await body(page).fill('Cold. Windy.');
+    const since = (await recordedRequests(request)).length;
+
+    await headerButton(page, 'Save').click();
+
+    // The first refusal's toast is still up, so wait for the requests, then for the save to end.
+    await expect.poll(() => writesSince(request, since)).toEqual([`PATCH /studio/posts/${createdId}`, `PUT /studio/posts/${createdId}/tags`]);
+    await expect(headerButton(page, 'Save')).toBeVisible();
+    await expect(toasts(page).filter({ hasText: signedOut })).toBeVisible();
+    await expect(editorKept(page)).toHaveCount(1);
+    await expect(body(page)).toHaveValue('Cold. Windy.');
+    await expect(details(page).getByRole('button', { name: 'Remove tag Rust' })).toBeVisible();
+    await expect(note(page, 'Unsaved changes')).toBeVisible();
+  });
+});
+
 test('a new post’s Publish: created, its publication refused, the editor stays at the draft', async ({ page, request }) => {
   await open(page, '/posts/new');
   await markEditor(page);

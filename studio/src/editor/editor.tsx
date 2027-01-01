@@ -266,6 +266,12 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       mounted.current = false;
     };
   }, []);
+  // A post kept in place changed the address with replaceState, and Next keeps /posts/new's tree
+  // in that history entry: Back would bring a blank new post back at the post's address, whose
+  // save would create a second post (second code review). Load the address's own route instead.
+  useEffect(() => {
+    if (post === null && window.location.pathname !== '/posts/new') window.location.reload();
+  }, [post]);
   // A name typed in the tag field and not added is a change too: Save adds it (improve-studio-editor-usability design.md §3).
   const tagTyped = tagDraft.trim() !== '';
   const unsaved = isUnsaved(values, saved, savedPost?.status === 'published') || tagTyped;
@@ -278,8 +284,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   // success hands over to the post's own route, as a first save does.
   const [adopted, setAdopted] = useState(false);
   // While a new post is created the fields can't change: the editor of the new post replaces this
-  // one. The same for that first success after a post was kept in place.
-  const creating = saving && (savedPost === null || adopted);
+  // one. The same for that first success after a post was kept in place, a publication included,
+  // since its route then shows the post as the API has it (second code review).
+  const creating = (saving && (savedPost === null || adopted)) || (publishing && adopted);
   const [sheetOpen, setSheetOpen] = useState(false);
   // The sheet opens on its title, not in the slug field, which would bring up the keyboard.
   const sheetTitle = useRef<HTMLHeadingElement>(null);
@@ -403,6 +410,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   function handOverSave(id: string, outcome: SaveOutcome, sent: Values): boolean {
     if (outcome.post === null) return false;
     const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
+    // Tags refused as signed out: the route couldn't be read either, so the editor keeps them, as the first time.
+    if (outcome.tags !== 'unchanged' && !outcome.tags.ok && outcome.tags.reason === 'signed-out') return false;
     // Saving stays on until the route opens, so a Sign out that waited is handled here, as after a first creation.
     const openPost = () => handOver(id, tagsFailed ? [tagsFailedToast(sent.tags, false)] : []);
     if (!handOverHeld(tagsFailed, openPost)) openPost();
