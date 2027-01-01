@@ -20,11 +20,21 @@ function wifiAddress(): string {
 
 // The sign-in page (add-owner-login design.md §9): no rail and no Account menu, the root
 // layout's theme from the first byte.
-export default async function SignInPage() {
+interface SignInPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** The note the page opens with: it depends only on which parameter is there, never its value (design.md §7). */
+function noteOf(params: Record<string, unknown>): string | undefined {
+  return 'ended' in params ? 'Your session has ended. Sign in again.' : undefined;
+}
+
+export default async function SignInPage({ searchParams }: Readonly<SignInPageProps>) {
   const http = await servedOverHttp();
+  const note = noteOf(await searchParams);
   return (
     <main className="mx-auto w-full max-w-100 px-6 pt-18 pb-10 lg:pt-32">
-      <SignInForm />
+      <SignInForm note={note} />
       {http && (
         <p className="mt-8 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
           Safari can’t keep a sign-in on plain HTTP. Run <code className="font-mono text-foreground">npm run wifi -w studio</code> and open{' '}

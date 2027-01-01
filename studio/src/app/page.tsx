@@ -13,6 +13,7 @@ import { PostList } from './post-list.tsx';
 import { SearchField } from './search-field.tsx';
 import { SortSheet } from './sort-sheet.tsx';
 import { StatusPanel, StatusTabs } from './status-nav.tsx';
+import { orSignIn } from './signed-out.ts';
 
 // The layout's title template applies only to child segments, not to this page beside it.
 export const metadata: Metadata = { title: 'Posts · Mandrii Studio' };
@@ -41,9 +42,9 @@ export default async function PostsPage({ searchParams }: Readonly<PostsPageProp
   }
 
   const { query } = read;
-  // Both from the API at once; either failing gets the error page.
+  // Both from the API at once; either failing gets the error page, an ended session sign-in.
   const api = await studioApi();
-  const [result, counts] = await Promise.all([api.listPosts(query), api.countPosts(query)]);
+  const [result, counts] = await orSignIn(Promise.all([api.listPosts(query), api.countPosts(query)]));
   // One time for every relative date on the page (design.md §8).
   const now = new Date();
 

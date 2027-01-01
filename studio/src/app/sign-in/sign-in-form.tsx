@@ -36,7 +36,7 @@ function useHydrated(): boolean {
   );
 }
 
-export function SignInForm() {
+export function SignInForm({ note }: Readonly<{ note?: string }>) {
   const [state, dispatch] = useActionState(step, { kind: 'form', focusField: false });
   const [email, setEmail] = useState('');
   const hydrated = useHydrated();
@@ -83,6 +83,12 @@ export function SignInForm() {
       </div>
       <h1 className="mt-6 text-2xl/tight font-bold tracking-tight">Sign in</h1>
       <p className="mt-1.5 text-muted-foreground">We’ll email you a link that signs you in.</p>
+      {note !== undefined && (
+        <p className="mt-6 flex gap-2 rounded-tile bg-muted px-3 py-2.5 text-sm">
+          <span data-testid="note-dot" className="mt-1.5 size-2 flex-none rounded-full bg-draft-dot" aria-hidden />
+          {note}
+        </p>
+      )}
       <form action={dispatch} className="mt-6">
         <label htmlFor={`${regionId}-email`} className="text-sm font-semibold">
           Email
