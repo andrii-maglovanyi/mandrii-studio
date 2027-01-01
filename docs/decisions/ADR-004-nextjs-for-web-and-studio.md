@@ -53,7 +53,7 @@ Harder:
 - Async server components can't be rendered by Vitest, so pages are tested in a browser (Playwright), which is slower than unit tests and needs a browser in CI.
 - Two apps mean two builds and two deploys, and a little configuration per app.
 - A page that calls `notFound()` or throws gets the right status code, but its 404 or error text is sent in the React payload and shows only after JavaScript runs; the server HTML body is empty. Crawlers rely on the status, so this is accepted for now.
-- Since add-owner-login the API enforces login: every `/studio/*` route needs the owner's session (`Authorization: Bearer`), which the studio forwards from its `__Host-session` cookie, and the studio's redirect to `/sign-in` is only a convenience. Deploying the studio still waits for the deploy change's production settings: the API's and studio's public host names, `trustProxy` and per-visitor sign-in limits.
+- Since add-owner-login the API enforces login (ADR-005 records how and why): every `/studio/*` route needs the owner's session (`Authorization: Bearer`), which the studio forwards from its `__Host-session` cookie, and the studio's redirect to `/sign-in` is only a convenience. Deploying the studio still waits for the deploy change's production settings: the API's and studio's public host names, `trustProxy` and per-visitor sign-in limits.
 - Some Next.js features (image optimisation, caching across several instances) need setup when self-hosted. One instance with writable, persistent local storage can use the default in-memory and disk cache; the deploy change has to check that this holds.
 
 ## Revisit when

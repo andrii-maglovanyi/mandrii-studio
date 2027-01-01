@@ -115,7 +115,7 @@ Tailwind CSS v4, built by its Turbopack loader (`next.config.ts`). The theme is 
 
 ## Components
 
-Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com) (style `base-nova`, `components.json`). shadcn isn't a package: its CLI copies each component into `src/components/ui/`, and the studio owns that code from then on (it is linted and type-checked like the rest, so props are `Readonly`). Icons are [Lucide](https://lucide.dev) (`lucide-react`).
+Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com) (style `base-nova`, `components.json`). shadcn isn't a package: its CLI copies each component into `src/components/ui/`, and the studio owns that code from then on (it is linted and type-checked like the rest, so props are `Readonly`). Icons are [Lucide](https://lucide.dev) (`lucide-react`). Why Tailwind and shadcn/ui on Base UI: `docs/decisions/ADR-006-tailwind-and-shadcn-for-studio-ui.md`.
 
 - Add a component with a pinned CLI version, then review the diff: `npx shadcn@4.24.1 add <name>` from `studio/`. The CLI must not rewrite `globals.css`; revert it if it does.
 - Update one the same way with `--overwrite`, and keep the studio's edits (the `Readonly` props).
