@@ -1,7 +1,7 @@
 # ADR-005: The API owns the owner's sign-in and sessions
 
 - Status: Accepted
-- Date: 2027-01-01. Recorded after the fact: the decision was agreed in explore on 2026-12-31 and built in add-owner-login, merged on 2027-01-01 (#45). Its `design.md`, at `openspec/changes/archive/2027-01-01-add-owner-login/design.md`, has the mechanics (decisions 1–7 and 13), and the `owner-auth` and `studio-sign-in` specs have the behaviour.
+- Date: 2027-01-01. Recorded after the fact: the decision was agreed in explore on 2026-12-31 and built in add-owner-login, merged on 2027-01-01 (#45). Its `design.md`, at `openspec/changes/archive/2027-01-01-add-owner-login/design.md`, has the mechanics (decisions 1–8 and 13). The behaviour is in the `owner-auth` and `studio-sign-in` specs, with the bearer contract in `api-contract` and the Host restriction in `api-lifecycle`.
 
 ## Context
 
@@ -14,7 +14,7 @@ The constraints that shape the choice:
 - Passkeys come next (add-passkeys) and should build on the same sessions without migrating them.
 - The owner signs in about once a month, often from the Mail app on a phone.
 - No secret in a URL that reaches a server, a log or a `Referer`.
-- No new dependency for the core: Postgres, `node:crypto` and the already installed `@fastify/rate-limit` and Resend client.
+- No new dependency for the core: Postgres, `node:crypto`, the already installed `@fastify/rate-limit`, and the contact form's existing Resend request code (`api/src/contact/outbound.ts`, plain `fetch`).
 
 ## Options considered
 
@@ -32,11 +32,11 @@ What a session is:
 
 The API owns the owner's sign-in and sessions. We chose it over a studio-owned login because the API then decides every request on its own, each session can be ended, and ADR-004's boundary holds. We chose opaque tokens over JWTs because revoking a session is a delete, and one indexed lookup per request costs nothing at one owner.
 
-The first way to make a session is an email link, agreed in explore with passkeys following in add-passkeys. The link needs no stored secret, and it stays as the way back in if a passkey is lost.
+The first way to make a session is an email link, agreed in explore with passkeys following in add-passkeys. The link needs no password to remember or store, and it stays as the way back in if a passkey is lost.
 
 What this includes:
 
-1. **Routes under the `auth` tag.** `POST /auth/sign-in-links` asks for a link, `POST /auth/sessions` exchanges a link's token for a session, and `DELETE /auth/session` ends the current one. Any address gets the same 202; only the owner's is sent an email.
+1. **Routes under the `auth` tag.** `POST /auth/sign-in-links` asks for a link, `POST /auth/sessions` exchanges a link's token for a session, and `DELETE /auth/session` ends the current one. Any other address gets the same 202 as a successful request for the owner's address, and no email is sent. Requests for the owner's address can also get 429 once the quota is used, or 503 when sending fails.
 2. **Tokens.** 32 random bytes in base64url, stored only as `sha256(token)`. A fast hash is enough for a 256-bit random value; a slow hash protects guessable secrets such as passwords.
 3. **Lifetimes, on Postgres's clock.** A link works once, for 15 minutes, and a new link ends every earlier one. A session lasts 30 days, and ends after 7 days without use. Every check is one SQL statement using `now()`.
 4. **Every `/studio/*` request is checked** by one `onRequest` hook inside the `/studio` plugin, before the body is parsed. Without a valid session the API answers 401 with `WWW-Authenticate: Bearer`, and the OpenAPI contract declares the bearer scheme on every studio operation.
@@ -59,8 +59,8 @@ Harder:
 - **The owner's email account is as strong as the studio's lock.** It needs its own two-factor sign-in (README). Passkeys are meant to become the everyday way in.
 - **Someone who knows the owner's address can spend the 5 sign-in emails per 15 minutes.** The limit counts only the owner's address, because every request reaches the API from the studio server. Per-visitor limits need `trustProxy`, which comes with the deploy change (backlog).
 - **The owner's address can be told apart** by timing, a 503 during an email outage, or a used-up quota. Accepted: it appears on every email the owner sends.
-- **Every accepted request writes a row** (`last_used_at`). At one owner that's nothing; at many it would be a reason to batch the write.
-- **A sign-out while the API is unreachable** deletes the cookie but leaves the session valid in the database until its 7 idle days pass. A sessions list with "sign out everywhere" is in the backlog.
+- **Every accepted request updates its session row** (`last_used_at`). At one owner that's nothing; at many it would be a reason to batch the write.
+- **A sign-out while the API is unreachable** deletes the cookie but leaves the session valid in the database until 7 idle days pass or its 30 days end, whichever comes first. A sessions list with "sign out everywhere" is in the backlog.
 - **Email links depend on the mail app.** iOS mail apps that open links in their own browser sign in that browser, not Safari; the link page and README say so.
 
 ## Revisit when
