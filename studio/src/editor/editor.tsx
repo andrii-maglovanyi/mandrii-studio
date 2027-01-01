@@ -438,17 +438,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       tags: sent.tags,
     }).catch(() => notSent);
     if (outcome.post !== null) {
-      // The tags failed after the post was created: its editor, which replaces this one, says so.
-      const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
-      const pending = tagsFailed ? [tagsFailedToast(sent.tags, publishAfter)] : [];
-      // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
-      if (publishAfter && !tagsFailed) pending.push((await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post))).toast);
-      // The editor was left meanwhile (browser Back, which can't be stopped): don't pull the owner back.
-      if (!mounted.current) return;
-      sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: outcome.post.id, toasts: pending, caret: caretOf(), scrollY: window.scrollY }));
-      // No history entry: Back goes to wherever the owner was before /posts/new. Saving
-      // stays on until the new page replaces this one, which takes back the cursor and the scroll.
-      router.replace(`/posts/${outcome.post.id}`, { scroll: false });
+      await created(outcome.post, outcome.tags, sent, publishAfter);
       return;
     }
     setSaving(false);
@@ -458,6 +448,41 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       const toastsShown = failure.toast === undefined ? [] : [failure.toast];
       showSaveToasts(publishAfter ? publicationFailureToasts('publish', failure.problems, toastsShown) : toastsShown);
     }
+  }
+
+  /** The first save made the post: hand over to its editor, with what the save has to say. */
+  async function created(post: Post, tags: SaveOutcome['tags'], sent: Values, publishAfter: boolean) {
+    // The tags failed after the post was created: its editor, which replaces this one, says so.
+    const tagsFailed = tags !== 'unchanged' && !tags.ok;
+    const pending = tagsFailed ? [tagsFailedToast(sent.tags, publishAfter)] : [];
+    // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
+    if (publishAfter && !tagsFailed) pending.push((await publication('publish', post.id, nameOf(sent.title, post))).toast);
+    // The editor was left meanwhile (browser Back, which can't be stopped): don't pull the owner back.
+    if (!mounted.current) return;
+    sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: post.id, toasts: pending, caret: caretOf(), scrollY: window.scrollY }));
+    // No history entry: Back goes to wherever the owner was before /posts/new. Saving
+    // stays on until the new page replaces this one, which takes back the cursor and the scroll.
+    const openPost = () => router.replace(`/posts/${post.id}`, { scroll: false });
+    if (!handOverHeld(tagsFailed, openPost)) openPost();
+  }
+
+  /**
+   * A Sign out waited for a first creation whose post was made (design.md §10): with nothing
+   * left unsaved the studio signs out instead of opening the post; tags that didn't save ask
+   * first, and Cancel then opens the post as usual. False when no request waited.
+   */
+  function handOverHeld(tagsFailed: boolean, openPost: () => void): boolean {
+    const held = heldLink.current;
+    if (held === null) return false;
+    heldLink.current = null;
+    if (!tagsFailed) {
+      setLeaveCheck(null);
+      resumeLeaveRequest(held.request, router);
+      return true;
+    }
+    afterCancel.current = openPost;
+    askToLeave(held);
+    return true;
   }
 
   /** The field with focus and its selection, for the new post's editor to take back. */
@@ -544,22 +569,35 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   // close or another address (design.md §7). Back can't be asked about (§8).
   const setLeaveCheck = useNavigationGuard();
   const [leaving, setLeaving] = useState<{ request: LeaveRequest; from: HTMLElement | null } | null>(null);
+  // What Cancel goes on with: a first creation a Sign out waited for still opens its post's editor.
+  const afterCancel = useRef<(() => void) | null>(null);
+  /** Opens the leave dialog for a request, focus going back to what asked. */
+  function askToLeave(held: { request: LeaveRequest; from: HTMLElement | null }) {
+    leaveFrom.current = held.from;
+    setLeaving(held);
+  }
   // The link that asked, for focus after the dialog: `leaving` is cleared before it closes.
   const leaveFrom = useRef<HTMLElement | null>(null);
-  // While a new post is created, links do nothing until its editor opens (third code review).
-  // While an existing post saves, the first link waits for the save and later ones do nothing
-  // (improve-studio-editor-usability design.md §5). A publication change needs no hold: Next's
-  // router waits for a running Server Action before it navigates (e2e/editor-leave.test.ts).
+  // While a new post is created, links do nothing until its editor opens (third code review),
+  // and a Sign out waits for the creation, which then handles it (add-owner-login design.md §10).
+  // While an existing post saves, the first request waits for the save and later ones do nothing
+  // (improve-studio-editor-usability design.md §5). A link needs no hold while a publication
+  // changes: Next's router waits for a running Server Action before it navigates
+  // (e2e/editor-leave.test.ts). A Sign out would not wait, so it is held then too.
   const heldLink = useRef<{ request: LeaveRequest; from: HTMLElement | null } | null>(null);
-  const guarded = unsaved || saving;
+  const guarded = unsaved || saving || publishing;
   useEffect(() => {
     if (!guarded) return;
     setLeaveCheck((request, from) => {
-      if (creating) return false;
-      if (saving) {
+      if (creating) {
+        if (request.kind === 'action') heldLink.current ??= { request, from };
+        return false;
+      }
+      if (saving || (publishing && request.kind === 'action')) {
         heldLink.current ??= { request, from };
         return false;
       }
+      if (!unsaved) return true;
       leaveFrom.current = from;
       setLeaving({ request, from });
       return false;
@@ -572,20 +610,20 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       setLeaveCheck(null);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [guarded, creating, saving, setLeaveCheck]);
-  // The save a link waited for has ended: leave when nothing is unsaved, else ask as usual.
+  }, [guarded, creating, saving, publishing, unsaved, setLeaveCheck]);
+  // The save or publication a request waited for has ended: go on when nothing is unsaved, else ask as usual.
+  const askWaiting = useEffectEvent((held: { request: LeaveRequest; from: HTMLElement | null }) => askToLeave(held));
   useEffect(() => {
     const held = heldLink.current;
-    if (saving || held === null) return;
+    if (saving || publishing || held === null) return;
     heldLink.current = null;
     if (unsaved) {
-      leaveFrom.current = held.from;
-      setLeaving(held);
+      askWaiting(held);
       return;
     }
     setLeaveCheck(null);
     resumeLeaveRequest(held.request, router);
-  }, [saving, unsaved, router, setLeaveCheck]);
+  }, [saving, publishing, unsaved, router, setLeaveCheck]);
 
   // The latest save, for the keyboard shortcut registered once below.
   // Nothing while a dialog is open: it owns the keyboard, and its own button saves (third code review).
@@ -634,11 +672,18 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       />
       <LeaveDialog
         open={leaving !== null}
-        onClose={() => setLeaving(null)}
+        confirmLabel={leaving?.request.kind === 'action' ? 'Sign out' : 'Leave'}
+        onClose={() => {
+          setLeaving(null);
+          const next = afterCancel.current;
+          afterCancel.current = null;
+          next?.();
+        }}
         name={nameOf(title, savedPost)}
         returnFocusTo={() => leaveFrom.current}
         onLeave={() => {
           const request = leaving?.request ?? { kind: 'navigate', href: '/' };
+          afterCancel.current = null;
           setLeaveCheck(null);
           setLeaving(null);
           resumeLeaveRequest(request, router);
