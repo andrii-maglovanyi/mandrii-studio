@@ -1,53 +1,87 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { posts } from './fixtures.ts';
 import { chooseTheme } from './theme-setups.ts';
 import { openList } from './list-page.ts';
 
-// The Theme menu (add-studio-theme-toggle): System, Light or Dark, kept in the `theme` cookie.
+// The Account menu (add-owner-login specs/studio-site "Account menu", "Where the Account menu
+// is", design.md §10): a "Theme" group of System, Light and Dark, kept in the `theme` cookie
+// (add-studio-theme-toggle), then "Sign out".
 
 const laptop = { width: 1280, height: 800 };
 
-/** The Theme button the owner can see at this width. */
-function themeButton(page: Page) {
-  return page.getByRole('button', { name: /^Theme: / }).filter({ visible: true });
+/** The Account button the owner can see at this width. */
+function accountButton(page: Page) {
+  return page.getByRole('button', { name: 'Account' }).filter({ visible: true });
+}
+
+/** The menu's theme choices, in the "Theme" group. */
+function themeChoices(page: Page) {
+  return page.getByRole('menu').getByRole('group', { name: 'Theme' }).getByRole('menuitemradio');
+}
+
+/** Opens the menu and checks which choice is checked, then closes it again. */
+async function expectChecked(page: Page, choice: 'System' | 'Light' | 'Dark') {
+  // A pick closes the menu with a short animation; open it again only once it is gone.
+  await expect(page.getByRole('menu')).toBeHidden();
+  await accountButton(page).click();
+  await expect(page.getByRole('menuitemradio', { name: choice })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
 }
 
 test.describe('on a laptop', () => {
   test.use({ viewport: laptop });
 
-  test('the rail’s foot has a "Theme" button named "Theme: System", outside the Studio navigation', async ({ page }) => {
+  test('the rail’s foot has an "Account" button with a person icon, outside the Studio navigation', async ({ page }) => {
     await openList(page);
 
-    const button = themeButton(page);
+    const button = accountButton(page);
     await expect(button).toHaveCount(1);
-    await expect(button).toHaveAccessibleName('Theme: System');
-    await expect(button).toHaveText('Theme');
+    await expect(button).toHaveAccessibleName('Account');
+    await expect(button).toHaveText('Account');
+    await expect(button.locator('svg.lucide-circle-user')).toHaveCount(1);
     await expect(page.getByRole('navigation', { name: 'Studio' }).getByRole('button')).toHaveCount(0);
     const box = await button.boundingBox();
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(laptop.height - 60);
   });
 
-  test('its menu lists System, Light and Dark, with System checked', async ({ page }) => {
+  test('its menu has the "Theme" group, System checked, then a separator and "Sign out"', async ({ page }) => {
     await openList(page);
-    await themeButton(page).click();
+    await accountButton(page).click();
 
     const menu = page.getByRole('menu');
-    await expect(menu.getByText('Theme', { exact: true })).toBeVisible();
-    const choices = menu.getByRole('menuitemradio');
+    const choices = themeChoices(page);
     await expect(choices).toHaveText(['System', 'Light', 'Dark']);
     await expect(choices.nth(0)).toHaveAttribute('aria-checked', 'true');
     await expect(choices.nth(1)).toHaveAttribute('aria-checked', 'false');
     await expect(choices.nth(2)).toHaveAttribute('aria-checked', 'false');
+    await expect(menu.getByRole('separator')).toHaveCount(1);
+    const signOut = menu.getByRole('menuitem', { name: 'Sign out' });
+    await expect(signOut).toBeVisible();
+    const dark = await choices.nth(2).boundingBox();
+    const separator = await menu.getByRole('separator').boundingBox();
+    const out = await signOut.boundingBox();
+    expect(separator?.y ?? 0).toBeGreaterThan(dark?.y ?? 0);
+    expect(out?.y ?? 0).toBeGreaterThan(separator?.y ?? 0);
   });
 
-  test('with Dark chosen, the button is "Theme: Dark" and the menu has Dark checked', async ({ page, context }) => {
+  test('with Dark chosen, the menu has Dark checked and the button is still "Account"', async ({ page, context }) => {
     await chooseTheme(context, 'dark');
     await openList(page);
 
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
-    await themeButton(page).click();
+    await expect(accountButton(page)).toHaveAccessibleName('Account');
+    await accountButton(page).click();
     await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('the editor has the button at the rail’s foot too', async ({ page }) => {
+    await page.goto(`${servers.actions}/posts/${posts.plans.id}`);
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+
+    await expect(accountButton(page)).toHaveCount(1);
+    expect(await accountButton(page).evaluate((el) => el.closest('main') === null)).toBe(true);
   });
 });
 
@@ -55,7 +89,7 @@ const darkPage = 'rgb(24, 24, 27)';
 const lightPage = 'rgb(255, 255, 255)';
 
 async function pick(page: Page, choice: 'System' | 'Light' | 'Dark') {
-  await themeButton(page).click();
+  await accountButton(page).click();
   await page.getByRole('menuitemradio', { name: choice }).click();
 }
 
@@ -66,7 +100,7 @@ async function themeCookie(context: BrowserContext) {
 test.describe('picking a theme on a light system', () => {
   test.use({ viewport: laptop, colorScheme: 'light' });
 
-  test('Dark applies at once and sends no request to the studio', async ({ page }) => {
+  test('Dark applies at once, sends no request to the studio, and reopening shows Dark checked', async ({ page }) => {
     await openList(page);
     // Prefetches and the page's own requests are done before the pick.
     await page.waitForLoadState('networkidle');
@@ -80,13 +114,12 @@ test.describe('picking a theme on a light system', () => {
 
     await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
     await expect(page.getByRole('menu')).toBeHidden();
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
-    await expect(themeButton(page).locator('svg.lucide-moon')).toHaveCount(1);
     // The page's own request after the pick: requests arrive in order, so any the pick
     // started (a fetch, a refresh) are recorded before this one.
     await page.evaluate(() => fetch('/theme-test-sentinel'));
     expect(requests.slice(0, -1)).toEqual([]);
     expect(requests.at(-1)).toContain('/theme-test-sentinel');
+    await expectChecked(page, 'Dark');
   });
 
   test('the cookie keeps Dark for a year on the whole studio, not Secure over HTTP', async ({ page, context }) => {
@@ -111,7 +144,7 @@ test.describe('picking a theme on a light system', () => {
     await page.reload();
 
     await expect(page.locator('body')).toHaveCSS('background-color', lightPage);
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: Light');
+    await expectChecked(page, 'Light');
   });
 
   test('System deletes the cookie and follows the system again', async ({ page, context }) => {
@@ -122,22 +155,21 @@ test.describe('picking a theme on a light system', () => {
     await pick(page, 'System');
 
     await expect(page.locator('body')).toHaveCSS('background-color', lightPage);
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
     await expect.poll(() => themeCookie(context)).toBeUndefined();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+    await expectChecked(page, 'System');
   });
 
   test('Escape closes the menu, returns focus to its button and changes nothing', async ({ page, context }) => {
     await openList(page);
-    await themeButton(page).click();
+    await accountButton(page).click();
     await expect(page.getByRole('menu')).toBeVisible();
 
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
 
     await expect(page.getByRole('menu')).toBeHidden();
-    await expect(themeButton(page)).toBeFocused();
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
+    await expect(accountButton(page)).toBeFocused();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme');
     expect(await themeCookie(context)).toBeUndefined();
   });
@@ -145,16 +177,27 @@ test.describe('picking a theme on a light system', () => {
 
 const phone = { width: 375, height: 812 };
 
+/** Every item in the open menu is at least 44 px tall. */
+async function expectTallItems(page: Page) {
+  // all() doesn't wait: without this an unopened menu would pass with no items.
+  await expect(page.getByRole('menuitemradio')).toHaveCount(3);
+  const items = [...(await page.getByRole('menuitemradio').all()), page.getByRole('menuitem', { name: 'Sign out' })];
+  for (const item of items) {
+    const box = await item.boundingBox();
+    expect(box?.height ?? 0, await item.innerText()).toBeGreaterThanOrEqual(44);
+  }
+}
+
 test.describe('on a phone', () => {
   // The menu zooms in from 95% for 100 ms, and a bounding box includes that transform.
   test.use({ viewport: phone, colorScheme: 'light', reducedMotion: 'reduce' });
 
-  test('a 44 px "Theme: System" button ends the heading’s row', async ({ page }) => {
+  test('a 44 px "Account" button with a person icon ends the heading’s row', async ({ page }) => {
     await openList(page);
 
-    const button = themeButton(page);
+    const button = accountButton(page);
     await expect(button).toHaveCount(1);
-    await expect(button).toHaveAccessibleName('Theme: System');
+    await expect(button.locator('svg.lucide-circle-user')).toHaveCount(1);
     const box = await button.boundingBox();
     const heading = await page.getByRole('heading', { level: 1, name: 'Posts' }).boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
@@ -165,13 +208,10 @@ test.describe('on a phone', () => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan(phone.width - 24);
   });
 
-  // The discoverability check (task 3.2) read a bare monitor as "desktop view": for System the
-  // button shows a sun and moon, which reads as the theme; the menu item keeps the monitor.
-  test('for System the button shows a sun and moon, and the menu’s System item a monitor', async ({ page }) => {
+  test('the menu’s System item keeps its monitor icon', async ({ page }) => {
     await openList(page);
+    await accountButton(page).click();
 
-    await expect(themeButton(page).locator('svg')).toHaveClass(/\blucide-sun-moon\b/);
-    await themeButton(page).click();
     await expect(page.getByRole('menuitemradio', { name: 'System' }).locator('svg.lucide-monitor')).toHaveCount(1);
   });
 
@@ -183,29 +223,30 @@ test.describe('on a phone', () => {
     expect(row?.height).toBe((await heading.boundingBox())?.height);
   });
 
-  test('its choices are 44 px tall, and picking Dark updates the button', async ({ page }) => {
+  test('its items, Sign out included, are 44 px tall, and picking Dark applies it', async ({ page }) => {
     await openList(page);
-    await themeButton(page).click();
+    await accountButton(page).click();
 
-    // all() doesn't wait: without this an unopened menu would pass with no items.
-    await expect(page.getByRole('menuitemradio')).toHaveCount(3);
-    for (const choice of await page.getByRole('menuitemradio').all()) {
-      const box = await choice.boundingBox();
-      expect(box?.height ?? 0, await choice.innerText()).toBeGreaterThanOrEqual(44);
-    }
+    await expectTallItems(page);
     await page.getByRole('menuitemradio', { name: 'Dark' }).click();
 
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
     await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
   });
 
   test('the 404 page and the error page have the button too', async ({ page }) => {
     await page.goto('/no-such-page');
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
+    await expect(accountButton(page)).toHaveCount(1);
 
     await page.goto(`${servers.unreachable}/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("The posts couldn't be loaded");
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
+    await expect(accountButton(page)).toHaveCount(1);
+  });
+
+  test('the phone editor has none', async ({ page }) => {
+    await page.goto(`${servers.actions}/posts/${posts.plans.id}`);
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+
+    await expect(accountButton(page)).toHaveCount(0);
   });
 });
 
@@ -214,40 +255,35 @@ for (const [width, place] of [
   [1024, 'the rail'],
   [1280, 'the rail'],
 ] as const) {
-  test(`at ${String(width)} px exactly one Theme button shows, in ${place}`, async ({ page }) => {
+  test(`at ${String(width)} px exactly one Account button shows, in ${place}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openList(page);
 
-    await expect(themeButton(page)).toHaveCount(1);
-    const inMain = await themeButton(page).evaluate((el) => el.closest('main') !== null);
+    await expect(accountButton(page)).toHaveCount(1);
+    const inMain = await accountButton(page).evaluate((el) => el.closest('main') !== null);
     expect(inMain).toBe(place === 'the title row');
   });
 }
 
-test('every Theme button shows the pick: Dark on the rail, then the title-row button at 375 px', async ({ page }) => {
+test('a pick on the rail shows in the title-row menu at 375 px', async ({ page }) => {
   await page.setViewportSize(laptop);
   await openList(page);
   await pick(page, 'Dark');
 
   await page.setViewportSize(phone);
 
-  await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
-  await expect(themeButton(page).evaluate((el) => el.closest('main') !== null)).resolves.toBe(true);
+  await expect(accountButton(page).evaluate((el) => el.closest('main') !== null)).resolves.toBe(true);
+  await expectChecked(page, 'Dark');
 });
 
 test.describe('on a touch screen 1024 px and wider', () => {
   test.use({ viewport: laptop, hasTouch: true, reducedMotion: 'reduce' });
 
-  test('the rail menu’s choices are 44 px tall', async ({ page }) => {
+  test('the rail menu’s items are 44 px tall', async ({ page }) => {
     await openList(page);
-    await themeButton(page).click();
+    await accountButton(page).click();
 
-    // all() doesn't wait: without this an unopened menu would pass with no items.
-    await expect(page.getByRole('menuitemradio')).toHaveCount(3);
-    for (const choice of await page.getByRole('menuitemradio').all()) {
-      const box = await choice.boundingBox();
-      expect(box?.height ?? 0, await choice.innerText()).toBeGreaterThanOrEqual(44);
-    }
+    await expectTallItems(page);
   });
 });
 
@@ -266,15 +302,14 @@ test.describe('after a row action refreshes the page', () => {
     await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Published "Plans".');
   }
 
-  test('a theme picked in another tab: the button matches the colours the page now has', async ({ page, context }) => {
+  test('a theme picked in another tab: the menu matches the colours the page now has', async ({ page, context }) => {
     await openList(page);
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
     // As if picked in another tab: only the cookie changes.
     await chooseTheme(context, 'dark');
 
     await publishPlans(page);
 
     await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
-    await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
+    await expectChecked(page, 'Dark');
   });
 });

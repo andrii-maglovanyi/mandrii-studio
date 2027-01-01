@@ -11,7 +11,7 @@ interface ThemeState {
 const ThemeContext = createContext<ThemeState | null>(null);
 
 /**
- * The owner's theme choice for every Theme button on the page (design.md §4). It starts
+ * The owner's theme choice for every Account menu on the page (design.md §4). It starts
  * from the server's reading of the cookie, so the first client render matches the HTML.
  */
 export function ThemeProvider({ initial, children }: Readonly<{ initial: ThemeChoice; children: ReactNode }>) {

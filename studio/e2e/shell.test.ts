@@ -112,11 +112,11 @@ test.describe('layout by width', () => {
       await expect(rail.getByRole('link')).toHaveCount(1);
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('href', '/');
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('aria-current', 'page');
-      // The Theme menu's button is at the rail's foot, outside the section navigation.
+      // The Account menu's button is at the rail's foot, outside the section navigation.
       await expect(rail.getByRole('button')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Theme: System' })).toBeVisible();
-      const theme = await page.getByRole('button', { name: 'Theme: System' }).boundingBox();
-      expect((theme?.y ?? 0) + (theme?.height ?? 0)).toBeGreaterThan(viewport.height - 60);
+      await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
+      const account = await page.getByRole('button', { name: 'Account' }).boundingBox();
+      expect((account?.y ?? 0) + (account?.height ?? 0)).toBeGreaterThan(viewport.height - 60);
     }
   });
 
@@ -143,7 +143,7 @@ test.describe('layout by width', () => {
     await expect(rail.getByRole('link', { name: 'Posts' })).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('a phone has no section navigation, the heading at the top, and only New post and the Theme button beside it', async ({ page }) => {
+  test('a phone has no section navigation, the heading at the top, and only New post and the Account button beside it', async ({ page }) => {
     await page.setViewportSize(phone);
     await openList(page);
 
@@ -151,7 +151,7 @@ test.describe('layout by width', () => {
     const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
     expect((await heading.boundingBox())?.y ?? Infinity).toBeLessThan(40);
     const row = heading.locator('xpath=..');
-    await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Theme: System');
+    await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Account');
     await expect(row.getByRole('link').filter({ visible: true })).toHaveAccessibleName('New post');
   });
 });

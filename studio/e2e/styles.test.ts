@@ -223,7 +223,8 @@ test.describe('an unknown theme cookie on a dark system', () => {
     await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
     const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
     expect(scheme).toBe('light dark');
-    await expect(page.getByRole('button', { name: /^Theme: / }).filter({ visible: true })).toHaveAccessibleName('Theme: System');
+    await page.getByRole('button', { name: 'Account' }).filter({ visible: true }).click();
+    await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
   });
 });
 
