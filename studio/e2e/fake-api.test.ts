@@ -194,3 +194,16 @@ test.describe('the session check', () => {
     }
   });
 });
+
+// add-owner-login tasks 3.12: one named request answers 401, as if the session ended just then.
+test('mode=401 refuses that request with 401 and leaves the rest alone', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=401&route=tags`);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=401`);
+
+  const tags = await request.put(`${fakeApi}/actions${hello}/tags`, { data: { tags: ['Go'] }, headers: bearer });
+  expect(tags.status()).toBe(401);
+  expect(tags.headers()['content-type']).toMatch(/^application\/problem\+json/);
+  expect((await request.patch(`${fakeApi}/actions${hello}`, { data: { body: 'x' }, headers: bearer })).status()).toBe(200);
+  expect((await request.put(`${fakeApi}/actions${plans}/publication`, { headers: bearer })).status()).toBe(401);
+  expect((await statuses(request)).Plans).toBe('draft');
+});

@@ -15,6 +15,11 @@ export interface SaveInput {
   changes: PostFieldChanges;
   /** The whole tag list, when it changed. */
   tags?: string[];
+  /**
+   * The first save after a new post was kept in place (add-owner-login design.md §11): no
+   * refresh(), which would render the post's route under the editor; the editor opens it itself.
+   */
+  handoff?: true;
 }
 
 export interface CreateDraftInput {
@@ -66,12 +71,14 @@ function parseChanges(value: unknown): PostFieldChanges | null {
 }
 
 export function parseSaveInput(value: unknown): SaveInput | null {
-  if (!isRecord(value) || !onlyKeys(value, ['id', 'changes', 'tags'])) return null;
+  if (!isRecord(value) || !onlyKeys(value, ['id', 'changes', 'tags', 'handoff'])) return null;
   if (!isText(value.id, limits.id)) return null;
+  if ('handoff' in value && value.handoff !== true) return null;
   const changes = parseChanges(value.changes);
   if (changes === null) return null;
-  if (!('tags' in value)) return { id: value.id, changes };
-  return isTags(value.tags) ? { id: value.id, changes, tags: value.tags } : null;
+  const handoff = value.handoff === true ? { handoff: true as const } : {};
+  if (!('tags' in value)) return { id: value.id, changes, ...handoff };
+  return isTags(value.tags) ? { id: value.id, changes, tags: value.tags, ...handoff } : null;
 }
 
 export function parseCreateInput(value: unknown): CreateDraftInput | null {

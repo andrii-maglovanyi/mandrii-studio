@@ -107,7 +107,7 @@ function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean)
 
 // The `/actions/...` API keeps a small list that row actions and the editor change, for
 // the action and editor tests (upgrade-studio-post-list design.md §10). POST /__reset
-// restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|404|hang|bad-body, applies
+// restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|401|404|hang|bad-body, applies
 // to its next row actions; `&route=get|change|tags|create` sets it for reading, changing,
 // tagging or (with `id=new`) creating instead. `bad-body` publishes but answers 200 with `{}`.
 // `&once=1` makes it apply to the next such request only.
@@ -174,6 +174,11 @@ function failed(res: ServerResponse, mode: string | undefined): boolean {
   if (mode === 'hang') return true;
   if (mode === '500') {
     problem(res, 500, 'Internal Server Error');
+    return true;
+  }
+  // As if the session ended just before this request (add-owner-login tasks 3.12).
+  if (mode === '401') {
+    problem(res, 401, 'Unauthorized');
     return true;
   }
   return false;
@@ -261,7 +266,7 @@ function action(res: ServerResponse, method: string, path: string, body: unknown
   const [, id, publication] = match;
   const mode = failure('post', id ?? '');
   if (mode === 'hang') return; // Never answers; the studio's timeout gives up.
-  if (mode === '500') return problem(res, 500, 'Internal Server Error');
+  if (failed(res, mode === '500' || mode === '401' ? mode : undefined)) return;
   // '404': the post was deleted elsewhere, just before this action.
   if (mode === '404') store = store.filter((candidate) => candidate.id !== id);
   const post = store.find((candidate) => candidate.id === id);
@@ -352,6 +357,11 @@ function actionsApi(res: ServerResponse, method: string, url: URL, path: string,
     return json(res, 200, { items, nextCursor: null });
   }
   if (method === 'GET' && path === '/studio/posts/counts') return json(res, 200, actionCounts());
+  // GET /actions/__post?id=…: the stored post for a test to inspect, whatever failure modes are set.
+  if (method === 'GET' && path === '/__post') {
+    const stored = store.find((candidate) => candidate.id === url.searchParams.get('id'));
+    return stored === undefined ? problem(res, 404, 'Not Found') : json(res, 200, stored);
+  }
   if (holding) {
     held.push({ res, handle: () => action(res, method, path, body) });
     return;
