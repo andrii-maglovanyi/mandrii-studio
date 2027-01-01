@@ -103,7 +103,9 @@ test.beforeAll(async ({ request }) => {
   // openssl from PATH: it lives in different places on macOS (Homebrew) and on CI.
   // eslint-disable-next-line sonarjs/no-os-command-from-path
   execFileSync('openssl', [
-    'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',
+    'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+    // A named curve: LibreSSL (macOS's /usr/bin/openssl) writes explicit parameters otherwise, which Chromium refuses.
+    '-pkeyopt', 'ec_param_enc:named_curve', '-nodes',
     '-keyout', join(work, 'studio-key.pem'), '-out', join(work, 'studio.pem'), '-days', '1',
     '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1',
   ], { stdio: 'ignore' });
