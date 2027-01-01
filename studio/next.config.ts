@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // `npm run wifi` builds into its own folder, so `npm test` rebuilding .next can't break a
+  // running phone session (add-owner-login design.md §12).
+  distDir: process.env.STUDIO_DIST_DIR ?? '.next',
   // Tailwind CSS v4 through its Turbopack loader (the Next.js CSS guide's setup).
   turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   // Without these two, `next dev` writes a studio/AGENTS.md on every run; the repo keeps

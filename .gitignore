@@ -17,6 +17,9 @@ node_modules/
 dist/
 build/
 .next/
+# The studio's Wi-Fi build and its mkcert certificate (add-owner-login design.md §12).
+studio/.next-wifi/
+studio/certs/
 web/next-env.d.ts
 studio/next-env.d.ts
 # Playwright output

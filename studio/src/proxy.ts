@@ -1,15 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isPlainHostName } from './host-name.ts';
 
 /** Host names the studio answers to on this machine. */
 const loopbackNames = ['127.0.0.1', 'localhost'];
-
-/** A plain host name: dot-separated labels of letters, digits and inner hyphens, nothing else. */
-const hostNamePattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
-
-/** Whether a `STUDIO_HOST` value is a plain host name (the Wi-Fi server checks it by the same rule). */
-export function isPlainHostName(value: string): boolean {
-  return value.length <= 253 && hostNamePattern.test(value);
-}
 
 /** The pages and files that need no session (add-owner-login design.md §8). */
 function isOpen(pathname: string): boolean {

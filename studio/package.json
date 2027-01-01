@@ -10,6 +10,7 @@
     "dev": "next dev -H 127.0.0.1 -p ${PORT:-3002}",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p ${PORT:-3002}",
+    "wifi": "export STUDIO_DIST_DIR=.next-wifi NODE_ENV=production NODE_EXTRA_CA_CERTS=\"${NODE_EXTRA_CA_CERTS:-$(mkcert -CAROOT)/rootCA.pem}\" && next build && node scripts/serve-wifi.ts",
     "typecheck": "next typegen && tsc -p .",
     "test": "vitest run && next build && playwright test"
   },
