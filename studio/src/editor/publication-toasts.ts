@@ -7,7 +7,7 @@ export type ToastMessage = { type: 'success' | 'error' | 'info'; title: string; 
 export const signedOutToast: ToastMessage = {
   type: 'error',
   title: "You're signed out. Sign in, then try again.",
-  link: { href: '/sign-in', label: 'Sign in (opens in a new tab)' },
+  link: { href: '/sign-in', label: 'Sign in' },
 };
 
 /** The fields in the order the owner meets them. */

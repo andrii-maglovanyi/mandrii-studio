@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { deletePost, publishPost, unpublishPost } from './actions.ts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
+import { signedOutToast, type ToastMessage } from '../editor/publication-toasts.ts';
 import type { DateView, HeaderView, RowView, SortableColumn } from '../list/rows.ts';
 import { RowMenu, RowSheet, type RowActions } from './row-menu.tsx';
 import { TagLinks } from './tag-links.tsx';
@@ -131,7 +132,10 @@ function applyChange(rows: RowView[], change: Change): RowView[] {
 }
 
 type FocusTarget = { row: string } | 'heading' | null;
-type ResultToast = { post: string; type: 'success' | 'error' | 'info'; title: string };
+type ResultToast = { post: string } & ToastMessage;
+
+/** The signed-out toast's key in place of a post's: every refusal shares it. */
+const signedOutKey = 'signed-out';
 
 type ConfirmedAction = 'publish' | 'unpublish' | 'delete';
 
@@ -229,8 +233,15 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
    * A queue: two rows' actions can finish in the same commit.
    */
   const resultToasts = useRef<ResultToast[]>([]);
-  /** Each post's current toast, so a new result replaces it (design.md §1). */
+  /**
+   * Each post's current toast, so a new result replaces it (design.md §1). The signed-out toast
+   * is kept under one key of its own: one toast for every refusal (add-owner-login design.md §11).
+   */
   const toastOfPost = useRef(new Map<string, string>());
+  function closeToastOf(key: string) {
+    const previous = toastOfPost.current.get(key);
+    if (previous !== undefined) toasts.close(previous);
+  }
 
   useEffect(() => {
     if (focusTarget.current !== null) {
@@ -238,14 +249,17 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
       if (focusIsFree(from)) moveFocus(to);
       focusTarget.current = null;
     }
-    for (const { post, type, title } of resultToasts.current.splice(0)) {
+    for (const { post, type, title, link } of resultToasts.current.splice(0)) {
+      // The session works again: the signed-out toast has done its job.
+      if (type === 'success') closeToastOf(signedOutKey);
       // Closed and added again rather than updated by id: an update keeps the old toast's
-      // place in the stack, hidden when it was past the limit; a new one is the newest.
-      const previous = toastOfPost.current.get(post);
-      if (previous !== undefined) toasts.close(previous);
+      // place in the stack, hidden when it was past the limit; a new one is the newest, and an
+      // urgent one is announced again.
+      closeToastOf(post);
       const id: string = toasts.add({
         type,
         title,
+        ...(link !== undefined && { data: { link } }),
         // A failure stays until dismissed or replaced, and is announced urgently.
         ...(type === 'error' && { timeout: 0, priority: 'high' as const }),
         onRemove: () => {
@@ -284,6 +298,9 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
         if (result.ok) {
           resultToasts.current.push({ post: row.id, type: 'success', title: `${done} ${row.name}.` });
           focusTarget.current = focusOnSuccess === null ? null : { to: focusOnSuccess, from: row.id };
+        } else if (result.reason === 'signed-out') {
+          resultToasts.current.push({ post: signedOutKey, ...signedOutToast });
+          focusTarget.current = { to: { row: row.id }, from: row.id };
         } else if (result.reason === 'gone') {
           resultToasts.current.push({ post: row.id, type: 'info', title: `${capitalised(row.name)} no longer exists.` });
           focusTarget.current = { to: 'heading', from: row.id };
