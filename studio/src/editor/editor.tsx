@@ -15,7 +15,8 @@ import { PostDetails } from './post-details.tsx';
 import { PreviewLoader } from './preview-loader.tsx';
 import { slugProblem, titleValue } from './rules.ts';
 import { prepareSave, type Problems, type Values } from './prepare-save.ts';
-import { publicationFailureToasts, type ToastMessage } from './publication-toasts.ts';
+import { publicationFailureToasts, signedOutToast, type ToastMessage } from './publication-toasts.ts';
+import { readPending, type Caret, type Pending } from './pending.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -74,7 +75,7 @@ const problemOrder = ['title', 'body', 'slug', 'tags'] as const;
 const refused = "This can't be saved as it is.";
 
 /** What a failed part of a save means for the owner: field problems, or a toast. */
-function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems; toast?: { type: 'error' | 'info'; title: string } } {
+function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems; toast?: ToastMessage } {
   if (part.ok) return { problems: {} };
   switch (part.reason) {
     case 'invalid':
@@ -85,8 +86,8 @@ function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems;
       return { problems: { tags: 'A tag with this name exists in another form. Use its exact name.' } };
     case 'gone':
       return { problems: {}, toast: { type: 'info', title: 'This post no longer exists.' } };
-    // Until add-owner-login task 3.11 gives signed-out its own toast, it reads as any failure.
     case 'signed-out':
+      return { problems: {}, toast: signedOutToast };
     case 'failed':
       return { problems: {}, toast: { type: 'error', title: what === 'post' ? "Couldn't save the post. Try again." : "Couldn't save the tags. Try again." } };
   }
@@ -143,48 +144,6 @@ function tagsFailedToast(tags: readonly string[], publishAfter: boolean): ToastM
   };
 }
 
-/** Where the cursor was when a new post was first saved. */
-type Caret = { field: 'title' | 'body'; start: number; end: number };
-/** What the first save leaves for the new post's editor. */
-type Pending = { toasts: ToastMessage[]; caret?: Caret; scrollY?: number };
-
-function readCaret(value: unknown): Caret | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const { field, start, end } = value as Record<string, unknown>;
-  if ((field !== 'title' && field !== 'body') || !Number.isInteger(start) || !Number.isInteger(end)) return undefined;
-  return { field, start: start as number, end: end as number };
-}
-
-/**
- * What the first save left for this post's editor. Anything unreadable, or left for another
- * post (the address change didn't happen), is dropped.
- */
-function readPending(text: string, postId: string | undefined): Pending {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { toasts: [] };
-  }
-  if (typeof parsed !== 'object' || parsed === null) return { toasts: [] };
-  const { postId: leftFor, toasts, caret, scrollY } = parsed as Record<string, unknown>;
-  if (leftFor !== postId || !Array.isArray(toasts)) return { toasts: [] };
-  const kept = readCaret(caret);
-  return {
-    toasts: readToasts(toasts),
-    ...(kept !== undefined && { caret: kept }),
-    ...(typeof scrollY === 'number' && Number.isFinite(scrollY) && { scrollY }),
-  };
-}
-
-function readToasts(toasts: unknown[]): ToastMessage[] {
-  return toasts.filter((item: unknown): item is ToastMessage => {
-    if (typeof item !== 'object' || item === null) return false;
-    const { type, title } = item as Record<string, unknown>;
-    return (type === 'success' || type === 'error' || type === 'info') && typeof title === 'string';
-  });
-}
-
 /** The post in sentences: `"Plans"`, or for an untitled one `the post from 27 December 2026`. */
 function nameOf(title: string, post: Post | null): string {
   if (title !== '') return `"${title}"`;
@@ -206,6 +165,7 @@ async function publication(kind: 'publish' | 'unpublish', id: string, name: stri
   // Done, but the post as the API has it couldn't be read (improve-studio-editor-usability design.md §8).
   if (result.ok) return { done: true, post: null, toast: { type: 'info', title: `${did} ${name}, but its details couldn't be refreshed. Reload to update them.` } };
   if (result.reason === 'gone') return { done: false, toast: { type: 'info', title: 'This post no longer exists.' } };
+  if (result.reason === 'signed-out') return { done: false, toast: signedOutToast };
   return { done: false, toast: { type: 'error', title: `Couldn't ${kind} ${name}. Try again.` } };
 }
 
@@ -414,8 +374,24 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       setSaving(false);
     }
   }
+  // The signed-out toast: one at a time, each refusal closing it and adding it again so it is
+  // announced as the newest; the next action the API accepts closes it (design.md §11).
+  const signedOutId = useRef<string | null>(null);
+  function closeSignedOut() {
+    if (signedOutId.current !== null) toasts.close(signedOutId.current);
+    signedOutId.current = null;
+  }
   function showToast(toast: ToastMessage): string {
-    return toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
+    if (toast.link !== undefined) closeSignedOut();
+    const id = toasts.add({
+      type: toast.type,
+      title: toast.title,
+      ...(toast.link !== undefined && { data: { link: toast.link } }),
+      ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }),
+    });
+    if (toast.link !== undefined) signedOutId.current = id;
+    else if (toast.type === 'success') closeSignedOut();
+    return id;
   }
   // The latest save's failure, which stays until dismissed: the next save closes it, so
   // "Saved" never sits beside "Couldn't save" (third code review).
@@ -423,6 +399,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   function showSaveToasts(list: readonly ToastMessage[]) {
     if (saveFailure.current !== null) toasts.close(saveFailure.current);
     saveFailure.current = null;
+    // A save the API took: the session works again.
+    if (list.length === 0) closeSignedOut();
     for (const toast of list) {
       const id = showToast(toast);
       if (toast.type === 'error') saveFailure.current = id;

@@ -36,7 +36,10 @@ function ToastViewport() {
             className="flex items-start gap-2.5 rounded-xl bg-popover py-3 pr-2 pl-3.5 text-sm text-popover-foreground shadow-lg ring-1 ring-border transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
           >
             {icon[toast.type === "error" || toast.type === "info" ? toast.type : "success"]}
-            <ToastPrimitive.Title className="flex-1" />
+            <div className="flex-1">
+              <ToastPrimitive.Title />
+              <ToastLink data={toast.data as unknown} />
+            </div>
             {/* 44 by 44 px to tap below 1024 px, reaching into the toast's padding. */}
             <ToastPrimitive.Close
               className="-my-3 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:-my-1.5 lg:size-8"
@@ -48,6 +51,25 @@ function ToastViewport() {
         ))}
       </ToastPrimitive.Viewport>
     </ToastPrimitive.Portal>
+  )
+}
+
+/**
+ * A toast's link, for the signed-out toast (add-owner-login design.md §11): sign in in a new tab,
+ * so the flow the owner is in stays open. 44 px tall below 1024 px.
+ */
+function ToastLink({ data }: Readonly<{ data: unknown }>) {
+  const link = (data as { link?: { href?: unknown; label?: unknown } } | undefined)?.link
+  if (typeof link?.href !== "string" || typeof link.label !== "string") return null
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener"
+      className="-my-2 inline-flex min-h-11 items-center font-semibold text-primary no-underline hover:underline lg:my-0 lg:min-h-0 lg:pt-1"
+    >
+      {link.label}
+    </a>
   )
 }
 
