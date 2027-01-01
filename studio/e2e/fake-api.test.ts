@@ -195,6 +195,22 @@ test.describe('the session check', () => {
   });
 });
 
+// Second code review (2027-01-01): a sign-in after __end-session gets a new session, as with the
+// real API, so a test can recover through a link instead of __reset.
+test('after __end-session, a sign-in gives a new token that works while the old one stays refused', async ({ request }) => {
+  await request.post(`${fakeApi}/actions/__end-session`);
+  const res = await request.post(`${fakeApi}/auth/sessions`, { data: { token: `n${'0'.repeat(42)}` } });
+  expect(res.status()).toBe(201);
+  const { token } = (await res.json()) as { token: string };
+
+  expect(token).not.toBe(bearer.authorization.slice('Bearer '.length));
+  expect((await request.get(`${fakeApi}/actions/studio/posts`, { headers: { authorization: `Bearer ${token}` } })).status()).toBe(200);
+  expect((await request.get(`${fakeApi}/actions/studio/posts`, { headers: bearer })).status()).toBe(401);
+  await request.post(`${fakeApi}/actions/__reset`);
+  expect((await request.get(`${fakeApi}/actions/studio/posts`, { headers: { authorization: `Bearer ${token}` } })).status()).toBe(401);
+  expect((await request.get(`${fakeApi}/actions/studio/posts`, { headers: bearer })).status()).toBe(200);
+});
+
 // add-owner-login tasks 3.12: one named request answers 401, as if the session ended just then.
 test('mode=401 refuses that request with 401 and leaves the rest alone', async ({ request }) => {
   await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&mode=401&route=tags`);

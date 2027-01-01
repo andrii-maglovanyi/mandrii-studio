@@ -21,9 +21,13 @@ const port = Number(process.argv[2] ?? 4020);
 
 // The session (add-owner-login design.md §14): every API answers /studio/* with 401 unless
 // `Authorization` is the test token, checked after the /actions and /empty prefixes are
-// stripped. POST /actions/__end-session refuses the token too, until POST /actions/__reset.
+// stripped. POST /actions/__end-session refuses the token too, until POST /actions/__reset. A
+// sign-in after it gets a new token, as from the real API, which works until __reset.
 let sessionEnded = false;
+let renewedToken: string | null = null;
+let renewals = 0;
 function signedIn(req: IncomingMessage): boolean {
+  if (renewedToken !== null && req.headers.authorization === `Bearer ${renewedToken}`) return true;
   return !sessionEnded && req.headers.authorization === bearer.authorization;
 }
 const requests: RecordedRequest[] = [];
@@ -299,6 +303,7 @@ const controls: Record<string, (url: URL) => void> = {
   '/__release': release,
   '/__end-session': () => {
     sessionEnded = true;
+    renewedToken = null;
   },
   '/__sign-in': (url) => {
     signInMode = url.searchParams.get('mode') ?? 'ok';
@@ -314,6 +319,7 @@ const controls: Record<string, (url: URL) => void> = {
   '/__sign-out-release': releaseSignOuts,
   '/__reset': () => {
     sessionEnded = false;
+    renewedToken = null;
     signInMode = 'ok';
     releaseSignIns();
     sessionsMode = 'ok';
@@ -438,7 +444,11 @@ function answerSession(res: ServerResponse, body: unknown) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token) || usedTokens.has(token)) return problem(res, 400, 'Bad Request');
     usedTokens.add(token);
     const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
-    json(res, 201, { token: testSessionToken, expiresAt });
+    if (sessionEnded) {
+      renewals += 1;
+      renewedToken = `studio-page-test-renewed-session-${String(renewals)}`;
+    }
+    json(res, 201, { token: renewedToken ?? testSessionToken, expiresAt });
   };
   if (sessionsMode === 'hold') heldSessions.push(answer);
   else answer();

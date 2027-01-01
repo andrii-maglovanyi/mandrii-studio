@@ -74,14 +74,34 @@ test('after the session ended, Save keeps the body and offers to sign in in a ne
   await expect(signedOutToast(page)).toHaveCount(1);
 });
 
-test('signed in again, Save sends the earlier text and the toast goes', async ({ page, request }) => {
+// Second code review (2027-01-01): the whole way back, through the toast's new tab and a new link,
+// with the new session the API gives, not a reset of the old one.
+test('signed in again through the toast’s tab and a new link, Save sends the earlier text and the toast goes', async ({ page, context, request }) => {
   await open(page, plans);
   await body(page).fill('Ideas for 2027, and a trip.');
   await request.post(`${fakeApi}/actions/__end-session`);
   await headerButton(page, 'Save').click();
   await expect(signedOutToast(page)).toBeVisible();
 
-  await request.post(`${fakeApi}/actions/__reset`);
+  const [signIn] = await Promise.all([context.waitForEvent('page'), signedOutToast(page).getByRole('link', { name: /^Sign in/, includeHidden: true }).click()]);
+  await expect(signIn).toHaveURL(/\/sign-in$/);
+  const field = signIn.getByRole('textbox', { name: 'Email' });
+  const send = signIn.getByRole('button', { name: 'Email me a sign-in link' });
+  await expect(send).toBeEnabled();
+  await field.fill('owner@example.com');
+  await send.click();
+  await expect(signIn.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  // The email's link, opened in a new tab of the same browser.
+  const link = await context.newPage();
+  await link.goto(`/sign-in/link#r${'1'.repeat(42)}`);
+  await expect(link.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  await link.getByRole('button', { name: 'Sign in' }).click();
+  await expect(link.getByRole('heading', { level: 1 })).toHaveText('Posts');
+  const cookie = (await context.cookies()).find((each) => each.name === '__Host-session');
+  expect(cookie?.value).toMatch(/^studio-page-test-renewed-session-/);
+
+  await page.bringToFront();
+  await expectKept(page, 'Ideas for 2027, and a trip.');
   const since = (await recordedRequests(request)).length;
   await headerButton(page, 'Save').click();
 
