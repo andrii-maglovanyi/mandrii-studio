@@ -2,7 +2,7 @@
 
 The owner's studio: a Next.js 16 app (App Router, React 19) for managing the blog's posts, later at `studio.mandrii.com`. For now it lists posts (search, counts per status, filters, sorting, paging) and creates and edits them (`/posts/new`, `/posts/{id}`). It talks to the API only, with the typed client in [`@mandrii/api-client`](../packages/api-client/README.md). Why Next.js, and why a separate app from the public site: `docs/decisions/ADR-004-nextjs-for-web-and-studio.md`.
 
-The API's studio routes have no login yet, so the studio runs only on this machine and is not deployed until owner login exists.
+The owner signs in with a link sent by email ([Signing in](#signing-in)). The studio runs on this machine, or on the home Wi-Fi with `npm run wifi`, and isn't deployed yet.
 
 Use Node 26 (`.nvmrc`). Run commands from the repo root.
 
@@ -23,10 +23,58 @@ Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.
 | `npm run start -w studio` | Serves the production build (needs `API_URL`) |
 | `npm run typecheck -w studio` | `next typegen` (route types and `next-env.d.ts`), then `tsc -p .` |
 | `npm test -w studio` | Vitest, then `next build`, then the Playwright page tests |
+| `npm run wifi -w studio` | Builds into `.next-wifi`, then serves it over HTTPS to the home Wi-Fi (below) |
+
+## Signing in
+
+Every page needs a session: the owner asks for a link at `/sign-in`, and the API emails it to `OWNER_EMAIL` (see [api/README.md](../api/README.md#configuration) for `OWNER_EMAIL`, `STUDIO_URL` and the Resend variables, all in the repo's `.env`). Run `npm run migrate` once first, so the database has the sign-in tables. Every link starts with `STUDIO_URL`, so it has to match how the studio runs:
+
+| The studio runs with | `STUDIO_URL` in `.env` | Open the studio at |
+|---|---|---|
+| `npm run dev -w studio` or `npm run start -w studio` (the laptop alone) | `http://127.0.0.1:3002` | http://127.0.0.1:3002 |
+| `npm run wifi -w studio` (laptop and phone) | `https://MacBook-Pro.local:3002` | https://MacBook-Pro.local:3002 |
+
+Open the link on the device and in the browser you asked for it from. Mail apps such as Gmail and Outlook may open links in their own built-in browser, whose cookies the studio's tab never sees: choose "Open in Safari" (or your browser) there. The link page asks before it signs in, because mail scanners open links too.
+
+The email account is as strong as the studio's lock: turn on two-factor authentication for the address in `OWNER_EMAIL`.
+
+To end every session and every unused link at once (a lost phone, a forwarded email), from the repo root:
+
+```sh
+set -a; . ./.env; set +a; psql "$DATABASE_URL" -c 'DELETE FROM owner_sessions; DELETE FROM sign_in_links;'
+```
+
+## On the home Wi-Fi
+
+`npm run wifi -w studio` lets a phone on the same network use the studio. It serves the production build, never the development server, whose own endpoints (such as `/__nextjs_launch-editor`, which opens a file in your editor) answer before any sign-in check. It listens on every address of the Mac, IPv4 and IPv6, over HTTPS only, on port 3002 unless `PORT` says otherwise. It builds first, every time, into `.next-wifi`, so `npm test` rebuilding `.next` doesn't disturb it; there is no hot reload, so stop it (Ctrl+C) and run it again after a change. Use it on your home network only: anyone on the network can reach the sign-in page and the studio's compiled scripts (no data without a session).
+
+**Once: a certificate.** The browser needs HTTPS for the sign-in cookie, and the phone has to trust the certificate. [mkcert](https://github.com/FiloSottile/mkcert) makes a local certificate authority and certificates it signs:
+
+```sh
+brew install mkcert
+mkcert -install
+cd studio && mkcert -cert-file certs/studio.pem -key-file certs/studio-key.pem MacBook-Pro.local localhost 127.0.0.1
+```
+
+Use your Mac's own name instead of `MacBook-Pro.local`: `scutil --get LocalHostName` prints it without `.local` (System Settings > General > Sharing > Local hostname). `certs/` is ignored by Git. Make a new certificate when the server says it expired, or when the Mac's name changes.
+
+**Once: trust it on the iPhone.** Send `rootCA.pem` from the folder `mkcert -CAROOT` prints to the phone (AirDrop), install the profile under Settings > General > VPN & Device Management, then turn on full trust for it under Settings > General > About > Certificate Trust Settings. Never share `rootCA-key.pem` from that folder: with it anyone could make certificates your Mac and phone trust. `mkcert -uninstall` removes the trust from the Mac; delete the profile on the phone.
+
+**Each session.** In `.env`, set `STUDIO_URL=https://MacBook-Pro.local:3002`, with the Resend variables and `OWNER_EMAIL`. Start the API (it stays on `127.0.0.1`; the phone only talks to the studio), then the studio with the same name in `STUDIO_HOST`:
+
+```sh
+npm run dev -w api
+STUDIO_HOST=MacBook-Pro.local API_URL=http://127.0.0.1:3000 SITE_URL=http://127.0.0.1:3001 npm run wifi -w studio
+```
+
+- The first time, macOS asks whether `node` may accept incoming network connections: allow it, or the phone can't connect.
+- Open https://MacBook-Pro.local:3002 on the Mac as well: a page opened at `localhost` or `127.0.0.1` goes there, so the sign-in cookie lives at one address.
+- The server checks its setup before it listens, and says what to fix: the certificate files, their dates and names (`localhost` and `STUDIO_HOST`), `STUDIO_HOST` and `PORT`, mkcert's root in `NODE_EXTRA_CA_CERTS` (the script sets it from `mkcert -CAROOT`), the build, and that nothing else answers on the port, such as `npm run dev -w studio` on 3002.
+- Cookies aren't separated by port: any other server on `MacBook-Pro.local` would receive the studio's session cookie. Run no other local server on that name while signed in.
 
 ## Tests
 
-- **Unit tests** (Vitest, `src/**/*.test.ts`): reading the list's address and building its links (`src/list/query.ts`), relative and London dates and post names (`src/format/date.ts`), the API calls and row actions (`src/api/posts.ts`, `src/app/actions.ts`), the editor's field rules, Markdown commands, slug following and form input (`src/editor/*.test.ts`), the component classes (`src/components/ui/classes.test.ts`), and the server scripts' `-H 127.0.0.1`.
+- **Unit tests** (Vitest, `src/**/*.test.ts`): reading the list's address and building its links (`src/list/query.ts`), relative and London dates and post names (`src/format/date.ts`), the API calls and row actions (`src/api/posts.ts`, `src/app/actions.ts`), the editor's field rules, Markdown commands, slug following and form input (`src/editor/*.test.ts`), the component classes (`src/components/ui/classes.test.ts`), the server scripts' `-H 127.0.0.1`, and the Wi-Fi script and its server's checks (`scripts/serve-wifi.ts`, with certificates made by `openssl`).
 - **Page tests** (Playwright, `e2e/`): the production build in Chromium, on two workers. Tests read their fake API's request log and change its `/actions/` posts, so each worker has its own fake API (`e2e/fake-api.ts`, answering canned pages from `e2e/fixtures.ts`) and four studio servers, started through `npm run start`:
 
   | | Fake API | Posts | No posts | API can't be reached | `/actions/` posts, `SITE_URL` set |
@@ -34,11 +82,15 @@ Then open http://127.0.0.1:3002. The `dev` and `start` scripts listen on `127.0.
   | Worker 0 | 4020 | 3200 | 3201 | 3202 | 3203 |
   | Worker 1 | 4021 | 3204 | 3205 | 3206 | 3207 |
 
+  A fifth server per worker, 3210 and 3211, has `STUDIO_HOST=MacBook-Pro.local`, for raw requests that check the Wi-Fi address's redirect.
+
   `playwright.config.ts` works out each worker's `fakeApi`, `servers` and `baseURL` from `TEST_PARALLEL_INDEX`, because Playwright 1.66.1 loads the config again in each worker. Tests import them from the config as usual. `e2e/isolation.test.ts` runs first, as its own project, and fails if the two workers can see each other's requests, for example after a Playwright upgrade that stops loading the config in each worker. Two workers give most of the gain; each more would add four Next servers. Only two slots have servers, so a run with `--workers=3` or more stops with a message.
 
   The fake API answers 400 to anything the studio must not send (an unknown or repeated parameter, an empty value, `limit`), so a passing test proves the studio's request. To check the page while an action waits, a test holds the API's answers (`POST /actions/__hold`) and releases them (`POST /actions/__release`); `__list-hold` and `__list-release` do the same for the post list. Release answers them one at a time, in arrival order; `__reset` closes held requests without handling them. A test that holds also releases in `afterEach`. Two tests wait a set time on purpose: the one for the studio's real 8 s API timeout ("a delete the API never answers"), and "Posts does nothing while a new post is created", which waits 500 ms because a click the guard swallows gives nothing else to wait for. Editor tests wait for the editor to hydrate (`e2e/hydration.ts`) before typing: text typed into the server-rendered field lands in front of its text. JavaScript is on; one test turns it off to check that the status links, tag links and paging still work without it.
 
-Install the browser once: `npx playwright install chromium`. Free ports 4020-4021 and 3200-3207 first. To rerun one page test file after a build (the isolation probe runs first, about 4 s):
+`e2e/wifi.test.ts` builds into `test-results/wifi-build` and spawns the Wi-Fi server itself on 3208, with a throwaway certificate and `STUDIO_CERTS_DIR` pointing at it (never `certs/`), and starts it again on 3209 to check that it refuses a taken port.
+
+Install the browser once: `npx playwright install chromium`. Free ports 4020-4021 and 3200-3211 first. To rerun one page test file after a build (the isolation probe runs first, about 4 s):
 
 ```sh
 npm run build -w studio
@@ -79,5 +131,5 @@ Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com)
 - Row actions: each post's "…" opens a menu (a bottom sheet on a phone, with the exact dates and tags) with View on site (published posts, when `SITE_URL` is set), Publish or Unpublish, and Delete. Each asks first in a dialog that names the post and says what changes, with Cancel focused. The row changes at once (`useOptimistic`) and is busy until the API answers; the Server Actions in `src/app/actions.ts` then call `refresh()`, so the list and counts are read again in the same response and Back doesn't show the old list. Results show as toasts (Base UI's Toast, `src/components/ui/toast.tsx`): bottom right from 1024 px, along the bottom edge below it, three at most, and nothing on the page moves. A success goes after five seconds, paused while the toasts are hovered or focused (F6 reaches them); a failure puts the row back, names the post, is announced urgently and stays until dismissed. A later result for the same post replaces its toast. Nothing the API writes reaches the page.
 - Editor (`src/editor/`): one page for a new post and an existing one. A new post is created by its first save (Save or Cmd/Ctrl+S), then the address becomes `/posts/{id}` with `router.replace`. There is no autosave: the header says "Unsaved changes" when the fields differ from what the API holds. The body is a Markdown textarea with a formatting toolbar (one tab stop, arrow keys between buttons), and Preview renders it with the site's own renderer (`@mandrii/post-markdown`). The slug follows the title until it is edited; a new post's slug is only a preview and the API makes it. A post has at most 5 tags, and a name typed but not yet added is added by Save. Save is always the header's last button; on a phone Publish or Unpublish is in the status row under it. Publish and Unpublish check the fields first, then ask, as in the list, and save unsaved changes before. With unsaved changes, the studio's links ask "Leave without saving?" (a link followed during a save waits for it) and the browser asks before a reload or close; the browser's Back can't be asked about. The Server Actions call `refresh()` after a change, so the list is current when you go back to it, and the editor's Posts link returns to the list address you came from (kept in `sessionStorage`).
 - `SITE_URL` is the public site's address for View on site (`http://127.0.0.1:3001` locally, as in the command above). Without it the menu leaves View on site out.
-- Requests whose `Host` isn't `127.0.0.1` or `localhost` get 421 (`src/proxy.ts`), so a web page can't reach the studio through DNS rebinding. Deploying the studio needs owner login and that check set to its real host name.
+- Requests whose `Host` isn't `127.0.0.1`, `localhost` or `STUDIO_HOST` get 421 (`src/proxy.ts`), so a web page can't reach the studio through DNS rebinding. Deploying the studio needs that check set to its real host name.
 - The 404 and error pages have the right status code in the first response, but their text appears only after the page's JavaScript runs (Next sends it in the React payload), as on the public site.
