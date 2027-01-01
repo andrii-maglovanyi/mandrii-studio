@@ -4,6 +4,7 @@
 // setup first and exits 1 with what to fix; the checks are exported for the tests.
 import { X509Certificate } from 'node:crypto';
 import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -107,6 +108,23 @@ export function serverOptions(dir: string, port: number) {
   };
 }
 
+/**
+ * The HTTPS server's request listener around Next's handler. A rejection is logged, and the
+ * request answered 500, or its connection closed if the answer had begun, so nothing hangs.
+ */
+export function handleRequests(handle: (request: IncomingMessage, response: ServerResponse) => Promise<void>, log: Pick<Console, 'error'> = console) {
+  return (request: IncomingMessage, response: ServerResponse): Promise<void> =>
+    handle(request, response).catch((error: unknown) => {
+      log.error('The studio couldn’t answer a request:', error);
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.statusCode = 500;
+      response.end();
+    });
+}
+
 /** Whether something accepts a TCP connection on host:port. */
 function answers(host: string, port: number): Promise<boolean> {
   return new Promise((done) => {
@@ -157,7 +175,8 @@ async function main() {
   const app = next(options.next);
   await app.prepare();
   const handle = app.getRequestHandler();
-  const server = createServer({ key, cert }, (request, response) => void handle(request, response));
+  const listener = handleRequests(handle);
+  const server = createServer({ key, cert }, (request, response) => void listener(request, response));
   server.once('error', (error) => fail([`Couldn’t listen on port ${String(port)}: ${error.message}`]));
   server.listen(options.listen, () => {
     console.log(`The studio is on https://${host}:${String(port)} (Ctrl+C stops it).`);

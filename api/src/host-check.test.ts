@@ -31,6 +31,11 @@ describe('the host check', () => {
     'evil-localhost.example',
     'evillocalhost',
     '[::ffff:127.0.0.1]',
+    // A port is 1 to 5 digits (second code review): an empty or longer one isn't a port.
+    'localhost:',
+    '127.0.0.1:',
+    'localhost:123456',
+    'localhost:3000:3000',
   ])('answers Host %j with 421 problem+json', async (host) => {
     const res = await get(checked(), host);
     expect(res.statusCode).toBe(421);

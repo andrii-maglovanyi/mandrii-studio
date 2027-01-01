@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { contactOptions, useFakeServices } from '../testing/contact-app.js';
+import { contactOptions, useFakeServices, validContact } from '../testing/contact-app.js';
 import { resetDatabase, testDatabase, testStore } from '../testing/database.js';
 import type { AuthOptions } from './options.js';
 import { createPostgresAuthStore } from './postgres-store.js';
@@ -71,6 +71,31 @@ describe('the sign-in email limit', () => {
     const other = await request(app, 'someone@example.com');
     expect(names(owner)).toEqual(names(other));
     expect(names(owner).some((name) => name.startsWith('x-ratelimit'))).toBe(false);
+  });
+
+  // Second code review (2027-01-01): the two limiters keep separate counts.
+  it('and the contact form’s limit count apart: using one up leaves the other', async () => {
+    const contact = (app: App) => app.inject({ method: 'POST', url: '/contact', payload: validContact, remoteAddress: '203.0.113.7' });
+    const app = appWith({ rateLimit: { max: 2, timeWindowMs: 60_000 } });
+    for (let i = 0; i < 2; i += 1) expect((await request(app, 'owner@example.com', '203.0.113.7')).statusCode).toBe(202);
+    expect((await request(app, 'owner@example.com', '203.0.113.7')).statusCode).toBe(429);
+    expect((await contact(app)).statusCode).toBe(202);
+
+    const other = appWith();
+    let answered = 202;
+    for (let i = 0; i < 20 && answered === 202; i += 1) answered = (await contact(other)).statusCode;
+    expect(answered).toBe(429);
+    expect((await request(other, 'owner@example.com', '203.0.113.7')).statusCode).toBe(202);
+  });
+
+  it('doesn’t count a body the API refuses', async () => {
+    const app = appWith({ rateLimit: { max: 1, timeWindowMs: 60_000 } });
+    for (let i = 0; i < 3; i += 1) {
+      // The owner's address, so a limiter that ran before validation would count it.
+      const res = await app.inject({ method: 'POST', url: '/auth/sign-in-links', payload: { email: 'owner@example.com', extra: 1 } });
+      expect(res.statusCode).toBe(400);
+    }
+    expect((await request(app, 'owner@example.com')).statusCode).toBe(202);
   });
 
   it('puts no limit on using links', async () => {

@@ -237,7 +237,7 @@ describe('notifications at shutdown', () => {
   /** An app on a pool of its own, closed the way server.ts closes it. */
   function contactAppWithPool(notificationTimeoutMs: number, logger?: FastifyServerOptions['logger']) {
     const db = separateTestDatabase({});
-    const app = buildApp({ auth: testAuth(), 
+    const app = buildApp({ auth: testAuth(),
       logger,
       store: createPostgresPostStore(db),
       contact: contactOptions(fake(), {

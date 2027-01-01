@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { probeLoopback, readSettings, serverOptions } from '../scripts/serve-wifi.ts';
+import { handleRequests, probeLoopback, readSettings, serverOptions } from '../scripts/serve-wifi.ts';
 
 // The page tests start the studio through `npm run start` and check the real binding;
 // nothing starts `npm run dev` in a test, so both scripts are read here as well.
@@ -227,6 +227,32 @@ describe('the Wi-Fi server’s checks', () => {
       next: { dev: false, dir: '/studio', hostname: 'localhost', port: 3208 },
       listen: { host: '::', port: 3208, ipv6Only: false },
     });
+  });
+});
+
+// Second code review (2027-01-01): a rejected Next handler would leave the request open.
+describe('the request handler', () => {
+  function fakeResponse(headersSent = false) {
+    return { headersSent, statusCode: 200, ended: false, destroyed: false, end() { this.ended = true; }, destroy() { this.destroyed = true; } };
+  }
+  const quiet = { error: () => undefined };
+
+  it('answers 500 when Next rejects before answering', async () => {
+    const response = fakeResponse();
+    await handleRequests(() => Promise.reject(new Error('boom')), quiet)({} as never, response as never);
+    expect(response).toMatchObject({ statusCode: 500, ended: true });
+  });
+
+  it('closes the connection when Next rejects after answering began', async () => {
+    const response = fakeResponse(true);
+    await handleRequests(() => Promise.reject(new Error('boom')), quiet)({} as never, response as never);
+    expect(response).toMatchObject({ statusCode: 200, destroyed: true });
+  });
+
+  it('leaves a request Next handled alone', async () => {
+    const response = fakeResponse();
+    await handleRequests(() => Promise.resolve(), quiet)({} as never, response as never);
+    expect(response).toMatchObject({ statusCode: 200, ended: false, destroyed: false });
   });
 });
 
