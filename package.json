@@ -24,7 +24,7 @@
     "eslint-config-next": "16.5.3",
     "eslint-plugin-sonarjs": "4.2.3",
     "typescript": "~6.0",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.79.0"
   },
   "//": "overrides: @hey-api/openapi-ts 0.99.0 pins cross-spawn 7.0.6, semver 7.8.4 and js-yaml 4.2.0, which have advisories. These raise them to patched releases of the same major, only inside the generator's packages. Remove them when a generator release ships fixed versions.",
   "overrides": {
