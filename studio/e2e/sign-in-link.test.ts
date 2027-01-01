@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { fakeApi } from '../playwright.config.ts';
+import { backgroundOf, contrast } from './colours.ts';
 import { recordedRequests } from './requests.ts';
 import { testSessionToken } from './session.ts';
+import { chooseTheme, themeSetups } from './theme-setups.ts';
 
 // The link page (add-owner-login specs/studio-sign-in "The link page asks before signing in",
 // "A failed link request can be retried", "A bad link says so", "One sign-in request at a time",
@@ -39,6 +41,19 @@ async function expectSignedIn(page: Page) {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posts');
   await expect(page.getByRole('main').locator('a[href^="/posts/"]:not([href="/posts/new"])').filter({ visible: true }).first()).toBeVisible();
+}
+
+// Impeccable audit (add-owner-login tasks 5.2): white on the bright orange is 3.56:1.
+for (const setup of themeSetups) {
+  test(`${setup.name}: “Sign in” has at least 4.5:1 contrast`, async ({ page, context }) => {
+    await page.emulateMedia({ colorScheme: setup.system });
+    if (setup.chosen !== undefined) await chooseTheme(context, setup.chosen);
+    await openLink(page, freshToken());
+
+    const colour = await signIn(page).evaluate((el) => getComputedStyle(el).color);
+    const background = await backgroundOf(signIn(page));
+    expect(contrast(colour, background), `${colour} on ${background}`).toBeGreaterThanOrEqual(4.5);
+  });
 }
 
 test('opening the link sends nothing, asks first and takes the token out of the address', async ({ page }) => {

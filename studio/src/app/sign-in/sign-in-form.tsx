@@ -141,7 +141,7 @@ export function SignInForm({ note }: Readonly<{ note?: Note }>) {
           type="submit"
           disabled={!hydrated}
           aria-disabled={pending ? true : undefined}
-          className="mt-4 h-11 w-full cursor-pointer rounded-lg bg-accent-fill font-semibold text-accent-fill-foreground hover:bg-accent-fill/90 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-80"
+          className="mt-4 h-11 w-full cursor-pointer rounded-lg bg-primary font-semibold text-primary-foreground hover:bg-primary/80 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-80"
         >
           {pending ? 'Sending…' : 'Email me a sign-in link'}
         </button>

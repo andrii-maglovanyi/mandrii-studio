@@ -86,7 +86,7 @@ export function AccountMenu({ variant }: Readonly<{ variant: 'rail' | 'icon' }>)
         side={variant === 'rail' ? 'right' : 'bottom'}
         align="end"
         sideOffset={variant === 'rail' ? 8 : 4}
-        className="min-w-52 rounded-xl p-1.5"
+        className="min-w-[min(13rem,var(--available-width))] rounded-xl p-1.5"
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-2.5 py-1.5 font-semibold">Theme</DropdownMenuLabel>

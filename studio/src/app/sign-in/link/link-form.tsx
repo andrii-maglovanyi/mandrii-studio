@@ -102,7 +102,7 @@ export function LinkForm() {
         disabled={token === undefined}
         aria-disabled={pending ? true : undefined}
         onClick={signIn}
-        className="mt-6 h-11 w-full cursor-pointer rounded-lg bg-accent-fill font-semibold text-accent-fill-foreground hover:bg-accent-fill/90 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-80"
+        className="mt-6 h-11 w-full cursor-pointer rounded-lg bg-primary font-semibold text-primary-foreground hover:bg-primary/80 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-80"
       >
         {pending ? 'Signing in…' : 'Sign in'}
       </button>

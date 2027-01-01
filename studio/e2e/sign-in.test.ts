@@ -1,6 +1,8 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { backgroundOf, contrast } from './colours.ts';
 import { recordedRequests } from './requests.ts';
+import { chooseTheme, themeSetups } from './theme-setups.ts';
 
 // The sign-in page (add-owner-login specs/studio-sign-in "Sign-in page", "An address the API
 // refuses is a field problem", "One sign-in request at a time", design.md §9). Signed out:
@@ -133,6 +135,19 @@ test('an address only the API refuses is shown on the field, with focus in it', 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
 });
 
+// Impeccable audit (add-owner-login tasks 5.2): white on the bright orange is 3.56:1.
+for (const setup of themeSetups) {
+  test(`${setup.name}: the button's label has at least 4.5:1 contrast`, async ({ page, context }) => {
+    await page.emulateMedia({ colorScheme: setup.system });
+    if (setup.chosen !== undefined) await chooseTheme(context, setup.chosen);
+    await openReady(page);
+
+    const colour = await button(page).evaluate((el) => getComputedStyle(el).color);
+    const background = await backgroundOf(button(page));
+    expect(contrast(colour, background), `${colour} on ${background}`).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
 test('at 1280 px there is no rail, no Theme button and no Account button', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openReady(page);
@@ -177,7 +192,8 @@ test('without the session cookie the list lands on a styled /sign-in, and the AP
 
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
-  await expect(button(page)).toHaveCSS('background-color', 'rgb(234, 88, 12)');
+  // The primary colour, #c2410c: the stylesheet loaded (tasks 5.2 moved the button off #ea580c).
+  await expect(button(page)).toHaveCSS('background-color', 'rgb(194, 65, 12)');
   const after = (await recordedRequests(page.request)).filter((recorded) => recorded.path.includes('/studio/')).length;
   expect(after).toBe(before);
 });
