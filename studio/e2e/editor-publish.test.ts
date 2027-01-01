@@ -610,6 +610,25 @@ test.describe('code review fixes', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
   });
+
+  // CI, 2027-01-01: the publication can end before the dialog has closed, and a click then
+  // found no publication running and started a second one.
+  test('a second Confirm after the publication ended, while the dialog still closes, sends nothing', async ({ page, request }) => {
+    await open(page, plans);
+    // Long enough that the publication always ends first.
+    await page.addStyleTag({ content: '[role="alertdialog"], [role="alertdialog"] * { transition-duration: 5000ms !important; }' });
+    const since = (await recordedRequests(request)).length;
+    await headerButton(page, 'Publish').click();
+    const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true });
+
+    await confirm.click();
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+    await expect(confirm).toHaveCount(1);
+    await confirm.dispatchEvent('click');
+
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
+  });
 });
 
 // specs/studio-editor "Post gone before publishing": a post deleted meanwhile keeps its own message.

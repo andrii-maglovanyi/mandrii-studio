@@ -777,6 +777,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
           return askedFrom.current === 'status' ? statusPublicationButton.current : publicationButton.current;
         }}
         onConfirm={(kind) => {
+          // Only while it asks: the closing dialog still takes a click, and the publication may
+          // have ended by then (CI, 2027-01-01).
+          if (asking === null) return;
           setAsking(null);
           void confirmPublication(kind);
         }}
