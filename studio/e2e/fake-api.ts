@@ -351,6 +351,37 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+/**
+ * POST /auth/sign-in-links (add-owner-login tasks 3.3): 202 for any address, except
+ * `owner@localhost`, which the API's own rule refuses with a 400 naming `email`.
+ */
+function signInLink(res: ServerResponse, body: unknown) {
+  const email = (body as { email?: unknown } | undefined)?.email;
+  if (email !== 'owner@localhost') {
+    res.writeHead(202).end();
+    return;
+  }
+  json(
+    res,
+    400,
+    { type: 'about:blank', title: 'Bad Request', status: 400, detail: secretDetail, errors: [{ field: 'email', message: secretDetail }] },
+    'application/problem+json',
+  );
+}
+
+/** Answers what every API shares: sign-in, and the 401 on /studio/* without the session. True when it answered. */
+function sharedRoute(req: IncomingMessage, res: ServerResponse, method: string, path: string, body: unknown): boolean {
+  if (method === 'POST' && path === '/auth/sign-in-links') {
+    signInLink(res, body);
+    return true;
+  }
+  if (path.startsWith('/studio/') && !signedIn(req)) {
+    problem(res, 401, 'Unauthorized');
+    return true;
+  }
+  return false;
+}
+
 /** Which of the three APIs a path is for, and the path with its prefix stripped. */
 function apiOf(pathname: string): { api: 'main' | 'empty' | 'actions'; path: string } {
   for (const api of ['actions', 'empty'] as const) {
@@ -375,7 +406,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   // `/empty/...` is a second API with no posts, so one process serves both scenarios.
   const { api, path } = apiOf(url.pathname);
-  if (path.startsWith('/studio/') && !signedIn(req)) return problem(res, 401, 'Unauthorized');
+  if (sharedRoute(req, res, method, path, body)) return;
   if (api === 'actions') return actionsApi(res, method, url, path, body);
   const empty = api === 'empty';
 

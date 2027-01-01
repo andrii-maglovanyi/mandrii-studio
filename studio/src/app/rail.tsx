@@ -14,6 +14,8 @@ import { ThemeMenu } from './theme-menu.tsx';
  */
 export function Rail() {
   const pathname = usePathname();
+  // The sign-in pages have no rail (add-owner-login design.md §9).
+  if (pathname === '/sign-in' || pathname.startsWith('/sign-in/')) return null;
   return (
     <div className="sticky top-0 hidden h-dvh w-19 shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-4.5 lg:flex">
       <div
