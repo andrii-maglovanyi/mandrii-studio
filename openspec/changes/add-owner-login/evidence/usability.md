@@ -62,3 +62,108 @@ No P0 or P1. Nothing was changed in this change because of the review; P2 and P3
 | "Get a new link" doesn't fill in the address | P3 | Not planned: the link page never learns the address, and keeping it would mean storing the owner's address in the browser for a page used about once a month. |
 | The tab that asked for the link stays on "Check your email" | P3 | Backlog, with the P2 above. |
 | The fake's posts 404 in the editor, new posts don't save, counts don't match the rows | -- | Test setup: the reviewer's studio pointed at the fake's read-only base API. Saving again after signing in is covered by `e2e/editor-signed-out.test.ts` ("signed in again, Save sends the earlier text and the toast goes") and by the owner's real check in task 4.4. |
+
+## Rerun of task 3 (after the second code review)
+
+The first review couldn't finish task 3: its studio pointed at the fake's read-only API, and the fake didn't give a new session after `__end-session`. After `7fcca48` it does. A new zero-context reviewer, with the same limits, repeated only that task against the fake's stateful `/actions` server (studio on 127.0.0.1:3231 with `API_URL=http://127.0.0.1:4031/actions`), for an existing post and a new one, at 1280x800 and 390x844, light and dark. Its report follows unchanged.
+
+
+## How I tested
+
+I drove Chromium with Playwright scripts: `/Users/mandrii/.kiro/crew/scratch/703e934f/usability2/run.mjs` for the main task and `/Users/mandrii/.kiro/crew/scratch/703e934f/usability2/variants.mjs` for the side checks, with the helpers in `lib.mjs`. I ran it at four settings: laptop (1280x800) light, laptop dark, phone (390x844, `isMobile`, `hasTouch`) light, and phone dark. I called `__reset` before each run and never during one.
+
+Each run followed the same steps:
+
+1. I signed in through the app: Sign in page, "Email me a sign-in link", then the link `/sign-in/link#<token>` in a new tab, then "Sign in".
+2. **Existing post:**
+   1. I opened "Plans", added a line `EDIT-<setting> learn Rust` to the body, called `__end-session` and pressed Save.
+   2. I waited 8 s, then followed the app's own "Sign in" link in the error toast, which opens a new tab. I asked for a link there and opened the emailed link in another new tab.
+   3. I went back to the editor tab, pressed Save, then reloaded the post.
+3. **New post:** I used "New post", typed a title and body, and called `__end-session` before the first Save. I then pressed Save and did the same sign-in, Save and reload steps as for the existing post. Last, I checked the post list.
+
+On the laptop in light mode I also checked four other things:
+
+- Keyboard access to the toast.
+- The Account menu.
+- Leaving the editor with the "Posts" back link while signed out with unsaved text.
+- Reloading while signed out with unsaved text.
+
+Each step left a screenshot and its accessibility tree: `<setting>-NN-<step>.png` and `.aria.txt`, plus `<setting>.log`. The side checks are in `v-*.png` and `variants.log`.
+
+## Answer
+
+**Yes**, at all four settings. The text I typed was never lost when I used the path the app offers.
+
+- **Save after the session ended.** The text stays in the editor and the status keeps saying "Unsaved changes". A toast appears at the bottom: "You're signed out. Sign in, then try again." with a "Sign in ↗" link and a close button. It was still there 8 s later. Screenshots: `laptop-light-03-save-signed-out.png`, `laptop-dark-03-save-signed-out.png`, `phone-light-03-save-signed-out.png`, `phone-dark-03-save-signed-out.png`.
+- **Sign in from the toast.** The "Sign in" link opens the sign-in page in a new tab (`laptop-light-05-signin-tab.png`). The emailed link opens a third tab and lands on the Posts list (`laptop-light-08-link-tab-after.png`, `phone-light-08-link-tab-after.png`).
+- **Back in the editor tab.** The text is still there and Save is enabled (`laptop-light-10-editor-back.png`, `phone-dark-10-editor-back.png`). Save then shows "Saved" (`*-11-saved-again.png`).
+- **Reload.** After a reload the post body contains the new line at every setting (`laptop-light-12-reloaded.png`, `laptop-dark-12-reloaded.png`, `phone-light-12-reloaded.png`, `phone-dark-12-reloaded.png`).
+- **New post first saved after the session ended.** This behaves the same way:
+  - The first Save fails with the same toast, and the URL stays `/posts/new` with "Not saved yet" (`laptop-light-14-new-save-signed-out.png`, `phone-light-14-new-save-signed-out.png`).
+  - After signing in, the title and body are still there (`laptop-light-16-new-editor-back.png`). Save creates the post, and the URL changes to `/posts/…0101` (`*-17-new-saved-again.png`).
+  - After a reload the title and body are both there (`*-18-new-reloaded.png`).
+  - The post list shows the post once, as a Draft (`laptop-light-19-list-end.png`). There was no duplicate.
+
+## Problems
+
+- **P2: after signing in again, nothing leads you back to your unsaved work, and you end up with three tabs.**
+  - Where: the emailed link's tab and the editor tab.
+  - Expected: after signing in, I would be taken back to the post, or told to go back to the tab with my text.
+  - What happened:
+    - The emailed link's tab opens on the Posts list (`laptop-light-08-link-tab-after.png`). The "Plans" row there still shows the old "Updated 4 days ago", so the unsaved edit appears nowhere.
+    - The tab opened from the toast stays on "Check your email" even after sign-in succeeds (`laptop-light-09-signin-tab-after-link.png`).
+    - Someone who opens "Plans" from the list in the new tab sees the old text and may think the edit is gone. The text actually survives only in the first tab.
+    - On a phone, switching between three tabs is harder still.
+- **P2: the editor tab does not notice that you are signed in again.**
+  - Where: the editor, after signing in in another tab.
+  - Expected: the "signed out" toast goes away, or something like "Signed in again, press Save" appears.
+  - What happened: the red "You're signed out. Sign in, then try again." toast is still on screen with its "Sign in" link (`laptop-light-10-editor-back.png`, `laptop-light-16-new-editor-back.png`). Nothing says it is now safe to press Save. Pressing it worked.
+- **P2: a reload or closed tab while signed out loses the unsaved text, and it is not kept anywhere for later.**
+  - Where: the editor, signed out, with unsaved changes.
+  - Expected: after signing in and reopening the post, an offer to restore what I had typed.
+  - What happened:
+    - The app does warn. The in-app "Posts" back link shows "Leave without saving? Your changes to "Plans" will be lost." (`v-03-leave-click.png`). A reload raises the browser's "leave page" prompt.
+    - If you leave anyway, the page becomes "Sign in" with "Your session has ended. Sign in again." (`v-04-reload-signed-out.png`).
+    - After signing in and reopening "Plans", the body was only "Ideas for 2027", with no offer to restore (`v-05-reopened-after-reload.png`).
+    - The tab that was reloaded stayed on the sign-in page (`variants.log`).
+    - The toast text does not say that the text stays safe only as long as the tab stays open.
+- **P3: developer instructions appear on the sign-in page.**
+  - Where: the Sign in and "Check your email" screens, at every setting.
+  - Expected: no setup instructions for the owner here.
+  - What happened: a box says "Safari can't keep a sign-in on plain HTTP. Run `npm run wifi -w studio` and open https://MacBook-Pro.local:3002 instead." (`v-04-reload-signed-out.png`, `laptop-light-09-signin-tab-after-link.png`). This may be a deliberate aid for this local HTTP build. To a first-time user it looks like a terminal command.
+- **P3: the toast's Sign in link is a long way away by keyboard.**
+  - Where: the editor after a failed Save, laptop.
+  - Expected: focus moves to the toast, or the toast can be reached with a shortcut.
+  - What happened:
+    - Focus went to the page body. It took 10 Tab presses to reach "Sign in (opens in a new tab)" (`variants.log`).
+    - While the toast is not focused or hovered, it is marked `aria-hidden="true"`, so its "Sign in" link does not show in the accessibility tree (`laptop-light-03-save-signed-out.aria.txt`). A separate alert region does announce the message text.
+    - The Account menu offers only the theme and "Sign out", with no "Sign in" (`v-02-account-menu.png`). If the toast is dismissed, reloading is the only way back to the sign-in page, and a reload loses the text (see the previous P2).
+
+## What worked well
+
+- No text was ever lost on the path the app offers: at all four settings, for both the existing and the new post.
+- The failed Save is honest. The status stays "Unsaved changes", nothing pretends to be saved, and the toast does not time out.
+- The toast's message is short and says what to do. Its "Sign in" link opens a new tab, so the editor tab keeps the text, and it is marked "(opens in a new tab)" for screen readers.
+- The sign-in screens are clear. "It works once, for 15 minutes" and "Open the link on this device, in this browser. It opens a new tab." set the right expectations. A reload after the session ended shows "Your session has ended. Sign in again."
+- The new post was created exactly once after the retry, with its slug ("new-laptop-light") and the "Not saved yet" hint shown beforehand.
+- Leaving with unsaved changes asks first, with an in-app dialog and the browser's prompt on reload.
+- Phone layout and dark mode: Save, the status line and the toast all stay readable and reachable at 390 px in both themes (`phone-dark-03-save-signed-out.png`, `phone-light-14-new-save-signed-out.png`).
+
+## Test-setup notes (not app problems)
+
+- There is no real email. I opened the sign-in link directly in a new tab, which is what the app says the email link does.
+- A real expiry would happen on its own. I ended the session with `__end-session` right after typing.
+- Tab switching was done by script (`bringToFront`). A real user on a phone would use the browser's tab switcher, which is likely harder than what I simulated.
+- I did not check what Publish does while signed out beyond seeing that its confirm dialog opens (`v-01-publish-signed-out.png`). I did not test real Safari or a real screen reader.
+
+### Triage of the rerun
+
+Task 3 now passes: the text survives the ended session and is saved after signing in again, also after a reload, and a new post is created once. No P0 or P1.
+
+| Finding | Severity | Decision |
+|---|---|---|
+| Nothing leads back to the editor after signing in; three tabs | P2 | Backlog, the cross-tab item from the first review. |
+| The editor doesn't notice the new sign-in; the toast stays | P2 | Backlog, added to that item: by design the next accepted action closes the toast; the editor could also close it when another tab signs in. |
+| A reload or a closed tab while signed out loses the text | P2 | Already in the backlog (design.md §11: keeping a draft across a reload); the browser asks before leaving. |
+| Developer instructions on the sign-in page | P3 | By design, over plain HTTP only (triage above). |
+| The toast's Sign in is hard to reach by keyboard | P3 | The focus item already in the backlog; Base UI's `aria-hidden` as triaged above. |
