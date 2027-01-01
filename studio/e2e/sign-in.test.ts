@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { fakeApi, servers } from '../playwright.config.ts';
 import { recordedRequests } from './requests.ts';
 
 // The sign-in page (add-owner-login specs/studio-sign-in "Sign-in page", "An address the API
@@ -186,4 +187,66 @@ test('without the session cookie an address the studio doesn’t have goes to /s
 
   expect(res?.status()).toBe(200);
   await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+// specs/studio-sign-in "Sign-in page failures" and "One sign-in request at a time" (tasks 3.6).
+test.describe('when the link request fails or is slow', () => {
+  test.afterEach(async ({ request }) => {
+    await request.post(`${fakeApi}/actions/__reset`);
+  });
+
+  async function expectFailure(page: Page, message: string) {
+    await expect(page.getByRole('status')).toHaveText(message);
+    await expect(field(page)).toHaveValue('owner@example.com');
+    await expect(field(page)).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
+  }
+
+  test('a 429 says how many minutes to wait, from Retry-After', async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__sign-in?mode=429`);
+    await openReady(page);
+    await field(page).fill('owner@example.com');
+    await button(page).click();
+    await expectFailure(page, 'Too many sign-in emails. Try again in 9 minutes.');
+  });
+
+  test('a 503 says the email couldn’t be sent', async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__sign-in?mode=503`);
+    await openReady(page);
+    await field(page).fill('owner@example.com');
+    await button(page).click();
+    await expectFailure(page, "Couldn't send the sign-in email. Try again later.");
+  });
+
+  test('an API that can’t be reached says the same', async ({ page }) => {
+    await page.goto(`${servers.unreachable}/sign-in`);
+    await expect(button(page)).toBeEnabled();
+    await field(page).fill('owner@example.com');
+    await button(page).click();
+    await expectFailure(page, "Couldn't send the sign-in email. Try again later.");
+  });
+
+  test('while held, a double click, Enter and another submit send one request; the button says Sending… and keeps focus', async ({ page, request }) => {
+    await request.post(`${fakeApi}/actions/__sign-in?mode=hold`);
+    await openReady(page);
+    const since = (await recordedRequests(page.request)).length;
+    await field(page).fill('owner@example.com');
+
+    await button(page).dblclick();
+    const sending = page.getByRole('button', { name: 'Sending…' });
+    await expect(sending).toHaveAttribute('aria-disabled', 'true');
+    await expect(sending).toBeFocused();
+    await expect(page.getByRole('status')).toHaveText('Sending…');
+    await sending.press('Enter');
+    await page.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+    await expect(sending).toBeFocused();
+    await expect.poll(() => linkRequestsSince(page, since)).toHaveLength(1);
+
+    await request.post(`${fakeApi}/actions/__sign-in-release`);
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+    // An action queued behind the first would run now; give it the chance to be sent.
+    await page.waitForLoadState('networkidle');
+    expect(await linkRequestsSince(page, since)).toHaveLength(1);
+    await expect(page.getByRole('status')).toHaveCount(0);
+  });
 });

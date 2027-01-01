@@ -14,9 +14,9 @@ export interface AuthApiOptions {
 
 /**
  * A sign-in link request's outcome (add-owner-login design.md §7, §9): sent, an address the API's
- * own rule refuses (a 400 naming `email`), or any other failure. Nothing the API wrote is kept.
+ * own rule refuses (a 400 naming `email`), rate limited for this many seconds, or any other failure. Nothing the API wrote is kept.
  */
-export type LinkRequest = { kind: 'sent' } | { kind: 'invalid-email' } | { kind: 'failed' };
+export type LinkRequest = { kind: 'sent' } | { kind: 'invalid-email' } | { kind: 'rate-limited'; seconds: number } | { kind: 'failed' };
 
 /** Whether a 400's problem names the `email` field; only the field names are read. */
 function namesEmail(error: unknown): boolean {
@@ -36,6 +36,9 @@ export function createAuthApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }: 
         const { response, error } = await requestSignInLink({ client, cache: 'no-store', signal: AbortSignal.timeout(timeoutMs), body: { email } });
         if (response?.status === 202) return { kind: 'sent' };
         if (response?.status === 400 && namesEmail(error)) return { kind: 'invalid-email' };
+        // A 429 without a usable Retry-After can't say how long to wait: a plain failure.
+        const seconds = Number(response?.headers.get('retry-after') ?? '');
+        if (response?.status === 429 && Number.isInteger(seconds) && seconds > 0) return { kind: 'rate-limited', seconds };
         return { kind: 'failed' };
       } catch {
         return { kind: 'failed' };

@@ -295,8 +295,14 @@ const controls: Record<string, (url: URL) => void> = {
   '/__end-session': () => {
     sessionEnded = true;
   },
+  '/__sign-in': (url) => {
+    signInMode = url.searchParams.get('mode') ?? 'ok';
+  },
+  '/__sign-in-release': releaseSignIns,
   '/__reset': () => {
     sessionEnded = false;
+    signInMode = 'ok';
+    releaseSignIns();
     dropHeld();
     store = initial();
     failures.clear();
@@ -351,11 +357,30 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+// How POST /auth/sign-in-links answers (add-owner-login tasks 3.6): POST /actions/__sign-in?mode=
+// 429|503|hold sets it; `hold` keeps the answers (202s) back until POST /actions/__sign-in-release.
+// POST /actions/__reset answers any held one and sets it back.
+let signInMode = 'ok';
+const heldSignIns: (() => void)[] = [];
+
+function releaseSignIns() {
+  for (let next = heldSignIns.shift(); next !== undefined; next = heldSignIns.shift()) next();
+}
+
 /**
  * POST /auth/sign-in-links (add-owner-login tasks 3.3): 202 for any address, except
  * `owner@localhost`, which the API's own rule refuses with a 400 naming `email`.
  */
 function signInLink(res: ServerResponse, body: unknown) {
+  if (signInMode === '429') {
+    res.setHeader('retry-after', '540');
+    return problem(res, 429, 'Too Many Requests');
+  }
+  if (signInMode === '503') return problem(res, 503, 'Service Unavailable');
+  if (signInMode === 'hold') {
+    heldSignIns.push(() => res.writeHead(202).end());
+    return;
+  }
   const email = (body as { email?: unknown } | undefined)?.email;
   if (email !== 'owner@localhost') {
     res.writeHead(202).end();

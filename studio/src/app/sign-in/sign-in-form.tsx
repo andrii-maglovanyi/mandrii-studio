@@ -1,16 +1,14 @@
 'use client';
 
 import { Mail } from 'lucide-react';
-import { startTransition, useActionState, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { startTransition, useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, type SubmitEvent } from 'react';
 import { requestLink } from './actions.ts';
+import { invalidEmailMessage, rateLimitedMessage, sendFailedMessage } from './messages.ts';
 
 /** The form, or the "sent" state in its place (add-owner-login design.md §9). */
 type State =
   | { kind: 'form'; problem?: string; message?: string; focusField: boolean }
   | { kind: 'sent'; email: string };
-
-const invalidEmail = 'Use a full email address, like name@example.com.';
-const failed = "Couldn't send the sign-in email. Try again later.";
 
 async function step(_previous: State, payload: FormData | 'edit'): Promise<State> {
   if (payload === 'edit') return { kind: 'form', focusField: true };
@@ -18,8 +16,9 @@ async function step(_previous: State, payload: FormData | 'edit'): Promise<State
   const email = typeof value === 'string' ? value : '';
   const result = await requestLink(email).catch(() => ({ kind: 'failed' }) as const);
   if (result.kind === 'sent') return { kind: 'sent', email };
-  if (result.kind === 'invalid-email') return { kind: 'form', problem: invalidEmail, focusField: true };
-  return { kind: 'form', message: failed, focusField: true };
+  if (result.kind === 'invalid-email') return { kind: 'form', problem: invalidEmailMessage, focusField: true };
+  if (result.kind === 'rate-limited') return { kind: 'form', message: rateLimitedMessage(result.seconds), focusField: true };
+  return { kind: 'form', message: sendFailedMessage, focusField: true };
 }
 
 const noSubscription = () => () => undefined;
@@ -37,7 +36,9 @@ function useHydrated(): boolean {
 }
 
 export function SignInForm({ note }: Readonly<{ note?: string }>) {
-  const [state, dispatch] = useActionState(step, { kind: 'form', focusField: false });
+  const [state, dispatch, pending] = useActionState(step, { kind: 'form', focusField: false });
+  // Set at the first submit, before React re-renders, so a second one in the same moment is refused too.
+  const sending = useRef(false);
   const [email, setEmail] = useState('');
   const hydrated = useHydrated();
   const field = useRef<HTMLInputElement>(null);
@@ -46,6 +47,7 @@ export function SignInForm({ note }: Readonly<{ note?: string }>) {
 
   // Every outcome places focus, so it never drops to <body> (design.md §9).
   useEffect(() => {
+    sending.current = false;
     if (state.kind === 'sent') sentHeading.current?.focus();
     else if (state.focusField) field.current?.focus();
   }, [state]);
@@ -75,7 +77,16 @@ export function SignInForm({ note }: Readonly<{ note?: string }>) {
     );
   }
 
-  const problem = state.problem ?? state.message;
+  // One request at a time: a submit while one runs does nothing (design.md §9).
+  function guard(event: SubmitEvent<HTMLFormElement>) {
+    if (sending.current || pending) {
+      event.preventDefault();
+      return;
+    }
+    if (event.currentTarget.checkValidity()) sending.current = true;
+  }
+
+  const problem = pending ? undefined : (state.problem ?? state.message);
   return (
     <>
       <div className="grid size-9 place-items-center rounded-tile bg-ink font-extrabold text-ink-foreground" role="img" aria-label="Mandrii Studio">
@@ -89,7 +100,7 @@ export function SignInForm({ note }: Readonly<{ note?: string }>) {
           {note}
         </p>
       )}
-      <form action={dispatch} className="mt-6">
+      <form action={dispatch} onSubmit={guard} className="mt-6">
         <label htmlFor={`${regionId}-email`} className="text-sm font-semibold">
           Email
         </label>
@@ -109,15 +120,20 @@ export function SignInForm({ note }: Readonly<{ note?: string }>) {
           className="mt-2 h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/25 aria-invalid:border-destructive"
         />
         {/* Present from the first render, so a message is read even as focus moves to the field. */}
-        <p id={regionId} role="status" className="mt-2 text-sm text-destructive empty:mt-0">
+        <p id={regionId} role="status" className={`text-sm text-destructive ${problem === undefined ? '' : 'mt-2'}`}>
           {problem}
+          {/* The pending words go here too, as a changed label alone isn't reliably announced. Read
+              out only: shown, they would push the button down under a second click. */}
+          {pending && <span className="sr-only">Sending…</span>}
         </p>
+        {/* Disabled until the script runs; while sending, aria-disabled, so the focused button keeps focus. */}
         <button
           type="submit"
           disabled={!hydrated}
-          className="mt-4 h-11 w-full cursor-pointer rounded-lg bg-accent-fill font-semibold text-accent-fill-foreground hover:bg-accent-fill/90 disabled:cursor-not-allowed disabled:opacity-60"
+          aria-disabled={pending ? true : undefined}
+          className="mt-4 h-11 w-full cursor-pointer rounded-lg bg-accent-fill font-semibold text-accent-fill-foreground hover:bg-accent-fill/90 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-80"
         >
-          Email me a sign-in link
+          {pending ? 'Sending…' : 'Email me a sign-in link'}
         </button>
         <noscript>
           <p className="mt-3 text-sm text-muted-foreground">Sign-in needs JavaScript. Turn it on, then reload the page.</p>
