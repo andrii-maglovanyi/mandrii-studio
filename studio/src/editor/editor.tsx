@@ -403,7 +403,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   function handOverSave(id: string, outcome: SaveOutcome, sent: Values): boolean {
     if (outcome.post === null) return false;
     const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
-    handOver(id, tagsFailed ? [tagsFailedToast(sent.tags, false)] : []);
+    // Saving stays on until the route opens, so a Sign out that waited is handled here, as after a first creation.
+    const openPost = () => handOver(id, tagsFailed ? [tagsFailedToast(sent.tags, false)] : []);
+    if (!handOverHeld(tagsFailed, openPost)) openPost();
     return true;
   }
   /**

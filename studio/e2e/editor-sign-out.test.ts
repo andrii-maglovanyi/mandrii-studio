@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
+import { recordedRequests } from './requests.ts';
 
 // Sign out from the editor (add-owner-login specs/studio-sign-in "Sign out from the editor",
 // design.md §10): the leave dialog guards unsaved work, and a Sign out made while a save, a
@@ -142,5 +143,86 @@ test.describe('Sign out while a new post is first created', () => {
     await expectAsked(page, context);
     await leaveDialog(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(title(page)).toHaveValue('Sea walk');
+  });
+});
+
+// A new post kept in place after a refused tags request (design.md §11): its next save or
+// publication opens the post's route. A Sign out that waited for it must still run (external
+// review, 2027-01-01): sign out when nothing is unsaved, else ask, and Cancel opens the post.
+test.describe('Sign out while a kept new post saves or publishes', () => {
+  const signedOutToast = "You're signed out. Sign in, then try again.";
+
+  /** Creates a post whose tags request is refused as signed out, so the editor keeps it in place; then signs in again. */
+  async function keepInPlace(page: Page, request: Page['request'], tagsAfter: 'none' | '500' = 'none') {
+    await open(page, '/posts/new');
+    await title(page).fill('Sea walk');
+    await body(page).fill('Cold.');
+    const tag = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' });
+    await tag.fill('Rust');
+    await tag.press('Enter');
+    await request.post(`${fakeApi}/actions/__fail?id=${createdId}&route=tags&mode=401`);
+    await request.post(`${fakeApi}/actions/__fail?id=${createdId}&route=get&mode=401`);
+    await headerButton(page, 'Save').click();
+    await expect(page.locator('[data-slot="toast"]').filter({ hasText: signedOutToast })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/posts/${createdId}$`));
+    // Signed in again, in another tab.
+    await request.post(`${fakeApi}/actions/__fail?id=${createdId}&route=get&mode=none`);
+    await request.post(`${fakeApi}/actions/__fail?id=${createdId}&route=tags&mode=${tagsAfter}`);
+  }
+
+  test('a save that succeeds: the studio signs out instead of opening the post', async ({ page, request }) => {
+    await keepInPlace(page, request);
+    await request.post(`${fakeApi}/actions/__hold`);
+
+    await headerButton(page, 'Save').click();
+    await expect(headerButton(page, 'Saving…')).toBeVisible();
+    await chooseSignOut(page);
+    expect(await signOuts(page)).toEqual([]);
+    await request.post(`${fakeApi}/actions/__release`);
+
+    await expectSignedOut(page);
+    expect(await signOuts(page)).toHaveLength(1);
+  });
+
+  test('a save whose tags fail: the dialog opens, nothing is sent, and Cancel opens the post', async ({ page, context, request }) => {
+    await keepInPlace(page, request, '500');
+    // A change too, so the API answers with the post and the save opens its route.
+    await body(page).fill('Cold. Windy.');
+    await request.post(`${fakeApi}/actions/__hold`);
+
+    await headerButton(page, 'Save').click();
+    await expect(headerButton(page, 'Saving…')).toBeVisible();
+    await chooseSignOut(page);
+    await request.post(`${fakeApi}/actions/__release`);
+
+    await expectAsked(page, context);
+    await leaveDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    // The post's route opens, as the save would have without the Sign out, and names the tag.
+    await expect(page.locator('[data-slot="toast"]').filter({ hasText: 'Saved the post, but not its tags: Rust. Add them again.' })).toBeVisible();
+    await expect(body(page)).toHaveValue('Cold. Windy.');
+    expect(await signOuts(page)).toEqual([]);
+  });
+
+  test('a publication that succeeds: the studio signs out, once, and stays on sign-in', async ({ page, request }) => {
+    await keepInPlace(page, request);
+    await request.post(`${fakeApi}/actions/__hold`);
+
+    await headerButton(page, 'Publish').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Save and publish' }).click();
+    await expect(headerButton(page, 'Publish')).toBeDisabled();
+    await chooseSignOut(page);
+    expect(await signOuts(page)).toEqual([]);
+    await request.post(`${fakeApi}/actions/__release`);
+    // The publication is held again after the save: release it too.
+    await expect.poll(async () => {
+      await request.post(`${fakeApi}/actions/__release`);
+      return page.url();
+    }).toMatch(/\/sign-in\?signed-out=1$/);
+
+    await expectSignedOut(page);
+    // The publication was sent and answered, and its route change didn't pull the owner back.
+    await expect.poll(async () => (await recordedRequests(request)).some((recorded) => recorded.method === 'PUT' && recorded.path === `/actions/studio/posts/${createdId}/publication`)).toBe(true);
+    await expectSignedOut(page);
+    expect(await signOuts(page)).toHaveLength(1);
   });
 });
