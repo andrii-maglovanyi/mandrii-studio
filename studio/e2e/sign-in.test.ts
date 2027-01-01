@@ -167,3 +167,23 @@ test.describe('the Safari note', () => {
     expect(html).not.toContain('Safari');
   });
 });
+
+// specs/studio-sign-in "Studio pages need a session" (add-owner-login design.md §8).
+test('without the session cookie the list lands on a styled /sign-in, and the API is not asked', async ({ page }) => {
+  const before = (await recordedRequests(page.request)).filter((recorded) => recorded.path.includes('/studio/')).length;
+
+  await page.goto('/');
+
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
+  await expect(button(page)).toHaveCSS('background-color', 'rgb(234, 88, 12)');
+  const after = (await recordedRequests(page.request)).filter((recorded) => recorded.path.includes('/studio/')).length;
+  expect(after).toBe(before);
+});
+
+test('without the session cookie an address the studio doesn’t have goes to /sign-in before any 404', async ({ page }) => {
+  const res = await page.goto('/drafts');
+
+  expect(res?.status()).toBe(200);
+  await expect(page).toHaveURL(/\/sign-in$/);
+});

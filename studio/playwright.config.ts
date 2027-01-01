@@ -7,7 +7,8 @@ import { signedInState } from './e2e/session.ts';
 // one each pointing at the fake API, at its empty variant, at a port where nothing listens,
 // and at its stateful actions list. Tests read their fake API's request log and change its
 // actions list, so no other worker may share them. Slot n uses fake API 4020 + n and studio
-// servers 3200 + 4n to 3203 + 4n: 4020-4021 and 3200-3207.
+// servers 3200 + 4n to 3203 + 4n: 4020-4021 and 3200-3207. A fifth, with STUDIO_HOST set, is 3210 + n.
+// The Wi-Fi server's live test has 3208 and 3209.
 export const workers = 2;
 
 /** One slot's addresses. */
@@ -26,6 +27,8 @@ export function slotServers(slot: number) {
       unreachable: `http://127.0.0.1:${String(first + 2)}`,
       /** The fake API's stateful list, for row actions, with SITE_URL set. */
       actions: `http://127.0.0.1:${String(first + 3)}`,
+      /** The fake API's posts, with STUDIO_HOST=MacBook-Pro.local (add-owner-login design.md §8). Raw requests only: it redirects navigations. */
+      named: `http://127.0.0.1:${String(3210 + slot)}`,
     },
   };
 }
@@ -69,6 +72,7 @@ function slotWebServers(n: number) {
     // Nothing listens on 4029.
     studioStart(port(studio.unreachable), 'http://127.0.0.1:4029'),
     studioStart(port(studio.actions), `${api}/actions`, { SITE_URL: siteUrl }),
+    studioStart(port(studio.named), api, { STUDIO_HOST: 'MacBook-Pro.local' }),
   ];
 }
 

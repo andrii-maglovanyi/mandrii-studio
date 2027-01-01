@@ -14,10 +14,10 @@ interface Answer {
 // request-log checks below read the log they belong to.
 const studio = new URL(servers.posts);
 
-/** GET / on this worker's posts server over loopback, signed in, with the given Host header. */
-function getWithHost(host: string): Promise<Answer> {
+/** GET a path on this worker's posts server (or another) over loopback, signed in, with the given Host header. */
+function getWithHost(host: string, { server = studio, path = '/', headers = {} }: { server?: URL; path?: string; headers?: Record<string, string> } = {}): Promise<Answer> {
   return new Promise((resolve, reject) => {
-    const req = httpRequest({ host: studio.hostname, port: studio.port, path: '/', headers: { host, cookie: sessionCookieHeader } }, (res) => {
+    const req = httpRequest({ host: server.hostname, port: server.port, path, headers: { host, cookie: sessionCookieHeader, ...headers } }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => (body += chunk));
@@ -50,3 +50,27 @@ for (const name of ['127.0.0.1', 'localhost']) {
     expect(await listQueriesSince(request, before)).toEqual(['']);
   });
 }
+
+// A studio with STUDIO_HOST=MacBook-Pro.local (add-owner-login design.md §8).
+test.describe('with STUDIO_HOST set', () => {
+  const named = new URL(servers.named);
+
+  for (const name of ['macbook-pro.local', 'MacBook-Pro.local', 'LOCALHOST']) {
+    test(`a request for ${name} is answered`, async () => {
+      expect((await getWithHost(`${name}:${named.port}`, { server: named })).status).toBe(200);
+    });
+  }
+
+  for (const name of ['macbook-pro.local.evil.example', 'localhost.evil.example', '127.0.0.1.evil.example']) {
+    test(`a request for ${name} gets 421`, async () => {
+      expect((await getWithHost(`${name}:${named.port}`, { server: named })).status).toBe(421);
+    });
+  }
+
+  test('a navigation to localhost goes to the Wi-Fi address, with its path and query', async () => {
+    const res = await getWithHost(`localhost:${named.port}`, { server: named, path: '/posts/x?q=a', headers: { 'sec-fetch-mode': 'navigate' } });
+
+    expect(res.status).toBe(307);
+    expect(res.headers.location).toBe(`https://macbook-pro.local:${named.port}/posts/x?q=a`);
+  });
+});
