@@ -12,11 +12,9 @@ import { isPlainHostName } from '../src/host-name.ts';
 export type Settings = { host: string; port: number; key: string; cert: string };
 export type SettingsResult = { ok: true; settings: Settings } | { ok: false; problems: string[] };
 
-const certFile = 'certs/studio.pem';
-const keyFile = 'certs/studio-key.pem';
 const mkcertSteps = [
   '  mkcert -install',
-  `  mkcert -cert-file ${certFile} -key-file ${keyFile} MacBook-Pro.local localhost 127.0.0.1`,
+  '  mkcert -cert-file certs/studio.pem -key-file certs/studio-key.pem MacBook-Pro.local localhost 127.0.0.1',
   '(from studio/, with your Mac’s own name for MacBook-Pro.local)',
 ].join('\n');
 
@@ -29,14 +27,19 @@ function readable(path: string): boolean {
   }
 }
 
-/** What's wrong with the certificate files in `dir`, for these host names. */
-function certificateProblems(dir: string, names: string[], now: Date): { problems: string[]; key: string; cert: string } {
-  const missing = [certFile, keyFile].filter((file) => !existsSync(join(dir, file)));
+/**
+ * What's wrong with the certificate files in `certsDir` (relative to `dir`, or absolute), for
+ * these host names.
+ */
+function certificateProblems(dir: string, certsDir: string, names: string[], now: Date): { problems: string[]; key: string; cert: string } {
+  const certFile = `${certsDir}/studio.pem`;
+  const keyFile = `${certsDir}/studio-key.pem`;
+  const missing = [certFile, keyFile].filter((file) => !existsSync(resolve(dir, file)));
   if (missing.length > 0) {
     return { problems: [`Missing ${missing.join(' and ')} in ${dir}. Make them with:\n${mkcertSteps}`], key: '', cert: '' };
   }
-  const cert = readFileSync(join(dir, certFile), 'utf8');
-  const key = readFileSync(join(dir, keyFile), 'utf8');
+  const cert = readFileSync(resolve(dir, certFile), 'utf8');
+  const key = readFileSync(resolve(dir, keyFile), 'utf8');
   let x509: X509Certificate;
   try {
     x509 = new X509Certificate(cert);
@@ -57,8 +60,9 @@ function certificateProblems(dir: string, names: string[], now: Date): { problem
 
 /**
  * Reads and checks the Wi-Fi server's setup from its environment and the studio folder:
- * `STUDIO_HOST`, `PORT` (3002 by default), `NODE_EXTRA_CA_CERTS`, the certificate files and
- * the build in `STUDIO_DIST_DIR`. Every problem found comes back, each saying what to fix.
+ * `STUDIO_HOST`, `PORT` (3002 by default), `NODE_EXTRA_CA_CERTS`, the certificate files in
+ * `certs/` (`STUDIO_CERTS_DIR`, for the live test's throwaway certificate, so it never replaces
+ * the owner's) and the build in `STUDIO_DIST_DIR`. Every problem found comes back, each saying what to fix.
  */
 export function readSettings(env: Readonly<Record<string, string | undefined>>, dir: string, now: Date): SettingsResult {
   const problems: string[] = [];
@@ -80,7 +84,7 @@ export function readSettings(env: Readonly<Record<string, string | undefined>>, 
     problems.push(`NODE_EXTRA_CA_CERTS must name mkcert’s root certificate, so Next’s own requests trust the studio; npm run wifi sets it to "$(mkcert -CAROOT)/rootCA.pem". Now ${what}.`);
   }
 
-  const certs = certificateProblems(dir, hostOk ? ['localhost', given] : ['localhost'], now);
+  const certs = certificateProblems(dir, env.STUDIO_CERTS_DIR ?? 'certs', hostOk ? ['localhost', given] : ['localhost'], now);
   problems.push(...certs.problems);
 
   // The same folder next.config.ts builds into.

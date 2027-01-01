@@ -162,6 +162,19 @@ describe('the Wi-Fi server’s checks', () => {
     expect(text).toMatch(/^Missing certs\/studio-key\.pem in /);
   });
 
+  it('read the certificate from STUDIO_CERTS_DIR when set, as the live test does', async () => {
+    const elsewhere = join(work, 'elsewhere');
+    await mkdir(elsewhere, { recursive: true });
+    makeCertificate(elsewhere, ['localhost', 'macbook-pro.local']);
+    const result = readSettings(env({ STUDIO_CERTS_DIR: elsewhere }), studio, new Date());
+    expect(result.ok && result.settings.cert).toBe(await readFile(join(elsewhere, 'studio.pem'), 'utf8'));
+  });
+
+  it('name STUDIO_CERTS_DIR’s files when they are missing', () => {
+    const elsewhere = join(work, 'empty-certs');
+    expect(problems({ STUDIO_CERTS_DIR: elsewhere }).join('\n')).toContain(`Missing ${elsewhere}/studio.pem and ${elsewhere}/studio-key.pem`);
+  });
+
   it('refuse an expired certificate', () => {
     expect(problems({}, new Date(Date.now() + 2 * day)).join('\n')).toMatch(/certs\/studio\.pem expired/);
   });
