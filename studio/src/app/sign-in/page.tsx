@@ -13,11 +13,6 @@ async function servedOverHttp(): Promise<boolean> {
   return (await headers()).get('x-forwarded-proto') !== 'https';
 }
 
-/** The Wi-Fi server's address (design.md §12): its host name, and the port `npm run wifi` uses. */
-function wifiAddress(): string {
-  return `https://${process.env.STUDIO_HOST ?? 'MacBook-Pro.local'}:3002`;
-}
-
 // The sign-in page (add-owner-login design.md §9): no rail and no Account menu, the root
 // layout's theme from the first byte.
 interface SignInPageProps {
@@ -39,8 +34,9 @@ export default async function SignInPage({ searchParams }: Readonly<SignInPagePr
       <SignInForm note={note} />
       {http && (
         <p className="mt-8 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-          Safari can’t keep a sign-in on plain HTTP. Run <code className="font-mono text-foreground">npm run wifi -w studio</code> and open{' '}
-          <span className="font-medium text-foreground [overflow-wrap:anywhere]">{wifiAddress()}</span> instead.
+          {/* This server can't know the Wi-Fi server's name or port (code review), so the README gives them. */}
+          Safari can’t keep a sign-in on plain HTTP. Run <code className="font-mono text-foreground">npm run wifi -w studio</code> and open its Wi-Fi
+          address (studio/README.md) instead.
         </p>
       )}
     </main>

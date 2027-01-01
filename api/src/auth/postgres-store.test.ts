@@ -167,10 +167,12 @@ describe('owner sessions', () => {
       await sessionAged(trx, session, '1 hour', '1 hour');
       await sessionAged(trx, phone, '1 hour', '1 hour');
     });
-    expect(await store.endSession(session)).toBe(true);
+    await store.endSession(session);
     expect(await store.checkSession(session)).toBe(false);
     expect(await store.checkSession(phone)).toBe(true);
-    expect(await store.endSession(session)).toBe(false);
+    // Ending it again changes nothing and doesn't fail.
+    await expect(store.endSession(session)).resolves.toBeUndefined();
+    expect(await store.checkSession(phone)).toBe(true);
   });
 
   it('deletes ended sessions when a link is used, keeping live ones', async () => {

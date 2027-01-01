@@ -66,6 +66,10 @@ After sign-in the studio SHALL set the cookie `__Host-session` to the session to
 - **WHEN** the owner enters `owner` and presses the button
 - **THEN** the field shows a problem, and the API receives nothing
 
+#### Scenario: Served over plain HTTP
+- **WHEN** the sign-in page is served over plain HTTP (the default commands on 127.0.0.1), where Safari refuses the `Secure` session cookie
+- **THEN** it also says "Safari can’t keep a sign-in on plain HTTP." and to run `npm run wifi -w studio` and open its Wi-Fi address from `studio/README.md`; served over HTTPS it doesn't
+
 ### Requirement: An address the API refuses is a field problem
 An address the API refuses with a 400 naming `email` SHALL show under the field as "Use a full email address, like name@example.com.", with focus in the field. A long address SHALL wrap inside the page wherever it is shown.
 
@@ -123,7 +127,7 @@ When requesting a link fails, the sign-in page SHALL keep the address, return fo
 - **THEN** the studio sets the session cookie, shows the post list, and the tab no longer holds the token
 
 ### Requirement: A failed link request can be retried
-When using the link fails for any reason other than a 400 (a 5xx, a timeout, no answer), the link page SHALL say "Couldn't sign in. Try again." in a polite live region, keep the token, enable "Sign in" again and return focus to it.
+When using the link fails for any reason other than a 400 (a 5xx, a timeout, no answer), the link page SHALL say "Couldn't sign in. Try again." in a polite live region, keep the token, enable "Sign in" again and return focus to it. A retry signs in when the API never used the link; when the API used it but its answer was lost (a timeout after it answered), the retry gets the 400 and the page says "Link expired", from which the owner requests a new link.
 
 #### Scenario: API down
 - **WHEN** the owner presses "Sign in" and the API answers 503

@@ -79,13 +79,7 @@ export function createPostgresAuthStore(pool: Kysely<Database>): AuthStore {
     },
 
     async endSession(tokenHash, on = pool) {
-      const row = await on
-        .deleteFrom('owner_sessions')
-        .where('token_hash', '=', tokenHash)
-        .where(sessionLive)
-        .returning('id')
-        .executeTakeFirst();
-      return row !== undefined;
+      await on.deleteFrom('owner_sessions').where('token_hash', '=', tokenHash).execute();
     },
   };
 }

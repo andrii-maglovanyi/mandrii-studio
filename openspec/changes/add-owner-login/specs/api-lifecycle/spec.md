@@ -37,8 +37,8 @@ The API SHALL read `OWNER_EMAIL` and `STUDIO_URL` with the other variables befor
 - **THEN** the API exits with code 1 naming `STUDIO_URL`
 
 #### Scenario: Host header ignored
-- **WHEN** a client requests a link with `Host: evil.example`
-- **THEN** the emailed link still begins with `STUDIO_URL`
+- **WHEN** `STUDIO_URL` is `https://studio.example` and a client requests a link with `Host: 127.0.0.1:3000`
+- **THEN** the emailed link begins with `https://studio.example/sign-in/link#`, not with the request's host
 
 ### Requirement: The API answers only local host names
 The running API SHALL answer a request only when its `Host` header (never a forwarded host), with any port removed and lower-cased, is exactly `127.0.0.1`, `localhost` or `[::1]`, in every mode. Any other `Host` SHALL get 421 with a problem+json body before any route runs, so a web page in the owner's browser can't reach the API by pointing its own domain at 127.0.0.1 (DNS rebinding). The deploy change adds its public names to this list.

@@ -13,6 +13,8 @@
 | Check | Run | How it's known |
 |---|---|---|
 | The phone opens the studio with no certificate warning, once mkcert's root is a CA certificate under Trusted credentials > User ("mkcert development CA"). Before that Chrome showed "Your connection is not private"; its "Proceed" is no substitute (the README now says so). | 1 | Screenshots in the chat (not kept: they name the Mac's user and network) |
+| On the laptop: request a link, switch to Mail and back, sign in, edit and save | 2 | Owner's overall report only, not checked step by step |
+| On the phone: switch to the mail app and back before opening the link | 1 | Not separately checked: the owner opened the emailed link from Gmail |
 | Request a link on the phone, open it in the same browser, press Sign in, land on the post list | 1 | `wifi-android-sign-in.jpeg`, `wifi-android-check-email.jpeg`, `wifi-android-posts.jpeg`; API log: `POST /auth/sign-in-links` 202, `POST /auth/sessions` 201 at 12:45:28, 12:47:07 and 12:58 |
 | A link opened a second time is refused | 1 | API log: `POST /auth/sessions` 400 at 12:45:42 |
 | Edit and save a draft on the phone | 2 | Owner's report |

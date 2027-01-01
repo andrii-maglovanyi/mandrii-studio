@@ -167,13 +167,17 @@ test('the first response has the cookie’s dark theme', async ({ request }) => 
 // look signed in and then show the form again. Next sets X-Forwarded-Proto from the socket
 // unless a proxy sent one, so the HTTPS case is a request that says it came over HTTPS.
 test.describe('the Safari note', () => {
-  test('over plain HTTP it names the Wi-Fi address and npm run wifi', async ({ page }) => {
+  // Code review (2027-01-01): this server can't know the Wi-Fi server's name or port, so the note
+  // names neither and points to the README.
+  test('over plain HTTP it says to use npm run wifi and its Wi-Fi address, naming no host or port', async ({ page }) => {
     await page.goto('/sign-in');
 
     const note = page.getByRole('main').getByText(/Safari/);
     await expect(note).toBeVisible();
-    await expect(note).toContainText('https://MacBook-Pro.local:3002');
-    await expect(note).toContainText('npm run wifi');
+    await expect(note).toContainText('npm run wifi -w studio');
+    await expect(note).toContainText('its Wi-Fi address (studio/README.md)');
+    await expect(note).not.toContainText(':3002');
+    await expect(note).not.toContainText('MacBook-Pro.local');
   });
 
   test('over HTTPS it doesn’t show', async ({ request }) => {

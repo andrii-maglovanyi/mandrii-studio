@@ -38,6 +38,30 @@ describe('createServerApp', () => {
     await app.close();
   });
 
+  // Code review (2027-01-01): the only test of how server.ts passes the sign-in settings on.
+  it('emails the owner a sign-in link from OWNER_EMAIL, STUDIO_URL and the contact form’s Resend key and sender', async () => {
+    const withSignIn = readConfig({
+      DATABASE_URL: testDatabaseUrl(),
+      RESEND_API_KEY: 'composition-resend-key',
+      CONTACT_EMAIL_FROM: 'contact@mandrii.com',
+      CONTACT_EMAIL_TO: 'owner@example.com',
+      OWNER_EMAIL: 'Owner@Example.com',
+      STUDIO_URL: 'https://studio.example',
+    });
+    if (!withSignIn.ok) throw new Error(withSignIn.errors.join('\n'));
+    const app = createServerApp(withSignIn.config, separateTestDatabase({}), { urls: fake().urls, logger: false });
+
+    const res = await app.inject({ method: 'POST', url: '/auth/sign-in-links', payload: { email: 'owner@example.com' }, headers: { host: '127.0.0.1:3000' } });
+
+    expect(res.statusCode).toBe(202);
+    expect(fake().email.requests).toHaveLength(1);
+    const [sent] = fake().email.requests;
+    expect(sent?.headers.authorization).toBe('Bearer composition-resend-key');
+    expect(sent?.body).toMatchObject({ from: 'contact@mandrii.com', to: ['Owner@Example.com'] });
+    expect(JSON.stringify(sent?.body)).toContain('https://studio.example/sign-in/link#');
+    await app.close();
+  });
+
   it('stores a message, verifies it with the configured secret and records both notifications', async () => {
     const db = separateTestDatabase({});
     const app = createServerApp(config(), db, { urls: fake().urls, logger: false });

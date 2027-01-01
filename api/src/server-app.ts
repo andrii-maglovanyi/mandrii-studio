@@ -39,6 +39,8 @@ export function createServerApp(config: Config, db: Kysely<Database>, options: S
       ...(config.signIn && config.contact.email
         ? { signIn: { ...config.signIn, email: { apiKey: config.contact.email.apiKey, from: config.contact.email.from } } }
         : {}),
+      // The sign-in email goes through Resend too: tests point both at the fake.
+      ...(options.urls?.resend === undefined ? {} : { urls: { resend: options.urls.resend } }),
     },
     contact: {
       store: contactStore,

@@ -195,10 +195,12 @@ describe('POST /auth/sign-in-links', () => {
     expect(sent()).toEqual([]);
   });
 
-  it('builds the link from STUDIO_URL, never from Host', async () => {
-    await request(linkApp(), 'owner@example.com', { host: 'evil.example' });
+  // specs/api-lifecycle "Host header ignored": a local Host, as the running API accepts; and a
+  // foreign one, which only an app without the host check lets through.
+  it.each(['127.0.0.1:3000', 'evil.example'])('builds the link from STUDIO_URL, never from Host %j', async (host) => {
+    await request(linkApp(), 'owner@example.com', { host });
     expect(sent()[0]?.text).toContain('https://macbook-pro.local:3002/sign-in/link#');
-    expect(sent()[0]?.text).not.toContain('evil.example');
+    expect(sent()[0]?.text).not.toContain(host);
   });
 
   it("during an outage, tells the owner's address apart (accepted: it isn't secret)", async () => {

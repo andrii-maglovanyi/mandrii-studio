@@ -15,6 +15,6 @@ export interface AuthStore {
   useLink(linkHash: Buffer, sessionHash: Buffer, on?: Kysely<Database>): Promise<{ expiresAt: Date } | undefined>;
   /** Whether a session is valid, restarting its 7 days when it is. */
   checkSession(tokenHash: Buffer, on?: Kysely<Database>): Promise<boolean>;
-  /** Ends one session; false when it had already ended. */
-  endSession(tokenHash: Buffer, on?: Kysely<Database>): Promise<boolean>;
+  /** Ends one session; nothing happens when it had already ended. */
+  endSession(tokenHash: Buffer, on?: Kysely<Database>): Promise<void>;
 }
