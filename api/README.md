@@ -2,7 +2,7 @@
 
 HTTP API for mandrii.com (Fastify, TypeScript). Posts are stored in PostgreSQL (see [Database](#database)); the API needs it running to start.
 
-There is no authentication yet, so don't expose this server to a network.
+Every `/studio/*` route needs the owner's session (sign-in by email link, below). It listens on `127.0.0.1` and answers only `127.0.0.1`, `localhost` and `[::1]` in `Host`; it isn't ready for a network until the deploy change sets its public names, `trustProxy` and per-visitor sign-in limits.
 
 ## Run
 
@@ -88,6 +88,9 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 | Method and path | Result |
 |---|---|
 | `GET /health` | 200 `{"status":"ok"}` |
+| `POST /auth/sign-in-links` | 202 for any address `{"email": ...}`; only the owner's (`OWNER_EMAIL`, any case) gets an email with a link that works once, for 15 minutes. 429 with `Retry-After` after 5 emails in 15 minutes, 503 when email isn't set up or Resend fails. See [Owner sign-in](#owner-sign-in) |
+| `POST /auth/sessions` | 201 `{"token", "expiresAt"}` for a link's token `{"token": ...}`, with `Cache-Control: no-store`; 400, the same for an unknown, used or expired link |
+| `DELETE /auth/session` | 204: the bearer token's session ends. 401 without a valid session |
 | `POST /studio/posts` | 201 draft post, `Location: /studio/posts/{id}`; 409 if a sent slug is taken. Without `slug`, the API makes one (see below); if other creates take it first on all five tries, 409 "Couldn't choose a free slug for the post. Try again." |
 | `GET /studio/posts` | 200 `{"items": [...], "nextCursor": ...}`: posts of every status, without `body`, newest first by the studio date (a published post's publication, a draft's last update), 20 per page. Filters and sort: see [The studio list](#the-studio-list) |
 | `GET /studio/posts/counts` | 200 `{"draft": n, "published": n}`: how many posts have each status. See [The studio list](#the-studio-list) |
@@ -106,6 +109,10 @@ The main result of each route. `api/openapi.yaml` lists every status a route doc
 Post fields: `title` 1–200 characters with at least one visible one, or `null` for a post without a title (leave it out or send `null` on create; send `null` in a `PATCH` to remove it), `slug` 1–100 characters of `a-z`, digits and single hyphens (optional on create: left out, it is the title's slug, made like a tag's, or the London date of the request such as `30-december-2026` when the title gives none, with `-2`, `-3`, … added when taken), `body` up to 100 000 characters (may be empty). No field may contain the NUL character (U+0000), which Postgres can't store. `status` is `draft` or `published`. Posts are created as drafts and published with `PUT /studio/posts/{id}/publication`.
 
 A post also has `publishedAt` (null until it is first published, and kept when it is unpublished) and `tags` (`[{slug, name}]`, sorted by lowercase name). The slug of a published post can't change: `PATCH` with another slug gets 409, until the post is unpublished.
+
+### Owner sign-in
+
+Every `/studio/*` route and `DELETE /auth/session` need `Authorization: Bearer <token>`, with the token from `POST /auth/sessions`; without a valid one they answer 401 with `WWW-Authenticate`. A session lasts 30 days, or ends after 7 days without use. The database keeps only hashes of link and session tokens, and logs never hold a token or the owner's address. The answer to `POST /auth/sign-in-links` doesn't say whether the address was the owner's. In every mode the API answers 421 unless `Host` is `127.0.0.1`, `localhost` or `[::1]`, so a web page can't reach it through DNS rebinding. To end every session and unused link at once, see the studio's [Signing in](../studio/README.md#signing-in).
 
 ### Paging
 

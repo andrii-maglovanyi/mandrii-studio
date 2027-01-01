@@ -35,7 +35,7 @@ And for the structure:
 Both front ends use Next.js, as two separate apps in this repository: `web/` for `mandrii.com` and `studio/` for `studio.mandrii.com`. We chose Next.js over React Router because of its mature ecosystem and because its cached `fetch` covers the blog's freshness needs without extra parts; over Astro and a client-only app because the studio and the site should share one model, and the site needs server-rendered HTML. We chose two apps over one so the studio is separate from the public site by construction, and can stay offline until login exists while the blog is live.
 
 - Both apps call only the API described by `api/openapi.yaml`, through a typed client generated from it.
-- The API will be the authentication boundary. Its owner routes are unauthenticated today (`api/openapi.yaml` says so), so the studio is not deployed publicly until the API enforces login. The studio may redirect a signed-out visitor to its login page, but that is a convenience, not the security boundary.
+- The API will be the authentication boundary. Its owner routes were unauthenticated when this was decided (`api/openapi.yaml` said so), so the studio is not deployed publicly until the API enforces login (it does since add-owner-login; see Consequences). The studio may redirect a signed-out visitor to its login page, but that is a convenience, not the security boundary.
 - Code is shared through workspace packages only once there is real duplication. The generated API client starts inside `web/` and moves to a package when `studio/` needs it; a shared UI package waits until both apps actually share components.
 - `studio/` is created in its own change.
 
@@ -53,6 +53,7 @@ Harder:
 - Async server components can't be rendered by Vitest, so pages are tested in a browser (Playwright), which is slower than unit tests and needs a browser in CI.
 - Two apps mean two builds and two deploys, and a little configuration per app.
 - A page that calls `notFound()` or throws gets the right status code, but its 404 or error text is sent in the React payload and shows only after JavaScript runs; the server HTML body is empty. Crawlers rely on the status, so this is accepted for now.
+- Since add-owner-login the API enforces login: every `/studio/*` route needs the owner's session (`Authorization: Bearer`), which the studio forwards from its `__Host-session` cookie, and the studio's redirect to `/sign-in` is only a convenience. Deploying the studio still waits for the deploy change's production settings: the API's and studio's public host names, `trustProxy` and per-visitor sign-in limits.
 - Some Next.js features (image optimisation, caching across several instances) need setup when self-hosted. One instance with writable, persistent local storage can use the default in-memory and disk cache; the deploy change has to check that this holds.
 
 ## Revisit when

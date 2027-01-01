@@ -53,12 +53,17 @@ set -a; . ./.env; set +a; psql "$DATABASE_URL" -c 'DELETE FROM owner_sessions; D
 ```sh
 brew install mkcert
 mkcert -install
-cd studio && mkcert -cert-file certs/studio.pem -key-file certs/studio-key.pem MacBook-Pro.local localhost 127.0.0.1
+cd studio && mkdir -p certs && mkcert -cert-file certs/studio.pem -key-file certs/studio-key.pem MacBook-Pro.local localhost 127.0.0.1
 ```
 
 Use your Mac's own name instead of `MacBook-Pro.local`: `scutil --get LocalHostName` prints it without `.local` (System Settings > General > Sharing > Local hostname). `certs/` is ignored by Git. Make a new certificate when the server says it expired, or when the Mac's name changes.
 
-**Once: trust it on the iPhone.** Send `rootCA.pem` from the folder `mkcert -CAROOT` prints to the phone (AirDrop), install the profile under Settings > General > VPN & Device Management, then turn on full trust for it under Settings > General > About > Certificate Trust Settings. Never share `rootCA-key.pem` from that folder: with it anyone could make certificates your Mac and phone trust. `mkcert -uninstall` removes the trust from the Mac; delete the profile on the phone.
+**Once: trust it on the phone or tablet.** Send `rootCA.pem` from the folder `mkcert -CAROOT` prints (`open "$(mkcert -CAROOT)"` shows it in Finder) to the device. Never share `rootCA-key.pem` from that folder: with it anyone could make certificates your Mac and phone trust.
+
+- iPhone or iPad: AirDrop it, install the profile under Settings > General > VPN & Device Management, then turn on full trust for it under Settings > General > About > Certificate Trust Settings.
+- Android: copy it to the phone (Quick Share, Google Drive, a cable), then search Settings for "CA certificate" and install it as a **CA certificate** (not a VPN, app or Wi-Fi certificate). It shows as "mkcert development CA" under Trusted credentials > User. Use Chrome, which trusts certificates you install; Firefox doesn't by default. Android calls the connection "not secure" until it is installed, and Chrome's "Proceed" there is no substitute: close Chrome fully after installing.
+
+It's trusted when the studio opens with no warning. `mkcert -uninstall` removes the trust from the Mac; delete the profile or the credential on the device.
 
 **Each session.** In `.env`, set `STUDIO_URL=https://MacBook-Pro.local:3002`, with the Resend variables and `OWNER_EMAIL`. Start the API (it stays on `127.0.0.1`; the phone only talks to the studio), then the studio with the same name in `STUDIO_HOST`:
 
@@ -68,7 +73,7 @@ STUDIO_HOST=MacBook-Pro.local API_URL=http://127.0.0.1:3000 SITE_URL=http://127.
 ```
 
 - The first time, macOS asks whether `node` may accept incoming network connections: allow it, or the phone can't connect.
-- Open https://MacBook-Pro.local:3002 on the Mac as well: a page opened at `localhost` or `127.0.0.1` goes there, so the sign-in cookie lives at one address.
+- Open https://MacBook-Pro.local:3002 on the Mac as well (Safari and Chrome use the Mac's keychain, where `mkcert -install` put the root; Firefox needs `brew install nss` before `mkcert -install`): a page opened at `localhost` or `127.0.0.1` goes there, so the sign-in cookie lives at one address.
 - The server checks its setup before it listens, and says what to fix: the certificate files, their dates and names (`localhost` and `STUDIO_HOST`), `STUDIO_HOST` and `PORT`, mkcert's root in `NODE_EXTRA_CA_CERTS` (the script sets it from `mkcert -CAROOT`), the build, and that nothing else answers on the port, such as `npm run dev -w studio` on 3002.
 - Cookies aren't separated by port: any other server on `MacBook-Pro.local` would receive the studio's session cookie. Run no other local server on that name while signed in.
 
@@ -122,7 +127,7 @@ Menus, dialogs, sheets and popovers come from [shadcn/ui](https://ui.shadcn.com)
 ## Behaviour worth knowing
 
 - Every page load asks the API again; nothing is cached, so an edit shows at once.
-- Theme: the Theme menu (the rail's foot from 1024 px, the end of the title row below) offers System, Light and Dark. Light and Dark are kept in the `theme` cookie (`Path=/`, one year, `SameSite=Lax`, `Secure` over HTTPS); System is no cookie, so picking it deletes the cookie. The layout reads the cookie and renders `data-theme` on `<html>`, so the first paint has the right colours; an unknown value counts as System. Picking applies at once, with no request. With System, the page follows the system setting live, through CSS alone.
+- Account menu (the rail's foot from 1024 px, the end of the title row below; `src/app/account-menu.tsx`): Theme offers System, Light and Dark, and Sign out ends the session in the API, expires the cookie and opens `/sign-in?signed-out=1`. In the editor with unsaved changes, Sign out asks first, like a link. Light and Dark are kept in the `theme` cookie (`Path=/`, one year, `SameSite=Lax`, `Secure` over HTTPS); System is no cookie, so picking it deletes the cookie. The layout reads the cookie and renders `data-theme` on `<html>`, so the first paint has the right colours; an unknown value counts as System. Picking applies at once, with no request. With System, the page follows the system setting live, through CSS alone.
 - The list sends the API only the choices that differ from its defaults, and never `limit`: a page holds the API's 20 posts. The counts beside All, Drafts and Published come from `GET /studio/posts/counts` with the same tag and search (never the status), so each count says what its link shows.
 - Search: the field updates the list 300 ms after typing stops, with `router.replace`, so typing adds no history entries; Enter searches at once. `q` is trimmed, and a blank one is left out (the API answers 400 to it). In the address, a `q` over 100 characters (counted by code point, as the API counts) or with NUL gets "This link isn't valid." A search with no results says so, naming it, with "Clear search".
 - Layout: the section rail from 1024 px, the status panel from 1280 px (tabs below that), the table from 1024 px when the list is wide enough for it, compact rows otherwise. "Wide enough" is a container query on `<main>` (`@container/main`, 39 rem), so larger text gets the compact rows instead of a squeezed table. On a laptop the search field fills the toolbar row up to the tag chip; on a phone the tag chip has a row of its own. At larger text the status tabs scroll in their own row and the search and sort button wrap. Each post shows one date: a published post its publication, a draft its last update ("Updated 2 hours ago"). Dates are relative ("3 hours ago", the date from 7 days), with the exact London time in their accessible text and on hover; one `now` per request computes them on the server.
