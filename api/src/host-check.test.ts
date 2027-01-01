@@ -20,7 +20,7 @@ const get = (app: ReturnType<typeof checked>, host: string, url = '/health') => 
 const fake = useFakeServices();
 
 describe('the host check', () => {
-  it.each(['127.0.0.1:3000', 'localhost:3000', 'LOCALHOST', '[::1]:3000', 'localhost'])('answers Host %j', async (host) => {
+  it.each(['127.0.0.1:3000', 'localhost:3000', 'LOCALHOST', '[::1]:3000', 'localhost', 'localhost:1', 'localhost:65535'])('answers Host %j', async (host) => {
     expect((await get(checked(), host)).statusCode).toBe(200);
   });
 
@@ -36,6 +36,10 @@ describe('the host check', () => {
     '127.0.0.1:',
     'localhost:123456',
     'localhost:3000:3000',
+    // Only ports 1 to 65535 (third code review).
+    'localhost:0',
+    'localhost:65536',
+    'localhost:99999',
   ])('answers Host %j with 421 problem+json', async (host) => {
     const res = await get(checked(), host);
     expect(res.statusCode).toBe(421);

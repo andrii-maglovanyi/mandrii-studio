@@ -159,11 +159,25 @@ const views = {
     </div>
     <div class="toast" role="status">You're signed out. Sign in, then try again.<a href="#" aria-label="Sign in (opens in a new tab)">Sign in ${i.ext}</a><button class="dismiss" aria-label="Dismiss">${i.x}</button></div>`,
 };
-// Only the views defined above, looked up in a Map rather than by property name (CodeQL
-// js/unvalidated-dynamic-method-call).
-const viewMap = new Map(Object.entries(views));
-const render = viewMap.has(view) ? viewMap.get(view) : views.form;
-if (typeof render === 'function') document.getElementById('root').innerHTML = render();
+// The view named by ?view=, from a fixed list (CodeQL js/unvalidated-dynamic-method-call).
+function pick(name) {
+  switch (name) {
+    case 'form': return views['form'];
+    case 'sending': return views['sending'];
+    case 'signed-out': return views['signed-out'];
+    case 'ended': return views['ended'];
+    case 'failed': return views['failed'];
+    case 'sent': return views['sent'];
+    case 'link': return views['link'];
+    case 'signing-in': return views['signing-in'];
+    case 'link-expired': return views['link-expired'];
+    case 'account-rail': return views['account-rail'];
+    case 'account-phone': return views['account-phone'];
+    case 'toast': return views['toast'];
+    default: return views.form;
+  }
+}
+document.getElementById('root').innerHTML = pick(view)();
 </script>
 </body>
 </html>

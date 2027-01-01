@@ -4,9 +4,13 @@ import { sendProblem } from './problem.js';
 /** The names the API answers to until the deploy change adds the public ones (add-owner-login design.md §13). */
 const localNames = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-/** The Host header's name: lower-cased, with a trailing `:port` of 1 to 5 digits removed. */
+/** The Host header's name: lower-cased, with a trailing `:port` (1 to 65535) removed. Anything else stays, and fails the check. */
 function nameOf(host: string): string {
-  return host.toLowerCase().replace(/:\d{1,5}$/, '');
+  const lower = host.toLowerCase();
+  const port = /:(\d{1,5})$/.exec(lower);
+  if (port === null) return lower;
+  const number = Number(port[1]);
+  return number >= 1 && number <= 65535 ? lower.slice(0, port.index) : lower;
 }
 
 /**

@@ -112,6 +112,27 @@ test('signed in again through the toast’s tab and a new link, Save sends the e
   await expect(signedOutToast(page)).toHaveCount(0);
 });
 
+// Third code review (2027-01-01): a save the API partly took has a session again, so the
+// signed-out toast goes even when the tags fail for another reason.
+test('signed in again, a save whose change is taken and tags fail closes the toast a refused publication left', async ({ page, request }) => {
+  await open(page, hello);
+  await request.post(`${fakeApi}/actions/__end-session`);
+  await headerButton(page, 'Unpublish').click();
+  await page.getByRole('alertdialog', { name: 'Unpublish "Hello"?' }).getByRole('button', { name: 'Unpublish' }).click();
+  await expect(signedOutToast(page)).toBeVisible();
+
+  await request.post(`${fakeApi}/actions/__reset`);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&route=tags&mode=500`);
+  await body(page).fill('Hello, again.');
+  const tag = page.getByRole('complementary', { name: 'Post details' }).getByRole('textbox', { name: 'Add a tag' });
+  await tag.fill('Rust');
+  await tag.press('Enter');
+  await headerButton(page, 'Save').click();
+
+  await expect(toasts(page).filter({ hasText: "Couldn't save the tags. Try again." })).toBeVisible();
+  await expect(signedOutToast(page)).toHaveCount(0);
+});
+
 test('signed out in another tab, Save in this one keeps the edit and shows the toast', async ({ page, context }) => {
   await open(page, plans);
   await body(page).fill('Ideas for 2027, and a trip.');

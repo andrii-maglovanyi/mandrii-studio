@@ -391,6 +391,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       handedOver = adopted && before === undefined && handOverSave(savedPost.id, outcome, sent);
       if (handedOver) return true;
       setSaved((current) => ({ ...current, ...result.saved }));
+      // The API took part of it: the session works again, whatever else failed (third code review).
+      if (Object.keys(result.saved).length > 0) closeSignedOut();
       const { tags: storedTags } = result.saved;
       if (storedTags !== undefined) setValues((current) => (sameTags(current.tags, sent.tags) ? { ...current, tags: storedTags } : current));
       if (outcome.post !== null) setSavedPost(outcome.post);
