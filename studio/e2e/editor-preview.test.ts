@@ -3,6 +3,7 @@ import { fakeApi, servers } from '../playwright.config.ts';
 import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
+import { bearer } from './session.ts';
 
 // The preview and the Write/Preview tabs (specs/studio-editor "Preview matches the site",
 // "Editor fields and tabs are accessible", add-studio-post-editor design.md §6).
@@ -219,8 +220,8 @@ test.describe('an untitled post’s date', () => {
   const sea = `/actions/studio/posts/${posts.untitledDraft.id}`;
 
   test('a published one shows its date once: as the heading, with only its tags under it', async ({ page, request }) => {
-    await request.put(`${fakeApi}${sea}/tags`, { data: { tags: ['Notes'] } });
-    await request.put(`${fakeApi}${sea}/publication`);
+    await request.put(`${fakeApi}${sea}/tags`, { data: { tags: ['Notes'] }, headers: bearer });
+    await request.put(`${fakeApi}${sea}/publication`, { headers: bearer });
     await open(page, `/posts/${posts.untitledDraft.id}`);
 
     await tab(page, 'Preview').click();
@@ -233,9 +234,9 @@ test.describe('an untitled post’s date', () => {
   });
 
   test('a draft published before is headed by its first publication, not today', async ({ page, request }) => {
-    await request.put(`${fakeApi}${sea}/publication`);
-    await request.delete(`${fakeApi}${sea}/publication`);
-    const { publishedAt } = (await (await request.get(`${fakeApi}${sea}`)).json()) as { publishedAt: string };
+    await request.put(`${fakeApi}${sea}/publication`, { headers: bearer });
+    await request.delete(`${fakeApi}${sea}/publication`, { headers: bearer });
+    const { publishedAt } = (await (await request.get(`${fakeApi}${sea}`, { headers: bearer })).json()) as { publishedAt: string };
     await page.clock.setFixedTime(new Date('2030-06-01T12:00:00Z'));
     await open(page, `/posts/${posts.untitledDraft.id}`);
 

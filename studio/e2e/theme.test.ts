@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { chooseTheme } from './theme-setups.ts';
+import { openList } from './list-page.ts';
 
 // The Theme menu (add-studio-theme-toggle): System, Light or Dark, kept in the `theme` cookie.
 
@@ -15,7 +16,7 @@ test.describe('on a laptop', () => {
   test.use({ viewport: laptop });
 
   test('the rail’s foot has a "Theme" button named "Theme: System", outside the Studio navigation', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
 
     const button = themeButton(page);
     await expect(button).toHaveCount(1);
@@ -27,7 +28,7 @@ test.describe('on a laptop', () => {
   });
 
   test('its menu lists System, Light and Dark, with System checked', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
     await themeButton(page).click();
 
     const menu = page.getByRole('menu');
@@ -41,7 +42,7 @@ test.describe('on a laptop', () => {
 
   test('with Dark chosen, the button is "Theme: Dark" and the menu has Dark checked', async ({ page, context }) => {
     await chooseTheme(context, 'dark');
-    await page.goto('/');
+    await openList(page);
 
     await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark');
     await themeButton(page).click();
@@ -66,7 +67,7 @@ test.describe('picking a theme on a light system', () => {
   test.use({ viewport: laptop, colorScheme: 'light' });
 
   test('Dark applies at once and sends no request to the studio', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
     // Prefetches and the page's own requests are done before the pick.
     await page.waitForLoadState('networkidle');
     const studio = new URL(page.url()).origin;
@@ -89,7 +90,7 @@ test.describe('picking a theme on a light system', () => {
   });
 
   test('the cookie keeps Dark for a year on the whole studio, not Secure over HTTP', async ({ page, context }) => {
-    await page.goto('/');
+    await openList(page);
     await pick(page, 'Dark');
 
     await expect.poll(async () => (await themeCookie(context))?.value).toBe('dark');
@@ -102,7 +103,7 @@ test.describe('picking a theme on a light system', () => {
 
   test('Light picked on a dark system stays light after a reload', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.goto('/');
+    await openList(page);
     await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
 
     await pick(page, 'Light');
@@ -115,7 +116,7 @@ test.describe('picking a theme on a light system', () => {
 
   test('System deletes the cookie and follows the system again', async ({ page, context }) => {
     await chooseTheme(context, 'dark');
-    await page.goto('/');
+    await openList(page);
     await expect(page.locator('body')).toHaveCSS('background-color', darkPage);
 
     await pick(page, 'System');
@@ -127,7 +128,7 @@ test.describe('picking a theme on a light system', () => {
   });
 
   test('Escape closes the menu, returns focus to its button and changes nothing', async ({ page, context }) => {
-    await page.goto('/');
+    await openList(page);
     await themeButton(page).click();
     await expect(page.getByRole('menu')).toBeVisible();
 
@@ -149,7 +150,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: phone, colorScheme: 'light', reducedMotion: 'reduce' });
 
   test('a 44 px "Theme: System" button ends the heading’s row', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
 
     const button = themeButton(page);
     await expect(button).toHaveCount(1);
@@ -167,7 +168,7 @@ test.describe('on a phone', () => {
   // The discoverability check (task 3.2) read a bare monitor as "desktop view": for System the
   // button shows a sun and moon, which reads as the theme; the menu item keeps the monitor.
   test('for System the button shows a sun and moon, and the menu’s System item a monitor', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
 
     await expect(themeButton(page).locator('svg')).toHaveClass(/\blucide-sun-moon\b/);
     await themeButton(page).click();
@@ -175,7 +176,7 @@ test.describe('on a phone', () => {
   });
 
   test('the button leaves the page where it was: the title row is as tall as the heading', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
 
     const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
     const row = await heading.locator('xpath=..').boundingBox();
@@ -183,7 +184,7 @@ test.describe('on a phone', () => {
   });
 
   test('its choices are 44 px tall, and picking Dark updates the button', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
     await themeButton(page).click();
 
     // all() doesn't wait: without this an unopened menu would pass with no items.
@@ -215,7 +216,7 @@ for (const [width, place] of [
 ] as const) {
   test(`at ${String(width)} px exactly one Theme button shows, in ${place}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
+    await openList(page);
 
     await expect(themeButton(page)).toHaveCount(1);
     const inMain = await themeButton(page).evaluate((el) => el.closest('main') !== null);
@@ -225,7 +226,7 @@ for (const [width, place] of [
 
 test('every Theme button shows the pick: Dark on the rail, then the title-row button at 375 px', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/');
+  await openList(page);
   await pick(page, 'Dark');
 
   await page.setViewportSize(phone);
@@ -238,7 +239,7 @@ test.describe('on a touch screen 1024 px and wider', () => {
   test.use({ viewport: laptop, hasTouch: true, reducedMotion: 'reduce' });
 
   test('the rail menu’s choices are 44 px tall', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
     await themeButton(page).click();
 
     // all() doesn't wait: without this an unopened menu would pass with no items.
@@ -266,7 +267,7 @@ test.describe('after a row action refreshes the page', () => {
   }
 
   test('a theme picked in another tab: the button matches the colours the page now has', async ({ page, context }) => {
-    await page.goto('/');
+    await openList(page);
     await expect(themeButton(page)).toHaveAccessibleName('Theme: System');
     // As if picked in another tab: only the cookie changes.
     await chooseTheme(context, 'dark');

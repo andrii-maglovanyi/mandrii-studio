@@ -294,5 +294,9 @@ export const sessionCookie = '__Host-session';
  */
 export async function studioApi() {
   const token = (await cookies()).get(sessionCookie)?.value;
-  return createStudioApi({ baseUrl: process.env.API_URL, ...(token !== undefined && { token }) });
+  if (token === undefined) {
+    // No session: answer every call as the API would, with 401, and send nothing (design.md §7).
+    return createStudioApi({ baseUrl: process.env.API_URL, fetch: () => Promise.resolve(new Response(null, { status: 401 })) });
+  }
+  return createStudioApi({ baseUrl: process.env.API_URL, token });
 }

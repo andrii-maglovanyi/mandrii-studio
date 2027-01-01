@@ -3,6 +3,7 @@ import { fakeApi, servers } from '../playwright.config.ts';
 import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
+import { bearer } from './session.ts';
 
 // The slug follows the title until it is edited (specs/studio-editor "Slug follows the
 // title until edited", add-studio-post-editor design.md §9). Plans (draft, slug plans)
@@ -106,7 +107,7 @@ test.describe('an existing draft', () => {
   });
 
   test('with a numbered slug still follows, without the number', async ({ page, request }) => {
-    await request.patch(`${fakeApi}/actions/studio/posts/${posts.plans.id}`, { data: { slug: 'plans-2' } });
+    await request.patch(`${fakeApi}/actions/studio/posts/${posts.plans.id}`, { data: { slug: 'plans-2' }, headers: bearer });
     await open(page, `/posts/${posts.plans.id}`);
 
     await title(page).fill('Plans for 2027');

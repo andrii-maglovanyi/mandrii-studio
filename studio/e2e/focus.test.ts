@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
 import { paintedRing } from './focus-ring.ts';
 import { menuButton, successToast } from './toast-locators.ts';
+import { openList } from './list-page.ts';
 
 // Keyboard focus must be visible where it lands: the outline is checked in the rendered
 // pixels, so a parent that clips it fails (polish-studio-list review, findings 1 and 2).
@@ -21,7 +22,7 @@ async function keyboardFocus(page: Page, target: Locator) {
 
 test('the check sees an unclipped ring: the rail’s Posts link', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await openList(page);
   const posts = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
 
   await keyboardFocus(page, posts);
@@ -32,7 +33,7 @@ test('the check sees an unclipped ring: the rail’s Posts link', async ({ page 
 for (const width of [375, 1024]) {
   test(`at ${width} px each status tab shows its whole focus ring`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
+    await openList(page);
     const tabs = page.getByRole('main').getByRole('navigation', { name: 'Status' }).getByRole('link');
     await expect(tabs).toHaveCount(3);
 
@@ -46,7 +47,7 @@ for (const width of [375, 1024]) {
 for (const width of [375, 1024]) {
   test(`at ${width} px each status tab’s label and count keep clear of its inset ring`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
+    await openList(page);
     const tabs = page.getByRole('main').getByRole('navigation', { name: 'Status' }).getByRole('link');
     await expect(tabs).toHaveCount(3);
 
@@ -72,7 +73,7 @@ test.describe('the toasts', () => {
   });
 
   test('F6 moves focus to the toasts and shows a ring around them', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
     await menuButton(page, 'Plans').click();
     await page.getByRole('menuitem', { name: 'Publish' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();

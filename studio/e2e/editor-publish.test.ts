@@ -3,6 +3,7 @@ import { fakeApi, servers } from '../playwright.config.ts';
 import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
+import { bearer } from './session.ts';
 import { toastRegion } from './toast-locators.ts';
 
 // Publish and Unpublish in the editor, and a published post's frozen slug (specs/studio-editor
@@ -486,7 +487,7 @@ test.describe('dates after a publication change', () => {
   const browserNow = new Date('2030-06-01T10:00:00Z');
 
   async function apiPost(request: APIRequestContext, id: string) {
-    return (await (await request.get(`${fakeApi}/actions/studio/posts/${id}`)).json()) as { publishedAt: string | null; updatedAt: string };
+    return (await (await request.get(`${fakeApi}/actions/studio/posts/${id}`, { headers: bearer })).json()) as { publishedAt: string | null; updatedAt: string };
   }
 
   function updated(page: Page) {

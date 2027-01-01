@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 import { failingCountsSearch, posts } from './fixtures.ts';
 import { countQueriesSince, listQueriesSince, recordedRequests } from './requests.ts';
+import { openList } from './list-page.ts';
 
 // The studio's shell (upgrade-studio-post-list design.md §7): the section rail from
 // 1024 px, the status panel with counts from 1280 px, status tabs below that.
@@ -30,7 +31,7 @@ test.describe('status counts', () => {
   test('ignore the status, keeping the tag', async ({ page, request }) => {
     const before = (await recordedRequests(request)).length;
 
-    await page.goto('/?status=draft&tag=go');
+    await openList(page, '/?status=draft&tag=go');
 
     await expect.poll(() => countQueriesSince(request, before)).toEqual(['?tag=go']);
   });
@@ -78,7 +79,7 @@ test.describe('status links', () => {
   test('an unknown query parameter is not sent to the API', async ({ page, request }) => {
     const before = (await recordedRequests(request)).length;
 
-    await page.goto('/?utm_source=x&status=draft');
+    await openList(page, '/?utm_source=x&status=draft');
 
     await expect.poll(() => listQueriesSince(request, before)).toEqual(['?status=draft']);
   });
@@ -104,7 +105,7 @@ test.describe('layout by width', () => {
   test('the rail at 1024 and 1280 px holds Posts, current, and no other link', async ({ page }) => {
     for (const viewport of [smallLaptop, laptop]) {
       await page.setViewportSize(viewport);
-      await page.goto('/');
+      await openList(page);
 
       const rail = page.getByRole('navigation', { name: 'Studio' });
       await expect(rail).toBeVisible();
@@ -123,6 +124,8 @@ test.describe('layout by width', () => {
     await page.setViewportSize(laptop);
     for (const path of ['/posts/new', `${servers.actions}/posts/${posts.plans.id}`]) {
       await page.goto(path);
+      // The editor itself, not the error page, which has the rail too.
+      await expect(page.getByRole('textbox', { name: 'Title' }), path).toBeVisible();
 
       const section = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
       await expect(section, path).toHaveAttribute('aria-current', 'true');
@@ -142,7 +145,7 @@ test.describe('layout by width', () => {
 
   test('a phone has no section navigation, the heading at the top, and only New post and the Theme button beside it', async ({ page }) => {
     await page.setViewportSize(phone);
-    await page.goto('/');
+    await openList(page);
 
     await expect(page.getByRole('navigation', { name: 'Studio' })).toBeHidden();
     const heading = page.getByRole('heading', { level: 1, name: 'Posts' });

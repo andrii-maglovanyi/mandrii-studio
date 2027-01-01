@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { bearer } from './session.ts';
 
 test('every studio server answers / as its API allows', async ({ request }) => {
   const expected = { posts: 200, empty: 200, unreachable: 500, actions: 200 };
@@ -14,8 +15,8 @@ test('the fake API records requests and rejects what the studio must not send', 
   expect(log.ok()).toBe(true);
   expect(Array.isArray(await log.json())).toBe(true);
 
-  expect((await request.get(`${fakeApi}/studio/posts`)).status()).toBe(200);
-  expect((await request.get(`${fakeApi}/studio/posts?limit=5`)).status()).toBe(400);
-  expect((await request.get(`${fakeApi}/studio/posts?status=draft&status=draft`)).status()).toBe(400);
-  expect((await request.get(`${fakeApi}/studio/posts?status=`)).status()).toBe(400);
+  expect((await request.get(`${fakeApi}/studio/posts`, { headers: bearer })).status()).toBe(200);
+  expect((await request.get(`${fakeApi}/studio/posts?limit=5`, { headers: bearer })).status()).toBe(400);
+  expect((await request.get(`${fakeApi}/studio/posts?status=draft&status=draft`, { headers: bearer })).status()).toBe(400);
+  expect((await request.get(`${fakeApi}/studio/posts?status=`, { headers: bearer })).status()).toBe(400);
 });

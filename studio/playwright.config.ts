@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { signedInState } from './e2e/session.ts';
 
 // The page tests run against the production build (`next build` first; `npm test -w studio`
 // does both). They run on two workers (speed-up-test-runs design.md §4). Each worker's slot
@@ -79,7 +80,8 @@ export default defineConfig({
   retries: 0,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'list' : 'line',
-  use: { baseURL: servers.posts },
+  // Every test is signed in; the sign-in tests start from an empty context (add-owner-login design.md §14).
+  use: { baseURL: servers.posts, storageState: signedInState },
   projects: [
     // Runs first, on both workers at once: proves they can't see each other's requests.
     { name: 'isolation', testMatch: 'isolation.test.ts', use: { browserName: 'chromium' } },

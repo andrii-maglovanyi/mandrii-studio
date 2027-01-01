@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Post, StudioPostPage } from '@mandrii/api-client';
 import type { ListQuery } from '../list/query.ts';
-import { createStudioApi, SignedOutError } from './posts.ts';
+import { createStudioApi, SignedOutError, studioApi } from './posts.ts';
+
+// studioApi() reads the request's cookie (add-owner-login design.md §7).
+const cookieJar = vi.hoisted(() => ({ session: undefined as string | undefined }));
+vi.mock('next/headers', () => ({
+  cookies: () => Promise.resolve({ get: (name: string) => (name === '__Host-session' && cookieJar.session !== undefined ? { value: cookieJar.session } : undefined) }),
+}));
 
 const baseUrl = 'http://api.test';
 const defaults: ListQuery = { sort: 'date', order: 'desc' };
@@ -595,5 +601,43 @@ describe('the session token', () => {
     for (const load of [studio.listPosts(defaults), studio.countPosts(defaults), studio.getPost(id)]) {
       expect(await rejection(load)).not.toBeInstanceOf(SignedOutError);
     }
+  });
+});
+
+// add-owner-login design.md §7, §14: with no cookie the studio sends nothing and answers as the API would.
+describe('studioApi() and the cookie', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  afterEach(() => {
+    cookieJar.session = undefined;
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  /** Records every request the global fetch gets, answering 500. */
+  function stubFetch() {
+    const sent: { url: string; authorization: string | null }[] = [];
+    vi.stubEnv('API_URL', baseUrl);
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      sent.push({ url: request.url, authorization: request.headers.get('authorization') });
+      return Promise.resolve(problem(500));
+    });
+    return sent;
+  }
+
+  it('sends the cookie’s token', async () => {
+    const sent = stubFetch();
+    cookieJar.session = 'cookie-token';
+    await (await studioApi()).deletePost(id);
+    expect(sent).toEqual([{ url: `${baseUrl}/studio/posts/${id}`, authorization: 'Bearer cookie-token' }]);
+  });
+
+  it('without the cookie answers signed-out, and sends no request', async () => {
+    const sent = stubFetch();
+    const api = await studioApi();
+    await expect(api.deletePost(id)).resolves.toEqual({ ok: false, reason: 'signed-out' });
+    await expect(api.updatePost(id, { title: 'Plans' })).resolves.toEqual({ ok: false, reason: 'signed-out' });
+    expect(await rejection(api.listPosts(defaults))).toBeInstanceOf(SignedOutError);
+    expect(sent).toEqual([]);
   });
 });

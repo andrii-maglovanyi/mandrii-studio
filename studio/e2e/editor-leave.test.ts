@@ -3,6 +3,7 @@ import { fakeApi, servers } from '../playwright.config.ts';
 import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
+import { openList } from './list-page.ts';
 
 // The unsaved-changes guard (specs/studio-editor "Unsaved changes are announced and guarded",
 // add-studio-post-editor design.md §7): the studio's own links ask first, and the browser asks
@@ -112,7 +113,7 @@ test('a Cmd-click with unsaved changes opens the link elsewhere and asks nothing
 });
 
 test('outside the editor the rail’s Posts link just goes', async ({ page }) => {
-  await page.goto('/?status=draft');
+  await openList(page, '/?status=draft');
 
   await railLink(page).click();
 

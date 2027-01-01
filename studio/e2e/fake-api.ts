@@ -6,6 +6,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Post, StudioPostSummary } from '@mandrii/api-client';
 import { dateSlug, normalizeTagName, slugify } from '@mandrii/slug';
+import { bearer } from './session.ts';
 import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, posts, recentPosts, recentTag, secretDetail, staleCursor } from './fixtures.ts';
 
 export interface RecordedRequest {
@@ -17,6 +18,14 @@ export interface RecordedRequest {
 }
 
 const port = Number(process.argv[2] ?? 4020);
+
+// The session (add-owner-login design.md §14): every API answers /studio/* with 401 unless
+// `Authorization` is the test token, checked after the /actions and /empty prefixes are
+// stripped. POST /actions/__end-session refuses the token too, until POST /actions/__reset.
+let sessionEnded = false;
+function signedIn(req: IncomingMessage): boolean {
+  return !sessionEnded && req.headers.authorization === bearer.authorization;
+}
 const requests: RecordedRequest[] = [];
 
 const allowed: Record<string, (value: string) => boolean> = {
@@ -283,7 +292,11 @@ const controls: Record<string, (url: URL) => void> = {
     holding = true;
   },
   '/__release': release,
+  '/__end-session': () => {
+    sessionEnded = true;
+  },
   '/__reset': () => {
+    sessionEnded = false;
     dropHeld();
     store = initial();
     failures.clear();
@@ -338,6 +351,14 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+/** Which of the three APIs a path is for, and the path with its prefix stripped. */
+function apiOf(pathname: string): { api: 'main' | 'empty' | 'actions'; path: string } {
+  for (const api of ['actions', 'empty'] as const) {
+    if (pathname.startsWith(`/${api}/`)) return { api, path: pathname.slice(api.length + 1) };
+  }
+  return { api: 'main', path: pathname };
+}
+
 const server = createServer((req, res) => void handle(req, res));
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
@@ -353,10 +374,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   requests.push({ method, path: url.pathname, query: url.search, ...(body !== undefined && { body }) });
 
   // `/empty/...` is a second API with no posts, so one process serves both scenarios.
-  if (url.pathname.startsWith('/actions/')) return actionsApi(res, method, url, url.pathname.slice('/actions'.length), body);
-
-  const empty = url.pathname.startsWith('/empty/');
-  const path = empty ? url.pathname.slice('/empty'.length) : url.pathname;
+  const { api, path } = apiOf(url.pathname);
+  if (path.startsWith('/studio/') && !signedIn(req)) return problem(res, 401, 'Unauthorized');
+  if (api === 'actions') return actionsApi(res, method, url, path, body);
+  const empty = api === 'empty';
 
   if (method !== 'GET') return problem(res, 405, 'Method Not Allowed');
   if (path === '/studio/posts') return listPosts(res, url.searchParams, empty);

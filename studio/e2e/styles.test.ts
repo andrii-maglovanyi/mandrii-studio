@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 import { chooseTheme, themeSetups } from './theme-setups.ts';
+import { openList } from './list-page.ts';
 
 const light = {
   background: 'rgb(255, 255, 255)',
@@ -70,21 +71,21 @@ for (const { name, system, chosen, shows } of themeSetups) {
     });
 
     test('native controls and scrollbars follow the choice (color-scheme)', async ({ page }) => {
-      await page.goto('/');
+      await openList(page);
 
       const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
       expect(scheme).toBe(chosen ?? 'light dark');
     });
 
     test('the page, links and status words use the theme colours', async ({ page }) => {
-      await page.goto('/?status=draft&tag=go');
+      await openList(page, '/?status=draft&tag=go');
 
       await expect(page.locator('body')).toHaveCSS('background-color', colours.background);
       const link = page.getByRole('main').getByRole('link', { name: 'Next page' });
       await expect(link).toHaveCSS('color', colours.link);
       await expect(link).toHaveCSS('text-decoration-line', 'underline');
 
-      await page.goto('/');
+      await openList(page);
       const draft = table(page).locator('tbody').getByText('Draft', { exact: true }).first();
       await expect(draft).toHaveCSS('background-color', colours.draft.bg);
       await expect(draft).toHaveCSS('color', colours.draft.text);
@@ -95,7 +96,7 @@ for (const { name, system, chosen, shows } of themeSetups) {
 
     test('at 1280 px the rail, the current status fill and the hairlines use the theme neutrals', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.goto('/');
+      await openList(page);
 
       const rail = page.getByRole('navigation', { name: 'Studio' }).locator('xpath=ancestor::div[contains(@class, "bg-rail")][1]');
       await expect(rail).toHaveCSS('background-color', colours.rail);
@@ -107,7 +108,7 @@ for (const { name, system, chosen, shows } of themeSetups) {
     // polish-studio-list design.md §3: no header band, no row dividers, a rounded hover fill.
     test('the table header is muted labels over one hairline, and rows have no dividers', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.goto('/');
+      await openList(page);
       const title = table(page).locator('thead th').first();
 
       await expect(title).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -121,7 +122,7 @@ for (const { name, system, chosen, shows } of themeSetups) {
 
     test('the hovered row, and a row with its menu open, take the fill with rounded ends', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.goto('/');
+      await openList(page);
       const rows = table(page).locator('tbody tr');
       const hovered = rows.nth(1).locator('td');
 
@@ -155,7 +156,7 @@ for (const { name, system, chosen, shows } of themeSetups) {
     });
 
     test('a link focused from the keyboard has a 2 px outline in the link colour', async ({ page }) => {
-      await page.goto('/');
+      await openList(page);
       await page.keyboard.press('Tab');
 
       // The rail's Posts link comes first.
@@ -169,7 +170,7 @@ for (const { name, system, chosen, shows } of themeSetups) {
 }
 
 test('text uses the system UI font first, as before the move to Tailwind', async ({ page }) => {
-  await page.goto('/');
+  await openList(page);
 
   const family = await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily);
   expect(family.split(',')[0]?.trim()).toBe('system-ui');
@@ -180,7 +181,7 @@ test.describe('the chosen theme without JavaScript', () => {
 
   test('Dark chosen on a light system: dark colours and color-scheme from the HTML alone', async ({ page, context }) => {
     await chooseTheme(context, 'dark');
-    await page.goto('/');
+    await openList(page);
 
     await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCSS('color', dark.text);
@@ -217,7 +218,7 @@ test.describe('an unknown theme cookie on a dark system', () => {
 
   test('counts as System: dark colours, color-scheme light dark', async ({ page, context }) => {
     await chooseTheme(context, 'blue');
-    await page.goto('/');
+    await openList(page);
 
     await expect(page.locator('body')).toHaveCSS('background-color', dark.background);
     const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
@@ -230,7 +231,7 @@ test.describe('a system setting change while the page is open', () => {
   test.use({ colorScheme: 'light' });
 
   test('System: the page turns dark at once, without a reload', async ({ page }) => {
-    await page.goto('/');
+    await openList(page);
     await expect(page.locator('body')).toHaveCSS('background-color', light.background);
     // A reload would drop this.
     await page.evaluate(() => {
@@ -245,7 +246,7 @@ test.describe('a system setting change while the page is open', () => {
 
   test('Light chosen: the page stays light', async ({ page, context }) => {
     await chooseTheme(context, 'light');
-    await page.goto('/');
+    await openList(page);
     await expect(page.locator('body')).toHaveCSS('background-color', light.background);
 
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -256,7 +257,7 @@ test.describe('a system setting change while the page is open', () => {
 });
 
 test("touch devices show the browser's tap highlight on links and buttons", async ({ page }) => {
-  await page.goto('/');
+  await openList(page);
 
   const highlight = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('-webkit-tap-highlight-color'),
@@ -266,7 +267,7 @@ test("touch devices show the browser's tap highlight on links and buttons", asyn
 
 test('the phone list shows no bullets', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto('/');
+  await openList(page);
   const list = page.getByRole('main').getByRole('list', { name: 'Posts' });
 
   await expect(list).toHaveCSS('list-style-type', 'none');
@@ -275,7 +276,7 @@ test('the phone list shows no bullets', async ({ page }) => {
 
 test('a hovered first row stays at least 4 px clear of the header hairline', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await openList(page);
   const firstRow = table(page).locator('tbody tr').first();
 
   await firstRow.hover();
@@ -287,7 +288,7 @@ test('a hovered first row stays at least 4 px clear of the header hairline', asy
 
 test('at 1280 px the page content starts after the 76 px rail and the 240 px status panel', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await openList(page);
 
   const box = await page.getByRole('main').boundingBox();
   expect(box?.x).toBe(316);

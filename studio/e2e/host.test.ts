@@ -2,6 +2,7 @@ import { request as httpRequest } from 'node:http';
 import { expect, test } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 import { listQueriesSince, recordedRequests } from './requests.ts';
+import { sessionCookieHeader } from './session.ts';
 
 interface Answer {
   status: number;
@@ -13,10 +14,10 @@ interface Answer {
 // request-log checks below read the log they belong to.
 const studio = new URL(servers.posts);
 
-/** GET / on this worker's posts server over loopback, with the given Host header. */
+/** GET / on this worker's posts server over loopback, signed in, with the given Host header. */
 function getWithHost(host: string): Promise<Answer> {
   return new Promise((resolve, reject) => {
-    const req = httpRequest({ host: studio.hostname, port: studio.port, path: '/', headers: { host } }, (res) => {
+    const req = httpRequest({ host: studio.hostname, port: studio.port, path: '/', headers: { host, cookie: sessionCookieHeader } }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => (body += chunk));
