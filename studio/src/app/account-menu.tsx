@@ -12,8 +12,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useRef, useTransition } from 'react';
 import type { ThemeChoice } from '../theme/choice.ts';
 import { useTheme } from '../theme/theme-provider.tsx';
+import { useLeaveAction } from './navigation-guard.tsx';
+import { isRedirect } from './redirect.ts';
+import { signOut } from './sign-in/actions.ts';
 
 /** The theme choices, in the menu's order. */
 const choices: readonly { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
@@ -38,12 +42,31 @@ const itemClass = 'h-9 gap-2.5 px-2.5 max-lg:h-11 pointer-coarse:h-11';
  */
 export function AccountMenu({ variant }: Readonly<{ variant: 'rail' | 'icon' }>) {
   const { choice, choose } = useTheme();
+  const [signingOut, startSigningOut] = useTransition();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const leave = useLeaveAction();
+  // While signing out the button says so, and another Sign out does nothing (design.md §10).
+  const busy = { 'aria-label': signingOut ? 'Account, signing out…' : 'Account', 'aria-busy': signingOut ? true : undefined } as const;
+
+  function chooseSignOut() {
+    if (signingOut) return;
+    leave(() => {
+      startSigningOut(async () => {
+        // The action redirects to /sign-in; Next follows it and rejects this call with its redirect.
+        await signOut().catch((error: unknown) => {
+          if (!isRedirect(error)) throw error;
+        });
+      });
+    }, trigger.current);
+  }
+
   return (
     <DropdownMenu>
       {variant === 'rail' ? (
         <DropdownMenuTrigger
+          ref={trigger}
           className="group flex w-15 cursor-pointer flex-col items-center gap-1 rounded-tile py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-popup-open:text-foreground"
-          aria-label="Account"
+          {...busy}
         >
           <span className="grid h-9 w-10 place-items-center rounded-tile group-hover:bg-muted group-data-popup-open:bg-muted">
             <CircleUser className="size-5" aria-hidden />
@@ -52,8 +75,9 @@ export function AccountMenu({ variant }: Readonly<{ variant: 'rail' | 'icon' }>)
         </DropdownMenuTrigger>
       ) : (
         <DropdownMenuTrigger
+          ref={trigger}
           className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-tile text-muted-foreground hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
-          aria-label="Account"
+          {...busy}
         >
           <CircleUser className="size-5" aria-hidden />
         </DropdownMenuTrigger>
@@ -81,8 +105,7 @@ export function AccountMenu({ variant }: Readonly<{ variant: 'rail' | 'icon' }>)
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="my-1.5" />
-        {/* Wired to the sign-out action in add-owner-login task 3.9. */}
-        <DropdownMenuItem className={itemClass}>
+        <DropdownMenuItem className={itemClass} onClick={chooseSignOut}>
           <LogOut className="text-muted-foreground" aria-hidden />
           Sign out
         </DropdownMenuItem>

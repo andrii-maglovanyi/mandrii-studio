@@ -41,3 +41,17 @@ export async function finishSignIn(token: unknown): Promise<LinkOutcome> {
   });
   redirect('/');
 }
+
+/**
+ * Signs out (add-owner-login design.md §7): ends the session in the API, waiting at most
+ * 2 seconds, then expires the cookie whatever the API answered and opens /sign-in. The object
+ * form of delete() keeps Secure: the string form writes the expired cookie without it, and
+ * browsers refuse a __Host- cookie without Secure, so the old one would stay.
+ */
+export async function signOut(): Promise<void> {
+  const jar = await cookies();
+  const token = jar.get(sessionCookie)?.value;
+  if (token !== undefined) await createAuthApi({ baseUrl: process.env.API_URL, timeoutMs: 2_000 }).endSession(token);
+  jar.delete({ name: sessionCookie, path: '/', secure: true, httpOnly: true, sameSite: 'lax' });
+  redirect('/sign-in?signed-out=1');
+}

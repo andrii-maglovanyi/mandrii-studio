@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { SignInForm } from './sign-in-form.tsx';
+import { SignInForm, type Note } from './sign-in-form.tsx';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
@@ -25,8 +25,10 @@ interface SignInPageProps {
 }
 
 /** The note the page opens with: it depends only on which parameter is there, never its value (design.md §7). */
-function noteOf(params: Record<string, unknown>): string | undefined {
-  return 'ended' in params ? 'Your session has ended. Sign in again.' : undefined;
+function noteOf(params: Record<string, unknown>): Note | undefined {
+  if ('ended' in params) return { text: 'Your session has ended. Sign in again.', tone: 'warn' };
+  if ('signed-out' in params) return { text: 'Signed out.', tone: 'neutral' };
+  return undefined;
 }
 
 export default async function SignInPage({ searchParams }: Readonly<SignInPageProps>) {

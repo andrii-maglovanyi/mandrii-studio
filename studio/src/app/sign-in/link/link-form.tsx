@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { isRedirect } from '../../redirect.ts';
 import { finishSignIn, type LinkOutcome } from '../actions.ts';
 
 /** Where the tab keeps the token, so a reload on the way back from Mail still signs in (design.md §9). */
@@ -32,15 +33,6 @@ function readToken(): string | null {
 const noSubscription = () => () => undefined;
 
 type State = { kind: 'ready'; failed: boolean } | { kind: 'expired' };
-
-/**
- * Whether an action's rejection is Next's redirect, which Next follows itself. Next has no public
- * check for it on the client; its digest starts with NEXT_REDIRECT (next/dist/client/components/redirect-error).
- */
-function isRedirect(error: unknown): boolean {
-  const digest = (error as { digest?: unknown } | null)?.digest;
-  return typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT;');
-}
 
 /**
  * Presses "Sign in". The kept token is taken out first and put back only when the press can be

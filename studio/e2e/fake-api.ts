@@ -303,12 +303,19 @@ const controls: Record<string, (url: URL) => void> = {
     sessionsMode = url.searchParams.get('mode') ?? 'ok';
   },
   '/__sessions-release': releaseSessions,
+  '/__sign-out': (url) => {
+    signOutMode = url.searchParams.get('mode') ?? 'ok';
+  },
+  '/__sign-out-release': releaseSignOuts,
   '/__reset': () => {
     sessionEnded = false;
     signInMode = 'ok';
     releaseSignIns();
     sessionsMode = 'ok';
     releaseSessions();
+    signOutMode = 'ok';
+    releaseSignOuts();
+    signOuts = [];
     usedTokens.clear();
     usedTokens.add('u'.repeat(43)).add('e'.repeat(43));
     dropHeld();
@@ -427,6 +434,24 @@ function answerSession(res: ServerResponse, body: unknown) {
   else answer();
 }
 
+// DELETE /auth/session (add-owner-login tasks 3.9): records the Authorization it got, readable at
+// GET /__sign-outs, and answers 204. POST /actions/__sign-out?mode=hold keeps answers back until
+// POST /actions/__sign-out-release; POST /actions/__reset answers them and clears the record.
+let signOutMode = 'ok';
+const heldSignOuts: (() => void)[] = [];
+let signOuts: string[] = [];
+
+function releaseSignOuts() {
+  for (let next = heldSignOuts.shift(); next !== undefined; next = heldSignOuts.shift()) next();
+}
+
+function endSession(req: IncomingMessage, res: ServerResponse) {
+  signOuts.push(req.headers.authorization ?? '');
+  const answer = () => res.writeHead(204).end();
+  if (signOutMode === 'hold') heldSignOuts.push(answer);
+  else answer();
+}
+
 /** Answers what every API shares: sign-in, and the 401 on /studio/* without the session. True when it answered. */
 function sharedRoute(req: IncomingMessage, res: ServerResponse, method: string, path: string, body: unknown): boolean {
   if (method === 'POST' && path === '/auth/sign-in-links') {
@@ -435,6 +460,10 @@ function sharedRoute(req: IncomingMessage, res: ServerResponse, method: string, 
   }
   if (method === 'POST' && path === '/auth/sessions') {
     answerSession(res, body);
+    return true;
+  }
+  if (method === 'DELETE' && path === '/auth/session') {
+    endSession(req, res);
     return true;
   }
   if (path.startsWith('/studio/') && !signedIn(req)) {
@@ -458,6 +487,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const method = req.method ?? 'GET';
   if (method === 'GET' && url.pathname === '/__requests') return json(res, 200, requests);
+  if (method === 'GET' && url.pathname === '/__sign-outs') return json(res, 200, signOuts);
   if (method === 'POST' && url.pathname === '/__list-hold') {
     listHolding = true;
     return json(res, 200, {});

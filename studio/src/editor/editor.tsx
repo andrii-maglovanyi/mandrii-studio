@@ -10,6 +10,7 @@ import { MarkdownToolbar, runCommand, shortcutCommands } from './markdown-toolba
 import { Tabs } from '@base-ui/react/tabs';
 import { EditorHeader, LeaveDialog, PublicationDialog } from './editor-header.tsx';
 import { useNavigationGuard } from '../app/navigation-guard.tsx';
+import { resumeLeaveRequest, type LeaveRequest } from '../app/leave-request.ts';
 import { PostDetails } from './post-details.tsx';
 import { PreviewLoader } from './preview-loader.tsx';
 import { slugProblem, titleValue } from './rules.ts';
@@ -542,25 +543,25 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   // Unsaved changes: the studio's links ask first, and the browser asks before a reload,
   // close or another address (design.md §7). Back can't be asked about (§8).
   const setLeaveCheck = useNavigationGuard();
-  const [leaving, setLeaving] = useState<{ href: string; from: HTMLElement | null } | null>(null);
+  const [leaving, setLeaving] = useState<{ request: LeaveRequest; from: HTMLElement | null } | null>(null);
   // The link that asked, for focus after the dialog: `leaving` is cleared before it closes.
   const leaveFrom = useRef<HTMLElement | null>(null);
   // While a new post is created, links do nothing until its editor opens (third code review).
   // While an existing post saves, the first link waits for the save and later ones do nothing
   // (improve-studio-editor-usability design.md §5). A publication change needs no hold: Next's
   // router waits for a running Server Action before it navigates (e2e/editor-leave.test.ts).
-  const heldLink = useRef<{ href: string; from: HTMLElement | null } | null>(null);
+  const heldLink = useRef<{ request: LeaveRequest; from: HTMLElement | null } | null>(null);
   const guarded = unsaved || saving;
   useEffect(() => {
     if (!guarded) return;
-    setLeaveCheck((href, from) => {
+    setLeaveCheck((request, from) => {
       if (creating) return false;
       if (saving) {
-        heldLink.current ??= { href, from };
+        heldLink.current ??= { request, from };
         return false;
       }
       leaveFrom.current = from;
-      setLeaving({ href, from });
+      setLeaving({ request, from });
       return false;
     });
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -583,7 +584,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       return;
     }
     setLeaveCheck(null);
-    router.push(held.href);
+    resumeLeaveRequest(held.request, router);
   }, [saving, unsaved, router, setLeaveCheck]);
 
   // The latest save, for the keyboard shortcut registered once below.
@@ -637,10 +638,10 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
         name={nameOf(title, savedPost)}
         returnFocusTo={() => leaveFrom.current}
         onLeave={() => {
-          const href = leaving?.href ?? '/';
+          const request = leaving?.request ?? { kind: 'navigate', href: '/' };
           setLeaveCheck(null);
           setLeaving(null);
-          router.push(href);
+          resumeLeaveRequest(request, router);
         }}
       />
       <PublicationDialog

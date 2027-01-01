@@ -35,7 +35,13 @@ function useHydrated(): boolean {
   );
 }
 
-export function SignInForm({ note }: Readonly<{ note?: string }>) {
+/** A note above the form: amber for an ended session, grey for a sign-out (mockups/ended-*, signed-out-*). */
+export interface Note {
+  text: string;
+  tone: 'warn' | 'neutral';
+}
+
+export function SignInForm({ note }: Readonly<{ note?: Note }>) {
   const [state, dispatch, pending] = useActionState(step, { kind: 'form', focusField: false });
   // Set at the first submit, before React re-renders, so a second one in the same moment is refused too.
   const sending = useRef(false);
@@ -96,8 +102,12 @@ export function SignInForm({ note }: Readonly<{ note?: string }>) {
       <p className="mt-1.5 text-muted-foreground">We’ll email you a link that signs you in.</p>
       {note !== undefined && (
         <p className="mt-6 flex gap-2 rounded-tile bg-muted px-3 py-2.5 text-sm">
-          <span data-testid="note-dot" className="mt-1.5 size-2 flex-none rounded-full bg-draft-dot" aria-hidden />
-          {note}
+          <span
+            data-testid="note-dot"
+            className={`mt-1.5 size-2 flex-none rounded-full ${note.tone === 'warn' ? 'bg-draft-dot' : 'bg-muted-foreground'}`}
+            aria-hidden
+          />
+          {note.text}
         </p>
       )}
       <form action={dispatch} onSubmit={guard} className="mt-6">

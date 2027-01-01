@@ -1,4 +1,4 @@
-import { createSession, requestSignInLink } from '@mandrii/api-client';
+import { createSession, endSession, requestSignInLink } from '@mandrii/api-client';
 import { createClient, createConfig } from '@mandrii/api-client/client';
 
 /** How long a sign-in request may take before it counts as failed, as for the studio's other calls. */
@@ -59,6 +59,13 @@ export function createAuthApi({ baseUrl, fetch, timeoutMs = defaultTimeoutMs }: 
       } catch {
         return { kind: 'failed' };
       }
+    },
+
+    /** Ends the session in the API. Whatever the answer, or none, the caller forgets the cookie. */
+    async endSession(token: string): Promise<void> {
+      const options = request();
+      if (options === undefined) return;
+      await endSession({ ...options, headers: { Authorization: `Bearer ${token}` } }).catch(() => undefined);
     },
 
     async requestLink(email: string): Promise<LinkRequest> {
