@@ -159,8 +159,10 @@ const views = {
     </div>
     <div class="toast" role="status">You're signed out. Sign in, then try again.<a href="#" aria-label="Sign in (opens in a new tab)">Sign in ${i.ext}</a><button class="dismiss" aria-label="Dismiss">${i.x}</button></div>`,
 };
-// Only the views defined above (CodeQL js/unvalidated-dynamic-method-call).
-document.getElementById('root').innerHTML = (Object.hasOwn(views, view) ? views[view] : views.form)();
+// Only the views defined above, looked up in a Map rather than by property name (CodeQL
+// js/unvalidated-dynamic-method-call).
+const render = new Map(Object.entries(views)).get(view) ?? views.form;
+document.getElementById('root').innerHTML = render();
 </script>
 </body>
 </html>
