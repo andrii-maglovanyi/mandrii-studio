@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
 import { failingCountsSearch, posts } from './fixtures.ts';
 import { countQueriesSince, listQueriesSince, recordedRequests } from './requests.ts';
+import { openList } from './list-page.ts';
 
 // The studio's shell (upgrade-studio-post-list design.md §7): the section rail from
 // 1024 px, the status panel with counts from 1280 px, status tabs below that.
@@ -30,7 +31,7 @@ test.describe('status counts', () => {
   test('ignore the status, keeping the tag', async ({ page, request }) => {
     const before = (await recordedRequests(request)).length;
 
-    await page.goto('/?status=draft&tag=go');
+    await openList(page, '/?status=draft&tag=go');
 
     await expect.poll(() => countQueriesSince(request, before)).toEqual(['?tag=go']);
   });
@@ -78,7 +79,7 @@ test.describe('status links', () => {
   test('an unknown query parameter is not sent to the API', async ({ page, request }) => {
     const before = (await recordedRequests(request)).length;
 
-    await page.goto('/?utm_source=x&status=draft');
+    await openList(page, '/?utm_source=x&status=draft');
 
     await expect.poll(() => listQueriesSince(request, before)).toEqual(['?status=draft']);
   });
@@ -104,18 +105,18 @@ test.describe('layout by width', () => {
   test('the rail at 1024 and 1280 px holds Posts, current, and no other link', async ({ page }) => {
     for (const viewport of [smallLaptop, laptop]) {
       await page.setViewportSize(viewport);
-      await page.goto('/');
+      await openList(page);
 
       const rail = page.getByRole('navigation', { name: 'Studio' });
       await expect(rail).toBeVisible();
       await expect(rail.getByRole('link')).toHaveCount(1);
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('href', '/');
       await expect(rail.getByRole('link', { name: 'Posts' })).toHaveAttribute('aria-current', 'page');
-      // The Theme menu's button is at the rail's foot, outside the section navigation.
+      // The Account menu's button is at the rail's foot, outside the section navigation.
       await expect(rail.getByRole('button')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Theme: System' })).toBeVisible();
-      const theme = await page.getByRole('button', { name: 'Theme: System' }).boundingBox();
-      expect((theme?.y ?? 0) + (theme?.height ?? 0)).toBeGreaterThan(viewport.height - 60);
+      await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
+      const account = await page.getByRole('button', { name: 'Account' }).boundingBox();
+      expect((account?.y ?? 0) + (account?.height ?? 0)).toBeGreaterThan(viewport.height - 60);
     }
   });
 
@@ -123,6 +124,8 @@ test.describe('layout by width', () => {
     await page.setViewportSize(laptop);
     for (const path of ['/posts/new', `${servers.actions}/posts/${posts.plans.id}`]) {
       await page.goto(path);
+      // The editor itself, not the error page, which has the rail too.
+      await expect(page.getByRole('textbox', { name: 'Title' }), path).toBeVisible();
 
       const section = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Posts' });
       await expect(section, path).toHaveAttribute('aria-current', 'true');
@@ -140,15 +143,15 @@ test.describe('layout by width', () => {
     await expect(rail.getByRole('link', { name: 'Posts' })).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('a phone has no section navigation, the heading at the top, and only New post and the Theme button beside it', async ({ page }) => {
+  test('a phone has no section navigation, the heading at the top, and only New post and the Account button beside it', async ({ page }) => {
     await page.setViewportSize(phone);
-    await page.goto('/');
+    await openList(page);
 
     await expect(page.getByRole('navigation', { name: 'Studio' })).toBeHidden();
     const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
     expect((await heading.boundingBox())?.y ?? Infinity).toBeLessThan(40);
     const row = heading.locator('xpath=..');
-    await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Theme: System');
+    await expect(row.getByRole('button').filter({ visible: true })).toHaveAccessibleName('Account');
     await expect(row.getByRole('link').filter({ visible: true })).toHaveAccessibleName('New post');
   });
 });

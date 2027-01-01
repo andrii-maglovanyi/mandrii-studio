@@ -5,7 +5,7 @@ import { themeSetups, chooseTheme } from './theme-setups.ts';
 
 // The New post button (specs/studio-site "New post button", add-studio-post-editor
 // design.md §12): the primary button at the end of the heading row on a laptop, a 44 px
-// orange "+" before the Theme button on a phone.
+// orange "+" before the Account button on a phone.
 
 function headingRow(page: Page) {
   return page.getByRole('heading', { level: 1, name: 'Posts' }).locator('xpath=..');
@@ -34,7 +34,7 @@ for (const setup of themeSetups) {
   });
 }
 
-test('on a phone, New post is a 44 px "+" before the Theme button, and nothing scrolls sideways', async ({ page }) => {
+test('on a phone, New post is a 44 px "+" before the Account button, and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 760 });
   await page.goto('/');
 
@@ -45,8 +45,8 @@ test('on a phone, New post is a 44 px "+" before the Theme button, and nothing s
   const box = await button.boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(44);
   expect(box!.height).toBeGreaterThanOrEqual(44);
-  const theme = await headingRow(page).getByRole('button', { name: /^Theme/ }).filter({ visible: true }).boundingBox();
-  expect(box!.x + box!.width).toBeLessThanOrEqual(theme!.x);
+  const account = await headingRow(page).getByRole('button', { name: 'Account' }).filter({ visible: true }).boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(account!.x);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
 

@@ -1,7 +1,9 @@
 import { buildApp } from '../app.js';
 import { turnstileTestSecrets } from '../config.js';
+import type { AuthStore } from '../auth/store.js';
 import type { ContactStore } from '../contact/store.js';
 import type { PostStore } from '../posts/store.js';
+import { unusedStore } from '../testing/unused-store.js';
 
 /** The API's OpenAPI document, as an object and as the YAML written to api/openapi.yaml. */
 export interface OpenApiDocument {
@@ -9,14 +11,6 @@ export interface OpenApiDocument {
   yaml: string;
 }
 
-/** A store for an app that never handles a request: any call is a bug. */
-function unusedStore<T extends object>(): T {
-  return new Proxy({} as T, {
-    get: (_target, name) => () => {
-      throw new Error(`The document builder's store was called (${String(name)}).`);
-    },
-  });
-}
 
 /**
  * Builds the app the way production does, apart from the stores and the
@@ -26,6 +20,7 @@ function unusedStore<T extends object>(): T {
 export async function buildOpenApiDocument(): Promise<OpenApiDocument> {
   const app = buildApp({
     store: unusedStore<PostStore>(),
+    auth: { store: unusedStore<AuthStore>() },
     contact: {
       store: unusedStore<ContactStore>(),
       config: { turnstileSecretKey: turnstileTestSecrets[0]! },

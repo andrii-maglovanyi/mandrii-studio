@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CountStudioPostsData, CountStudioPostsErrors, CountStudioPostsResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetPostData, GetPostErrors, GetPostResponses, GetStudioPostData, GetStudioPostErrors, GetStudioPostResponses, ListPostsData, ListPostsErrors, ListPostsResponses, ListPostsWithTagData, ListPostsWithTagErrors, ListPostsWithTagResponses, ListStudioPostsData, ListStudioPostsErrors, ListStudioPostsResponses, ListTagsData, ListTagsErrors, ListTagsResponses, PublishPostData, PublishPostErrors, PublishPostResponses, SendContactMessageData, SendContactMessageErrors, SendContactMessageResponses, SetPostTagsData, SetPostTagsErrors, SetPostTagsResponses, UnpublishPostData, UnpublishPostErrors, UnpublishPostResponses, UpdatePostData, UpdatePostErrors, UpdatePostResponses } from './types.gen';
+import type { CountStudioPostsData, CountStudioPostsErrors, CountStudioPostsResponses, CreatePostData, CreatePostErrors, CreatePostResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, DeletePostData, DeletePostErrors, DeletePostResponses, EndSessionData, EndSessionErrors, EndSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetPostData, GetPostErrors, GetPostResponses, GetStudioPostData, GetStudioPostErrors, GetStudioPostResponses, ListPostsData, ListPostsErrors, ListPostsResponses, ListPostsWithTagData, ListPostsWithTagErrors, ListPostsWithTagResponses, ListStudioPostsData, ListStudioPostsErrors, ListStudioPostsResponses, ListTagsData, ListTagsErrors, ListTagsResponses, PublishPostData, PublishPostErrors, PublishPostResponses, RequestSignInLinkData, RequestSignInLinkErrors, RequestSignInLinkResponses, SendContactMessageData, SendContactMessageErrors, SendContactMessageResponses, SetPostTagsData, SetPostTagsErrors, SetPostTagsResponses, UnpublishPostData, UnpublishPostErrors, UnpublishPostResponses, UpdatePostData, UpdatePostErrors, UpdatePostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -46,16 +46,21 @@ export const listPostsWithTag = <ThrowOnError extends boolean = false>(options: 
 /**
  * List posts, drafts included
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
-export const listStudioPosts = <ThrowOnError extends boolean = false>(options?: Options<ListStudioPostsData, ThrowOnError>): RequestResult<ListStudioPostsResponses, ListStudioPostsErrors, ThrowOnError> => (options?.client ?? client).get<ListStudioPostsResponses, ListStudioPostsErrors, ThrowOnError>({ url: '/studio/posts', ...options });
+export const listStudioPosts = <ThrowOnError extends boolean = false>(options?: Options<ListStudioPostsData, ThrowOnError>): RequestResult<ListStudioPostsResponses, ListStudioPostsErrors, ThrowOnError> => (options?.client ?? client).get<ListStudioPostsResponses, ListStudioPostsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/studio/posts',
+    ...options
+});
 
 /**
  * Create a draft post
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
 export const createPost = <ThrowOnError extends boolean = false>(options: Options<CreatePostData, ThrowOnError>): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError> => (options.client ?? client).post<CreatePostResponses, CreatePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/studio/posts',
     ...options,
     headers: {
@@ -67,30 +72,43 @@ export const createPost = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Count posts per status
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
-export const countStudioPosts = <ThrowOnError extends boolean = false>(options?: Options<CountStudioPostsData, ThrowOnError>): RequestResult<CountStudioPostsResponses, CountStudioPostsErrors, ThrowOnError> => (options?.client ?? client).get<CountStudioPostsResponses, CountStudioPostsErrors, ThrowOnError>({ url: '/studio/posts/counts', ...options });
+export const countStudioPosts = <ThrowOnError extends boolean = false>(options?: Options<CountStudioPostsData, ThrowOnError>): RequestResult<CountStudioPostsResponses, CountStudioPostsErrors, ThrowOnError> => (options?.client ?? client).get<CountStudioPostsResponses, CountStudioPostsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/studio/posts/counts',
+    ...options
+});
 
 /**
  * Delete a post
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
-export const deletePost = <ThrowOnError extends boolean = false>(options: Options<DeletePostData, ThrowOnError>): RequestResult<DeletePostResponses, DeletePostErrors, ThrowOnError> => (options.client ?? client).delete<DeletePostResponses, DeletePostErrors, ThrowOnError>({ url: '/studio/posts/{id}', ...options });
+export const deletePost = <ThrowOnError extends boolean = false>(options: Options<DeletePostData, ThrowOnError>): RequestResult<DeletePostResponses, DeletePostErrors, ThrowOnError> => (options.client ?? client).delete<DeletePostResponses, DeletePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/studio/posts/{id}',
+    ...options
+});
 
 /**
  * Read a post
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
-export const getStudioPost = <ThrowOnError extends boolean = false>(options: Options<GetStudioPostData, ThrowOnError>): RequestResult<GetStudioPostResponses, GetStudioPostErrors, ThrowOnError> => (options.client ?? client).get<GetStudioPostResponses, GetStudioPostErrors, ThrowOnError>({ url: '/studio/posts/{id}', ...options });
+export const getStudioPost = <ThrowOnError extends boolean = false>(options: Options<GetStudioPostData, ThrowOnError>): RequestResult<GetStudioPostResponses, GetStudioPostErrors, ThrowOnError> => (options.client ?? client).get<GetStudioPostResponses, GetStudioPostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/studio/posts/{id}',
+    ...options
+});
 
 /**
  * Change some fields of a post
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
 export const updatePost = <ThrowOnError extends boolean = false>(options: Options<UpdatePostData, ThrowOnError>): RequestResult<UpdatePostResponses, UpdatePostErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePostResponses, UpdatePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/studio/posts/{id}',
     ...options,
     headers: {
@@ -102,29 +120,71 @@ export const updatePost = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Turn a post back into a draft
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
-export const unpublishPost = <ThrowOnError extends boolean = false>(options: Options<UnpublishPostData, ThrowOnError>): RequestResult<UnpublishPostResponses, UnpublishPostErrors, ThrowOnError> => (options.client ?? client).delete<UnpublishPostResponses, UnpublishPostErrors, ThrowOnError>({ url: '/studio/posts/{id}/publication', ...options });
+export const unpublishPost = <ThrowOnError extends boolean = false>(options: Options<UnpublishPostData, ThrowOnError>): RequestResult<UnpublishPostResponses, UnpublishPostErrors, ThrowOnError> => (options.client ?? client).delete<UnpublishPostResponses, UnpublishPostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/studio/posts/{id}/publication',
+    ...options
+});
 
 /**
  * Publish a post
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
-export const publishPost = <ThrowOnError extends boolean = false>(options: Options<PublishPostData, ThrowOnError>): RequestResult<PublishPostResponses, PublishPostErrors, ThrowOnError> => (options.client ?? client).put<PublishPostResponses, PublishPostErrors, ThrowOnError>({ url: '/studio/posts/{id}/publication', ...options });
+export const publishPost = <ThrowOnError extends boolean = false>(options: Options<PublishPostData, ThrowOnError>): RequestResult<PublishPostResponses, PublishPostErrors, ThrowOnError> => (options.client ?? client).put<PublishPostResponses, PublishPostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/studio/posts/{id}/publication',
+    ...options
+});
 
 /**
  * Set the tags of a post
  *
- * Intended for owner use; currently unauthenticated.
+ * Intended for owner use; needs the owner's session.
  */
 export const setPostTags = <ThrowOnError extends boolean = false>(options: Options<SetPostTagsData, ThrowOnError>): RequestResult<SetPostTagsResponses, SetPostTagsErrors, ThrowOnError> => (options.client ?? client).put<SetPostTagsResponses, SetPostTagsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/studio/posts/{id}/tags',
     ...options,
     headers: {
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Email the owner a sign-in link
+ */
+export const requestSignInLink = <ThrowOnError extends boolean = false>(options: Options<RequestSignInLinkData, ThrowOnError>): RequestResult<RequestSignInLinkResponses, RequestSignInLinkErrors, ThrowOnError> => (options.client ?? client).post<RequestSignInLinkResponses, RequestSignInLinkErrors, ThrowOnError>({
+    url: '/auth/sign-in-links',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Use a sign-in link and start a session
+ */
+export const createSession = <ThrowOnError extends boolean = false>(options: Options<CreateSessionData, ThrowOnError>): RequestResult<CreateSessionResponses, CreateSessionErrors, ThrowOnError> => (options.client ?? client).post<CreateSessionResponses, CreateSessionErrors, ThrowOnError>({
+    url: '/auth/sessions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Sign out: end the current session
+ */
+export const endSession = <ThrowOnError extends boolean = false>(options?: Options<EndSessionData, ThrowOnError>): RequestResult<EndSessionResponses, EndSessionErrors, ThrowOnError> => (options?.client ?? client).delete<EndSessionResponses, EndSessionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/session',
+    ...options
 });
 
 /**

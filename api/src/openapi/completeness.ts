@@ -7,6 +7,7 @@ import { ownerNote } from './operations.js';
 interface Response {
   description?: string;
   content?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
 }
 
 interface Operation {
@@ -23,7 +24,32 @@ type Paths = Record<string, Record<string, Operation | undefined> | undefined>;
 /** The generator's text for a response that declares no description. */
 const generatorDefaultDescription = 'Default Response';
 
-const allowedTags = ['public', 'studio', 'contact', 'health'];
+const allowedTags = ['public', 'studio', 'auth', 'contact', 'health'];
+
+/** Owner routes outside the `studio` tag: signing out needs the session it ends. */
+const ownerRoutesOutsideStudio = ['DELETE /auth/session'];
+
+function isOwnerSession(security: unknown): boolean {
+  return (
+    Array.isArray(security) &&
+    security.length === 1 &&
+    JSON.stringify(security[0]) === JSON.stringify({ ownerSession: [] })
+  );
+}
+
+/** Owner routes declare the bearer scheme and document its 401 (add-owner-login). */
+function securityProblems(route: string, operation: Operation): string[] {
+  const tag = Array.isArray(operation.tags) ? (operation.tags[0] as unknown) : undefined;
+  const owner = tag === 'studio' || ownerRoutesOutsideStudio.includes(route);
+  if (!owner) return operation.security === undefined ? [] : ['declares security but is not an owner route'];
+  const problems: string[] = [];
+  if (!isOwnerSession(operation.security)) problems.push('owner route without the ownerSession security');
+  const unauthorized = operation.responses?.['401'];
+  if (unauthorized?.content?.['application/problem+json'] === undefined || unauthorized.headers?.['WWW-Authenticate'] === undefined) {
+    problems.push('owner route without a 401 problem+json with WWW-Authenticate');
+  }
+  return problems;
+}
 
 function responseProblems(responses: Record<string, Response | undefined>): string[] {
   const problems: string[] = [];
@@ -53,7 +79,6 @@ function namingProblems(operation: Operation): string[] {
   if (tag === 'studio' && !(typeof operation.description === 'string' && operation.description.includes(ownerNote))) {
     problems.push('studio operation without the owner note');
   }
-  if (operation.security !== undefined) problems.push('declares security');
   return problems;
 }
 
@@ -63,7 +88,9 @@ export function contractProblems(document: { paths?: unknown; components?: unkno
     Object.entries(item ?? {}).map(([method, operation]) => ({ route: `${method.toUpperCase()} ${path}`, operation: operation ?? {} })),
   );
   const problems = operations.flatMap(({ route, operation }) =>
-    [...namingProblems(operation), ...responseProblems(operation.responses ?? {})].map((problem) => `${route}: ${problem}`),
+    [...namingProblems(operation), ...securityProblems(route, operation), ...responseProblems(operation.responses ?? {})].map(
+      (problem) => `${route}: ${problem}`,
+    ),
   );
 
   const routesById = new Map<string, string[]>();
@@ -76,8 +103,8 @@ export function contractProblems(document: { paths?: unknown; components?: unkno
     if (routes.length > 1) problems.push(`operationId ${id} is used by ${routes.join(' and ')}`);
   }
 
-  if ((document.components as { securitySchemes?: unknown } | undefined)?.securitySchemes !== undefined) {
-    problems.push('the document declares components.securitySchemes');
-  }
+  const scheme = (document.components as { securitySchemes?: Record<string, { type?: unknown; scheme?: unknown }> } | undefined)
+    ?.securitySchemes?.ownerSession;
+  if (scheme?.type !== 'http' || scheme.scheme !== 'bearer') problems.push('the document has no ownerSession bearer scheme');
   return problems;
 }

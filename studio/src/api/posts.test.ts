@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Post, StudioPostPage } from '@mandrii/api-client';
 import type { ListQuery } from '../list/query.ts';
-import { createStudioApi } from './posts.ts';
+import { createStudioApi, SignedOutError, studioApi } from './posts.ts';
+
+// studioApi() reads the request's cookie (add-owner-login design.md §7).
+const cookieJar = vi.hoisted(() => ({ session: undefined as string | undefined }));
+vi.mock('next/headers', () => ({
+  cookies: () => Promise.resolve({ get: (name: string) => (name === '__Host-session' && cookieJar.session !== undefined ? { value: cookieJar.session } : undefined) }),
+}));
 
 const baseUrl = 'http://api.test';
 const defaults: ListQuery = { sort: 'date', order: 'desc' };
@@ -517,5 +523,121 @@ describe('the editor’s publish', () => {
 
     await expect(studio.publishPostForEditor('../x')).resolves.toEqual({ ok: false });
     expect(calls).toEqual([]);
+  });
+});
+
+// add-owner-login specs/studio-sign-in "The session cookie", design.md §7.
+describe('the session token', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const token = 'session-token-value';
+
+  /** Records each request's Authorization header, answering with `respond`. */
+  function authorizations(respond: () => Response, withToken?: string) {
+    const sent: (string | null)[] = [];
+    const fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push(new Request(input, init).headers.get('authorization'));
+      return Promise.resolve(respond());
+    }) as typeof globalThis.fetch;
+    return { sent, studio: createStudioApi({ baseUrl, fetch, ...(withToken !== undefined && { token: withToken }) }) };
+  }
+
+  /** Every call the studio makes, each settled so one failure doesn't stop the rest. */
+  async function everyCall(studio: ReturnType<typeof createStudioApi>) {
+    const calls: Promise<unknown>[] = [
+      studio.listPosts(defaults),
+      studio.countPosts(defaults),
+      studio.getPost(id),
+      studio.createPost({ title: 'Plans', body: 'b' }),
+      studio.updatePost(id, { title: 'Plans' }),
+      studio.setPostTags(id, ['Go']),
+      studio.publishPost(id),
+      studio.publishPostForEditor(id),
+      studio.unpublishPost(id),
+      studio.deletePost(id),
+    ];
+    return Promise.allSettled(calls);
+  }
+
+  it('is sent as Authorization: Bearer on every call', async () => {
+    const { sent, studio } = authorizations(() => problem(500), token);
+    await everyCall(studio);
+    expect(sent).toEqual(Array.from({ length: 10 }, () => `Bearer ${token}`));
+  });
+
+  it('is left out when there is none', async () => {
+    const { sent, studio } = authorizations(() => problem(500));
+    await everyCall(studio);
+    expect(sent).toEqual(Array.from({ length: 10 }, () => null));
+  });
+
+  it('makes a 401 signed-out for every action, with nothing from the API', async () => {
+    const { studio } = authorizations(() => problem(401), token);
+    const signedOut = { ok: false, reason: 'signed-out' };
+    await expect(studio.publishPost(id)).resolves.toEqual(signedOut);
+    await expect(studio.unpublishPost(id)).resolves.toEqual(signedOut);
+    await expect(studio.unpublishPost(id, 'gone')).resolves.toEqual(signedOut);
+    await expect(studio.deletePost(id)).resolves.toEqual(signedOut);
+    await expect(studio.publishPostForEditor(id)).resolves.toEqual(signedOut);
+    await expect(studio.createPost({ title: 'Plans', body: 'b' })).resolves.toEqual(signedOut);
+    await expect(studio.createPost({ title: 'Plans', body: 'b', slug: 'plans' })).resolves.toEqual(signedOut);
+    await expect(studio.updatePost(id, { title: 'Plans' })).resolves.toEqual(signedOut);
+    await expect(studio.setPostTags(id, ['Go'])).resolves.toEqual(signedOut);
+  });
+
+  it('makes a 401 a SignedOutError for every load, with nothing from the API', async () => {
+    const { studio } = authorizations(() => problem(401), token);
+    for (const load of [studio.listPosts(defaults), studio.countPosts(defaults), studio.getPost(id)]) {
+      const error = await rejection(load);
+      expect(error).toBeInstanceOf(SignedOutError);
+      expect(error.message).not.toContain(secretDetail);
+    }
+  });
+
+  it('keeps a 500 a plain failure', async () => {
+    const { studio } = authorizations(() => problem(500), token);
+    await expect(studio.publishPost(id)).resolves.toEqual({ ok: false });
+    await expect(studio.publishPostForEditor(id)).resolves.toEqual({ ok: false });
+    await expect(studio.updatePost(id, { title: 'Plans' })).resolves.toEqual({ ok: false, reason: 'failed' });
+    for (const load of [studio.listPosts(defaults), studio.countPosts(defaults), studio.getPost(id)]) {
+      expect(await rejection(load)).not.toBeInstanceOf(SignedOutError);
+    }
+  });
+});
+
+// add-owner-login design.md §7, §14: with no cookie the studio sends nothing and answers as the API would.
+describe('studioApi() and the cookie', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  afterEach(() => {
+    cookieJar.session = undefined;
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  /** Records every request the global fetch gets, answering 500. */
+  function stubFetch() {
+    const sent: { url: string; authorization: string | null }[] = [];
+    vi.stubEnv('API_URL', baseUrl);
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      sent.push({ url: request.url, authorization: request.headers.get('authorization') });
+      return Promise.resolve(problem(500));
+    });
+    return sent;
+  }
+
+  it('sends the cookie’s token', async () => {
+    const sent = stubFetch();
+    cookieJar.session = 'cookie-token';
+    await (await studioApi()).deletePost(id);
+    expect(sent).toEqual([{ url: `${baseUrl}/studio/posts/${id}`, authorization: 'Bearer cookie-token' }]);
+  });
+
+  it('without the cookie answers signed-out, and sends no request', async () => {
+    const sent = stubFetch();
+    const api = await studioApi();
+    await expect(api.deletePost(id)).resolves.toEqual({ ok: false, reason: 'signed-out' });
+    await expect(api.updatePost(id, { title: 'Plans' })).resolves.toEqual({ ok: false, reason: 'signed-out' });
+    expect(await rejection(api.listPosts(defaults))).toBeInstanceOf(SignedOutError);
+    expect(sent).toEqual([]);
   });
 });

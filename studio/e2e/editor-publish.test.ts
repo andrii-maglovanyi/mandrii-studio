@@ -3,6 +3,7 @@ import { fakeApi, servers } from '../playwright.config.ts';
 import { editorHydrated } from './hydration.ts';
 import { posts } from './fixtures.ts';
 import { recordedRequests } from './requests.ts';
+import { bearer } from './session.ts';
 import { toastRegion } from './toast-locators.ts';
 
 // Publish and Unpublish in the editor, and a published post's frozen slug (specs/studio-editor
@@ -486,7 +487,7 @@ test.describe('dates after a publication change', () => {
   const browserNow = new Date('2030-06-01T10:00:00Z');
 
   async function apiPost(request: APIRequestContext, id: string) {
-    return (await (await request.get(`${fakeApi}/actions/studio/posts/${id}`)).json()) as { publishedAt: string | null; updatedAt: string };
+    return (await (await request.get(`${fakeApi}/actions/studio/posts/${id}`, { headers: bearer })).json()) as { publishedAt: string | null; updatedAt: string };
   }
 
   function updated(page: Page) {
@@ -606,6 +607,25 @@ test.describe('code review fixes', () => {
     await confirm.dispatchEvent('click');
 
     await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
+  });
+
+  // CI, 2027-01-01: the publication can end before the dialog has closed, and a click then
+  // found no publication running and started a second one.
+  test('a second Confirm after the publication ended, while the dialog still closes, sends nothing', async ({ page, request }) => {
+    await open(page, plans);
+    // Long enough that the publication always ends first.
+    await page.addStyleTag({ content: '[role="alertdialog"], [role="alertdialog"] * { transition-duration: 5000ms !important; }' });
+    const since = (await recordedRequests(request)).length;
+    await headerButton(page, 'Publish').click();
+    const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true });
+
+    await confirm.click();
+    await expect(toastRegion(page).getByText('Published "Plans".')).toBeVisible();
+    await expect(confirm).toHaveCount(1);
+    await confirm.dispatchEvent('click');
+
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     expect((await writesSince(request, since)).filter((write) => write.endsWith('/publication'))).toEqual([`PUT /studio/posts/${posts.plans.id}/publication`]);
   });

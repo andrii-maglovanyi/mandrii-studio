@@ -6,6 +6,7 @@ import { createPostgresContactStore } from '../contact/postgres-store.js';
 import type { ContactOptions } from '../contact/routes.js';
 import { testDatabase, testStore } from './database.js';
 import { type FakeServices, startFakeServices } from './fake-services.js';
+import { testAuth } from './auth.js';
 
 /** Cloudflare's published always-pass secret, the development default. */
 export const alwaysPassSecret = '1x0000000000000000000000000000000AA';
@@ -65,7 +66,7 @@ export function contactApp(
   overrides: Partial<ContactOptions> = {},
   logger?: FastifyServerOptions['logger'],
 ) {
-  return buildApp({ logger, store: testStore(), contact: contactOptions(fake, overrides) });
+  return buildApp({ auth: testAuth(),  logger, store: testStore(), contact: contactOptions(fake, overrides) });
 }
 
 export const storedMessages = () =>

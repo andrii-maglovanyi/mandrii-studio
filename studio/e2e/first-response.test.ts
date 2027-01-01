@@ -1,11 +1,12 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { servers } from '../playwright.config.ts';
+import { sessionCookieHeader } from './session.ts';
 
 // The theme is in the HTML itself (add-studio-theme-toggle design.md §1): these read the raw
 // response, so no script can have corrected it.
 
 async function openingHtmlTag(request: APIRequestContext, url: string, cookie: string) {
-  const res = await request.get(url, { headers: { Cookie: cookie } });
+  const res = await request.get(url, { headers: { Cookie: `${cookie}; ${sessionCookieHeader}` } });
   const tag = /<html\b[^>]*>/.exec(await res.text())?.[0];
   return { status: res.status(), tag };
 }
@@ -42,7 +43,7 @@ test('the 404 page with theme=dark opens with data-theme="dark"', async ({ reque
 // nothing is painted before the script runs. The server still decides the theme: the layout's
 // <html> in that payload carries it.
 test('the error page with theme=light: the server-rendered layout carries data-theme="light"', async ({ request }) => {
-  const res = await request.get(`${servers.unreachable}/`, { headers: { Cookie: 'theme=light' } });
+  const res = await request.get(`${servers.unreachable}/`, { headers: { Cookie: `theme=light; ${sessionCookieHeader}` } });
   const body = await res.text();
 
   expect(res.status()).toBe(500);

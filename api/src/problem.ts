@@ -235,6 +235,8 @@ const clientErrorDetails = new Map([
   ['FST_ERR_CTP_INVALID_CONTENT_LENGTH', 'Request body size did not match Content-Length'],
   // contact/routes.ts, from @fastify/rate-limit.
   ['CONTACT_RATE_LIMITED', 'Too many messages from this address. Please try again later.'],
+  // auth/routes.ts, from @fastify/rate-limit.
+  ['SIGN_IN_RATE_LIMITED', 'Too many sign-in emails. Try again later.'],
 ]);
 const genericClientDetail = 'The request could not be processed.';
 

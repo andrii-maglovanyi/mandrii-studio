@@ -6,6 +6,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Post, StudioPostSummary } from '@mandrii/api-client';
 import { dateSlug, normalizeTagName, slugify } from '@mandrii/slug';
+import { bearer, testSessionToken } from './session.ts';
 import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, posts, recentPosts, recentTag, secretDetail, staleCursor } from './fixtures.ts';
 
 export interface RecordedRequest {
@@ -17,6 +18,18 @@ export interface RecordedRequest {
 }
 
 const port = Number(process.argv[2] ?? 4020);
+
+// The session (add-owner-login design.md §14): every API answers /studio/* with 401 unless
+// `Authorization` is the test token, checked after the /actions and /empty prefixes are
+// stripped. POST /actions/__end-session refuses the token too, until POST /actions/__reset. A
+// sign-in after it gets a new token, as from the real API, which works until __reset.
+let sessionEnded = false;
+let renewedToken: string | null = null;
+let renewals = 0;
+function signedIn(req: IncomingMessage): boolean {
+  if (renewedToken !== null && req.headers.authorization === `Bearer ${renewedToken}`) return true;
+  return !sessionEnded && req.headers.authorization === bearer.authorization;
+}
 const requests: RecordedRequest[] = [];
 
 const allowed: Record<string, (value: string) => boolean> = {
@@ -98,7 +111,7 @@ function countPosts(res: ServerResponse, query: URLSearchParams, empty: boolean)
 
 // The `/actions/...` API keeps a small list that row actions and the editor change, for
 // the action and editor tests (upgrade-studio-post-list design.md §10). POST /__reset
-// restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|404|hang|bad-body, applies
+// restores it. A post's failure mode, set with POST /__fail?id=…&mode=500|401|404|hang|bad-body, applies
 // to its next row actions; `&route=get|change|tags|create` sets it for reading, changing,
 // tagging or (with `id=new`) creating instead. `bad-body` publishes but answers 200 with `{}`.
 // `&once=1` makes it apply to the next such request only.
@@ -165,6 +178,11 @@ function failed(res: ServerResponse, mode: string | undefined): boolean {
   if (mode === 'hang') return true;
   if (mode === '500') {
     problem(res, 500, 'Internal Server Error');
+    return true;
+  }
+  // As if the session ended just before this request (add-owner-login tasks 3.12).
+  if (mode === '401') {
+    problem(res, 401, 'Unauthorized');
     return true;
   }
   return false;
@@ -252,7 +270,7 @@ function action(res: ServerResponse, method: string, path: string, body: unknown
   const [, id, publication] = match;
   const mode = failure('post', id ?? '');
   if (mode === 'hang') return; // Never answers; the studio's timeout gives up.
-  if (mode === '500') return problem(res, 500, 'Internal Server Error');
+  if (failed(res, mode === '500' || mode === '401' ? mode : undefined)) return;
   // '404': the post was deleted elsewhere, just before this action.
   if (mode === '404') store = store.filter((candidate) => candidate.id !== id);
   const post = store.find((candidate) => candidate.id === id);
@@ -283,7 +301,34 @@ const controls: Record<string, (url: URL) => void> = {
     holding = true;
   },
   '/__release': release,
+  '/__end-session': () => {
+    sessionEnded = true;
+    renewedToken = null;
+  },
+  '/__sign-in': (url) => {
+    signInMode = url.searchParams.get('mode') ?? 'ok';
+  },
+  '/__sign-in-release': releaseSignIns,
+  '/__sessions': (url) => {
+    sessionsMode = url.searchParams.get('mode') ?? 'ok';
+  },
+  '/__sessions-release': releaseSessions,
+  '/__sign-out': (url) => {
+    signOutMode = url.searchParams.get('mode') ?? 'ok';
+  },
+  '/__sign-out-release': releaseSignOuts,
   '/__reset': () => {
+    sessionEnded = false;
+    renewedToken = null;
+    signInMode = 'ok';
+    releaseSignIns();
+    sessionsMode = 'ok';
+    releaseSessions();
+    signOutMode = 'ok';
+    releaseSignOuts();
+    signOuts = [];
+    usedTokens.clear();
+    usedTokens.add('u'.repeat(43)).add('e'.repeat(43));
     dropHeld();
     store = initial();
     failures.clear();
@@ -318,6 +363,11 @@ function actionsApi(res: ServerResponse, method: string, url: URL, path: string,
     return json(res, 200, { items, nextCursor: null });
   }
   if (method === 'GET' && path === '/studio/posts/counts') return json(res, 200, actionCounts());
+  // GET /actions/__post?id=…: the stored post for a test to inspect, whatever failure modes are set.
+  if (method === 'GET' && path === '/__post') {
+    const stored = store.find((candidate) => candidate.id === url.searchParams.get('id'));
+    return stored === undefined ? problem(res, 404, 'Not Found') : json(res, 200, stored);
+  }
   if (holding) {
     held.push({ res, handle: () => action(res, method, path, body) });
     return;
@@ -338,12 +388,126 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+// How POST /auth/sign-in-links answers (add-owner-login tasks 3.6): POST /actions/__sign-in?mode=
+// 429|503|hold sets it; `hold` keeps the answers (202s) back until POST /actions/__sign-in-release.
+// POST /actions/__reset answers any held one and sets it back.
+let signInMode = 'ok';
+const heldSignIns: (() => void)[] = [];
+
+function releaseSignIns() {
+  for (let next = heldSignIns.shift(); next !== undefined; next = heldSignIns.shift()) next();
+}
+
+/**
+ * POST /auth/sign-in-links (add-owner-login tasks 3.3): 202 for any address, except
+ * `owner@localhost`, which the API's own rule refuses with a 400 naming `email`.
+ */
+function signInLink(res: ServerResponse, body: unknown) {
+  if (signInMode === '429') {
+    res.setHeader('retry-after', '540');
+    return problem(res, 429, 'Too Many Requests');
+  }
+  if (signInMode === '503') return problem(res, 503, 'Service Unavailable');
+  if (signInMode === 'hold') {
+    heldSignIns.push(() => res.writeHead(202).end());
+    return;
+  }
+  const email = (body as { email?: unknown } | undefined)?.email;
+  if (email !== 'owner@localhost') {
+    res.writeHead(202).end();
+    return;
+  }
+  json(
+    res,
+    400,
+    { type: 'about:blank', title: 'Bad Request', status: 400, detail: secretDetail, errors: [{ field: 'email', message: secretDetail }] },
+    'application/problem+json',
+  );
+}
+
+// POST /auth/sessions (add-owner-login tasks 3.7): a token of the API's shape is accepted once,
+// answering the test session; `u` or `e` 43 times (used, expired) and anything else get the 400.
+// POST /actions/__sessions?mode=503|hold|ok sets how it answers; `hold` keeps answers back until
+// POST /actions/__sessions-release. POST /actions/__reset forgets used tokens and answers any held one.
+let sessionsMode = 'ok';
+const heldSessions: (() => void)[] = [];
+const usedTokens = new Set(['u'.repeat(43), 'e'.repeat(43)]);
+
+function releaseSessions() {
+  for (let next = heldSessions.shift(); next !== undefined; next = heldSessions.shift()) next();
+}
+
+function answerSession(res: ServerResponse, body: unknown) {
+  if (sessionsMode === '503') return problem(res, 503, 'Service Unavailable');
+  const token = (body as { token?: unknown } | undefined)?.token;
+  const answer = () => {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token) || usedTokens.has(token)) return problem(res, 400, 'Bad Request');
+    usedTokens.add(token);
+    const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+    if (sessionEnded) {
+      renewals += 1;
+      renewedToken = `studio-page-test-renewed-session-${String(renewals)}`;
+    }
+    json(res, 201, { token: renewedToken ?? testSessionToken, expiresAt });
+  };
+  if (sessionsMode === 'hold') heldSessions.push(answer);
+  else answer();
+}
+
+// DELETE /auth/session (add-owner-login tasks 3.9): records the Authorization it got, readable at
+// GET /__sign-outs, and answers 204. POST /actions/__sign-out?mode=hold keeps answers back until
+// POST /actions/__sign-out-release; POST /actions/__reset answers them and clears the record.
+let signOutMode = 'ok';
+const heldSignOuts: (() => void)[] = [];
+let signOuts: string[] = [];
+
+function releaseSignOuts() {
+  for (let next = heldSignOuts.shift(); next !== undefined; next = heldSignOuts.shift()) next();
+}
+
+function endSession(req: IncomingMessage, res: ServerResponse) {
+  signOuts.push(req.headers.authorization ?? '');
+  const answer = () => res.writeHead(204).end();
+  if (signOutMode === 'hold') heldSignOuts.push(answer);
+  else answer();
+}
+
+/** Answers what every API shares: sign-in, and the 401 on /studio/* without the session. True when it answered. */
+function sharedRoute(req: IncomingMessage, res: ServerResponse, method: string, path: string, body: unknown): boolean {
+  if (method === 'POST' && path === '/auth/sign-in-links') {
+    signInLink(res, body);
+    return true;
+  }
+  if (method === 'POST' && path === '/auth/sessions') {
+    answerSession(res, body);
+    return true;
+  }
+  if (method === 'DELETE' && path === '/auth/session') {
+    endSession(req, res);
+    return true;
+  }
+  if (path.startsWith('/studio/') && !signedIn(req)) {
+    problem(res, 401, 'Unauthorized');
+    return true;
+  }
+  return false;
+}
+
+/** Which of the three APIs a path is for, and the path with its prefix stripped. */
+function apiOf(pathname: string): { api: 'main' | 'empty' | 'actions'; path: string } {
+  for (const api of ['actions', 'empty'] as const) {
+    if (pathname.startsWith(`/${api}/`)) return { api, path: pathname.slice(api.length + 1) };
+  }
+  return { api: 'main', path: pathname };
+}
+
 const server = createServer((req, res) => void handle(req, res));
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const method = req.method ?? 'GET';
   if (method === 'GET' && url.pathname === '/__requests') return json(res, 200, requests);
+  if (method === 'GET' && url.pathname === '/__sign-outs') return json(res, 200, signOuts);
   if (method === 'POST' && url.pathname === '/__list-hold') {
     listHolding = true;
     return json(res, 200, {});
@@ -353,10 +517,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   requests.push({ method, path: url.pathname, query: url.search, ...(body !== undefined && { body }) });
 
   // `/empty/...` is a second API with no posts, so one process serves both scenarios.
-  if (url.pathname.startsWith('/actions/')) return actionsApi(res, method, url, url.pathname.slice('/actions'.length), body);
-
-  const empty = url.pathname.startsWith('/empty/');
-  const path = empty ? url.pathname.slice('/empty'.length) : url.pathname;
+  const { api, path } = apiOf(url.pathname);
+  if (sharedRoute(req, res, method, path, body)) return;
+  if (api === 'actions') return actionsApi(res, method, url, path, body);
+  const empty = api === 'empty';
 
   if (method !== 'GET') return problem(res, 405, 'Method Not Allowed');
   if (path === '/studio/posts') return listPosts(res, url.searchParams, empty);

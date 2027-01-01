@@ -6,11 +6,12 @@ import { loggedTestDatabase, resetDatabase, separateTestDatabase, testDatabase, 
 import { createDraft, readPost } from '../testing/post-helpers.js';
 import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { createPostgresPostStore } from './postgres-store.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
-  return buildApp({ store: testStore() });
+  return buildApp({ auth: testAuth(),  store: testStore() });
 }
 
 function putTags(app: ReturnType<typeof setup>, id: string, tags: string[]) {
@@ -113,7 +114,7 @@ describe('PUT /studio/posts/{id}/tags lock order', () => {
   it('inserts the new tags in slug order, whatever order the client sent', async () => {
     const logged = loggedTestDatabase();
     try {
-      const app = buildApp({ store: createPostgresPostStore(logged.db) });
+      const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(logged.db) });
       const draft = await createDraft(app);
       logged.queries.length = 0;
 

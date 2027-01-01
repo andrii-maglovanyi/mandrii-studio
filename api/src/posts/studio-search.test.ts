@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loggedTestDatabase, resetDatabase, testDatabase } from '../testing/database.js';
 import { createPostgresPostStore } from './postgres-store.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
-  return buildApp({ store: createPostgresPostStore(testDatabase()) });
+  return buildApp({ auth: testAuth(),  store: createPostgresPostStore(testDatabase()) });
 }
 
 let inserted = 0;
@@ -188,7 +189,7 @@ describe('the studio search query', () => {
   async function planOfSearch(q: string): Promise<{ plan: string; parameters: readonly unknown[] }> {
     const logged = loggedTestDatabase();
     try {
-      const app = buildApp({ store: createPostgresPostStore(logged.db) });
+      const app = buildApp({ auth: testAuth(),  store: createPostgresPostStore(logged.db) });
       const res = await app.inject({ method: 'GET', url: `/studio/posts?q=${encodeURIComponent(q)}` });
       expect(res.statusCode, res.body).toBe(200);
       const last = logged.queries.at(-1);

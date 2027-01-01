@@ -1,8 +1,12 @@
 import swagger from '@fastify/swagger';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, LogController } from 'fastify';
 import { createPendingSet } from './contact/notify.js';
+import type { AuthOptions } from './auth/options.js';
+import { authRoutes } from './auth/routes.js';
+import { requireSession, sessionCheck } from './auth/session-check.js';
 import { type ContactOptions, contactRoutes } from './contact/routes.js';
 import { healthRoutes } from './health/routes.js';
+import { hostCheck } from './host-check.js';
 import { componentSchemas } from './openapi/components.js';
 import { swaggerOptions } from './openapi/options.js';
 import { publicPostRoutes } from './posts/public-routes.js';
@@ -14,8 +18,12 @@ import { applyRequestId, genReqId } from './request-id.js';
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   store: PostStore;
+  /** Owner login (add-owner-login design.md §3). Required, so no app can be built without deciding it. */
+  auth: AuthOptions;
   /** POST /contact is registered only when given. */
   contact?: ContactOptions;
+  /** Answer only local Host names (add-owner-login design.md §13). Off unless set; createServerApp sets it in every mode. */
+  hostCheck?: boolean;
 }
 
 /** The app, plus a way to wait for notifications still being sent. */
@@ -25,6 +33,10 @@ export type App = FastifyInstance & {
 };
 
 export function buildApp(options: BuildAppOptions): App {
+  // The test bypass must never reach production, even through a wiring mistake.
+  if (options.auth.authenticateRequest && process.env.NODE_ENV === 'production') {
+    throw new Error('authenticateRequest is for tests only; production uses the session check.');
+  }
   const app = Fastify({
     logger: options.logger ?? false,
     return503OnClosing: false,
@@ -64,6 +76,8 @@ export function buildApp(options: BuildAppOptions): App {
     applyRequestId(request, reply);
     done();
   });
+  // Before every route, so a rebound request reaches no handler.
+  if (options.hostCheck) app.addHook('onRequest', hostCheck);
 
   // During close(), requests already running finish, but a new one arriving
   // on a still-open connection gets a 503 problem. Fastify itself adds
@@ -100,7 +114,17 @@ export function buildApp(options: BuildAppOptions): App {
   for (const schema of componentSchemas()) app.addSchema(schema);
   void app.register(healthRoutes);
   void app.register(publicPostRoutes, { store: options.store });
-  void app.register(studioPostRoutes, { prefix: '/studio', store: options.store });
+  // The owner's routes, each behind the session check (add-owner-login design.md §3).
+  // The hook lives in this plugin, so encapsulation keeps it to /studio.
+  const authenticate = options.auth.authenticateRequest ?? sessionCheck(options.auth.store);
+  void app.register(
+    async (studio) => {
+      studio.addHook('onRequest', requireSession(authenticate));
+      await studio.register(studioPostRoutes, { store: options.store });
+    },
+    { prefix: '/studio' },
+  );
+  void app.register(authRoutes, { prefix: '/auth', ...options.auth, authenticate });
   const notifications = createPendingSet();
   if (options.contact) void app.register(contactRoutes, { ...options.contact, track: notifications.add });
 

@@ -153,6 +153,20 @@ test.describe('at 200% text on a 375 px phone', () => {
     await expectNoSidewaysScroll(page);
   });
 
+  // Impeccable audit (add-owner-login tasks 5.2): the Account menu's 13 rem minimum is 416 px at 200%.
+  test('the open Account menu fits the screen: nothing scrolls sideways and Sign out is in view', async ({ page }) => {
+    await page.goto('/');
+    await setTextSize(page, 200);
+
+    await page.getByRole('button', { name: 'Account' }).filter({ visible: true }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+    const box = await menu.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    await expectNoSidewaysScroll(page);
+  });
+
   test('the search keeps room for its placeholder, and the sort button goes under it', async ({ page }) => {
     await page.goto('/');
     await setTextSize(page, 200);

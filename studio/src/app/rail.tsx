@@ -3,17 +3,19 @@
 import { GuardedLink } from './navigation-guard.tsx';
 import { usePathname } from 'next/navigation';
 import { sectionCurrent, sections } from './sections.ts';
-import { ThemeMenu } from './theme-menu.tsx';
+import { AccountMenu } from './account-menu.tsx';
 
 /**
  * The section rail at the left from 1024 px (design.md §7). A client component only to
  * read the address: the current section's tile is bright orange behind a white icon
  * (3.56:1, enough for an icon). The "M" mark isn't a link: its only destination would
  * duplicate Posts. Phones show no section navigation while Posts is the only section.
- * The Theme menu sits at its foot.
+ * The Account menu sits at its foot.
  */
 export function Rail() {
   const pathname = usePathname();
+  // The sign-in pages have no rail (add-owner-login design.md §9).
+  if (pathname === '/sign-in' || pathname.startsWith('/sign-in/')) return null;
   return (
     <div className="sticky top-0 hidden h-dvh w-19 shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-4.5 lg:flex">
       <div
@@ -50,7 +52,7 @@ export function Rail() {
       </nav>
       {/* At the foot, outside the section navigation (add-studio-theme-toggle design.md §5). */}
       <div className="mt-auto">
-        <ThemeMenu variant="rail" />
+        <AccountMenu variant="rail" />
       </div>
     </div>
   );

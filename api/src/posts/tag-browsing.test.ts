@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { resetDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createDraft, expectNotFound } from '../testing/post-helpers.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
-  return buildApp({ store: testStore() });
+  return buildApp({ auth: testAuth(),  store: testStore() });
 }
 
 /** A post with these tags, published or left as a draft. */

@@ -19,6 +19,9 @@ const prodContact = {
   TELEGRAM_CHAT_ID: '987654',
 };
 
+// Production also needs the two sign-in variables (add-owner-login).
+const prodSignIn = { OWNER_EMAIL: 'owner@example.com', STUDIO_URL: 'https://studio.example' };
+
 describe('readConfig', () => {
   it('defaults to development on 127.0.0.1:3000 at level info', () => {
     expect(readConfig(withDb)).toEqual({
@@ -36,7 +39,7 @@ describe('readConfig', () => {
 
   it('reads every variable', () => {
     expect(
-      readConfig({ ...withDb, ...prodContact, NODE_ENV: 'production', PORT: '8080', HOST: '0.0.0.0', LOG_LEVEL: 'debug' }),
+      readConfig({ ...withDb, ...prodContact, ...prodSignIn, NODE_ENV: 'production', PORT: '8080', HOST: '0.0.0.0', LOG_LEVEL: 'debug' }),
     ).toEqual({
       ok: true,
       config: {
@@ -50,6 +53,7 @@ describe('readConfig', () => {
           email: { apiKey: 'resend-key-value', from: prodContact.CONTACT_EMAIL_FROM, to: 'owner@example.com' },
           telegram: { botToken: prodContact.TELEGRAM_BOT_TOKEN, chatId: '987654' },
         },
+        signIn: { ownerEmail: 'owner@example.com', studioUrl: 'https://studio.example' },
       },
     });
   });
@@ -111,14 +115,14 @@ describe('readConfig', () => {
   });
 
   it('requires PORT and HOST in production', () => {
-    expect(readConfig({ ...withDb, ...prodContact, NODE_ENV: 'production' })).toEqual({
+    expect(readConfig({ ...withDb, ...prodContact, ...prodSignIn, NODE_ENV: 'production' })).toEqual({
       ok: false,
       errors: ['PORT is required in production.', 'HOST is required in production.'],
     });
   });
 
   it.each(['development', 'test', 'production'])('requires DATABASE_URL in %s', (NODE_ENV) => {
-    const result = readConfig({ ...prodContact, NODE_ENV, PORT: '3000', HOST: '127.0.0.1' });
+    const result = readConfig({ ...prodContact, ...prodSignIn, NODE_ENV, PORT: '3000', HOST: '127.0.0.1' });
     expect(result).toEqual({ ok: false, errors: ['DATABASE_URL is required.'] });
   });
 
@@ -139,7 +143,7 @@ describe('readConfig', () => {
   );
 
   it('treats an empty PORT as missing in production', () => {
-    expect(readConfig({ ...withDb, ...prodContact, NODE_ENV: 'production', PORT: '', HOST: '127.0.0.1' })).toEqual({
+    expect(readConfig({ ...withDb, ...prodContact, ...prodSignIn, NODE_ENV: 'production', PORT: '', HOST: '127.0.0.1' })).toEqual({
       ok: false,
       errors: ['PORT is required in production.'],
     });
@@ -149,7 +153,7 @@ describe('readConfig', () => {
 // specs/api-lifecycle "Contact services are configured and never shown" and
 // "Test secrets never protect production"; design.md §6.
 describe('readConfig: contact variables', () => {
-  const production = { ...withDb, ...prodContact, NODE_ENV: 'production', PORT: '8080', HOST: '0.0.0.0' };
+  const production = { ...withDb, ...prodContact, ...prodSignIn, NODE_ENV: 'production', PORT: '8080', HOST: '0.0.0.0' };
   const errorsOf = (env: Record<string, string | undefined>) => {
     const result = readConfig(env);
     return result.ok ? [] : result.errors;
@@ -272,5 +276,86 @@ describe('readConfig: contact variables', () => {
     // Every secret value above holds "s3cret"; none of it may appear.
     expect(output).not.toContain('s3cret');
     expect(output).not.toContain('owner"');
+  });
+});
+
+// specs/api-lifecycle "Sign-in settings are configured and checked", "The studio address is an origin".
+describe('readConfig: sign-in variables', () => {
+  const production = { ...withDb, ...prodContact, ...prodSignIn, NODE_ENV: 'production', PORT: '8080', HOST: '0.0.0.0' };
+  const emailGroup = { RESEND_API_KEY: 'resend-key-value', CONTACT_EMAIL_FROM: 'contact@example.com', CONTACT_EMAIL_TO: 'owner@example.com' };
+  const development = { ...withDb, ...emailGroup, OWNER_EMAIL: 'owner@example.com', STUDIO_URL: 'https://MacBook-Pro.local:3002' };
+  const errorsOf = (env: Record<string, string | undefined>) => {
+    const result = readConfig(env);
+    return result.ok ? [] : result.errors;
+  };
+  const signInOf = (env: Record<string, string | undefined>) => {
+    const result = readConfig(env);
+    if (!result.ok) throw new Error(result.errors.join(' '));
+    return result.config.signIn;
+  };
+
+  it('production without either names both', () => {
+    expect(errorsOf({ ...production, OWNER_EMAIL: undefined, STUDIO_URL: undefined })).toEqual([
+      'OWNER_EMAIL is required in production.',
+      'STUDIO_URL is required in production.',
+    ]);
+  });
+
+  it('development with only OWNER_EMAIL names STUDIO_URL', () => {
+    expect(errorsOf({ ...development, STUDIO_URL: undefined })).toEqual(['STUDIO_URL is required when OWNER_EMAIL is set.']);
+  });
+
+  it('development with only STUDIO_URL names OWNER_EMAIL', () => {
+    expect(errorsOf({ ...development, OWNER_EMAIL: undefined })).toEqual(['OWNER_EMAIL is required when STUDIO_URL is set.']);
+  });
+
+  it('development with both but no email variables names the missing ones', () => {
+    expect(errorsOf({ ...withDb, OWNER_EMAIL: 'owner@example.com', STUDIO_URL: 'https://studio.example' })).toEqual([
+      'RESEND_API_KEY is required when OWNER_EMAIL and STUDIO_URL are set.',
+      'CONTACT_EMAIL_FROM is required when OWNER_EMAIL and STUDIO_URL are set.',
+      'CONTACT_EMAIL_TO is required when OWNER_EMAIL and STUDIO_URL are set.',
+    ]);
+  });
+
+  it('names an OWNER_EMAIL that is not an address without quoting it', () => {
+    const errors = errorsOf({ ...development, OWNER_EMAIL: 'not-an-address-7f3' });
+    expect(errors).toEqual(['OWNER_EMAIL must be an email address.']);
+    expect(errors.join('\n')).not.toContain('not-an-address-7f3');
+  });
+
+  it('development without either starts with sign-in by email off', () => {
+    expect(signInOf(withDb)).toBeUndefined();
+  });
+
+  it('keeps the address and the studio origin, lower-cased', () => {
+    expect(signInOf(development)).toEqual({ ownerEmail: 'owner@example.com', studioUrl: 'https://macbook-pro.local:3002' });
+  });
+
+  it('accepts a trailing slash as no path', () => {
+    expect(signInOf({ ...development, STUDIO_URL: 'https://studio.example/' })?.studioUrl).toBe('https://studio.example');
+  });
+
+  it('accepts plain http outside production', () => {
+    expect(signInOf({ ...development, STUDIO_URL: 'http://127.0.0.1:3002' })?.studioUrl).toBe('http://127.0.0.1:3002');
+  });
+
+  it('refuses plain http in production', () => {
+    expect(errorsOf({ ...production, STUDIO_URL: 'http://studio.example' })).toEqual([
+      'STUDIO_URL must be an https:// address with no path, query or fragment.',
+    ]);
+  });
+
+  it.each([
+    'https://studio.example/admin',
+    'https://studio.example?x=1',
+    'https://studio.example#x',
+    'https://me:pw@studio.example',
+    'ftp://studio.example',
+    'studio.example',
+    'https://studio.example /x',
+  ])('refuses STUDIO_URL %j', (STUDIO_URL) => {
+    expect(errorsOf({ ...development, STUDIO_URL })).toEqual([
+      'STUDIO_URL must be an http:// or https:// address with no path, query or fragment.',
+    ]);
   });
 });

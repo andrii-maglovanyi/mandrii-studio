@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Owner login (mockup)</title>
+<!--
+  add-owner-login mockups. Open with ?view=<name>&scheme=light|dark
+  Views: form, sending, sent, signed-out, failed, link, signing-in, link-expired, ended, account-rail, account-phone, toast.
+  Styles: the studio's tokens from add-studio-post-editor's mockups (base.css).
+  Static pictures: nothing here is wired up.
+-->
+<link rel="stylesheet" href="base.css">
+<style>
+.auth { min-height:100dvh; display:grid; place-items:start center; padding:18vh 1.5rem 2rem; }
+.phone .auth { padding-top:4.5rem; place-items:start stretch; }
+.box { width:100%; max-width:22rem; display:flex; flex-direction:column; gap:1.25rem; }
+.box .mark { margin:0 0 .25rem; }
+.box h1 { font-size:1.5rem; }
+.box p { margin:0; color:var(--muted-fg); font-size:.9375rem; }
+.box p strong { color:var(--fg); font-weight:600; }
+.lbl { display:block; font-size:.875rem; font-weight:600; margin-bottom:.375rem; }
+.input { display:flex; align-items:center; height:2.75rem; border:1px solid var(--border); border-radius:.625rem; padding:0 .75rem; font-size:1rem; background:var(--bg); }
+.input.focus { outline:2px solid var(--primary); outline-offset:1px; }
+.wide { width:100%; height:2.75rem; border-radius:.625rem; font-size:.9375rem; }
+.btn.fill { background:var(--fill); color:#fff; }
+.link { color:var(--primary); font-weight:600; text-decoration:none; font-size:.9375rem; }
+.alert { display:flex; gap:.5rem; font-size:.875rem; color:var(--fg); background:var(--muted); border-radius:.625rem; padding:.625rem .75rem; }
+.alert::before { content:''; flex:none; width:.5rem; height:.5rem; margin-top:.4rem; border-radius:999px; background:var(--destructive); }
+.alert.warn::before { background:var(--draft-dot); }
+.alert.neutral::before { background:var(--muted-fg); }
+.btn.busy { opacity:.6; }
+.foot { font-size:.8125rem; color:var(--muted-fg); }
+.icon-mail { width:2.75rem; height:2.75rem; border-radius:.75rem; display:grid; place-items:center; background:var(--muted); color:var(--fg); }
+.icon-mail svg { width:1.375rem; height:1.375rem; }
+/* Account menu */
+.menu { position:fixed; background:var(--popover); border:1px solid var(--border); border-radius:.75rem; box-shadow:0 .75rem 2rem rgb(0 0 0 / .16); padding:.375rem; width:13rem; z-index:8; font-size:.875rem; }
+.menu h4 { margin:.25rem .5rem .25rem; font-size:.75rem; font-weight:500; color:var(--muted-fg); }
+.menu .mi { display:flex; align-items:center; gap:.625rem; height:2.25rem; padding:0 .5rem; border-radius:.5rem; }
+.phone .menu .mi { height:2.75rem; }
+.menu .mi svg { color:var(--muted-fg); }
+.menu .mi.on { background:var(--muted); }
+.menu .mi .check { margin-left:auto; color:var(--fg); }
+.menu hr { border:0; border-top:1px solid var(--border); margin:.375rem -.375rem; }
+.acct { display:flex; flex-direction:column; align-items:center; gap:.25rem; font-size:.75rem; font-weight:600; color:var(--muted-fg); }
+.acct span { width:2.5rem; height:2.25rem; display:grid; place-items:center; border-radius:.625rem; }
+.acct.open span { background:var(--muted); color:var(--fg); }
+.acct svg { width:1.25rem; height:1.25rem; }
+.rail .foot2 { margin-top:auto; }
+.toast { position:fixed; right:1.5rem; bottom:1.5rem; width:23rem; background:var(--popover); border:1px solid var(--border); border-radius:.75rem; padding:.875rem 1rem; box-shadow:0 .75rem 2rem rgb(0 0 0 / .14); font-size:.875rem; font-weight:500; z-index:8; display:flex; gap:.625rem; align-items:flex-start; }
+.toast::before { content:''; flex:none; width:.5rem; height:.5rem; margin-top:.4rem; border-radius:999px; background:var(--destructive); }
+.toast a { margin-left:auto; color:var(--primary); font-weight:600; white-space:nowrap; display:inline-flex; gap:.25rem; align-items:center; text-decoration:none; }
+.toast .dismiss { border:0; background:none; color:var(--muted-fg); display:grid; place-items:center; width:1.75rem; height:1.75rem; margin:-.25rem -.375rem 0 0; border-radius:.375rem; }
+.toast a svg { width:.875rem; height:.875rem; }
+.caption { position:fixed; left:50%; top:.5rem; transform:translateX(-50%); font-size:.75rem; color:var(--muted-fg); background:var(--muted); padding:.125rem .5rem; border-radius:.375rem; z-index:9; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const view = q.get('view') ?? 'form';
+document.documentElement.className = (q.get('scheme') ?? 'light') + (innerWidth < 1024 ? ' phone' : '');
+document.body.className = document.documentElement.className;
+
+const i = {
+  mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.7a6 6 0 0 1 10 0"/></svg>',
+  monitor: '<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+  out: '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  posts: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  ext: '<svg viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+};
+
+const mark = '<div class="mark" role="img" aria-label="Mandrii Studio">M</div>';
+const form = (extra = '', value = '<span style="color:var(--muted-fg)">you@example.com</span>', focus = '', label = 'Email me a sign-in link', busy = '') => `
+  <main class="auth"><div class="box">
+    ${mark}
+    <div><h1>Sign in</h1><p style="margin-top:.375rem">We'll email you a link that signs you in.</p></div>
+    ${extra}
+    <div><label class="lbl">Email</label><div class="input ${focus}">${value}</div></div>
+    <span class="btn fill wide ${busy}">${label}</span>
+  </div></main>`;
+
+const views = {
+  form: () => form('', undefined, 'focus'),
+  sending: () => form('', 'owner@example.com', '', 'Sending…', 'busy'),
+  'signed-out': () => form('<div class="alert neutral">Signed out.</div>'),
+  ended: () => form('<div class="alert warn">Your session has ended. Sign in again.</div>'),
+  failed: () => form('<div class="alert" role="status">Too many sign-in emails. Try again in 9 minutes.</div>', 'owner@example.com'),
+  sent: () => `
+    <main class="auth"><div class="box">
+      <div class="icon-mail">${i.mail}</div>
+      <div><h1>Check your email</h1>
+      <p style="margin-top:.375rem">If <strong>owner@example.com</strong> is the studio's address, a sign-in link is on its way. It works once, for 15 minutes.</p><p style="margin-top:.5rem">Open the link on this device, in this browser. It opens a new tab.</p></div>
+      <a class="link" href="#">Use a different address</a>
+    </div></main>`,
+  link: () => `
+    <main class="auth"><div class="box">
+      ${mark}
+      <div><h1>Finish signing in</h1><p style="margin-top:.375rem">Sign in to this browser on this device.</p></div>
+      <span class="btn fill wide">Sign in</span>
+    </div></main>`,
+  'signing-in': () => `
+    <main class="auth"><div class="box">
+      ${mark}
+      <div><h1>Finish signing in</h1><p style="margin-top:.375rem">Sign in to this browser on this device.</p></div>
+      <span class="btn fill wide busy">Signing in…</span>
+    </div></main>`,
+  'link-expired': () => `
+    <main class="auth"><div class="box">
+      ${mark}
+      <div><h1>Link expired</h1><p style="margin-top:.375rem">This sign-in link has expired or was already used.</p></div>
+      <a class="link" href="#">Get a new link</a>
+    </div></main>`,
+  'account-rail': () => `
+    <div class="shell">
+      <div class="rail">${mark}
+        <div class="item"><span class="tile">${i.posts}</span>Posts</div>
+        <div class="foot2 acct open"><span>${i.user}</span>Account</div>
+      </div>
+      <main class="list"><div class="titlerow"><h1>Posts</h1><span class="btn primary">${i.plus}New post</span></div>
+        <div class="rowsample"><div><a>Hello</a><span>Published · 1 Dec</span></div><div><a>Plans</a><span>Draft · 28 Dec</span></div></div></main>
+    </div>
+    <div class="menu" style="left:5.25rem; bottom:1rem">
+      <h4>Theme</h4>
+      <div class="mi on">${i.monitor}System<span class="check">${i.check}</span></div>
+      <div class="mi">${i.sun}Light</div>
+      <div class="mi">${i.moon}Dark</div>
+      <hr><div class="mi">${i.out}Sign out</div>
+    </div>`,
+  'account-phone': () => `
+    <main class="list"><div class="titlerow"><h1 style="flex:1">Posts</h1>
+      <span class="icon44 plus">${i.plus}</span><span class="icon44 plain" style="background:var(--muted);color:var(--fg)">${i.user}</span></div>
+      <div class="rowsample"><div><a>Hello</a><span>1 Dec</span></div><div><a>Plans</a><span>28 Dec</span></div></div></main>
+    <div class="menu" style="right:1rem; top:4.25rem; width:14rem">
+      <h4>Theme</h4>
+      <div class="mi">${i.monitor}System</div>
+      <div class="mi">${i.sun}Light</div>
+      <div class="mi on">${i.moon}Dark<span class="check">${i.check}</span></div>
+      <hr><div class="mi">${i.out}Sign out</div>
+    </div>`,
+  toast: () => `
+    <div class="shell">
+      <div class="rail">${mark}<div class="item"><span class="tile">${i.posts}</span>Posts</div><div class="foot2 acct"><span>${i.user}</span>Account</div></div>
+      <div class="editor">
+        <div class="ehead"><a class="back">${i.back}Posts</a><span class="badge d">Draft</span><span class="note unsaved">Unsaved changes</span><span class="spacer"></span><span class="btn outline">Publish</span><span class="btn primary">Save</span></div>
+        <div class="ebody"><div class="write"><div class="titlefield">Plans for January</div>
+          <div class="bar"><span class="tab cur">Write</span><span class="tab">Preview</span></div>
+          <div class="text">A walk along the coast, then the museum on Sunday.\n\nThe edit typed before the session ended stays here.</div></div>
+          <div class="details"><div><h2>Slug</h2><div class="field">plans</div></div></div></div>
+      </div>
+    </div>
+    <div class="toast" role="status">You're signed out. Sign in, then try again.<a href="#" aria-label="Sign in (opens in a new tab)">Sign in ${i.ext}</a><button class="dismiss" aria-label="Dismiss">${i.x}</button></div>`,
+};
+// The view named by ?view=, from a fixed list (CodeQL js/unvalidated-dynamic-method-call).
+function pick(name) {
+  switch (name) {
+    case 'form': return views['form'];
+    case 'sending': return views['sending'];
+    case 'signed-out': return views['signed-out'];
+    case 'ended': return views['ended'];
+    case 'failed': return views['failed'];
+    case 'sent': return views['sent'];
+    case 'link': return views['link'];
+    case 'signing-in': return views['signing-in'];
+    case 'link-expired': return views['link-expired'];
+    case 'account-rail': return views['account-rail'];
+    case 'account-phone': return views['account-phone'];
+    case 'toast': return views['toast'];
+    default: return views.form;
+  }
+}
+document.getElementById('root').innerHTML = pick(view)();
+</script>
+</body>
+</html>

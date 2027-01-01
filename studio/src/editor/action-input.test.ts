@@ -13,6 +13,11 @@ describe('parseSaveInput', () => {
     expect(parseSaveInput({ id, changes: { body: '' } })).toEqual({ id, changes: { body: '' } });
   });
 
+  // add-owner-login design.md §11: the first save after a post kept in place opens it itself.
+  it('keeps a handoff save', () => {
+    expect(parseSaveInput({ id, changes: { body: '' }, handoff: true })).toEqual({ id, changes: { body: '' }, handoff: true });
+  });
+
   it.each([
     ['not an object', 'save'],
     ['no id', { changes: {} }],
@@ -28,6 +33,8 @@ describe('parseSaveInput', () => {
     ['a number tag', { id, changes: {}, tags: [42] }],
     ['a tag of 201 characters', { id, changes: {}, tags: ['a'.repeat(201)] }],
     ['tags that are not a list', { id, changes: {}, tags: 'go' }],
+    ['a handoff that isn’t true', { id, changes: {}, handoff: 'yes' }],
+    ['a handoff of false', { id, changes: {}, handoff: false }],
   ])('refuses %s', (_name, value) => {
     expect(parseSaveInput(value)).toBeNull();
   });

@@ -1,7 +1,7 @@
 "use client"
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast"
-import { CircleAlert, CircleCheck, Info, X } from "lucide-react"
+import { CircleAlert, CircleCheck, ExternalLink, Info, X } from "lucide-react"
 import type { ReactNode } from "react"
 
 /**
@@ -36,7 +36,11 @@ function ToastViewport() {
             className="flex items-start gap-2.5 rounded-xl bg-popover py-3 pr-2 pl-3.5 text-sm text-popover-foreground shadow-lg ring-1 ring-border transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
           >
             {icon[toast.type === "error" || toast.type === "info" ? toast.type : "success"]}
-            <ToastPrimitive.Title className="flex-1" />
+            {/* The link goes under the text when both don't fit, as at 200% text on a phone. */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
+              <ToastPrimitive.Title className="min-w-0 grow basis-40 [overflow-wrap:anywhere]" />
+              <ToastLink data={toast.data as unknown} />
+            </div>
             {/* 44 by 44 px to tap below 1024 px, reaching into the toast's padding. */}
             <ToastPrimitive.Close
               className="-my-3 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:-my-1.5 lg:size-8"
@@ -48,6 +52,28 @@ function ToastViewport() {
         ))}
       </ToastPrimitive.Viewport>
     </ToastPrimitive.Portal>
+  )
+}
+
+/**
+ * A toast's link, for the signed-out toast (add-owner-login design.md §11, mockups/toast-laptop-light.png):
+ * sign in in a new tab, so the flow the owner is in stays open. Its name says so; the icon shows it.
+ * 44 by 44 px to tap below 1024 px, reaching into the toast's padding as Dismiss does.
+ */
+function ToastLink({ data }: Readonly<{ data: unknown }>) {
+  const link = (data as { link?: { href?: unknown; label?: unknown } } | undefined)?.link
+  if (typeof link?.href !== "string" || typeof link.label !== "string") return null
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener"
+      className="-my-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg px-1 font-semibold text-primary no-underline hover:underline lg:-my-1.5 lg:min-h-8 lg:min-w-0"
+    >
+      {link.label}
+      <ExternalLink className="size-3.5" aria-hidden />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
   )
 }
 

@@ -10,11 +10,13 @@ import { MarkdownToolbar, runCommand, shortcutCommands } from './markdown-toolba
 import { Tabs } from '@base-ui/react/tabs';
 import { EditorHeader, LeaveDialog, PublicationDialog } from './editor-header.tsx';
 import { useNavigationGuard } from '../app/navigation-guard.tsx';
+import { resumeLeaveRequest, type LeaveRequest } from '../app/leave-request.ts';
 import { PostDetails } from './post-details.tsx';
 import { PreviewLoader } from './preview-loader.tsx';
 import { slugProblem, titleValue } from './rules.ts';
 import { prepareSave, type Problems, type Values } from './prepare-save.ts';
-import { publicationFailureToasts, type ToastMessage } from './publication-toasts.ts';
+import { publicationFailureToasts, signedOutToast, type ToastMessage } from './publication-toasts.ts';
+import { readPending, type Caret, type Pending } from './pending.ts';
 import { followsTitle } from './slug-follow.ts';
 import { slugify } from '@mandrii/slug';
 import { ToastProvider, ToastViewport, useToastManager } from '@/components/ui/toast';
@@ -73,7 +75,7 @@ const problemOrder = ['title', 'body', 'slug', 'tags'] as const;
 const refused = "This can't be saved as it is.";
 
 /** What a failed part of a save means for the owner: field problems, or a toast. */
-function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems; toast?: { type: 'error' | 'info'; title: string } } {
+function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems; toast?: ToastMessage } {
   if (part.ok) return { problems: {} };
   switch (part.reason) {
     case 'invalid':
@@ -84,6 +86,8 @@ function failureOf(part: SavePart, what: 'post' | 'tags'): { problems: Problems;
       return { problems: { tags: 'A tag with this name exists in another form. Use its exact name.' } };
     case 'gone':
       return { problems: {}, toast: { type: 'info', title: 'This post no longer exists.' } };
+    case 'signed-out':
+      return { problems: {}, toast: signedOutToast };
     case 'failed':
       return { problems: {}, toast: { type: 'error', title: what === 'post' ? "Couldn't save the post. Try again." : "Couldn't save the tags. Try again." } };
   }
@@ -140,46 +144,13 @@ function tagsFailedToast(tags: readonly string[], publishAfter: boolean): ToastM
   };
 }
 
-/** Where the cursor was when a new post was first saved. */
-type Caret = { field: 'title' | 'body'; start: number; end: number };
-/** What the first save leaves for the new post's editor. */
-type Pending = { toasts: ToastMessage[]; caret?: Caret; scrollY?: number };
+/** The API's post ids are UUIDs: an address is built only from one (add-owner-login design.md §11). */
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function readCaret(value: unknown): Caret | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const { field, start, end } = value as Record<string, unknown>;
-  if ((field !== 'title' && field !== 'body') || !Number.isInteger(start) || !Number.isInteger(end)) return undefined;
-  return { field, start: start as number, end: end as number };
-}
-
-/**
- * What the first save left for this post's editor. Anything unreadable, or left for another
- * post (the address change didn't happen), is dropped.
- */
-function readPending(text: string, postId: string | undefined): Pending {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { toasts: [] };
-  }
-  if (typeof parsed !== 'object' || parsed === null) return { toasts: [] };
-  const { postId: leftFor, toasts, caret, scrollY } = parsed as Record<string, unknown>;
-  if (leftFor !== postId || !Array.isArray(toasts)) return { toasts: [] };
-  const kept = readCaret(caret);
-  return {
-    toasts: readToasts(toasts),
-    ...(kept !== undefined && { caret: kept }),
-    ...(typeof scrollY === 'number' && Number.isFinite(scrollY) && { scrollY }),
-  };
-}
-
-function readToasts(toasts: unknown[]): ToastMessage[] {
-  return toasts.filter((item: unknown): item is ToastMessage => {
-    if (typeof item !== 'object' || item === null) return false;
-    const { type, title } = item as Record<string, unknown>;
-    return (type === 'success' || type === 'error' || type === 'info') && typeof title === 'string';
-  });
+/** The post's page title, as its route's metadata gives it. */
+function pageTitleOf(post: Post): string {
+  const title = post.title ?? `Post from ${formatDate(untitledDate(post))}`;
+  return `${title} · Mandrii Studio`;
 }
 
 /** The post in sentences: `"Plans"`, or for an untitled one `the post from 27 December 2026`. */
@@ -196,13 +167,14 @@ const notSent: SaveOutcome = { post: null, change: { ok: false, reason: 'failed'
 type PublicationOutcome = { toast: ToastMessage; done: false } | { toast: ToastMessage; done: true; post: Post | null };
 
 /** Publishes or unpublishes, as the list's row actions do, and says how it went. */
-async function publication(kind: 'publish' | 'unpublish', id: string, name: string): Promise<PublicationOutcome> {
-  const result = await (kind === 'publish' ? publishFromEditor(id) : unpublishFromEditor(id)).catch((): EditorPublication => ({ ok: false }));
+async function publication(kind: 'publish' | 'unpublish', id: string, name: string, handoff = false): Promise<PublicationOutcome> {
+  const result = await (kind === 'publish' ? publishFromEditor(id, handoff) : unpublishFromEditor(id, handoff)).catch((): EditorPublication => ({ ok: false }));
   const did = kind === 'publish' ? 'Published' : 'Unpublished';
   if (result.ok && result.post !== null) return { done: true, post: result.post, toast: { type: 'success', title: `${did} ${name}.` } };
   // Done, but the post as the API has it couldn't be read (improve-studio-editor-usability design.md §8).
   if (result.ok) return { done: true, post: null, toast: { type: 'info', title: `${did} ${name}, but its details couldn't be refreshed. Reload to update them.` } };
   if (result.reason === 'gone') return { done: false, toast: { type: 'info', title: 'This post no longer exists.' } };
+  if (result.reason === 'signed-out') return { done: false, toast: signedOutToast };
   return { done: false, toast: { type: 'error', title: `Couldn't ${kind} ${name}. Try again.` } };
 }
 
@@ -250,7 +222,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const [following, setFollowing] = useState(() => post === null || followsTitle(post));
   function setTitle(next: string) {
     edit('title', next);
-    if (following && !publishing) setValues((current) => ({ ...current, slug: followedSlug(current.slug, next, post === null) }));
+    if (following && !publishing) setValues((current) => ({ ...current, slug: followedSlug(current.slug, next, savedPost === null) }));
   }
   const setBody = (next: string) => edit('body', next);
   // Set while a format problem found in the browser shows: each edit then checks the slug again
@@ -294,6 +266,12 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       mounted.current = false;
     };
   }, []);
+  // A post kept in place changed the address with replaceState, and Next keeps /posts/new's tree
+  // in that history entry: Back would bring a blank new post back at the post's address, whose
+  // save would create a second post (second code review). Load the address's own route instead.
+  useEffect(() => {
+    if (post === null && window.location.pathname !== '/posts/new') window.location.reload();
+  }, [post]);
   // A name typed in the tag field and not added is a change too: Save adds it (improve-studio-editor-usability design.md §3).
   const tagTyped = tagDraft.trim() !== '';
   const unsaved = isUnsaved(values, saved, savedPost?.status === 'published') || tagTyped;
@@ -302,8 +280,13 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   const savable = !saving && (savedPost === null ? hasContent : unsaved);
   // Not while a publication runs: its own save is the only one then (code review).
   const canSave = savable && !publishing;
-  // While a new post is created the fields can't change: the editor of the new post replaces this one.
-  const creating = saving && savedPost === null;
+  // A new post kept in place after a refused step (add-owner-login design.md §11): its first
+  // success hands over to the post's own route, as a first save does.
+  const [adopted, setAdopted] = useState(false);
+  // While a new post is created the fields can't change: the editor of the new post replaces this
+  // one. The same for that first success after a post was kept in place, a publication included,
+  // since its route then shows the post as the API has it (second code review).
+  const creating = (saving && (savedPost === null || adopted)) || (publishing && adopted);
   const [sheetOpen, setSheetOpen] = useState(false);
   // The sheet opens on its title, not in the slug field, which would bring up the keyboard.
   const sheetTitle = useRef<HTMLHeadingElement>(null);
@@ -396,11 +379,20 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     const tagsChanged = !sameTags(sent.tags, saved.tags);
     // Only a typed duplicate was unsaved, and preparing dropped it: nothing to send (code review).
     if (Object.keys(changes).length === 0 && !tagsChanged) return true;
+    return saveChanges(savedPost, sent, changes, tagsChanged, before);
+  }
+  /** Sends an existing post's changes, then its tags, and shows how it went. True when all of it saved. */
+  async function saveChanges(savedPost: Post, sent: Values, changes: PostChanges, tagsChanged: boolean, before?: 'publish' | 'unpublish'): Promise<boolean> {
     setSaving(true);
+    let handedOver = false;
     try {
-      const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }) }).catch(() => notSent);
+      const outcome = await savePost({ id: savedPost.id, changes, ...(tagsChanged && { tags: sent.tags }), ...(adopted && { handoff: true }) }).catch(() => notSent);
       const result = readOutcome(outcome, sent, changes);
+      handedOver = adopted && before === undefined && handOverSave(savedPost.id, outcome, sent);
+      if (handedOver) return true;
       setSaved((current) => ({ ...current, ...result.saved }));
+      // The API took part of it: the session works again, whatever else failed (third code review).
+      if (Object.keys(result.saved).length > 0) closeSignedOut();
       const { tags: storedTags } = result.saved;
       if (storedTags !== undefined) setValues((current) => (sameTags(current.tags, sent.tags) ? { ...current, tags: storedTags } : current));
       if (outcome.post !== null) setSavedPost(outcome.post);
@@ -408,11 +400,71 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       showSaveToasts(before === undefined ? result.toasts : publicationFailureToasts(before, result.problems, result.toasts));
       return Object.keys(result.problems).length === 0 && result.toasts.length === 0;
     } finally {
-      setSaving(false);
+      // Handed over: saving stays on until the post's route replaces this editor.
+      if (!handedOver) setSaving(false);
     }
   }
+  /**
+   * A post kept in place, and the API took part of this save: its route opens, with what the
+   * save has to say. Tags that didn't save are named, as after a first save: the route shows
+   * the post as the API has it.
+   */
+  function handOverSave(id: string, outcome: SaveOutcome, sent: Values): boolean {
+    if (outcome.post === null) return false;
+    const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
+    // Tags refused as signed out: the route couldn't be read either, so the editor keeps them, as the first time.
+    if (outcome.tags !== 'unchanged' && !outcome.tags.ok && outcome.tags.reason === 'signed-out') return false;
+    // Saving stays on until the route opens, so a Sign out that waited is handled here, as after a first creation.
+    const openPost = () => handOver(id, tagsFailed ? [tagsFailedToast(sent.tags, false)] : []);
+    if (!handOverHeld(tagsFailed, openPost)) openPost();
+    return true;
+  }
+  /**
+   * The first-save handoff (add-studio-post-editor design.md §2): the toasts, the cursor and the
+   * scroll go to sessionStorage for the post's own editor, which then replaces this one.
+   */
+  function handOver(id: string, pending: readonly ToastMessage[]) {
+    if (!mounted.current) return;
+    sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: id, toasts: pending, caret: caretOf(), scrollY: window.scrollY }));
+    // No history entry: Back goes to wherever the owner was before /posts/new.
+    router.replace(`/posts/${id}`, { scroll: false });
+  }
+  /**
+   * Keeps a created post in place when a later step was refused as signed out (design.md §11):
+   * its stored fields count as saved, only what the API didn't take stays unsaved, and the
+   * address and the page title become the post's without rendering its route.
+   */
+  function adoptCreated(created: Post, tagsSaved: boolean) {
+    const stored = { title: created.title ?? '', body: created.body, slug: created.slug, tags: created.tags.map((tag) => tag.name) };
+    setSavedPost(created);
+    setSaved(stored);
+    setValues((current) => ({ ...current, title: stored.title, body: stored.body, slug: stored.slug, ...(tagsSaved && { tags: stored.tags }) }));
+    setFollowing(followsTitle(created));
+    setAdopted(true);
+    document.title = pageTitleOf(created);
+    // Next keeps usePathname in step with the native history API, without rendering the route.
+    if (uuid.test(created.id)) window.history.replaceState(null, '', `/posts/${created.id}`);
+    else router.replace(`/posts/${created.id}`, { scroll: false });
+    setSaving(false);
+  }
+  // The signed-out toast: one at a time, each refusal closing it and adding it again so it is
+  // announced as the newest; the next action the API accepts closes it (design.md §11).
+  const signedOutId = useRef<string | null>(null);
+  function closeSignedOut() {
+    if (signedOutId.current !== null) toasts.close(signedOutId.current);
+    signedOutId.current = null;
+  }
   function showToast(toast: ToastMessage): string {
-    return toasts.add({ type: toast.type, title: toast.title, ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }) });
+    if (toast.signedOut === true) closeSignedOut();
+    const id = toasts.add({
+      type: toast.type,
+      title: toast.title,
+      ...(toast.link !== undefined && { data: { link: toast.link } }),
+      ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }),
+    });
+    if (toast.signedOut === true) signedOutId.current = id;
+    else if (toast.type === 'success') closeSignedOut();
+    return id;
   }
   // The latest save's failure, which stays until dismissed: the next save closes it, so
   // "Saved" never sits beside "Couldn't save" (third code review).
@@ -420,6 +472,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   function showSaveToasts(list: readonly ToastMessage[]) {
     if (saveFailure.current !== null) toasts.close(saveFailure.current);
     saveFailure.current = null;
+    // A save the API took: the session works again.
+    if (list.length === 0) closeSignedOut();
     for (const toast of list) {
       const id = showToast(toast);
       if (toast.type === 'error') saveFailure.current = id;
@@ -435,17 +489,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       tags: sent.tags,
     }).catch(() => notSent);
     if (outcome.post !== null) {
-      // The tags failed after the post was created: its editor, which replaces this one, says so.
-      const tagsFailed = outcome.tags !== 'unchanged' && !outcome.tags.ok;
-      const pending = tagsFailed ? [tagsFailedToast(sent.tags, publishAfter)] : [];
-      // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
-      if (publishAfter && !tagsFailed) pending.push((await publication('publish', outcome.post.id, nameOf(sent.title, outcome.post))).toast);
-      // The editor was left meanwhile (browser Back, which can't be stopped): don't pull the owner back.
-      if (!mounted.current) return;
-      sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: outcome.post.id, toasts: pending, caret: caretOf(), scrollY: window.scrollY }));
-      // No history entry: Back goes to wherever the owner was before /posts/new. Saving
-      // stays on until the new page replaces this one, which takes back the cursor and the scroll.
-      router.replace(`/posts/${outcome.post.id}`, { scroll: false });
+      await created(outcome.post, outcome.tags, sent, publishAfter);
       return;
     }
     setSaving(false);
@@ -455,6 +499,61 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       const toastsShown = failure.toast === undefined ? [] : [failure.toast];
       showSaveToasts(publishAfter ? publicationFailureToasts('publish', failure.problems, toastsShown) : toastsShown);
     }
+  }
+
+  /** The first save made the post: hand over to its editor, with what the save has to say. */
+  async function created(post: Post, tags: SaveOutcome['tags'], sent: Values, publishAfter: boolean) {
+    // The tags failed after the post was created: its editor, which replaces this one, says so.
+    const tagsFailed = tags !== 'unchanged' && !tags.ok;
+    // Refused as signed out: the post stays here, its route would only lead to sign-in (design.md §11).
+    if (tagsFailed && tags.reason === 'signed-out') {
+      keepInPlace(post, false);
+      return;
+    }
+    const pending = tagsFailed ? [tagsFailedToast(sent.tags, publishAfter)] : [];
+    // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
+    if (publishAfter && !tagsFailed) {
+      const published = await publication('publish', post.id, nameOf(sent.title, post));
+      if (published.toast.signedOut === true) {
+        keepInPlace(post, true);
+        return;
+      }
+      pending.push(published.toast);
+    }
+    // The editor was left meanwhile (browser Back, which can't be stopped): don't pull the owner back.
+    if (!mounted.current) return;
+    sessionStorage.setItem(pendingToastKey, JSON.stringify({ postId: post.id, toasts: pending, caret: caretOf(), scrollY: window.scrollY }));
+    // No history entry: Back goes to wherever the owner was before /posts/new. Saving
+    // stays on until the new page replaces this one, which takes back the cursor and the scroll.
+    const openPost = () => router.replace(`/posts/${post.id}`, { scroll: false });
+    if (!handOverHeld(tagsFailed, openPost)) openPost();
+  }
+
+  /** A created post kept in place, with the signed-out toast; a Sign out that waited then asks or goes on. */
+  function keepInPlace(post: Post, tagsSaved: boolean) {
+    if (!mounted.current) return;
+    adoptCreated(post, tagsSaved);
+    showSaveToasts([signedOutToast]);
+    handOverHeld(!tagsSaved, () => undefined);
+  }
+
+  /**
+   * A Sign out waited for a first creation whose post was made (design.md §10): with nothing
+   * left unsaved the studio signs out instead of opening the post; tags that didn't save ask
+   * first, and Cancel then opens the post as usual. False when no request waited.
+   */
+  function handOverHeld(tagsFailed: boolean, openPost: () => void): boolean {
+    const held = heldLink.current;
+    if (held === null) return false;
+    heldLink.current = null;
+    if (!tagsFailed) {
+      setLeaveCheck(null);
+      resumeLeaveRequest(held.request, router);
+      return true;
+    }
+    afterCancel.current = openPost;
+    askToLeave(held);
+    return true;
   }
 
   /** The field with focus and its selection, for the new post's editor to take back. */
@@ -518,7 +617,14 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     }
     if (!(await save(kind))) return;
     const name = nameOf(values.title, savedPost);
-    const outcome = await publication(kind, savedPost.id, name);
+    const outcome = await publication(kind, savedPost.id, name, adopted);
+    // A post kept in place: once published or unpublished, its route opens with the toast.
+    if (adopted && outcome.done) {
+      handOver(savedPost.id, [outcome.toast]);
+      return;
+    }
+    // The API took it: the session works again, also when the post couldn't be read after (second code review).
+    if (outcome.done) closeSignedOut();
     showToast(outcome.toast);
     if (!outcome.done) return;
     setSavedPost((current) => (current === null ? current : (outcome.post ?? withStatus(current, kind))));
@@ -540,25 +646,38 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   // Unsaved changes: the studio's links ask first, and the browser asks before a reload,
   // close or another address (design.md §7). Back can't be asked about (§8).
   const setLeaveCheck = useNavigationGuard();
-  const [leaving, setLeaving] = useState<{ href: string; from: HTMLElement | null } | null>(null);
+  const [leaving, setLeaving] = useState<{ request: LeaveRequest; from: HTMLElement | null } | null>(null);
+  // What Cancel goes on with: a first creation a Sign out waited for still opens its post's editor.
+  const afterCancel = useRef<(() => void) | null>(null);
+  /** Opens the leave dialog for a request, focus going back to what asked. */
+  function askToLeave(held: { request: LeaveRequest; from: HTMLElement | null }) {
+    leaveFrom.current = held.from;
+    setLeaving(held);
+  }
   // The link that asked, for focus after the dialog: `leaving` is cleared before it closes.
   const leaveFrom = useRef<HTMLElement | null>(null);
-  // While a new post is created, links do nothing until its editor opens (third code review).
-  // While an existing post saves, the first link waits for the save and later ones do nothing
-  // (improve-studio-editor-usability design.md §5). A publication change needs no hold: Next's
-  // router waits for a running Server Action before it navigates (e2e/editor-leave.test.ts).
-  const heldLink = useRef<{ href: string; from: HTMLElement | null } | null>(null);
-  const guarded = unsaved || saving;
+  // While a new post is created, links do nothing until its editor opens (third code review),
+  // and a Sign out waits for the creation, which then handles it (add-owner-login design.md §10).
+  // While an existing post saves, the first request waits for the save and later ones do nothing
+  // (improve-studio-editor-usability design.md §5). A link needs no hold while a publication
+  // changes: Next's router waits for a running Server Action before it navigates
+  // (e2e/editor-leave.test.ts). A Sign out would not wait, so it is held then too.
+  const heldLink = useRef<{ request: LeaveRequest; from: HTMLElement | null } | null>(null);
+  const guarded = unsaved || saving || publishing;
   useEffect(() => {
     if (!guarded) return;
-    setLeaveCheck((href, from) => {
-      if (creating) return false;
-      if (saving) {
-        heldLink.current ??= { href, from };
+    setLeaveCheck((request, from) => {
+      if (creating) {
+        if (request.kind === 'action') heldLink.current ??= { request, from };
         return false;
       }
+      if (saving || (publishing && request.kind === 'action')) {
+        heldLink.current ??= { request, from };
+        return false;
+      }
+      if (!unsaved) return true;
       leaveFrom.current = from;
-      setLeaving({ href, from });
+      setLeaving({ request, from });
       return false;
     });
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -569,20 +688,20 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       setLeaveCheck(null);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [guarded, creating, saving, setLeaveCheck]);
-  // The save a link waited for has ended: leave when nothing is unsaved, else ask as usual.
+  }, [guarded, creating, saving, publishing, unsaved, setLeaveCheck]);
+  // The save or publication a request waited for has ended: go on when nothing is unsaved, else ask as usual.
+  const askWaiting = useEffectEvent((held: { request: LeaveRequest; from: HTMLElement | null }) => askToLeave(held));
   useEffect(() => {
     const held = heldLink.current;
-    if (saving || held === null) return;
+    if (saving || publishing || held === null) return;
     heldLink.current = null;
     if (unsaved) {
-      leaveFrom.current = held.from;
-      setLeaving(held);
+      askWaiting(held);
       return;
     }
     setLeaveCheck(null);
-    router.push(held.href);
-  }, [saving, unsaved, router, setLeaveCheck]);
+    resumeLeaveRequest(held.request, router);
+  }, [saving, publishing, unsaved, router, setLeaveCheck]);
 
   // The latest save, for the keyboard shortcut registered once below.
   // Nothing while a dialog is open: it owns the keyboard, and its own button saves (third code review).
@@ -611,7 +730,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
   return (
     <main ref={mainRef} className="@container/editor flex min-h-dvh w-full min-w-0 flex-col">
       <EditorHeader
-        isNew={post === null}
+        isNew={savedPost === null}
         published={published}
         note={note}
         saveLabel={saveLabel}
@@ -631,14 +750,21 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       />
       <LeaveDialog
         open={leaving !== null}
-        onClose={() => setLeaving(null)}
+        confirmLabel={leaving?.request.kind === 'action' ? 'Sign out' : 'Leave'}
+        onClose={() => {
+          setLeaving(null);
+          const next = afterCancel.current;
+          afterCancel.current = null;
+          next?.();
+        }}
         name={nameOf(title, savedPost)}
         returnFocusTo={() => leaveFrom.current}
         onLeave={() => {
-          const href = leaving?.href ?? '/';
+          const request = leaving?.request ?? { kind: 'navigate', href: '/' };
+          afterCancel.current = null;
           setLeaveCheck(null);
           setLeaving(null);
-          router.push(href);
+          resumeLeaveRequest(request, router);
         }}
       />
       <PublicationDialog
@@ -653,6 +779,9 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
           return askedFrom.current === 'status' ? statusPublicationButton.current : publicationButton.current;
         }}
         onConfirm={(kind) => {
+          // Only while it asks: the closing dialog still takes a click, and the publication may
+          // have ended by then (CI, 2027-01-01).
+          if (asking === null) return;
           setAsking(null);
           void confirmPublication(kind);
         }}

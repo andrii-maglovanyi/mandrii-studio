@@ -12,8 +12,13 @@ interface Calls {
   unpublish: { ok: boolean };
   read: 'post' | 'not-found' | 'throws';
   published: 'post' | 'unreadable';
+  /** What a change answers: the post, or a refusal such as signed-out. */
+  updateRefusal: string | null;
+  tagsRefusal: string;
 }
-const calls = vi.hoisted((): Calls => ({ create: [], update: [], tags: [], refresh: 0, reads: 0, unpublish: { ok: true }, read: 'post', published: 'post' }));
+const calls = vi.hoisted(
+  (): Calls => ({ create: [], update: [], tags: [], refresh: 0, reads: 0, unpublish: { ok: true }, read: 'post', published: 'post', updateRefusal: null, tagsRefusal: 'failed' }),
+);
 const post = {
   id: '00000000-0000-4000-8000-000000000001',
   title: 'Plans',
@@ -39,11 +44,11 @@ vi.mock('../api/posts.ts', () => ({
     },
     updatePost: (...args: unknown[]) => {
       calls.update.push(args);
-      return Promise.resolve({ ok: true, post });
+      return Promise.resolve(calls.updateRefusal === null ? { ok: true, post } : { ok: false, reason: calls.updateRefusal });
     },
     setPostTags: (...args: unknown[]) => {
       calls.tags.push(args);
-      return Promise.resolve({ ok: false, reason: 'failed' });
+      return Promise.resolve({ ok: false, reason: calls.tagsRefusal });
     },
     publishPost: () => Promise.resolve({ ok: true }),
     publishPostForEditor: () =>
@@ -68,6 +73,8 @@ beforeEach(() => {
   calls.unpublish = { ok: true };
   calls.read = 'post';
   calls.published = 'post';
+  calls.updateRefusal = null;
+  calls.tagsRefusal = 'failed';
 });
 
 describe('savePost', () => {
@@ -90,6 +97,34 @@ describe('savePost', () => {
     expect(calls.tags).toEqual([[post.id, ['Go', 'Rust']]]);
     expect(result).toEqual({ post, change: { ok: true }, tags: { ok: false, reason: 'failed' } });
     expect(calls.refresh).toBe(1);
+  });
+
+  // add-owner-login design.md §11: signed-out stops the action, and nothing is rendered again,
+  // because the render's load would go to sign-in and throw the editor away.
+  it('sends no tags request after a change refused as signed out, and doesn’t refresh', async () => {
+    calls.updateRefusal = 'signed-out';
+
+    const result = await savePost({ id: post.id, changes: { body: 'x' }, tags: ['Go', 'Rust'] });
+
+    expect(calls.tags).toEqual([]);
+    expect(result).toEqual({ post: null, change: { ok: false, reason: 'signed-out' }, tags: 'unchanged' });
+    expect(calls.refresh).toBe(0);
+  });
+
+  it('doesn’t refresh when the change went through and the tags were refused as signed out', async () => {
+    calls.tagsRefusal = 'signed-out';
+
+    const result = await savePost({ id: post.id, changes: { body: 'x' }, tags: ['Go', 'Rust'] });
+
+    expect(result).toEqual({ post, change: { ok: true }, tags: { ok: false, reason: 'signed-out' } });
+    expect(calls.refresh).toBe(0);
+  });
+
+  it('doesn’t refresh a handoff save: the editor opens the post itself', async () => {
+    await savePost({ id: post.id, changes: { body: 'x' }, handoff: true });
+
+    expect(calls.update).toEqual([[post.id, { body: 'x' }]]);
+    expect(calls.refresh).toBe(0);
   });
 
   it('sends no change request when only the tags changed, and no tags request when they did not', async () => {
@@ -121,6 +156,14 @@ describe('createDraft', () => {
     expect(calls.refresh).toBe(1);
   });
 
+  it('doesn’t refresh when the tags were refused as signed out', async () => {
+    calls.tagsRefusal = 'signed-out';
+
+    await createDraft({ title: null, body: 'Cold.', tags: ['Go'] });
+
+    expect(calls.refresh).toBe(0);
+  });
+
   it('sends no tags request without tags, and passes a slug the owner wrote', async () => {
     await createDraft({ title: 'Sea', body: '', slug: 'sea', tags: [] });
 
@@ -135,6 +178,11 @@ describe('publishFromEditor', () => {
   it('returns the post the API published, and refreshes', async () => {
     await expect(publishFromEditor(post.id)).resolves.toEqual({ ok: true, post: { ...post, status: 'published', publishedAt: '2026-12-31T09:00:00.000Z' } });
     expect(calls.refresh).toBe(1);
+  });
+
+  it('doesn’t refresh a handoff publication: the editor opens the post itself', async () => {
+    await expect(publishFromEditor(post.id, true)).resolves.toMatchObject({ ok: true });
+    expect(calls.refresh).toBe(0);
   });
 
   // Code review: the route's render would read the post again and could show the error page.

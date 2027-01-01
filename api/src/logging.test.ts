@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { loggerOptions } from './logging.js';
 import { resetDatabase, testDatabase, testStore } from './testing/database.js';
+import { testAuth } from './testing/auth.js';
 
 beforeEach(resetDatabase);
 
@@ -9,7 +10,7 @@ beforeEach(resetDatabase);
 function productionApp() {
   const raw: string[] = [];
   const stream = { write: (line: string) => raw.push(line) };
-  const app = buildApp({ logger: { ...loggerOptions('production', 'info'), stream }, store: testStore() });
+  const app = buildApp({ auth: testAuth(),  logger: { ...loggerOptions('production', 'info'), stream }, store: testStore() });
   return { app, raw };
 }
 
@@ -67,7 +68,7 @@ describe('LOG_LEVEL', () => {
   function appAt(level: 'info' | 'warn') {
     const raw: string[] = [];
     const stream = { write: (line: string) => raw.push(line) };
-    const app = buildApp({ logger: { ...loggerOptions('production', level), stream }, store: testStore() });
+    const app = buildApp({ auth: testAuth(),  logger: { ...loggerOptions('production', level), stream }, store: testStore() });
     return { app, raw };
   }
 
@@ -164,7 +165,7 @@ describe('database errors in the logs', () => {
         return { items: [], next: null };
       },
     };
-    const app = buildApp({ logger, store: failing });
+    const app = buildApp({ auth: testAuth(),  logger, store: failing });
 
     const res = await app.inject({ method: 'GET', url: '/studio/posts' });
 
@@ -176,7 +177,7 @@ describe('database errors in the logs', () => {
 
   it('a 409 slug clash writes no database detail', async () => {
     const { logger, lines } = capture();
-    const app = buildApp({ logger, store: testStore() });
+    const app = buildApp({ auth: testAuth(),  logger, store: testStore() });
     const post = { title: 'Hello', slug: 'hello', body: '' };
     await app.inject({ method: 'POST', url: '/studio/posts', payload: post });
 

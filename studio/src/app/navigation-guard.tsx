@@ -1,10 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { createContext, use, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, use, useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import type { LeaveRequest } from './leave-request.ts';
 
-/** What a page that may block leaving registers: asked with the address about to open. */
-export type LeaveCheck = (href: string, from: HTMLElement | null) => boolean;
+/**
+ * What a page that may block leaving registers: asked with what wants to leave (a link's
+ * address, or an action such as Sign out) and the control that asked, for focus afterwards.
+ * False keeps the page; the page then carries out the request itself when it lets go
+ * (add-owner-login design.md §10).
+ */
+export type LeaveCheck = (request: LeaveRequest, from: HTMLElement | null) => boolean;
 
 interface NavigationGuardValue {
   /** Registers the page's check, or null to remove it; the editor is the only page that has one. */
@@ -36,6 +42,21 @@ export function useNavigationGuard(): NavigationGuardValue['setCheck'] {
   return useMemo(() => guard?.setCheck ?? (() => undefined), [guard]);
 }
 
+/**
+ * Runs an action that leaves the page, such as Sign out, once the page's check lets it: at
+ * once on a page without one, else when the page hands it back.
+ */
+export function useLeaveAction(): (run: () => void, from: HTMLElement | null) => void {
+  const guard = use(NavigationGuardContext);
+  return useCallback(
+    (run, from) => {
+      if (guard?.check.current?.({ kind: 'action', run }, from) === false) return;
+      run();
+    },
+    [guard],
+  );
+}
+
 /** A studio link that asks the page's check first: when the check says no, it stays put. */
 export function GuardedLink({ onNavigate, onClick, href, ...props }: Readonly<ComponentProps<typeof Link> & { href: string }>) {
   const guard = use(NavigationGuardContext);
@@ -50,7 +71,7 @@ export function GuardedLink({ onNavigate, onClick, href, ...props }: Readonly<Co
       }}
       onNavigate={(event) => {
         onNavigate?.(event);
-        if (guard?.check.current?.(href, clicked.current) === false) event.preventDefault();
+        if (guard?.check.current?.({ kind: 'navigate', href }, clicked.current) === false) event.preventDefault();
       }}
     />
   );

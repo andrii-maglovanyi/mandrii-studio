@@ -5,12 +5,13 @@ import { buildApp } from '../app.js';
 import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { createDraft, readPost } from '../testing/post-helpers.js';
 import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 describe('two posts swapping slugs at the same time', () => {
   it('the request that Postgres stops as a deadlock is retried and gets 409, not 500', async () => {
-    const app = buildApp({ store: testStore() });
+    const app = buildApp({ auth: testAuth(),  store: testStore() });
     const a = await createDraft(app, 'a');
     const b = await createDraft(app, 'b');
     const holder = separateTestDatabase({ applicationName: 'test-holder' });

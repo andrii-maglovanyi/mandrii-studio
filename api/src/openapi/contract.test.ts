@@ -5,6 +5,7 @@ import { buildApp } from '../app.js';
 import type { PostStore } from '../posts/store.js';
 import { contractProblems } from './completeness.js';
 import { buildOpenApiDocument, type OpenApiDocument } from './document.js';
+import { testAuth } from '../testing/auth.js';
 
 const contractPath = new URL('../../openapi.yaml', import.meta.url);
 
@@ -73,6 +74,9 @@ describe('the OpenAPI document', () => {
         'DELETE /studio/posts/{id}/publication',
         'PUT /studio/posts/{id}/tags',
         'POST /contact',
+        'POST /auth/sign-in-links',
+        'POST /auth/sessions',
+        'DELETE /auth/session',
       ].toSorted(byName),
     );
   });
@@ -186,6 +190,8 @@ describe('named components', () => {
     expect(post?.publishedAt).toEqual({ anyOf: [dateTime, { type: 'null' }] });
     expect(schemas.PostSummary?.properties.publishedAt).toEqual(dateTime);
     expect(schemas.PublicPost?.properties.publishedAt).toEqual(dateTime);
+    const session = jsonSchemaOf('post', '/auth/sessions', '201') as { properties?: Record<string, unknown> } | undefined;
+    expect(session?.properties?.expiresAt).toEqual(dateTime);
   });
 
   it('documents every post title as a string or null, and requires only the body on create', () => {
@@ -308,6 +314,21 @@ describe('error responses', () => {
     expect(responsesOf('post', '/contact')['429']?.headers).toHaveProperty('Retry-After');
   });
 
+  it('documents the sign-in link errors, with Retry-After on 429', () => {
+    expect(responsesOf('post', '/auth/sign-in-links')['202']?.content).toBeUndefined();
+    for (const status of ['400', '413', '415', '429', '503']) {
+      expect(problemSchemaOf('post', '/auth/sign-in-links', status), status).toEqual(problemRef);
+    }
+    expect(responsesOf('post', '/auth/sign-in-links')['429']?.headers).toHaveProperty('Retry-After');
+  });
+
+  it('documents the session errors, and Cache-Control on the new session', () => {
+    for (const status of ['400', '413', '415']) {
+      expect(problemSchemaOf('post', '/auth/sessions', status), status).toEqual(problemRef);
+    }
+    expect(responsesOf('post', '/auth/sessions')['201']?.headers).toHaveProperty('Cache-Control');
+  });
+
   it('references FieldError from Problem.errors', () => {
     const problem = components().Problem as { properties: { errors: { items: unknown } } };
     expect(problem.properties.errors.items).toEqual({ $ref: '#/components/schemas/FieldError' });
@@ -317,7 +338,7 @@ describe('error responses', () => {
 describe('problem bodies sent through the documented schema', () => {
   it('keep every member of a route-decided 404', async () => {
     const store = { getPublishedPost: () => Promise.resolve(undefined) } as unknown as PostStore;
-    const app = buildApp({ store });
+    const app = buildApp({ auth: testAuth(),  store });
     try {
       const res = await app.inject({ method: 'GET', url: '/posts/nothing' });
       expect(res.statusCode).toBe(404);
@@ -336,7 +357,7 @@ describe('problem bodies sent through the documented schema', () => {
 
   it('keep the errors list of a validation failure', async () => {
     // Validation fails before the handler, so the store is never reached.
-    const app = buildApp({ store: {} as PostStore });
+    const app = buildApp({ auth: testAuth(),  store: {} as PostStore });
     try {
       const res = await app.inject({ method: 'POST', url: '/studio/posts', payload: { title: 'T', slug: 'Bad Slug', body: '' } });
       expect(res.statusCode).toBe(400);
@@ -348,7 +369,7 @@ describe('problem bodies sent through the documented schema', () => {
 
   it('still answer a server failure with a 500 problem', async () => {
     const store = { listPublishedPosts: () => Promise.reject(new Error('boom')) } as unknown as PostStore;
-    const app = buildApp({ store });
+    const app = buildApp({ auth: testAuth(),  store });
     try {
       const res = await app.inject({ method: 'GET', url: '/posts' });
       expect(res.statusCode).toBe(500);
@@ -360,7 +381,7 @@ describe('problem bodies sent through the documented schema', () => {
   });
 });
 
-const ownerNote = 'Intended for owner use; currently unauthenticated.';
+const ownerNote = "Intended for owner use; needs the owner's session.";
 
 describe('operation names', () => {
   it.each([
@@ -379,6 +400,9 @@ describe('operation names', () => {
     ['delete', '/studio/posts/{id}/publication', 'unpublishPost', 'studio'],
     ['put', '/studio/posts/{id}/tags', 'setPostTags', 'studio'],
     ['post', '/contact', 'sendContactMessage', 'contact'],
+    ['post', '/auth/sign-in-links', 'requestSignInLink', 'auth'],
+    ['post', '/auth/sessions', 'createSession', 'auth'],
+    ['delete', '/auth/session', 'endSession', 'auth'],
   ])('%s %s is %s, tagged %s, with a summary', (method, path, operationId, tag) => {
     const found = operation(method, path);
     expect(found.operationId).toBe(operationId);
@@ -392,10 +416,21 @@ describe('the completeness check', () => {
   const ok = { description: 'Fine.' };
   const fallback = { description: 'Other.', content: { 'application/problem+json': { schema: problemRef } } };
   const named = { operationId: 'getX', tags: ['public'], summary: 'Read x' };
+  const schemes = { components: { securitySchemes: { ownerSession: { type: 'http', scheme: 'bearer' } } } };
   /** One operation; each rule's fixture breaks only that rule. */
-  const doc = (responses: Record<string, unknown>) => ({ paths: { '/x': { get: { ...named, responses } } } });
+  const doc = (responses: Record<string, unknown>) => ({ ...schemes, paths: { '/x': { get: { ...named, responses } } } });
   const fine = { 200: ok, default: fallback };
-  const docWith = (fields: Record<string, unknown>) => ({ paths: { '/x': { get: { ...named, ...fields, responses: fine } } } });
+  const docWith = (fields: Record<string, unknown>) => ({ ...schemes, paths: { '/x': { get: { ...named, ...fields, responses: fine } } } });
+  const unauthorized = {
+    description: 'No session.',
+    content: { 'application/problem+json': { schema: problemRef } },
+    headers: { 'WWW-Authenticate': { schema: { type: 'string' } } },
+  };
+  const owner = (fields: Record<string, unknown>, responses: Record<string, unknown> = { ...fine, 401: unauthorized }) => ({
+    ...schemes,
+    paths: { '/x': { get: { ...named, tags: ['studio'], description: ownerNote, ...fields, responses } } },
+  });
+
 
   it('reports an operation with no 2xx response', () => {
     expect(contractProblems(doc({ 404: { description: 'Missing.' }, default: fallback }))).toEqual([
@@ -423,17 +458,16 @@ describe('the completeness check', () => {
 
   it('reports a duplicate operationId, naming both routes', () => {
     const operation = { ...named, responses: fine };
-    expect(contractProblems({ paths: { '/x': { get: operation }, '/y': { get: operation } } })).toEqual([
+    expect(contractProblems({ ...schemes, paths: { '/x': { get: operation }, '/y': { get: operation } } })).toEqual([
       'operationId getX is used by GET /x and GET /y',
     ]);
   });
 
   it('reports a missing or unknown tag', () => {
-    expect(contractProblems(docWith({ tags: undefined }))).toEqual(['GET /x: needs exactly one tag of public, studio, contact, health']);
-    expect(contractProblems(docWith({ tags: ['admin'] }))).toEqual(['GET /x: needs exactly one tag of public, studio, contact, health']);
-    expect(contractProblems(docWith({ tags: ['public', 'studio'] }))).toEqual([
-      'GET /x: needs exactly one tag of public, studio, contact, health',
-    ]);
+    const message = 'GET /x: needs exactly one tag of public, studio, auth, contact, health';
+    expect(contractProblems(docWith({ tags: undefined }))).toEqual([message]);
+    expect(contractProblems(docWith({ tags: ['admin'] }))).toEqual([message]);
+    expect(contractProblems(docWith({ tags: ['public', 'studio'] }))).toEqual([message]);
   });
 
   it('reports a missing summary', () => {
@@ -441,14 +475,38 @@ describe('the completeness check', () => {
   });
 
   it('reports a studio operation without the owner note', () => {
-    expect(contractProblems(docWith({ tags: ['studio'] }))).toEqual(['GET /x: studio operation without the owner note']);
-    expect(contractProblems(docWith({ tags: ['studio'], description: ownerNote }))).toEqual([]);
+    expect(contractProblems(owner({ security: [{ ownerSession: [] }], description: undefined }))).toEqual([
+      'GET /x: studio operation without the owner note',
+    ]);
   });
 
-  it('reports security on an operation, and security schemes in the document', () => {
-    expect(contractProblems(docWith({ security: [{ owner: [] }] }))).toEqual(['GET /x: declares security']);
-    const withSchemes = { ...docWith({}), components: { securitySchemes: { owner: { type: 'http', scheme: 'bearer' } } } };
-    expect(contractProblems(withSchemes)).toEqual(['the document declares components.securitySchemes']);
+  it('reports security on an operation that is not an owner route', () => {
+    expect(contractProblems(docWith({ security: [{ ownerSession: [] }] }))).toEqual([
+      'GET /x: declares security but is not an owner route',
+    ]);
+  });
+
+  it('reports an owner route without the session scheme', () => {
+    expect(contractProblems(owner({}))).toEqual(['GET /x: owner route without the ownerSession security']);
+  });
+
+  it('reports an owner route without its 401 and WWW-Authenticate', () => {
+    expect(contractProblems(owner({ security: [{ ownerSession: [] }] }, fine))).toEqual([
+      'GET /x: owner route without a 401 problem+json with WWW-Authenticate',
+    ]);
+    const noHeader = { ...unauthorized, headers: undefined };
+    expect(contractProblems(owner({ security: [{ ownerSession: [] }] }, { ...fine, 401: noHeader }))).toEqual([
+      'GET /x: owner route without a 401 problem+json with WWW-Authenticate',
+    ]);
+  });
+
+  it('accepts an owner route with the scheme and its 401', () => {
+    expect(contractProblems(owner({ security: [{ ownerSession: [] }] }))).toEqual([]);
+  });
+
+  it('reports a document without the ownerSession bearer scheme', () => {
+    const withoutSchemes = { ...owner({ security: [{ ownerSession: [] }] }), components: {} };
+    expect(contractProblems(withoutSchemes)).toEqual(['the document has no ownerSession bearer scheme']);
   });
 
   it('finds nothing wrong with the real document', () => {
@@ -459,7 +517,7 @@ describe('the completeness check', () => {
 describe('the API', () => {
   it.each(['/openapi.json', '/openapi.yaml', '/documentation'])('does not serve the document at %s', async (url) => {
     // No request here reaches a store.
-    const app = buildApp({ store: {} as PostStore });
+    const app = buildApp({ auth: testAuth(),  store: {} as PostStore });
     try {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode).toBe(404);

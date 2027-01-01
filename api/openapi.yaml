@@ -17,9 +17,16 @@ info:
     parameter over the length limit, an unknown route) use the same shape.
 
 
-    Routes under `/studio` are intended for owner use and currently
-    unauthenticated.
+    Routes under `/studio` are for the owner and need a session: sign in with a
+    link from `POST /auth/sign-in-links`, exchange it at `POST /auth/sessions`,
+    and send the session token as `Authorization: Bearer <token>`.
 components:
+  securitySchemes:
+    ownerSession:
+      type: http
+      scheme: bearer
+      description: A session token from `POST /auth/sessions`. It lasts 30 days, or
+        ends after 7 days without use.
   schemas:
     Tag:
       type: object
@@ -527,7 +534,7 @@ paths:
       summary: List posts, drafts included
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       parameters:
         - schema:
             type: string
@@ -595,6 +602,8 @@ paths:
           name: order
           required: false
           description: Newest (desc) or oldest (asc) first. Default desc.
+      security: &a1
+        - ownerSession: []
       responses:
         "200":
           description: A page of posts of every status, without bodies, by the studio date
@@ -611,6 +620,19 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           description: Any other error, such as 500 when the server fails.
           content:
@@ -622,13 +644,14 @@ paths:
       summary: Create a draft post
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/NewPost"
+      security: *a1
       responses:
         "201":
           description: The new draft.
@@ -644,6 +667,19 @@ paths:
         "400":
           description: The body is invalid; `errors` names each invalid field. A
             `text/plain` body also gets 400, because it is read as a string.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
           content:
             application/problem+json:
               schema:
@@ -680,7 +716,7 @@ paths:
       summary: Count posts per status
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       parameters:
         - schema:
             type: string
@@ -701,6 +737,7 @@ paths:
           description: "Words to find in the title or body, 1 to 100 characters. Every
             word must appear, as part of a word or a whole one, ignoring case
             and stress marks. Default: no search."
+      security: *a1
       responses:
         "200":
           description: How many posts have each status.
@@ -710,6 +747,19 @@ paths:
                 $ref: "#/components/schemas/StudioPostCounts"
         "400":
           description: A bad `tag` or `q`, a repeated or unknown query parameter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
           content:
             application/problem+json:
               schema:
@@ -726,13 +776,14 @@ paths:
       summary: Read a post
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       parameters:
         - schema:
             type: string
           in: path
           name: id
           required: true
+      security: *a1
       responses:
         "200":
           description: The post.
@@ -740,6 +791,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           description: No post has that id.
           content:
@@ -757,7 +821,7 @@ paths:
       summary: Change some fields of a post
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       requestBody:
         required: true
         content:
@@ -770,6 +834,7 @@ paths:
           in: path
           name: id
           required: true
+      security: *a1
       responses:
         "200":
           description: The post with the sent fields changed.
@@ -780,6 +845,19 @@ paths:
         "400":
           description: The body is invalid; `errors` names each invalid field. A
             `text/plain` body also gets 400, because it is read as a string.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
           content:
             application/problem+json:
               schema:
@@ -821,16 +899,30 @@ paths:
       summary: Delete a post
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       parameters:
         - schema:
             type: string
           in: path
           name: id
           required: true
+      security: *a1
       responses:
         "204":
           description: The post is deleted.
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           description: No post has that id.
           content:
@@ -849,13 +941,14 @@ paths:
       summary: Publish a post
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       parameters:
         - schema:
             type: string
           in: path
           name: id
           required: true
+      security: *a1
       responses:
         "200":
           description: The published post. The first call sets `publishedAt`; a later call
@@ -864,6 +957,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           description: No post has that id.
           content:
@@ -881,17 +987,31 @@ paths:
       summary: Turn a post back into a draft
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       parameters:
         - schema:
             type: string
           in: path
           name: id
           required: true
+      security: *a1
       responses:
         "204":
           description: The post is a draft again; `publishedAt` is kept. Repeating it is
             fine.
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           description: No post has that id.
           content:
@@ -910,7 +1030,7 @@ paths:
       summary: Set the tags of a post
       tags:
         - studio
-      description: Intended for owner use; currently unauthenticated.
+      description: Intended for owner use; needs the owner's session.
       requestBody:
         required: true
         content:
@@ -923,6 +1043,7 @@ paths:
           in: path
           name: id
           required: true
+      security: *a1
       responses:
         "200":
           description: The post carrying exactly the given tags.
@@ -933,6 +1054,19 @@ paths:
         "400":
           description: The body is invalid, or a tag name is invalid (`errors` names each
             one by position).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
           content:
             application/problem+json:
               schema:
@@ -958,6 +1092,172 @@ paths:
         "415":
           description: The body has a media type the API does not read (it expects
             `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /auth/sign-in-links:
+    post:
+      operationId: requestSignInLink
+      summary: Email the owner a sign-in link
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  minLength: 1
+                  maxLength: 254
+                  pattern: ^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$
+              additionalProperties: false
+      responses:
+        "202":
+          description: Accepted. When the address is the owner's, a link that works once
+            for 15 minutes was emailed; any other address gets the same answer
+            and no email.
+        "400":
+          description: The body is invalid; `errors` names each invalid field. A
+            `text/plain` body also gets 400, because it is read as a string.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many sign-in emails for the owner's address.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until another sign-in email can be sent.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Sign-in by email is not set up, or the owner's email couldn't be
+            sent. Nothing was sent; try again later.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /auth/sessions:
+    post:
+      operationId: createSession
+      summary: Use a sign-in link and start a session
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+              additionalProperties: false
+      responses:
+        "201":
+          description: "The session. Send its token as `Authorization: Bearer <token>`."
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: "`no-store`: the answer holds a credential."
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - expiresAt
+                properties:
+                  token:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+                additionalProperties: false
+        "400":
+          description: The token is missing or malformed, or the link is invalid, used or
+            expired; the answer never says which.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is larger than the route accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body has a media type the API does not read (it expects
+            `application/json`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: Any other error, such as 500 when the server fails.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /auth/session:
+    delete:
+      operationId: endSession
+      summary: "Sign out: end the current session"
+      tags:
+        - auth
+      security: *a1
+      responses:
+        "204":
+          description: The session has ended; its token no longer works.
+        "401":
+          description: "No valid session: the request has no bearer token, or its session
+            has ended. Sign in again."
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: '`Bearer`, or `Bearer error="invalid_token"` when the token was
+                well formed but its session has ended.'
           content:
             application/problem+json:
               schema:

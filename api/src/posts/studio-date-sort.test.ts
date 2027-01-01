@@ -4,11 +4,12 @@ import { buildApp } from '../app.js';
 import { resetDatabase, testDatabase } from '../testing/database.js';
 import { encodeCursor } from './cursor.js';
 import { createPostgresPostStore } from './postgres-store.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
-  return buildApp({ store: createPostgresPostStore(testDatabase()) });
+  return buildApp({ auth: testAuth(),  store: createPostgresPostStore(testDatabase()) });
 }
 
 let inserted = 0;

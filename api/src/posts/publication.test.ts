@@ -5,11 +5,12 @@ import { buildApp } from '../app.js';
 import { resetDatabase, separateTestDatabase, testDatabase, testStore } from '../testing/database.js';
 import { backendPid, waitUntilBlocked } from '../testing/wait-until-blocked.js';
 import { createDraft, createUntitledDraft, expectNotFound, isoTimestamp, readPost, unknownIds } from '../testing/post-helpers.js';
+import { testAuth } from '../testing/auth.js';
 
 beforeEach(resetDatabase);
 
 function setup() {
-  return buildApp({ store: testStore() });
+  return buildApp({ auth: testAuth(),  store: testStore() });
 }
 
 describe('publication of a post without a title', () => {

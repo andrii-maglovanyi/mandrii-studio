@@ -210,10 +210,12 @@ interface LeaveDialogProps {
   name: string;
   onLeave: () => void;
   returnFocusTo: () => HTMLElement | null;
+  /** The confirm's words: "Leave" for a link, "Sign out" for Sign out (add-owner-login design.md §10). */
+  confirmLabel: string;
 }
 
 /** Asked before a studio link leaves unsaved changes (add-studio-post-editor design.md §7). */
-export function LeaveDialog({ open, onClose, name, onLeave, returnFocusTo }: Readonly<LeaveDialogProps>) {
+export function LeaveDialog({ open, onClose, name, onLeave, returnFocusTo, confirmLabel }: Readonly<LeaveDialogProps>) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
       <AlertDialogContent finalFocus={() => returnFocusTo() ?? true} className="[overflow-wrap:anywhere]">
@@ -225,7 +227,7 @@ export function LeaveDialog({ open, onClose, name, onLeave, returnFocusTo }: Rea
           {/* Cancel is focused first: staying is the safe answer. */}
           <AlertDialogCancel className="max-lg:h-11 max-lg:px-4">Cancel</AlertDialogCancel>
           <Button className="max-lg:h-11 max-lg:px-4" onClick={onLeave}>
-            Leave
+            {confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

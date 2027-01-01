@@ -33,6 +33,22 @@ export function problem(description: string) {
   return { description, content: { 'application/problem+json': { schema: ProblemResponse } } };
 }
 
+/** The 401 every owner route documents: no session, or one that has ended. */
+export const unauthorized = {
+  ...problem('No valid session: the request has no bearer token, or its session has ended. Sign in again.'),
+  headers: {
+    'WWW-Authenticate': {
+      type: 'string',
+      description: '`Bearer`, or `Bearer error="invalid_token"` when the token was well formed but its session has ended.',
+    },
+  },
+};
+
+/** An owner route's error responses: `errors()` plus the 401 of a missing or ended session. */
+export function ownerErrors(statuses: Record<number, string> = {}) {
+  return { ...errors(statuses), 401: unauthorized };
+}
+
 /**
  * A route's error responses (design.md §5): the given statuses, each with
  * what it means on that route, plus `default` for every other error.

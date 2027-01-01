@@ -16,6 +16,8 @@ export default defineConfig(
     'web/.next/',
     'web/next-env.d.ts',
     'studio/.next/',
+    'studio/.next-wifi/',
+    'studio/certs/',
     'studio/next-env.d.ts',
     // Playwright output.
     'web/test-results/',
