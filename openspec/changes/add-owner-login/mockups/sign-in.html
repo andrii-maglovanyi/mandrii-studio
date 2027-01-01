@@ -161,8 +161,9 @@ const views = {
 };
 // Only the views defined above, looked up in a Map rather than by property name (CodeQL
 // js/unvalidated-dynamic-method-call).
-const render = new Map(Object.entries(views)).get(view) ?? views.form;
-document.getElementById('root').innerHTML = render();
+const viewMap = new Map(Object.entries(views));
+const render = viewMap.has(view) ? viewMap.get(view) : views.form;
+if (typeof render === 'function') document.getElementById('root').innerHTML = render();
 </script>
 </body>
 </html>
