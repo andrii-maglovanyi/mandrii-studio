@@ -171,3 +171,23 @@ test('signed in again, an Unpublish that works closes the toast a refused one le
   await expect(headerButton(page, 'Publish')).toBeVisible();
   await expect(signedOutToast(page)).toHaveCount(0);
 });
+
+// Second code review (2027-01-01): any publication the API accepted closes it, one whose post
+// couldn't be read again too.
+test('signed in again, an Unpublish that works but can’t reread the post closes the toast too', async ({ page, request }) => {
+  await open(page, hello);
+  await request.post(`${fakeApi}/actions/__end-session`);
+  const unpublish = async () => {
+    await headerButton(page, 'Unpublish').click();
+    await page.getByRole('alertdialog', { name: 'Unpublish "Hello"?' }).getByRole('button', { name: 'Unpublish' }).click();
+  };
+  await unpublish();
+  await expect(signedOutToast(page)).toBeVisible();
+
+  await request.post(`${fakeApi}/actions/__reset`);
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.hello.id}&route=get&mode=500`);
+  await unpublish();
+
+  await expect(toasts(page).filter({ hasText: 'Unpublished "Hello", but its details couldn\'t be refreshed. Reload to update them.' })).toBeVisible();
+  await expect(signedOutToast(page)).toHaveCount(0);
+});

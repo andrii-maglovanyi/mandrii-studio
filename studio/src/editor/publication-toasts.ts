@@ -1,13 +1,17 @@
 import type { Problems } from './prepare-save.ts';
 
-/** A toast's kind and text, and for the signed-out toast its link (add-owner-login design.md §11). */
-export type ToastMessage = { type: 'success' | 'error' | 'info'; title: string; link?: { href: string; label: string } };
+/**
+ * A toast's kind and text, and for the signed-out toast its link and a mark that says so
+ * (add-owner-login design.md §11): code asks for the mark, never whether a toast has a link.
+ */
+export type ToastMessage = { type: 'success' | 'error' | 'info'; title: string; link?: { href: string; label: string }; signedOut?: true };
 
 /** The one toast for any action the API refused because the session has ended. It stays until dismissed. */
 export const signedOutToast: ToastMessage = {
   type: 'error',
   title: "You're signed out. Sign in, then try again.",
   link: { href: '/sign-in', label: 'Sign in' },
+  signedOut: true,
 };
 
 /** The fields in the order the owner meets them. */
@@ -29,7 +33,7 @@ function listed(items: readonly string[]): string {
 export function publicationFailureToasts(kind: 'publish' | 'unpublish', problems: Problems, toasts: readonly ToastMessage[]): ToastMessage[] {
   if (toasts.some((toast) => toast.type === 'info')) return [...toasts];
   // Signed out: that toast alone; signing in again is the one thing to do (design.md §11).
-  if (toasts.some((toast) => toast.link !== undefined)) return toasts.filter((toast) => toast.link !== undefined);
+  if (toasts.some((toast) => toast.signedOut === true)) return toasts.filter((toast) => toast.signedOut === true);
   const outcome = kind === 'publish' ? 'Not published' : 'Still published';
   const fields = fieldOrder.filter((field) => problems[field] !== undefined).map((field) => fieldNames[field]);
   if (fields.length > 0) return [{ type: 'error', title: `${outcome}: fix ${listed(fields)}, then ${kind}.` }];

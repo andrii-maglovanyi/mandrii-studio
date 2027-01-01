@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeApi, servers } from '../playwright.config.ts';
+import { posts } from './fixtures.ts';
 import { dismissButton, failureToast, menuButton, successToast } from './toast-locators.ts';
 
 // Signed out in the list (add-owner-login specs/studio-site "Row action feedback", specs/studio-sign-in
@@ -92,6 +93,20 @@ test('the toast is still shown after ten seconds, and Dismiss removes it', async
   await toast.hover();
   await dismissButton(toast).click();
   await expect(toast).toHaveCount(0);
+});
+
+// Second code review (2027-01-01): the signed-out toast replaces the row's own failure (design.md §11).
+test('a row’s earlier failure goes when its next action is refused as signed out', async ({ page, request }) => {
+  await page.goto('/');
+  await request.post(`${fakeApi}/actions/__fail?id=${posts.plans.id}&mode=500&once=1`);
+  await choose(page, 'Plans', 'Publish');
+  await expect(failureToast(page, 'Couldn\'t publish "Plans". Try again.')).toBeVisible();
+
+  await request.post(`${fakeApi}/actions/__end-session`);
+  await choose(page, 'Plans', 'Publish');
+
+  await expect(failureToast(page, signedOut)).toBeVisible();
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(1);
 });
 
 test('signed in again, a publish closes the toast and says so', async ({ page, request }) => {

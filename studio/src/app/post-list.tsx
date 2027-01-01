@@ -132,7 +132,8 @@ function applyChange(rows: RowView[], change: Change): RowView[] {
 }
 
 type FocusTarget = { row: string } | 'heading' | null;
-type ResultToast = { post: string } & ToastMessage;
+/** A result to show: the key it replaces a toast under, and a row whose own toast it also closes. */
+type ResultToast = { post: string; replaces?: string } & ToastMessage;
 
 /** The signed-out toast's key in place of a post's: every refusal shares it. */
 const signedOutKey = 'signed-out';
@@ -249,7 +250,8 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
       if (focusIsFree(from)) moveFocus(to);
       focusTarget.current = null;
     }
-    for (const { post, type, title, link } of resultToasts.current.splice(0)) {
+    for (const { post, type, title, link, replaces } of resultToasts.current.splice(0)) {
+      if (replaces !== undefined) closeToastOf(replaces);
       // The session works again: the signed-out toast has done its job.
       if (type === 'success') closeToastOf(signedOutKey);
       // Closed and added again rather than updated by id: an update keeps the old toast's
@@ -299,7 +301,8 @@ function PostListContent({ rows, headers, empty }: Readonly<PostListProps>) {
           resultToasts.current.push({ post: row.id, type: 'success', title: `${done} ${row.name}.` });
           focusTarget.current = focusOnSuccess === null ? null : { to: focusOnSuccess, from: row.id };
         } else if (result.reason === 'signed-out') {
-          resultToasts.current.push({ post: signedOutKey, ...signedOutToast });
+          // It replaces the row's own earlier failure (design.md §11, second code review).
+          resultToasts.current.push({ post: signedOutKey, ...signedOutToast, replaces: row.id });
           focusTarget.current = { to: { row: row.id }, from: row.id };
         } else if (result.reason === 'gone') {
           resultToasts.current.push({ post: row.id, type: 'info', title: `${capitalised(row.name)} no longer exists.` });

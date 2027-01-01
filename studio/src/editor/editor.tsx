@@ -453,14 +453,14 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     signedOutId.current = null;
   }
   function showToast(toast: ToastMessage): string {
-    if (toast.link !== undefined) closeSignedOut();
+    if (toast.signedOut === true) closeSignedOut();
     const id = toasts.add({
       type: toast.type,
       title: toast.title,
       ...(toast.link !== undefined && { data: { link: toast.link } }),
       ...(toast.type === 'error' && { timeout: 0, priority: 'high' as const }),
     });
-    if (toast.link !== undefined) signedOutId.current = id;
+    if (toast.signedOut === true) signedOutId.current = id;
     else if (toast.type === 'success') closeSignedOut();
     return id;
   }
@@ -512,7 +512,7 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
     // A failed save publishes nothing, the tags included (specs/studio-editor "Publish and unpublish from the editor").
     if (publishAfter && !tagsFailed) {
       const published = await publication('publish', post.id, nameOf(sent.title, post));
-      if (published.toast.link !== undefined) {
+      if (published.toast.signedOut === true) {
         keepInPlace(post, true);
         return;
       }
@@ -621,6 +621,8 @@ function EditorView({ post, now }: Readonly<EditorProps>) {
       handOver(savedPost.id, [outcome.toast]);
       return;
     }
+    // The API took it: the session works again, also when the post couldn't be read after (second code review).
+    if (outcome.done) closeSignedOut();
     showToast(outcome.toast);
     if (!outcome.done) return;
     setSavedPost((current) => (current === null ? current : (outcome.post ?? withStatus(current, kind))));
