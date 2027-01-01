@@ -6,7 +6,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Post, StudioPostSummary } from '@mandrii/api-client';
 import { dateSlug, normalizeTagName, slugify } from '@mandrii/slug';
-import { bearer } from './session.ts';
+import { bearer, testSessionToken } from './session.ts';
 import { counts, defaultCounts, emptyPage, failingCountsSearch, failingTag, pages, posts, recentPosts, recentTag, secretDetail, staleCursor } from './fixtures.ts';
 
 export interface RecordedRequest {
@@ -299,10 +299,18 @@ const controls: Record<string, (url: URL) => void> = {
     signInMode = url.searchParams.get('mode') ?? 'ok';
   },
   '/__sign-in-release': releaseSignIns,
+  '/__sessions': (url) => {
+    sessionsMode = url.searchParams.get('mode') ?? 'ok';
+  },
+  '/__sessions-release': releaseSessions,
   '/__reset': () => {
     sessionEnded = false;
     signInMode = 'ok';
     releaseSignIns();
+    sessionsMode = 'ok';
+    releaseSessions();
+    usedTokens.clear();
+    usedTokens.add('u'.repeat(43)).add('e'.repeat(43));
     dropHeld();
     store = initial();
     failures.clear();
@@ -394,10 +402,39 @@ function signInLink(res: ServerResponse, body: unknown) {
   );
 }
 
+// POST /auth/sessions (add-owner-login tasks 3.7): a token of the API's shape is accepted once,
+// answering the test session; `u` or `e` 43 times (used, expired) and anything else get the 400.
+// POST /actions/__sessions?mode=503|hold|ok sets how it answers; `hold` keeps answers back until
+// POST /actions/__sessions-release. POST /actions/__reset forgets used tokens and answers any held one.
+let sessionsMode = 'ok';
+const heldSessions: (() => void)[] = [];
+const usedTokens = new Set(['u'.repeat(43), 'e'.repeat(43)]);
+
+function releaseSessions() {
+  for (let next = heldSessions.shift(); next !== undefined; next = heldSessions.shift()) next();
+}
+
+function answerSession(res: ServerResponse, body: unknown) {
+  if (sessionsMode === '503') return problem(res, 503, 'Service Unavailable');
+  const token = (body as { token?: unknown } | undefined)?.token;
+  const answer = () => {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token) || usedTokens.has(token)) return problem(res, 400, 'Bad Request');
+    usedTokens.add(token);
+    const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+    json(res, 201, { token: testSessionToken, expiresAt });
+  };
+  if (sessionsMode === 'hold') heldSessions.push(answer);
+  else answer();
+}
+
 /** Answers what every API shares: sign-in, and the 401 on /studio/* without the session. True when it answered. */
 function sharedRoute(req: IncomingMessage, res: ServerResponse, method: string, path: string, body: unknown): boolean {
   if (method === 'POST' && path === '/auth/sign-in-links') {
     signInLink(res, body);
+    return true;
+  }
+  if (method === 'POST' && path === '/auth/sessions') {
+    answerSession(res, body);
     return true;
   }
   if (path.startsWith('/studio/') && !signedIn(req)) {
