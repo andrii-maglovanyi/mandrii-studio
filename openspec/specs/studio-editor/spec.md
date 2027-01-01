@@ -91,7 +91,7 @@ An empty title field SHALL mean the post has no title: a create SHALL leave `tit
 - **THEN** the change request's body is exactly `{"title":"Sea walk"}`, together with the new `slug` only if the slug follows the title
 
 ### Requirement: Save problems are shown in the studio's words
-Before sending, the studio SHALL check the API's field rules and show each problem under its field, and SHALL NOT send. A rejected save SHALL keep every value. A taken slug SHALL read "Another post uses this slug.", a post deleted meanwhile "This post no longer exists.", and any other failure a toast "Couldn't save the post. Try again." No message SHALL contain text from the API.
+Before sending, the studio SHALL check the API's field rules and show each problem under its field, and SHALL NOT send. A rejected save SHALL keep every value. A taken slug SHALL read "Another post uses this slug.", a post deleted meanwhile "This post no longer exists.", an ended session the signed-out toast of studio-sign-in, and any other failure a toast "Couldn't save the post. Try again." No message SHALL contain text from the API.
 
 #### Scenario: Title too long
 - **WHEN** the owner types a title of 201 characters and saves
@@ -125,6 +125,10 @@ Before sending, the studio SHALL check the API's field rules and show each probl
 - **WHEN** a save fails and the API's problem has a `detail`
 - **THEN** nothing on the page contains that `detail`
 
+#### Scenario: Session ended
+- **WHEN** the owner saves and the API answers 401
+- **THEN** the toast reads "You're signed out. Sign in, then try again.", not "Couldn't save the post. Try again.", and every value is kept
+
 ### Requirement: Unsaved changes are announced and guarded
 While a value differs from the saved post, or the tag field holds text other than spaces that isn't added, the editor SHALL read "Unsaved changes". Reloading, closing the tab or opening another address SHALL get the browser's leave prompt. Following a studio link SHALL open a dialog "Leave without saving?" whose buttons are "Cancel", focused, and "Leave"; Cancel or Escape SHALL keep the owner in the editor with every value.
 
@@ -147,7 +151,6 @@ While a value differs from the saved post, or the tag field holds text other tha
 #### Scenario: A typed tag is an unsaved change
 - **WHEN** the owner types "Rust" in the tag field of "Plans" without pressing Enter, and follows the "Posts" link
 - **THEN** the editor reads "Unsaved changes" and the "Leave without saving?" dialog opens
-
 
 ### Requirement: Markdown toolbar
 Above the body the editor SHALL offer Heading, Bold, Italic, Link, Bulleted list, Numbered list, Quote and Code, each a button with an accessible name. Each SHALL insert its Markdown around the selection, or at the cursor with nothing selected, keep focus in the body, and leave the cursor where typing continues. Cmd/Ctrl+B, I and K SHALL do the same as Bold, Italic and Link. Heading on a line that already starts with a heading marker (`#` to `######` and a space) SHALL make that marker `# `.
@@ -176,7 +179,6 @@ Above the body the editor SHALL offer Heading, Bold, Italic, Link, Bulleted list
 - **WHEN** the owner presses Bold and then Cmd/Ctrl+Z
 - **THEN** the body is as it was before Bold
 - **AND** in WebKit (Safari) the same undo may also remove what was typed just before Bold, because WebKit merges the two into one undo step
-
 
 ### Requirement: Preview matches the site
 Preview SHALL show the title as the page heading (untitled: the post's publication date if it was ever published, else today's London date), then the body as the public post page renders it: the same Markdown rules, raw HTML dropped, headings one level down, images as alt text, unsafe links as text, with the page's browser-default spacing and line height. An untitled post's date SHALL NOT be repeated under the heading, as on the site. Preview SHALL NOT change the saved post.
@@ -212,7 +214,6 @@ Preview SHALL show the title as the page heading (untitled: the post's publicati
 #### Scenario: Preview of an empty body
 - **WHEN** the body is empty and the owner chooses Preview
 - **THEN** the preview reads "Nothing to preview yet."
-
 
 ### Requirement: Slug follows the title until edited
 For a draft whose slug was not edited by hand, the slug field SHALL show the title's slug as it is typed (the API's rules). An existing draft keeps its slug when the title gives none. On a new post the shown slug is a preview, not sent: the API sets it, maybe with `-2`, and the hint says so; with no title slug the field is empty and the hint says a date slug is chosen. Editing the slug stops it following.
@@ -283,7 +284,6 @@ The details SHALL list the post's tags, each with a remove button named "Remove 
 - **WHEN** the owner changes the body and the tags and saves, and the API accepts the change but answers the tags request with 500
 - **THEN** the body counts as saved, the tags still count as unsaved, and a toast reads "Couldn't save the tags. Try again."
 
-
 ### Requirement: Publish and unpublish from the editor
 A saved draft SHALL offer Publish and a published post Unpublish, with the same dialogs as the list (Cancel focused, nothing sent until confirmed). With unsaved changes the confirm button SHALL read "Save and publish" or "Save and unpublish" and save first, and SHALL NOT publish or unpublish when the save fails. A new post SHALL be saved by Publish first. The dialog SHALL keep its wording while it closes.
 
@@ -296,7 +296,7 @@ A saved draft SHALL offer Publish and a published post Unpublish, with the same 
 - **THEN** the dialog's confirm button reads "Save and publish", and confirming sends the change request before the publication request
 
 #### Scenario: Save fails before publishing
-- **WHEN** the owner confirms "Save and publish" and the change request fails
+- **WHEN** the owner confirms "Save and publish" and the change request fails with anything but 401
 - **THEN** no publication request is sent, the status still reads "Draft", and a toast reads "Not published: couldn't save the post. Try again."
 
 #### Scenario: Unpublish
@@ -307,6 +307,9 @@ A saved draft SHALL offer Publish and a published post Unpublish, with the same 
 - **WHEN** the owner chooses Unpublish on "Hello" and presses Cancel
 - **THEN** from the press until the dialog is gone, its title and buttons read "Unpublish", never "Publish"
 
+#### Scenario: Session ended at the publication request
+- **WHEN** the owner confirms "Save and publish", the change request succeeds and the publication request answers 401
+- **THEN** the changes count as saved, the status still reads "Draft", and the only toast is the signed-out toast of studio-sign-in
 
 ### Requirement: Back to the list
 The editor's "Posts" link SHALL lead to the list address the owner last opened in this tab, with its status, tag, search, sort and page, or to `/` when there is none. Only a list address of this studio SHALL be used.
@@ -341,7 +344,6 @@ When the window is at least 1024 CSS pixels wide and the editor's content area a
 #### Scenario: Larger text
 - **WHEN** the editor is shown 1024 CSS pixels wide with text at 200%, where the content area is narrower than 52 rem
 - **THEN** it uses the one-column layout and doesn't scroll sideways
-
 
 ### Requirement: Editor on a phone
 Otherwise, the editor SHALL be one column: a header with a "Posts" link, "Details" and Save; a status row with the status in words, the save note, and Publish or Unpublish; then the title, toolbar and body. "Details" SHALL open a bottom sheet with the status and dates, slug and tags. Controls SHALL be at least 44 by 44 CSS pixels, except that below 352 CSS pixels toolbar buttons may be 38 wide, still 44 high.
@@ -386,7 +388,6 @@ Otherwise, the editor SHALL be one column: a header with a "Posts" link, "Detail
 - **WHEN** the owner, 375 CSS pixels wide, scrolls down a long body
 - **THEN** the toolbar stays directly below the header, status row included, while the body is in view
 
-
 ### Requirement: Editor fields and tabs are accessible
 The title and body fields SHALL be named "Title" and "Body". Write and Preview SHALL be a tab list with Left and Right Arrow moving between them. A field's accessible description SHALL be its hint, if it shows one, then its problem, if it has one. A field's problem SHALL be in a polite live region, so it is announced when it appears while focus stays in the field. The save note SHALL be a polite status, announced when it changes.
 
@@ -419,7 +420,7 @@ The title and body fields SHALL be named "Title" and "Body". Write and Preview S
 - **THEN** the note is in a `role="status"` region, so each change is announced politely
 
 ### Requirement: A failed save before a publication says so
-When the save before Publish or Unpublish fails, the dialog SHALL be closed and nothing SHALL be published or unpublished. A field with a problem, if any, SHALL take focus. Every failure except a post that is gone SHALL show a toast that starts with the outcome, "Not published:" or "Still published:", in place of the plain save toast ("Couldn't save the post. Try again.").
+When the save before Publish or Unpublish fails, the dialog SHALL be closed and nothing SHALL be published or unpublished. A field with a problem, if any, SHALL take focus. Every failure except a post that is gone or an ended session (which shows the signed-out toast of studio-sign-in) SHALL show a toast that starts with the outcome, "Not published:" or "Still published:", in place of the plain save toast ("Couldn't save the post. Try again.").
 
 #### Scenario: Slug taken after confirming
 - **WHEN** the owner sets the slug of "Plans" to `hello`, which another post has, chooses Publish and confirms "Save and publish"
@@ -436,6 +437,10 @@ When the save before Publish or Unpublish fails, the dialog SHALL be closed and 
 #### Scenario: Save fails before unpublishing
 - **WHEN** the owner changes the tags of the published "Hello", confirms "Save and unpublish", and the tags request fails
 - **THEN** no publication request is sent, the status still reads "Published", and a toast reads "Still published: couldn't save the tags. Try again."
+
+#### Scenario: Session ended before publishing
+- **WHEN** the owner confirms "Save and publish" and the change request answers 401
+- **THEN** no publication request is sent, the status still reads "Draft", and the only toast is "You're signed out. Sign in, then try again."
 
 ### Requirement: A studio link followed during a save waits for it
 A studio link followed while a save runs SHALL wait for the save. When it ends, the editor SHALL leave if nothing is unsaved, else open the "Leave without saving?" dialog. Other studio links followed meanwhile SHALL do nothing. Links opened in a new tab or window, and the browser's own navigation, SHALL behave as before.
